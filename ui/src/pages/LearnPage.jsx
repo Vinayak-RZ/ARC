@@ -82,12 +82,17 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
             type="button"
             role="tab"
             aria-selected={sem === n}
+            aria-label={n === current ? `Semester ${n}, current` : `Semester ${n}`}
             tabIndex={sem === n ? 0 : -1}
             className={sem === n ? "chip is-pressed" : "chip"}
             onClick={() => setSem(n)}
           >
             S{n}
-            {n === current ? <span className="learn-now">Now</span> : null}
+            {n === current ? (
+              <span className="learn-now" aria-hidden="true">
+                Now
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
