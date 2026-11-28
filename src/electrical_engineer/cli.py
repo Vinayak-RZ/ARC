@@ -17,6 +17,7 @@ COMMANDS = (
     "memory",
     "hosts",
     "control-studio",
+    "digital-studio",
     "lab",
     "reference",
 )
@@ -81,6 +82,18 @@ def build_parser() -> argparse.ArgumentParser:
     cs.add_argument("--session", dest="session_id")
     cs.add_argument("--title", default="Control Studio")
     cs.add_argument("--out")
+    ds = sub.add_parser("digital-studio", help="Digital Studio CLI (FSM / K-map)")
+    ds.add_argument(
+        "action",
+        nargs="?",
+        default="create",
+        choices=("create", "validate", "simulate", "minimize", "export"),
+    )
+    ds.add_argument("--session", dest="session_id")
+    ds.add_argument("--title", default="Digital Studio")
+    ds.add_argument("--golden", default=None)
+    ds.add_argument("--input-string", default="")
+    ds.add_argument("--out")
     lab = sub.add_parser("lab", help="Shared lab artifacts on runs (circuit)")
     lab.add_argument(
         "action",
@@ -240,6 +253,44 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.action == "analyze":
             print(json.dumps(cs_analyze.analyze(diagram, run_dir=run_dir), indent=2))
+            return 0
+        if args.action == "export":
+            dest = Path(args.out) if args.out else Path(f"{sid}.diagram.json")
+            dest.write_text(json.dumps(diagram, indent=2), encoding="utf-8")
+            print(dest)
+            return 0
+        return 2
+    if args.cmd == "digital-studio":
+        import json
+        from pathlib import Path
+
+        from electrical_engineer.digital_studio import session as ds_session
+        from electrical_engineer.digital_studio.minimize import minimize_diagram
+        from electrical_engineer.digital_studio.simulate import simulate_sequence
+        from electrical_engineer.digital_studio.validate import validate
+        from electrical_engineer.runner.runs import project_root
+
+        root = project_root()
+        sid = args.session_id
+        if args.action == "create":
+            payload = ds_session.create_session(args.title, root, golden=args.golden)
+            print(payload["session_id"])
+            print(json.dumps(payload["diagram"], indent=2))
+            return 0
+        if not sid:
+            print("--session required", file=sys.stderr)
+            return 2
+        payload = ds_session.load_session(sid, root)
+        diagram = payload["diagram"]
+        if args.action == "validate":
+            print(json.dumps(validate(diagram), indent=2))
+            return 0
+        if args.action == "simulate":
+            inp = args.input_string or str(diagram.get("meta", {}).get("sim_example") or "")
+            print(json.dumps(simulate_sequence(diagram, inp), indent=2))
+            return 0
+        if args.action == "minimize":
+            print(json.dumps(minimize_diagram(diagram), indent=2))
             return 0
         if args.action == "export":
             dest = Path(args.out) if args.out else Path(f"{sid}.diagram.json")

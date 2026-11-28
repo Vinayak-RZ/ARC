@@ -129,7 +129,7 @@ export function IdmtLab() {
 
   return (
     <LabShell
-      title="IDMT coordination lab"
+      title="Protection & relays"
       controls={controls}
       readouts={
         result.error ? (
@@ -187,7 +187,7 @@ export function IdmtLab() {
 
 registerLab({
   id: "idmt",
-  title: "IDMT coordination",
+  title: "Protection & relays",
   pack: "power",
   subject: "eec-301",
   Component: IdmtLab,

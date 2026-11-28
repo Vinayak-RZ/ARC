@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "arc.digital_studio.v1",
+  "title": "Arc Digital Studio diagram",
+  "type": "object",
+  "required": ["schema", "fsm"],
+  "properties": {
+    "schema": { "const": "arc.digital_studio.v1" },
+    "id": { "type": "string" },
+    "title": { "type": "string" },
+    "inputs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "maxItems": 3
+    },
+    "outputs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "maxItems": 4
+    },
+    "fsm": {
+      "type": "object",
+      "required": ["states", "transitions"],
+      "properties": {
+        "states": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$" },
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "label": { "type": "string" },
+              "output": { "type": ["string", "null"] },
+              "initial": { "type": "boolean" }
+            }
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": ["id", "from", "to", "input"],
+            "properties": {
+              "id": { "type": "string" },
+              "from": { "type": "string" },
+              "to": { "type": "string" },
+              "input": { "type": "string" },
+              "output": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "transition_table": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["state", "input", "next"],
+            "properties": {
+              "state": { "type": "string" },
+              "input": { "type": "string" },
+              "next": { "type": "string" },
+              "output": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "combinational": {
+      "type": "object",
+      "properties": {
+        "n_vars": { "type": "integer", "minimum": 2, "maximum": 6 },
+        "var_names": { "type": "array", "items": { "type": "string" } },
+        "minterms": { "type": "array", "items": { "type": "integer" } },
+        "dont_cares": { "type": "array", "items": { "type": "integer" } },
+        "truth_rows": { "type": "array" }
+      }
+    },
+    "meta": { "type": "object" }
+  }
+}

@@ -11,6 +11,7 @@ Persistent localhost workspace. Not KiCad. Not a second agent. WCAG AA.
 | `workspace` | Selected run lab, or Books (`?view=library`) |
 | `run.result` | Coinbase asset-row: title, mono value or token `unchecked`, verifier caption. Not a hero metric |
 | `run.canvas` | **Agent construction:** write `graph.json` (RLC sheet ids → `SeriesRlcSchematic`) or `control_diagram.json` (`diagramKind` → `StaticStudyDiagram`). Skill: `skills/ui-diagrams/SKILL.md`. Editable path: `@xyflow/react` palette, step wires, 16px snap. Caps 16/24. Confirm does not simulate |
+| `digital.studio` | **Digital Studio** (Studio tab `digital`): FSM + transition table + truth/K-map + sequence simulate. Sessions under `.electrical-engineer/digital_studio/`. Skill: `skills/ui-digital/SKILL.md`. Caps 16 states / 32 transitions |
 | `run.inspector` | Bottom-right overlay on editable circuit runs only (hidden when study diagram present). Keyboard path for refdes/value/orientation |
 | `run.argument` | Host `argument.md` as readable prose (~75ch). Must not flip `unchecked` |
 | `run.more` | Closed-by-default disclosures: evidentiary JSON, plan, observation, raw graph, artifacts |

@@ -16,6 +16,8 @@ from electrical_engineer.collab.mcp_tools import handle_tool as collab_handle
 from electrical_engineer.compose.graph import ComposeError, compose
 from electrical_engineer.control_studio.mcp_tools import TOOL_DEFS as CONTROL_STUDIO_TOOLS
 from electrical_engineer.control_studio.mcp_tools import handle_tool as control_studio_handle
+from electrical_engineer.digital_studio.mcp_tools import TOOL_DEFS as DIGITAL_STUDIO_TOOLS
+from electrical_engineer.digital_studio.mcp_tools import handle_tool as digital_studio_handle
 from electrical_engineer.rag.retrieve import retrieve
 from electrical_engineer.runner.fsm import parse_recipe
 from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
@@ -170,7 +172,7 @@ TOOLS = [
             "required": ["solution_trace"],
         },
     },
-] + CONTROL_STUDIO_TOOLS + CIRCUIT_TOOLS + COLLAB_TOOLS
+] + CONTROL_STUDIO_TOOLS + DIGITAL_STUDIO_TOOLS + CIRCUIT_TOOLS + COLLAB_TOOLS
 
 
 def fail_closed(run_id: str | None = None) -> dict[str, Any]:
@@ -441,6 +443,8 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             return _ok(payload)
         if name.startswith("control_studio_"):
             return _ok(control_studio_handle(name, args))
+        if name.startswith("digital_studio_"):
+            return _ok(digital_studio_handle(name, args))
         if name.startswith("arc_circuit_"):
             return _ok(circuit_handle(name, args))
         if name.startswith("arc_lab_"):

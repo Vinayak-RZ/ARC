@@ -1,0 +1,6 @@
+{
+  "schema": "arc.digital_studio.v1",
+  "id": "example-seq-101",
+  "title": "Sequence detector 101",
+  "note": "Copy via digital_studio_create golden=sequence_detector_101; do not invent next-states in chat."
+}

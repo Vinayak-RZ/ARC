@@ -2,6 +2,7 @@ import { SlidersHorizontal, MoreHorizontal } from "lucide-react";
 import { useLayout } from "../store.js";
 import { displayTitle } from "../runDisplay.js";
 import { ArcMascot } from "../mascot/index.js";
+import { LAB_CATEGORIES, STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 
 const VIEW_LABEL = {
   home: "Home",
@@ -13,22 +14,51 @@ const VIEW_LABEL = {
   settings: "Settings",
 };
 
+function studioWorkspaceLabel(tab) {
+  return STUDIO_WORKSPACES.find((w) => w.tab === tab)?.title || null;
+}
+
+function studioLabLabel(labId) {
+  return LAB_CATEGORIES.find((c) => c.labId === labId)?.title || labId || "Lab";
+}
+
 export function TopBar({ runMeta, runTitle, onPrimaryAction, primaryLabel, runAgainPrimary, onNavigate }) {
   const view = useLayout((s) => s.view);
   const id = useLayout((s) => s.currentRunId);
   const drawer = useLayout((s) => s.parametersOpen);
   const setDrawer = useLayout((s) => s.setParametersOpen);
   const agentEditing = useLayout((s) => s.agentEditing);
+  const studioTab = useLayout((s) => s.studioTab) || "home";
+  const studioLab = useLayout((s) => s.studioLab);
   const go = onNavigate || (() => {});
   const crumbs = [];
-  crumbs.push({ label: VIEW_LABEL[view] || "Arc", view, clickable: Boolean(id && view === "problems") });
-  if (view === "problems" && id && runMeta) {
+
+  if (view === "studio" && studioTab !== "home") {
+    crumbs.push({ label: "Studio", go: { view: "studio", tab: "home", lab: null }, clickable: true });
+    if (studioTab === "labs") {
+      crumbs.push({ label: studioLabLabel(studioLab), go: null, clickable: false });
+    } else {
+      crumbs.push({
+        label: studioWorkspaceLabel(studioTab) || studioTab,
+        go: null,
+        clickable: false,
+      });
+    }
+  } else {
     crumbs.push({
-      label: displayTitle({ ...runMeta, title: runTitle || runMeta.title }),
-      view: null,
-      clickable: false,
+      label: VIEW_LABEL[view] || "Arc",
+      go: { view },
+      clickable: Boolean(id && view === "problems"),
     });
+    if (view === "problems" && id && runMeta) {
+      crumbs.push({
+        label: displayTitle({ ...runMeta, title: runTitle || runMeta.title }),
+        go: null,
+        clickable: false,
+      });
+    }
   }
+
   const showParams = view === "problems" && Boolean(id);
   const runAgainClass = runAgainPrimary ? "button-primary button-compact" : "button-secondary button-compact";
   return (
@@ -38,7 +68,7 @@ export function TopBar({ runMeta, runTitle, onPrimaryAction, primaryLabel, runAg
           <span key={`${c.label}-${i}`}>
             {i > 0 ? <span className="breadcrumb-sep">/</span> : null}
             {c.clickable ? (
-              <button type="button" className="breadcrumb-link" onClick={() => go({ view: c.view || "problems" })}>
+              <button type="button" className="breadcrumb-link" onClick={() => go(c.go || { view: "problems" })}>
                 {c.label}
               </button>
             ) : (

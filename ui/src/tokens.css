@@ -2620,12 +2620,122 @@ a { color: var(--ee-color-primary); }
   overflow: hidden;
   padding: var(--ee-space-m) var(--ee-space-l);
 }
+.product-workspace:has(.studio-page-workspace) {
+  padding: 0;
+}
 .studio-page { display: flex; flex-direction: column; gap: var(--ee-space-m); min-height: 0; flex: 1; width: 100%; max-width: none; }
-.studio-page.studio-home { max-width: 1080px; margin: 0 auto; overflow-y: auto; }
+.studio-page.studio-home {
+  max-width: 1280px;
+  margin: 0 auto;
+  overflow-y: auto;
+  gap: var(--ee-space-xl);
+  padding-bottom: var(--ee-space-xl);
+}
 .studio-page.studio-page-workspace { max-width: none; min-height: 0; overflow: hidden; }
-.studio-back { align-self: flex-start; margin: 0; }
+.studio-home-header { margin-bottom: 0; }
+.studio-home-section { display: flex; flex-direction: column; gap: var(--ee-space-m); }
+.studio-section-head { display: flex; flex-direction: column; gap: 4px; }
+.studio-section-head h2 { margin: 0; }
+.studio-section-head .hint { margin: 0; max-width: 62ch; }
+.studio-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ee-space-l);
+}
+.studio-lab-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ee-space-m);
+}
+.studio-showcase-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: var(--ee-radius-xl);
+  background: var(--ee-color-surface-card);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  overflow: hidden;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.studio-showcase-card:hover,
+.studio-showcase-card:focus-visible {
+  border-color: var(--ee-color-primary);
+  box-shadow: 0 0 0 1px var(--ee-color-primary-tint);
+  outline: none;
+}
+.studio-showcase-preview {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background:
+    linear-gradient(180deg, var(--ee-color-surface) 0%, var(--ee-color-primary-tint) 100%);
+  overflow: hidden;
+  border-bottom: 1px solid var(--ee-color-hairline);
+}
+.studio-showcase-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
+  display: block;
+}
+.studio-showcase-preview-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse at 30% 20%, var(--ee-color-primary-tint) 0%, transparent 55%),
+    linear-gradient(135deg, var(--ee-color-surface) 0%, var(--ee-color-surface-card) 100%);
+}
+.studio-showcase-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--ee-space-m) var(--ee-space-l) var(--ee-space-l);
+}
+.studio-showcase-tag {
+  font-size: var(--ee-type-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ee-color-muted);
+}
+.studio-showcase-title {
+  font-size: var(--ee-type-title);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ee-color-ink);
+}
+.studio-showcase-blurb {
+  font-size: var(--ee-type-body);
+  line-height: 1.45;
+  color: var(--ee-color-body);
+  max-width: 48ch;
+}
+.studio-lab-grid .studio-showcase-preview { aspect-ratio: 16 / 9; }
+.studio-lab-grid .studio-showcase-title { font-size: var(--ee-type-body); font-weight: 600; }
+.studio-lab-grid .studio-showcase-blurb { font-size: var(--ee-type-caption); }
 .studio-workspace-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.studio-page-workspace .studio-workspace-pane {
+  height: 100%;
+  overflow: hidden;
+}
+.studio-page-workspace .studio-workspace-pane .ds-app.digital-studio.studio,
+.studio-page-workspace .studio-workspace-pane .cs-app.control-studio.studio {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
 .studio-pick-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+@media (max-width: 900px) {
+  .studio-showcase-grid,
+  .studio-lab-grid { grid-template-columns: 1fr; }
+}
 .product-workspace .studio-workspace-pane .cs-app.control-studio.studio {
   flex: 1;
   min-height: min(720px, 100%);
