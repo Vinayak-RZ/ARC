@@ -50,19 +50,53 @@ Score keys for compose kinds: see [Composition-surface registry](#composition-su
 
 ## Semester 1
 
-*(rows to follow)*
+| Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
+|---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
+| PHI-101 Physics-I | em | inferred | thin | inferred | render-only | `solve-em-problem`, `explain-em`; units electrostatics/magnetostatics; `capacitance-geometry-study` | Vector/EM unit notes thin; no interactive field/diagram compose | `CD-EM-HFSS` |
+| EEC-102 Basic Electrical Science | circuits | inferred | **strong** | mega-yaml | **have** (`circuit-graph`) | `solve-circuit-problem`, `simulate-circuit`, Thevenin/resonance/two-port studies; ngspice | Learn rail still `inferred` (no provided notes); deepen Sem 1 topic → recipe links | — |
+| Mathematics I | maths | inferred | partial | mega-yaml | out (symbolic, not a studio) | `solve-maths-for-ee`, `explain-maths-for-ee`; Laplace/Fourier units | CAS depth limited | `CD-MATHS-CAS`, `CD-LAPLACE-IMPROPER` |
+| ECE-101 Fundamentals of Electronics | electronics | inferred | partial | mega-yaml | need (`circuit-graph` for analog; **no** device-bias canvas beyond RLC allowlist) | `bjt-bias-study`, `opamp-amplifier-study`, `solve-electronics-problem` | Device schematic beyond RLC palette; notes inferred | `CD-ELEC-PDK`, `CD-TAPEOUT` |
+
+**Sem 1 AI-learning takeaway:** Circuits composition is the model. Electronics needs the same pattern for bias/op-amp nets once the palette grows; Physics/Maths stay check + notes, not studios.
+
+---
 
 ## Semester 2
 
-*(rows to follow)*
+| Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
+|---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
+| EEC-104 Signals and Systems | signals | inferred | partial | mega-yaml | **need** (`signal-flow`) | `fourier-series-study`, `convolution-study`, `dft-spectrum-study`, `sampling-aliasing-study`, `laplace-inverse-study`, `solve-signals-problem` | No interactive convolution / signal-flow authoring; units_from pack only | `CD-SIGNALS-MATLAB` |
+| ECE-103 Digital Electronics | electronics | inferred | partial | mega-yaml | **need** (`fsm`, `truth-table`, `kmap` UI, `timing-waveform`) | `kmap-minimization-study` (solver only); `solve-electronics-problem` | **Highest Sem 2 compose gap:** FSM studio + truth table + timing; sequential unit `11-sequential-logic-fsm` has no artifact bind | `CD-KMAP-GT6` |
+| Mathematics II | maths | inferred | thin–partial | mega-yaml | out | maths solve/explain; z-transform / probability units | Numeric methods / RV depth thin | `CD-MATHS-CAS` |
+
+**Sem 2 AI-learning takeaway:** Digital FSM composition is the next Control-Studio-class surface. Signals need a lighter graph for convolution/sampling before Sem 6 DSP.
+
+---
 
 ## Semester 3
 
-*(rows to follow)*
+| Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
+|---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
+| EEC-201 Network Theory | circuits | inferred | **strong** | mega-yaml | **have** | `resonance-study`, `two-port-study`, simulate/solve circuits; topic_recipes wired | Three-phase / graph-theory visuals thin; notes inferred | — |
+| EEC-202 Electrical and Electronic Measurements | measurements | inferred | partial | mega-yaml | need (instrument / bridge diagram) | `bridge-balance-study`, `meter-range-extension-study`, `solve-measurements-problem` | No bridge/schematic compose; no live bench | `CD-MEAS-BENCH` |
+| Electromagnetic Fields | em | inferred | partial | mega-yaml | **need** (`smith-chart`); TL render thin | `line-parameters-study`, `capacitance-geometry-study`, `solve-em-problem`; topic_recipe on TL | Smith chart / stub matching interactive; plane-wave explain depth | `CD-EM-HFSS` |
+| Analog Electronics | electronics | inferred | partial | mega-yaml | need (extend `circuit-graph` palette) | `bjt-bias-study`, `opamp-amplifier-study` topic_recipes | Feedback/oscillator compose; op-amp as first-class palette parts | `CD-ELEC-PDK` |
+
+**Sem 3 AI-learning takeaway:** Network Theory rides circuit canvas. EM Smith chart and measurements bridge diagrams are the subject-critical compose gaps.
+
+---
 
 ## Semester 4
 
-*(rows to follow)*
+| Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
+|---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
+| EEC-204 Control Systems | control | inferred | **strong** | mega-yaml | **have** (`control-block`, `bode-plant`) | `solve-control-problem`, `control-diagram-to-model`, PID/lead/lag/Routh/second-order studies; python-control | Sem 4 Learn still `inferred` (Sem 5 EET-123 is `provided`) | `CD-SIMULINK-PLANT` |
+| EEC-206 Electrical Machines | machines | inferred | partial | mega-yaml | **need** (`machine-eq-circuit`, interactive `phasor`) | `transformer-tests-study`, `induction-torque-slip-study`, `synchronous-regulation-study`, `solve-machines-problem` | Equivalent-circuit authoring + phasor place; no FEA | `CD-MACHINES-FEA` |
+| EEC-208 Power Systems-I | power | inferred | partial–strong | mega-yaml | **render-only** → **need** edit (`power-oneline`) | `solve-power-problem`, load-flow topic_recipe, fault studies, pandapower | One-line **edit/confirm** studio; per-unit/T&D notes inferred | `CD-POWER-EMS` |
+
+**Sem 4 AI-learning takeaway:** Control composition is done. Machines eq-circuit + power one-line editor are the critical missing relations for mid-programme cores.
+
+---
 
 ## Semester 5
 
