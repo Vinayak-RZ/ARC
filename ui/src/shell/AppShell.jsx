@@ -201,7 +201,13 @@ export function AppShell() {
       <a className="skip" href="#workspace">
         Skip to workspace
       </a>
-      <Sidebar runs={runs} onNavigate={navigate} onNewProblem={() => navigate({ view: "home" })} seeding={seeding} />
+      <Sidebar
+        runs={runs}
+        onNavigate={navigate}
+        onNewProblem={() => navigate({ view: "home" })}
+        seeding={seeding}
+        loading={runsLoading}
+      />
       <div className="product-main">
         <TopBar
           runMeta={runMeta}
