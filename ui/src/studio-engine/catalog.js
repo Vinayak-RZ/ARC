@@ -8,6 +8,12 @@ export const STUDIO_WORKSPACES = [
     tab: "control",
   },
   {
+    id: "digital",
+    title: "Digital — FSM & logic",
+    blurb: "State diagrams, transition tables, truth tables, and K-maps with sequence simulate.",
+    tab: "digital",
+  },
+  {
     id: "circuits",
     title: "Circuit diagrams",
     blurb: "Place parts and wires on the canvas. Use a problem’s Diagram tab to confirm topology.",

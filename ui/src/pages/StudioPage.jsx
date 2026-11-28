@@ -140,6 +140,12 @@ export function StudioPage({ onNavigate }) {
         </div>
       ) : null}
 
+      {tab === "digital" ? (
+        <div className="studio-workspace-pane">
+          {renderSlot("digital.studio", { autoBoot: true })}
+        </div>
+      ) : null}
+
       {tab === "circuits" ? (
         <div className="studio-workspace-pane">
           <CircuitSandbox />

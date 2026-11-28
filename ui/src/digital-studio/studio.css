@@ -1,0 +1,287 @@
+/* Digital Studio — Learning Lab / Cobalt; reuses Control Studio chrome where possible */
+
+.ds-app.digital-studio {
+  font-family: var(--ee-font-sans, Inter, system-ui, sans-serif);
+  color: var(--ee-color-ink, #202020);
+  background: var(--ee-color-canvas, #fafaf9);
+  max-width: none;
+}
+
+.ds-app.digital-studio.studio {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  gap: 0;
+  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-rows: 44px minmax(280px, 1fr) minmax(200px, 280px);
+  grid-template-areas:
+    "bar bar"
+    "palette canvas"
+    "dock dock";
+  overflow: hidden;
+}
+
+.ds-app .studio-bar {
+  grid-area: bar;
+}
+
+.ds-palette {
+  grid-area: palette;
+  border-right: 1px solid var(--ee-color-hairline, #e4e4e2);
+  padding: 12px;
+  background: var(--ee-color-surface, #fff);
+  overflow: auto;
+}
+
+.ds-canvas {
+  grid-area: canvas;
+  position: relative;
+  min-height: 0;
+  background:
+    linear-gradient(var(--ee-color-hairline, #e4e4e2) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ee-color-hairline, #e4e4e2) 1px, transparent 1px);
+  background-size: 16px 16px;
+  background-color: var(--ee-color-canvas, #fafaf9);
+}
+
+.ds-dock {
+  grid-area: dock;
+  border-top: 1px solid var(--ee-color-hairline, #e4e4e2);
+  background: var(--ee-color-surface, #fff);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ds-dock-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid var(--ee-color-hairline, #e4e4e2);
+}
+
+.ds-dock-tabs button {
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ee-color-muted, #8a8a86);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.ds-dock-tabs button.is-active {
+  color: var(--ee-color-ink, #202020);
+  border-bottom-color: var(--ee-color-primary, #2f6feb);
+}
+
+.ds-dock-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+
+.ds-state-node {
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  border: 2px solid var(--ee-color-ink, #202020);
+  background: var(--ee-color-surface, #fff);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+
+.ds-state-node.is-initial {
+  box-shadow: 0 0 0 3px var(--ee-color-surface, #fff), 0 0 0 5px var(--ee-color-ink, #202020);
+}
+
+.ds-state-node.is-active {
+  background: var(--ee-color-primary-tint, #eef3fe);
+  border-color: var(--ee-color-primary, #2f6feb);
+  animation: ds-pulse 180ms ease-out;
+}
+
+.ds-state-node .ds-out {
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--ee-color-body, #5f5f5c);
+  font-weight: 500;
+}
+
+@keyframes ds-pulse {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.ds-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 13px;
+}
+
+.ds-table th,
+.ds-table td {
+  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  padding: 6px 10px;
+  text-align: center;
+  min-width: 44px;
+}
+
+.ds-table th {
+  background: var(--ee-color-surface-subtle, #f5f5f4);
+  font-weight: 600;
+}
+
+.ds-table td.is-mismatch {
+  border-color: var(--ee-semantic-down, #d0312d);
+  background: color-mix(in srgb, var(--ee-semantic-down, #d0312d) 8%, white);
+}
+
+.ds-table td.ds-cell-btn {
+  cursor: pointer;
+  user-select: none;
+}
+
+.ds-table td.ds-cell-btn:focus-visible {
+  outline: 2px solid var(--ee-color-primary, #2f6feb);
+  outline-offset: -2px;
+}
+
+.ds-kmap {
+  display: inline-grid;
+  gap: 4px;
+  align-items: center;
+}
+
+.ds-kmap-cell {
+  min-width: 48px;
+  min-height: 48px;
+  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border-radius: 6px;
+  background: var(--ee-color-surface, #fff);
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ds-kmap-cell.is-one {
+  background: var(--ee-color-primary-tint, #eef3fe);
+  border-color: var(--ee-color-primary, #2f6feb);
+}
+
+.ds-kmap-cell.is-x {
+  background: var(--ee-color-surface-subtle, #f5f5f4);
+  color: var(--ee-color-muted, #8a8a86);
+}
+
+.ds-sim-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.ds-sim-controls input[type="text"] {
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  padding: 8px 10px;
+  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border-radius: 6px;
+  min-width: 160px;
+}
+
+.ds-timing {
+  position: relative;
+  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border-radius: 8px;
+  padding: 8px;
+  overflow-x: auto;
+}
+
+.ds-timing.is-stale {
+  opacity: 0.45;
+}
+
+.ds-timing-row {
+  display: grid;
+  grid-template-columns: 64px repeat(var(--ds-steps, 4), 36px);
+  gap: 2px;
+  align-items: center;
+  margin-bottom: 4px;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
+.ds-timing-cell {
+  text-align: center;
+  padding: 4px 0;
+  background: var(--ee-color-surface-subtle, #f5f5f4);
+  border-radius: 4px;
+}
+
+.ds-timing-cell.is-high {
+  background: var(--ee-color-primary-tint, #eef3fe);
+  color: var(--ee-color-primary, #2f6feb);
+  font-weight: 600;
+}
+
+.ds-playhead {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--ee-color-copper, #e07a3f);
+  transition: left 120ms ease-out;
+  pointer-events: none;
+}
+
+.ds-results {
+  padding: 8px 12px;
+  font-size: 13px;
+  border-top: 1px solid var(--ee-color-hairline, #e4e4e2);
+  background: var(--ee-color-surface-subtle, #f5f5f4);
+}
+
+.ds-results .ds-sop {
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-weight: 600;
+}
+
+.ds-badge-stale {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ee-color-copper, #e07a3f) 18%, white);
+  color: var(--ee-color-ink, #202020);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ds-empty-canvas {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.ds-empty-canvas button {
+  pointer-events: auto;
+}

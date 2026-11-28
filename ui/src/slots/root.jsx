@@ -9,6 +9,9 @@ const VisualGallery = lazy(() => import("./gallery.jsx").then((m) => ({ default:
 const ControlStudio = lazy(() =>
   import("./control_studio/ControlStudio.jsx").then((m) => ({ default: m.ControlStudio })),
 );
+const DigitalStudio = lazy(() =>
+  import("./digital_studio/DigitalStudio.jsx").then((m) => ({ default: m.DigitalStudio })),
+);
 
 function slot(Component) {
   return function LazySlot(props) {
@@ -261,3 +264,4 @@ register("photo.confirm", function PhotoConfirm() {
 register("rag.inventory", slot(Library));
 register("visual.gallery", slot(VisualGallery));
 register("control.studio", slot(ControlStudio));
+register("digital.studio", slot(DigitalStudio));
