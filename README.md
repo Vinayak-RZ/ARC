@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/arc-lockup.png" width="680" alt="Arc, AI Electrical Engineer">
+  <img src="assets/brand/arc-mascot.gif" width="140" alt="Arc">
 </p>
 
 <p align="center">

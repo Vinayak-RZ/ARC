@@ -16,17 +16,23 @@ export function diagramToFlow(diagram, activeStateId) {
   }));
   const edges = transitions.map((t) => {
     const mealy = t.output != null && t.output !== "";
+    const self = t.from === t.to;
     return {
       id: t.id,
       source: t.from,
       target: t.to,
-      sourceHandle: "out",
-      targetHandle: "in",
-      label: mealy ? `${t.input}/${t.output}` : String(t.input),
-      type: t.from === t.to ? "default" : "smoothstep",
+      // Prefer side handles; self-loops use top→right so the curve is visible
+      sourceHandle: self ? "t-out" : t.sourceHandle || "r-out",
+      targetHandle: self ? "r-in" : t.targetHandle || "l-in",
+      label: mealy ? `${t.input}/${t.output}` : String(t.input ?? "0"),
+      type: self ? "default" : "smoothstep",
       markerEnd: { type: "arrowclosed" },
-      style: { stroke: "var(--ee-color-ink, #202020)" },
-      labelStyle: { fontFamily: "ui-monospace, monospace", fontSize: 11 },
+      style: { stroke: "var(--ee-color-ink, #202020)", strokeWidth: 1.75 },
+      labelStyle: { fontFamily: "ui-monospace, monospace", fontSize: 12, fontWeight: 600 },
+      labelBgStyle: { fill: "var(--ee-color-surface, #fff)", fillOpacity: 0.92 },
+      labelBgPadding: [4, 6],
+      labelBgBorderRadius: 4,
+      interactionWidth: 24,
     };
   });
   return { nodes, edges };
@@ -63,6 +69,8 @@ export function flowToDiagram(diagram, nodes, edges) {
       to: e.target,
       input,
       output,
+      sourceHandle: e.sourceHandle || prev.sourceHandle || null,
+      targetHandle: e.targetHandle || prev.targetHandle || null,
     };
   });
   return {

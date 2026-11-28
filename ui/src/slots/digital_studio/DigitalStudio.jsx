@@ -8,6 +8,7 @@ import {
   useEdgesState,
   useNodesState,
   ConnectionLineType,
+  ConnectionMode,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { MascotState } from "../../components/MascotState.jsx";
@@ -46,6 +47,9 @@ export function DigitalStudio({ autoBoot = false }) {
   const [playing, setPlaying] = useState(false);
   const [machineType, setMachineType] = useState("moore");
   const [capMessage, setCapMessage] = useState("");
+  const [selectedStateId, setSelectedStateId] = useState(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState(null);
+  const [connecting, setConnecting] = useState(false);
   const playRef = useRef(null);
   const fitRef = useRef(null);
   const sessionId = session?.session_id;
@@ -226,11 +230,14 @@ export function DigitalStudio({ autoBoot = false }) {
 
   function onConnect(conn) {
     const diagram = session?.diagram;
-    if (!diagram) return;
+    if (!diagram || !conn?.source || !conn?.target) return;
     if ((diagram.fsm?.transitions || []).length >= 32) {
       setCapMessage("At most 32 transitions.");
       return;
     }
+    const dup = (diagram.fsm.transitions || []).some(
+      (t) => t.from === conn.source && t.to === conn.target && String(t.input) === "0",
+    );
     const tid = `t${Date.now().toString(36)}`;
     const next = {
       ...diagram,
@@ -242,14 +249,82 @@ export function DigitalStudio({ autoBoot = false }) {
             id: tid,
             from: conn.source,
             to: conn.target,
-            input: "0",
+            input: dup ? "1" : "0",
             output: machineType === "mealy" ? "0" : null,
+            sourceHandle: conn.sourceHandle || null,
+            targetHandle: conn.targetHandle || null,
           },
         ],
       },
       meta: { ...diagram.meta, sync: "from_fsm" },
     };
+    setCapMessage("");
     persistDiagram(next, "connect");
+  }
+
+  function cycleEdgeInput(edgeId) {
+    const diagram = session?.diagram;
+    if (!diagram || !edgeId) return;
+    const transitions = (diagram.fsm?.transitions || []).map((t) => {
+      if (t.id !== edgeId) return t;
+      const nextIn = String(t.input) === "0" ? "1" : "0";
+      if (machineType === "mealy") {
+        // cycle 0/0 → 0/1 → 1/0 → 1/1
+        const a = String(t.input || "0");
+        const b = String(t.output || "0");
+        if (a === "0" && b === "0") return { ...t, input: "0", output: "1" };
+        if (a === "0" && b === "1") return { ...t, input: "1", output: "0" };
+        if (a === "1" && b === "0") return { ...t, input: "1", output: "1" };
+        return { ...t, input: "0", output: "0" };
+      }
+      return { ...t, input: nextIn };
+    });
+    persistDiagram(
+      { ...diagram, fsm: { ...diagram.fsm, transitions }, meta: { ...diagram.meta, sync: "from_fsm" } },
+      "edit_edge",
+    );
+  }
+
+  function updateSelectedState(patch) {
+    const diagram = session?.diagram;
+    if (!diagram || !selectedStateId) return;
+    const states = (diagram.fsm?.states || []).map((s) => {
+      if (s.id !== selectedStateId) {
+        if (patch.initial) return { ...s, initial: false };
+        return s;
+      }
+      return { ...s, ...patch };
+    });
+    persistDiagram(
+      { ...diagram, fsm: { ...diagram.fsm, states }, meta: { ...diagram.meta, sync: "from_fsm" } },
+      "edit_state",
+    );
+  }
+
+  function deleteSelectedState() {
+    const diagram = session?.diagram;
+    if (!diagram || !selectedStateId) return;
+    const states = (diagram.fsm?.states || []).filter((s) => s.id !== selectedStateId);
+    const transitions = (diagram.fsm?.transitions || []).filter(
+      (t) => t.from !== selectedStateId && t.to !== selectedStateId,
+    );
+    if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
+    setSelectedStateId(null);
+    persistDiagram(
+      { ...diagram, fsm: { states, transitions }, meta: { ...diagram.meta, sync: "from_fsm" } },
+      "delete_state",
+    );
+  }
+
+  function deleteSelectedEdge() {
+    const diagram = session?.diagram;
+    if (!diagram || !selectedEdgeId) return;
+    const transitions = (diagram.fsm?.transitions || []).filter((t) => t.id !== selectedEdgeId);
+    setSelectedEdgeId(null);
+    persistDiagram(
+      { ...diagram, fsm: { ...diagram.fsm, transitions }, meta: { ...diagram.meta, sync: "from_fsm" } },
+      "disconnect",
+    );
   }
 
   function onNodeDragStop(_e, node) {
@@ -432,12 +507,6 @@ export function DigitalStudio({ autoBoot = false }) {
     <section className="ds-app digital-studio studio">
       <ReactFlowProvider>
         <header className="studio-bar" aria-label="Digital Studio toolbar">
-          <nav className="studio-crumb" aria-label="Breadcrumb">
-            <span>Studio</span>
-            <span className="breadcrumb-sep">/</span>
-            <span className="breadcrumb-current">{session?.diagram?.title || "Digital"}</span>
-            {resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
-          </nav>
           <div className="studio-segment" role="group" aria-label="Machine type">
             <button type="button" className={machineType === "moore" ? "is-active" : ""} aria-pressed={machineType === "moore"} onClick={() => setMachine("moore")}>
               Moore
@@ -446,6 +515,7 @@ export function DigitalStudio({ autoBoot = false }) {
               Mealy
             </button>
           </div>
+          {resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
           <div className="studio-bar-actions">
             <button
               type="button"
@@ -475,17 +545,69 @@ export function DigitalStudio({ autoBoot = false }) {
         </header>
 
         <aside className="ds-palette" aria-label="Palette">
-          <p className="hint">FSM</p>
-          <button type="button" className="cs-btn cs-btn-secondary" onClick={addState}>
+          <button type="button" className="cs-btn cs-btn-secondary ds-palette-add" onClick={addState}>
             Add state
           </button>
-          <p className="hint" style={{ marginTop: 12 }}>
-            Drag a port to another state to add a transition. Cap: 16 states / 32 transitions.
+          <p className="hint ds-palette-hint">
+            Drag a blue port onto another state. Select a transition, then Flip — or double-click the edge. Delete removes the selection.
           </p>
-          {capMessage ? <p className="hint" style={{ color: "var(--ee-semantic-down)" }}>{capMessage}</p> : null}
+          {capMessage ? (
+            <p className="hint" style={{ color: "var(--ee-semantic-down)" }}>
+              {capMessage}
+            </p>
+          ) : null}
+
+          {selectedStateId ? (
+            <div className="ds-inspector">
+              <p className="ds-inspector-title">State {selectedStateId}</p>
+              <label className="ds-inspector-field">
+                Label
+                <input
+                  type="text"
+                  value={(session?.diagram?.fsm?.states || []).find((s) => s.id === selectedStateId)?.label || ""}
+                  onChange={(e) => updateSelectedState({ label: e.target.value })}
+                />
+              </label>
+              <label className="ds-inspector-field">
+                Output z
+                <input
+                  type="text"
+                  value={(session?.diagram?.fsm?.states || []).find((s) => s.id === selectedStateId)?.output ?? ""}
+                  onChange={(e) => updateSelectedState({ output: e.target.value })}
+                />
+              </label>
+              <label className="ds-inspector-check">
+                <input
+                  type="checkbox"
+                  checked={!!(session?.diagram?.fsm?.states || []).find((s) => s.id === selectedStateId)?.initial}
+                  onChange={(e) => updateSelectedState({ initial: e.target.checked })}
+                />
+                Initial state
+              </label>
+              <button type="button" className="cs-btn cs-btn-secondary" onClick={deleteSelectedState}>
+                Delete state
+              </button>
+            </div>
+          ) : null}
+
+          {selectedEdgeId ? (
+            <div className="ds-inspector">
+              <p className="ds-inspector-title">Transition</p>
+              <p className="hint">
+                {(session?.diagram?.fsm?.transitions || []).find((t) => t.id === selectedEdgeId)?.from} →{" "}
+                {(session?.diagram?.fsm?.transitions || []).find((t) => t.id === selectedEdgeId)?.to}
+              </p>
+              <button type="button" className="cs-btn cs-btn-secondary" onClick={() => cycleEdgeInput(selectedEdgeId)}>
+                Flip input / label
+              </button>
+              <button type="button" className="cs-btn cs-btn-secondary" onClick={deleteSelectedEdge}>
+                Delete transition
+              </button>
+            </div>
+          ) : null}
         </aside>
 
-        <div className="ds-canvas">
+        <div className={`ds-canvas${connecting ? " is-connecting" : ""}`}>
           {statesEmpty ? (
             <div className="ds-empty-canvas">
               <p className="hint">Add a state to begin</p>
@@ -501,15 +623,53 @@ export function DigitalStudio({ autoBoot = false }) {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onConnectStart={() => setConnecting(true)}
+            onConnectEnd={() => setConnecting(false)}
             onEdgesDelete={onEdgesDelete}
             onNodeDragStop={onNodeDragStop}
+            onNodeClick={(_e, node) => {
+              setSelectedStateId(node.id);
+              setSelectedEdgeId(null);
+            }}
+            onEdgeClick={(_e, edge) => {
+              setSelectedEdgeId(edge.id);
+              setSelectedStateId(null);
+            }}
+            onEdgeDoubleClick={(_e, edge) => {
+              setSelectedEdgeId(edge.id);
+              cycleEdgeInput(edge.id);
+            }}
+            onNodesDelete={(deleted) => {
+              if (!session?.diagram || !deleted?.length) return;
+              const ids = new Set(deleted.map((n) => n.id));
+              const states = (session.diagram.fsm?.states || []).filter((s) => !ids.has(s.id));
+              const transitions = (session.diagram.fsm?.transitions || []).filter(
+                (t) => !ids.has(t.from) && !ids.has(t.to),
+              );
+              if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
+              setSelectedStateId(null);
+              persistDiagram(
+                {
+                  ...session.diagram,
+                  fsm: { states, transitions },
+                  meta: { ...session.diagram.meta, sync: "from_fsm" },
+                },
+                "delete_state",
+              );
+            }}
+            onPaneClick={() => {
+              setSelectedStateId(null);
+              setSelectedEdgeId(null);
+            }}
             deleteKeyCode={["Backspace", "Delete"]}
+            connectionMode={ConnectionMode.Loose}
+            connectionRadius={28}
             snapToGrid
             snapGrid={[GRID, GRID]}
             connectionLineType={ConnectionLineType.SmoothStep}
             defaultEdgeOptions={{
               type: "smoothstep",
-              markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
+              markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
             }}
             fitView
             onInit={(inst) => {
@@ -519,6 +679,7 @@ export function DigitalStudio({ autoBoot = false }) {
             <Background gap={GRID} />
             <Controls showInteractive={false} />
           </ReactFlow>
+          {connecting ? <p className="ds-wire-hint">Drop on a state port to add a transition</p> : null}
         </div>
 
         <div className="ds-dock">
@@ -658,46 +819,80 @@ export function DigitalStudio({ autoBoot = false }) {
             ) : null}
 
             {dockTab === "sim" ? (
-              <div>
+              <div className="ds-sim">
                 <div className="ds-sim-controls">
-                  <label>
-                    Input{" "}
+                  <label className="ds-sim-input-label">
+                    Input sequence
                     <input
                       type="text"
                       value={inputString}
-                      onChange={(e) => setInputString(e.target.value)}
+                      onChange={(e) => setInputString(e.target.value.replace(/[^01]/g, ""))}
                       aria-label="Simulation input string"
+                      placeholder="e.g. 1011"
                     />
                   </label>
-                  <button type="button" className="cs-btn cs-btn-secondary" onClick={runSimulate}>
-                    Simulate
+                  <div className="ds-sim-bitpad" role="group" aria-label="Append bit">
+                    <button type="button" className="cs-btn cs-btn-secondary" onClick={() => setInputString((s) => `${s}0`)}>
+                      +0
+                    </button>
+                    <button type="button" className="cs-btn cs-btn-secondary" onClick={() => setInputString((s) => `${s}1`)}>
+                      +1
+                    </button>
+                    <button
+                      type="button"
+                      className="cs-btn cs-btn-secondary"
+                      onClick={() => setInputString((s) => s.slice(0, -1))}
+                      aria-label="Backspace"
+                    >
+                      ⌫
+                    </button>
+                  </div>
+                  <button type="button" className="cs-btn cs-btn-primary" onClick={runSimulate}>
+                    Run
                   </button>
-                  <button
-                    type="button"
-                    className="cs-btn cs-btn-secondary"
-                    onClick={() => setPlayIdx((i) => Math.min((simResult?.trace?.length || 1) - 1, i + 1))}
-                    disabled={!simResult?.trace?.length}
-                  >
-                    Step
-                  </button>
-                  <button
-                    type="button"
-                    className="cs-btn cs-btn-secondary"
-                    onClick={() => setPlaying((p) => !p)}
-                    disabled={!simResult?.trace?.length}
-                  >
-                    {playing ? "Pause" : "Play"}
-                  </button>
-                  <button
-                    type="button"
-                    className="cs-btn cs-btn-secondary"
-                    onClick={() => {
-                      setPlaying(false);
-                      setPlayIdx(-1);
-                    }}
-                  >
-                    Reset
-                  </button>
+                  <div className="ds-sim-transport">
+                    <button
+                      type="button"
+                      className="cs-btn cs-btn-secondary"
+                      onClick={() => {
+                        setPlaying(false);
+                        setPlayIdx(-1);
+                      }}
+                      disabled={!simResult?.trace?.length}
+                    >
+                      Reset
+                    </button>
+                    <button
+                      type="button"
+                      className="cs-btn cs-btn-secondary"
+                      onClick={() => {
+                        setPlaying(false);
+                        setPlayIdx((i) => Math.max(-1, i - 1));
+                      }}
+                      disabled={!simResult?.trace?.length}
+                    >
+                      Prev
+                    </button>
+                    <button
+                      type="button"
+                      className="cs-btn cs-btn-secondary"
+                      onClick={() => setPlaying((p) => !p)}
+                      disabled={!simResult?.trace?.length}
+                    >
+                      {playing ? "Pause" : "Play"}
+                    </button>
+                    <button
+                      type="button"
+                      className="cs-btn cs-btn-secondary"
+                      onClick={() => {
+                        setPlaying(false);
+                        setPlayIdx((i) => Math.min((simResult?.trace?.length || 1) - 1, i + 1));
+                      }}
+                      disabled={!simResult?.trace?.length}
+                    >
+                      Step
+                    </button>
+                  </div>
                 </div>
                 {simResult && !simResult.ok ? (
                   <p className="hint" style={{ color: "var(--ee-semantic-down)" }}>
@@ -706,45 +901,81 @@ export function DigitalStudio({ autoBoot = false }) {
                 ) : null}
                 {simResult?.ok ? (
                   <>
-                    <p className="hint">
-                      output=<span className="ds-sop">{simResult.output_string}</span> · final=
-                      {simResult.final_state}
-                    </p>
+                    <div className="ds-sim-summary">
+                      <div>
+                        <span className="hint">Output</span>
+                        <strong className="ds-sop">{simResult.output_string || "—"}</strong>
+                      </div>
+                      <div>
+                        <span className="hint">Final state</span>
+                        <strong>{simResult.final_state || "—"}</strong>
+                      </div>
+                      <div>
+                        <span className="hint">Step</span>
+                        <strong>
+                          {playIdx < 0 ? "—" : playIdx + 1}/{simResult.trace?.length || 0}
+                        </strong>
+                      </div>
+                    </div>
                     <div
                       className={`ds-timing${resultsStale ? " is-stale" : ""}`}
                       style={{ "--ds-steps": Math.max(1, simResult.trace?.length || 1) }}
                     >
                       {playIdx >= 0 ? (
-                        <div className="ds-playhead" style={{ left: `${64 + playIdx * 38 + 18}px` }} />
+                        <div className="ds-playhead" style={{ left: `${72 + playIdx * 44 + 20}px` }} />
                       ) : null}
                       <div className="ds-timing-row">
                         <span>in</span>
-                        {(simResult.trace || []).map((t) => (
-                          <span key={`in-${t.t}`} className={`ds-timing-cell${t.input === "1" ? " is-high" : ""}`}>
+                        {(simResult.trace || []).map((t, i) => (
+                          <button
+                            key={`in-${t.t}`}
+                            type="button"
+                            className={`ds-timing-cell${t.input === "1" ? " is-high" : ""}${playIdx === i ? " is-current" : ""}`}
+                            onClick={() => {
+                              setPlaying(false);
+                              setPlayIdx(i);
+                            }}
+                          >
                             {t.input}
-                          </span>
+                          </button>
                         ))}
                       </div>
                       <div className="ds-timing-row">
                         <span>out</span>
-                        {(simResult.trace || []).map((t) => (
-                          <span key={`out-${t.t}`} className={`ds-timing-cell${t.output === "1" ? " is-high" : ""}`}>
+                        {(simResult.trace || []).map((t, i) => (
+                          <button
+                            key={`out-${t.t}`}
+                            type="button"
+                            className={`ds-timing-cell${t.output === "1" ? " is-high" : ""}${playIdx === i ? " is-current" : ""}`}
+                            onClick={() => {
+                              setPlaying(false);
+                              setPlayIdx(i);
+                            }}
+                          >
                             {t.output}
-                          </span>
+                          </button>
                         ))}
                       </div>
                       <div className="ds-timing-row">
                         <span>state</span>
-                        {(simResult.trace || []).map((t) => (
-                          <span key={`st-${t.t}`} className="ds-timing-cell">
+                        {(simResult.trace || []).map((t, i) => (
+                          <button
+                            key={`st-${t.t}`}
+                            type="button"
+                            className={`ds-timing-cell${playIdx === i ? " is-current" : ""}`}
+                            onClick={() => {
+                              setPlaying(false);
+                              setPlayIdx(i);
+                            }}
+                          >
                             {t.next}
-                          </span>
+                          </button>
                         ))}
                       </div>
                     </div>
                   </>
                 ) : (
-                  <p className="hint">Run Simulate to see the timing strip.</p>
+                  <p className="hint">Enter a bit string, then Run — the active state highlights on the canvas.</p>
                 )}
               </div>
             ) : null}

@@ -3,12 +3,31 @@ import { useLayout } from "../store.js";
 import { renderSlot } from "../slots/registry.js";
 import { DiagramView } from "../studio-engine/DiagramView.jsx";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
-import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
+import { LAB_CATEGORIES, STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
 import "../studio-engine/labs/RectifierLab.jsx";
 import "../studio-engine/labs/ConverterLab.jsx";
 import "../studio-engine/labs/IdmtLab.jsx";
 import "../studio-engine/labs/LeadLab.jsx";
+
+function StudioCard({ title, blurb, preview, tag, onClick }) {
+  return (
+    <button type="button" className="studio-showcase-card" onClick={onClick}>
+      <span className="studio-showcase-preview" aria-hidden="true">
+        {preview ? (
+          <img src={preview} alt="" loading="lazy" decoding="async" />
+        ) : (
+          <span className="studio-showcase-preview-fallback" />
+        )}
+      </span>
+      <span className="studio-showcase-body">
+        {tag ? <span className="studio-showcase-tag">{tag}</span> : null}
+        <strong className="studio-showcase-title">{title}</strong>
+        <span className="studio-showcase-blurb">{blurb}</span>
+      </span>
+    </button>
+  );
+}
 
 export function StudioPage({ onNavigate }) {
   const tab = useLayout((s) => s.studioTab) || "home";
@@ -49,10 +68,6 @@ export function StudioPage({ onNavigate }) {
       cancelled = true;
     };
   }, [tab, selected]);
-
-  function goHome() {
-    onNavigate?.({ view: "studio", tab: "home", lab: null });
-  }
 
   function openWorkspace(workspaceTab) {
     setStudio({ tab: workspaceTab, lab: null });
@@ -96,38 +111,47 @@ export function StudioPage({ onNavigate }) {
 
   return (
     <div className={`studio-page page-column${inWorkspace ? " studio-page-workspace" : " studio-home"}`}>
-      {inWorkspace ? (
-        <button type="button" className="text-link studio-back" onClick={goHome}>
-          ← All laboratories
-        </button>
-      ) : (
-        <header className="page-header">
+      {inWorkspace ? null : (
+        <header className="page-header studio-home-header">
           <h1>Studio</h1>
-          <p className="home-lede">Run simulations, sketch block and circuit diagrams, and open teaching labs.</p>
+          <p className="home-lede">Open a composition studio or a teaching laboratory. Studios are canvases; laboratories are focused sims you can sweep.</p>
         </header>
       )}
 
       {tab === "home" ? (
         <>
-          <section className="home-section">
-            <h2>Workspaces</h2>
-            <div className="learn-lab-grid studio-pick-grid">
+          <section className="home-section studio-home-section">
+            <div className="studio-section-head">
+              <h2>Studios</h2>
+              <p className="hint">Interactive canvases for blocks, logic, circuits, and solved-run diagrams.</p>
+            </div>
+            <div className="studio-showcase-grid">
               {STUDIO_WORKSPACES.map((w) => (
-                <button key={w.id} type="button" className="learn-lab-card" onClick={() => openWorkspace(w.tab)}>
-                  <strong>{w.title}</strong>
-                  <span className="hint">{w.blurb}</span>
-                </button>
+                <StudioCard
+                  key={w.id}
+                  title={w.title}
+                  blurb={w.blurb}
+                  preview={w.preview}
+                  onClick={() => openWorkspace(w.tab)}
+                />
               ))}
             </div>
           </section>
-          <section className="home-section">
-            <h2>Simulation laboratories</h2>
-            <div className="learn-lab-grid studio-pick-grid">
-              {LAB_REGISTRY.map((l) => (
-                <button key={l.id} type="button" className="learn-lab-card" onClick={() => openSimLab(l.id)}>
-                  <strong>{l.title}</strong>
-                  <span className="hint">{l.pack}</span>
-                </button>
+          <section className="home-section studio-home-section">
+            <div className="studio-section-head">
+              <h2>Simulation laboratories</h2>
+              <p className="hint">One lab per family — pick topology and parameters inside.</p>
+            </div>
+            <div className="studio-lab-grid">
+              {LAB_CATEGORIES.map((l) => (
+                <StudioCard
+                  key={l.id}
+                  title={l.title}
+                  blurb={l.blurb}
+                  preview={l.preview}
+                  tag={l.tag}
+                  onClick={() => openSimLab(l.labId)}
+                />
               ))}
             </div>
           </section>

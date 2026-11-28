@@ -73,7 +73,7 @@ export function LeadLab() {
 
   return (
     <LabShell
-      title="Lead compensator lab"
+      title="Compensators"
       controls={controls}
       readouts={
         <>
@@ -143,7 +143,7 @@ export function LeadLab() {
 
 registerLab({
   id: "lead",
-  title: "Lead compensator",
+  title: "Compensators",
   pack: "control",
   subject: "eet-123",
   Component: LeadLab,

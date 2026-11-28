@@ -106,7 +106,7 @@ export function ConverterLab() {
 
   return (
     <LabShell
-      title="DC–DC converter lab"
+      title="DC–DC converters"
       controls={controls}
       readouts={
         <>
@@ -162,7 +162,7 @@ export function ConverterLab() {
 
 registerLab({
   id: "converter",
-  title: "DC–DC converter",
+  title: "DC–DC converters",
   pack: "power_electronics",
   subject: "eec-303",
   Component: ConverterLab,

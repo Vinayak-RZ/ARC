@@ -110,7 +110,7 @@ export function RectifierLab() {
 
   return (
     <LabShell
-      title="Rectifier waveform lab"
+      title="Rectifiers"
       controls={controls}
       readouts={
         <>
@@ -155,7 +155,7 @@ export function RectifierLab() {
 
 registerLab({
   id: "rectifier",
-  title: "Rectifier waveform",
+  title: "Rectifiers",
   pack: "power_electronics",
   subject: "eec-303",
   Component: RectifierLab,

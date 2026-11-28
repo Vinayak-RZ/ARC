@@ -186,7 +186,15 @@ export function ArcMascot({
       ? `color-mix(in srgb, var(--arc-mascot-body, var(--ee-color-primary, #2f6feb)) ${Math.round((1 - f.desat) * 100)}%, #8C8A86)`
       : "var(--arc-mascot-body, var(--ee-color-primary, #2f6feb))";
   const body = "var(--arc-mascot-body, var(--ee-color-primary, #2f6feb))";
-  const tipY = small ? -104 : -132;
+  // Brand mark: stub antenna fused to the pointy hex tip (full circle tip, no clip).
+  // Apex ≈ R * 1.02 with R=100; stem digs into the fill; ball sits just above the tip.
+  const hexApexY = -100;
+  const tipR = small ? 13 : 17;
+  const stemW = small ? 12 : 15;
+  const tipCy = hexApexY - tipR - (small ? 4 : 6);
+  const stemBottom = hexApexY + (small ? 22 : 28);
+  // viewBox must clear tipCy - tipR (≈ -130 small / -140 large)
+  const viewBox = small ? "-112 -148 224 260" : "-160 -176 320 336";
 
   return (
     <svg
@@ -194,7 +202,7 @@ export function ArcMascot({
       className={`arc-mascot${className ? ` ${className}` : ""}`}
       width={size}
       height={size}
-      viewBox={small ? "-112 -112 224 224" : "-160 -160 320 320"}
+      viewBox={viewBox}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
@@ -225,14 +233,18 @@ export function ArcMascot({
       {f.arcs.map((a) => (
         <path key={`b${a.id}`} d={a.back} fill="none" stroke={`url(#g${id}${a.id})`} strokeWidth={a.width} strokeLinecap="round" opacity={a.o * 0.9} />
       ))}
-      {showAntenna ? (
-        <g opacity={0.95} aria-hidden="true">
-          <line x1="0" y1={tipY + 22} x2="0" y2={tipY + 8} stroke={body} strokeWidth={small ? 5 : 7} strokeLinecap="round" />
-          <circle cx="0" cy={tipY} r={small ? 7 : 9} fill={body} />
-        </g>
-      ) : null}
       <g transform={f.transform}>
         <rect x="-160" y="-160" width="320" height="320" fill={fill} mask={`url(#m${id})`} />
+        {showAntenna ? (
+          <g aria-hidden="true">
+            {/* Stem into circle center + full tip circle (avoids arc-chord flats / viewBox clips). */}
+            <path
+              d={`M ${-stemW / 2} ${stemBottom} L ${-stemW / 2} ${tipCy} L ${stemW / 2} ${tipCy} L ${stemW / 2} ${stemBottom} Z`}
+              fill={fill}
+            />
+            <circle cx="0" cy={tipCy} r={tipR} fill={fill} />
+          </g>
+        ) : null}
       </g>
       {f.arcs.map((a) => (
         <path key={`f${a.id}`} d={a.front} fill="none" stroke={`url(#g${id}${a.id})`} strokeWidth={a.width} strokeLinecap="round" opacity={a.o} />

@@ -34,10 +34,10 @@ const NAV = [
 const ACTIONS = [
   { id: "new", label: "New problem", keys: "G N", Icon: Plus },
   { id: "studio", label: "Open in Studio", keys: "G S", Icon: LayoutGrid },
-  { id: "lab-rectifier", label: "Open rectifier lab", keys: "", Icon: FlaskConical },
-  { id: "lab-converter", label: "Open converter lab", keys: "", Icon: FlaskConical },
-  { id: "lab-idmt", label: "Open IDMT lab", keys: "", Icon: FlaskConical },
-  { id: "lab-lead", label: "Open lead compensator lab", keys: "", Icon: FlaskConical },
+  { id: "lab-rectifier", label: "Open rectifiers lab", keys: "", Icon: FlaskConical },
+  { id: "lab-converter", label: "Open DC–DC converters lab", keys: "", Icon: FlaskConical },
+  { id: "lab-idmt", label: "Open protection & relays lab", keys: "", Icon: FlaskConical },
+  { id: "lab-lead", label: "Open compensators lab", keys: "", Icon: FlaskConical },
   { id: "sidebar", label: "Toggle sidebar", keys: "⌃B", Icon: PanelLeft },
   { id: "theme", label: "Toggle theme", keys: "T", Icon: Moon },
 ];
