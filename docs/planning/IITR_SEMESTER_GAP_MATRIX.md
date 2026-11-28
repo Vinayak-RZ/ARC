@@ -100,23 +100,83 @@ Score keys for compose kinds: see [Composition-surface registry](#composition-su
 
 ## Semester 5
 
-*(rows to follow)*
+| Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
+|---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
+| EEC-301 Power Systems-II | power | **provided** | **strong** | **provided** | render-only (`power-oneline`, swing/AGC/ED figures) | `critical-clearing-study`, `smib-swing-study`, `ed-lambda-study`, `ed-penalty-study`, `lfc-single-area-study`, `agc-two-area-study`, protection/IDMT/differential/mho/RRRV studies; Visual Kit swing/AGC/ED | Deepest PSA + traps; still no interactive one-line / relay-coordination canvas | `CD-POWER-EMS` |
+| EEC-303 Power Electronics | power_electronics | **provided** | **strong** | **provided** | **need** (`converter-topology`, `timing-waveform`) | rectifier 1ph/3ph, boost, buck-boost, six-step, SPWM studies; `solve-drives-problem`; rectifier lab HTML | Topology authoring + waveform compose for rectifier/PWM labs | `CD-PE-HIL`, `CD-SPWM-OVERMOD` |
+| EET-123 Industrial Controller Design I | control | **provided** | **strong** | **provided** | **have** | Control Studio + PID/lead/lag/Routh/second-order + `solve-control-problem`; lead lab | Compensator-as-circuit topic still thin on compose (analog lead network on circuit canvas) | `CD-SIMULINK-PLANT` |
+| EEC-351 Fundamentals of AI/ML | null | inferred | none | inferred | out | — | Outside Arc EE solver packs; do not invent ML capabilities here | — |
+
+**Sem 5 AI-learning takeaway:** Notes+recipes are the template for earlier semesters. Remaining Sem 5 gaps are **compose**: converter topology, PE waveforms, power one-line edit — not more essay YAML.
+
+---
 
 ## Semester 6
 
-*(rows to follow)*
+| Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
+|---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
+| EEL-302 Electric Drives | machines | inferred | partial | inferred | need (drive chain / oneline) | `solve-drives-problem`; drives oneline helpers in control/study diagrams | Units_from electives path thin; no drive-chain studio | `CD-MACHINES-FEA` |
+| EEL-355 Digital Signal Processing | signals | inferred | thin–partial | inferred | **need** (`signal-flow`, spectrum UI) | DFT/sampling/Fourier studies; `solve-signals-problem` | Filter design compose; CD-SIGNALS-MATLAB for toolbox depth | `CD-SIGNALS-MATLAB` |
+| Microprocessors | electronics | inferred | thin | inferred | need (memory-map / bus diagram — study only) | electronics solve/explain mega-yaml | No MCU ISA simulator product; keep study-level | — |
+
+**Sem 6 AI-learning takeaway:** Drives and DSP inherit Sem 2/4 compose needs; avoid full MCU product scope.
+
+---
 
 ## Semester 7
 
-*(rows to follow)*
+| Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
+|---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
+| Protection and Switchgear | power | inferred | **strong** (overlap Sem 5) | inferred | render-only → need coordination canvas | IDMT / coordination / differential / mho / RRRV studies | Sem 7 elective outline; reuse Sem 5 engines; add coordination compose | — |
+| High Voltage | power | inferred | thin | inferred | out / render-only | power solve/explain | UG intro only; no lab HV product | — |
+| Renewables intro | power | inferred | thin | inferred | render-only | power path + unmatched | Study-level; no EMS | `CD-POWER-EMS` |
+
+---
 
 ## Semester 8
 
-*(rows to follow)*
+| Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
+|---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
+| Utilization | power | inferred | thin | inferred | out | unmatched / power explain | Low priority vs cores | — |
+| Communication (EEE) | signals | inferred | thin | inferred | out | signals path | Not a full ECE communications product | — |
+| PLC / industrial | control | inferred | none (actuation) | inferred | **out** | — | Live plant actuation forbidden | **`CD-PLC`** |
+
+---
 
 ## Ranked composition-surface backlog (follow-on implementation)
 
-*(to follow after Sem 5–8 fill)*
+Ordered for a **separate** implementation plan after this matrix. Reuse Control Studio / circuit canvas law: JSON schema, capped palette, library render, optional engine bind.
+
+| Rank | Surface | Why critical | First semester hit | Proposed artifact | Caps / capability |
+|------|---------|--------------|--------------------|-------------------|-------------------|
+| **1** | **FSM studio** | Digital sequential logic is unusable as “chat + K-map algebra only”; same class of tool as Control Studio | Sem 2 ECE-103 | `fsm.json` | States/transitions cap; `algebraic-check` + `render-figure`; UI confirm; no new capability id until CANNOT_DO close-out if a dedicated model is required |
+| **2** | Truth-table + K-map UI | Combinational design loop students actually submit | Sem 2 | `truth_table.json` + K-map view over existing `kmap_minimize` | Bind existing solver; UI only |
+| **3** | Converter-topology + PE timing waveforms | Sem 5 `provided` PE labs still cannot author switch networks / rectifier timing | Sem 5 EEC-303 | `converter_graph.json`, `timing.json` | `converter-model` / optional SPICE; CD-PE-HIL stays |
+| **4** | Machine equivalent-circuit + interactive phasor | Mid-programme machines viva/lab numerics | Sem 4 EEC-206 | `machine_circuit.json`, extend phasor props | `machine-model` + `render-figure` |
+| **5** | Power one-line edit/confirm | PSA/protection already render; agents still invent topology | Sem 4–5 | capped `oneline.json` | `power-network-study` after confirm; study-level only |
+
+**Next after top 5 (not ranked for immediate follow-on):** `signal-flow` (Sem 2/6), `smith-chart` (Sem 3), measurements bridge diagram, extended analog palette on `circuit-graph`.
+
+### Capability id rule
+
+- Prefer **reuse**: `algebraic-check`, `render-figure`, `ingest-figure`, `lti-analysis`, `machine-model`, `converter-model`, `power-network-study`, `signal-analysis`, `fields-analytic`.
+- Do **not** mint session verbs (`draw_fsm_guess`).
+- Add an ARCHITECTURE §0.1 capability **only** when a typed model cannot map onto the table and a CANNOT_DO row is closed.
+
+---
+
+## Coverage snapshot
+
+| Sem | Subjects | `provided` notes | Strongest compose | Biggest compose hole |
+|-----|----------|------------------|-------------------|----------------------|
+| 1 | 4 | 0 | `circuit-graph` | electronics device palette |
+| 2 | 3 | 0 | — | **`fsm` + digital suite** |
+| 3 | 4 | 0 | `circuit-graph` | `smith-chart`, measurements diagram |
+| 4 | 3 | 0 | `control-block` | `machine-eq-circuit`, `power-oneline` edit |
+| 5 | 4 | 3 EE + AI/ML out | control + PSA engines | `converter-topology`, PE timing |
+| 6 | 3 | 0 | — | DSP signal-flow, drives chain |
+| 7 | 3 | 0 | protection solvers | coordination canvas |
+| 8 | 3 | 0 | — | PLC out (`CD-PLC`) |
 
 ---
 
