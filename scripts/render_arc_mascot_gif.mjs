@@ -32,6 +32,9 @@ await page.evaluate(() => {
   if (!el) return;
   el.style.width = "220px";
   el.style.height = "220px";
+  // Force cobalt (README mark must not inherit a pink/theme override)
+  el.style.setProperty("--arc-mascot-body", "#2f6feb");
+  el.style.setProperty("--ee-color-primary", "#2f6feb");
   document.body.style.background = "#fafaf9";
   // isolate: hide chrome
   document.querySelectorAll(".product-sidebar > *:not(.sidebar-head), .product-main, .skip").forEach((n) => {
