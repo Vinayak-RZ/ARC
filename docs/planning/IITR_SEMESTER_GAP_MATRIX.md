@@ -14,28 +14,28 @@
 | **Source** | `provided` (course HTML + topic recipes) or `inferred` (outline / units only) |
 | **Solve** | Deterministic check depth: `strong` / `partial` / `thin` / `none` |
 | **Explain** | Notes depth: `provided` / `mega-yaml` / `inferred` |
-| **Compose** | Interactive authoring of the subject’s canonical artifact: `have` / `render-only` / `need` / `out` |
+| **Studio** (was Compose) | Interactive **Studio** authoring of the subject’s canonical artifact: `have` / `render-only` / `need` / `out` |
 | **Recipes / engines** | Named YAML + providers that already bind |
 | **Gap** | What students+agents still lack for learning along with AI |
 | **Cannot-do** | Existing honest hole id, if any |
 
-**Compose** is the critical column. Circuits already have a capped place-and-wire canvas (`graph.json`). Control has Control Studio (`control_diagram.json`). Most other subjects can only **render** figures from engines, not let the student/agent **author** the graph and bind a check.
+**Studio** is the critical column (product family: **Studios**). Circuits already have a capped place-and-wire canvas (`graph.json`). Control has Control Studio. **Digital Studio** covers FSM + truth/K-map + sequence simulate. Most other subjects can only **render** figures from engines, not let the student/agent **author** the graph and bind a check.
 
-Pattern to reuse for every `need`: typed JSON artifact → UI confirm/edit → library re-render → optional engine bind. Never LLM pixel schematics. Prefer capped studios over new chat-only verbs. New capability ids require a curriculum gap + [`CANNOT_DO.md`](../CANNOT_DO.md) close-out ([`ARCHITECTURE.md`](../ARCHITECTURE.md) §0.1).
+Pattern to reuse for every `need`: typed JSON artifact → UI confirm/edit → library re-render → optional engine bind. Never LLM pixel schematics. Prefer capped **Studios** over new chat-only verbs. New capability ids require a curriculum gap + [`CANNOT_DO.md`](../CANNOT_DO.md) close-out ([`ARCHITECTURE.md`](../ARCHITECTURE.md) §0.1).
 
-Score keys for compose kinds: see [Composition-surface registry](#composition-surface-registry).
+Score keys for Studio kinds: see [Studio registry](#studio-registry).
 
 ---
 
-## Composition-surface registry
+## Studio registry
 
 | Kind | Status | Artifact (proposed or as-built) | Packs | Capability path | Notes |
 |------|--------|----------------------------------|-------|-----------------|-------|
 | `circuit-graph` | **have** | `graph.json` → netlist | circuits, electronics (analog) | `lumped-circuit-sim`, `ingest-figure` | Capped 16 parts / 24 wires (CD-KICAD) |
 | `control-block` | **have** | `control_diagram.json` | control | `lti-analysis`, `ingest-figure` | Control Studio + python-control |
-| `fsm` | **need** | `fsm.json` (states, transitions, inputs/outputs) | electronics (digital), control (discrete) | reuse `algebraic-check` + `render-figure`; studio pattern like Control Studio — **no new ARCHITECTURE id until close-out** | State diagram + transition table; Sem 2 Digital |
-| `truth-table` | **need** | `truth_table.json` | electronics | `algebraic-check` | Author table → check vs SOP/POS |
-| `kmap` | **partial** | solver `kmap_minimize` + `kmap-minimization-study` | electronics | `algebraic-check` | Algebra exists; **no** interactive K-map UI |
+| `fsm` | **have** (Digital Studio) | `arc.digital_studio.v1` session | electronics (digital), control (discrete) | `algebraic-check` + sequence simulate | FSM + transition table + Sim dock |
+| `truth-table` | **have** (Digital Studio) | same session `combinational` | electronics | `algebraic-check` | Truth table panel |
+| `kmap` | **have** (Digital Studio) | same + `kmap_minimize` | electronics | `algebraic-check` | Gray-code K-map + Minimize |
 | `timing-waveform` | **need** | `timing.json` (signals × time) | electronics, power_electronics | `render-figure`; PE may bind `converter-model` | Digital timing + rectifier/PWM waveforms |
 | `signal-flow` | **need** | `signal_graph.json` (blocks / convolution operands) | signals | `signal-analysis`, `lti-analysis` | Convolution / LTI block compose beyond Control Studio |
 | `phasor` | **render-only** | Visual Kit `waveform.phasor` | circuits, machines | `render-figure`, `machine-model` | Engine can draw; student cannot place vectors interactively |
@@ -143,14 +143,14 @@ Score keys for compose kinds: see [Composition-surface registry](#composition-su
 
 ---
 
-## Ranked composition-surface backlog (follow-on implementation)
+## Ranked Studio backlog (follow-on implementation)
 
 Ordered for a **separate** implementation plan after this matrix. Reuse Control Studio / circuit canvas law: JSON schema, capped palette, library render, optional engine bind.
 
 | Rank | Surface | Why critical | First semester hit | Proposed artifact | Caps / capability |
 |------|---------|--------------|--------------------|-------------------|-------------------|
-| **1** | **FSM studio** | Digital sequential logic is unusable as “chat + K-map algebra only”; same class of tool as Control Studio | Sem 2 ECE-103 | `fsm.json` | States/transitions cap; `algebraic-check` + `render-figure`; UI confirm; no new capability id until CANNOT_DO close-out if a dedicated model is required |
-| **2** | Truth-table + K-map UI | Combinational design loop students actually submit | Sem 2 | `truth_table.json` + K-map view over existing `kmap_minimize` | Bind existing solver; UI only |
+| **1** | **Digital Studio (FSM)** | Shipped: sequence simulate + transition table | Sem 2 ECE-103 | `arc.digital_studio.v1` | See `skills/ui-digital` |
+| **2** | Truth-table + K-map UI | Shipped inside Digital Studio | Sem 2 | same session | `kmap_minimize` bind |
 | **3** | Converter-topology + PE timing waveforms | Sem 5 `provided` PE labs still cannot author switch networks / rectifier timing | Sem 5 EEC-303 | `converter_graph.json`, `timing.json` | `converter-model` / optional SPICE; CD-PE-HIL stays |
 | **4** | Machine equivalent-circuit + interactive phasor | Mid-programme machines viva/lab numerics | Sem 4 EEC-206 | `machine_circuit.json`, extend phasor props | `machine-model` + `render-figure` |
 | **5** | Power one-line edit/confirm | PSA/protection already render; agents still invent topology | Sem 4–5 | capped `oneline.json` | `power-network-study` after confirm; study-level only |

@@ -70,7 +70,7 @@ Source: GATE EE syllabus mirror used in research (`research/source-ledger.md` S1
 
 **D6:** The Learn surface follows IIT Roorkee NEP-style semesters 1–8. Curriculum YAML (`src/electrical_engineer/learn/curriculum.yaml`) marks subjects as `provided` (notes + practice recipes) or `inferred` (outline only). Course HTML under `knowledge/courses/` is served only via the manifest (`INDEX.yaml`); path traversal is rejected. Achievements and topic progress live under `.electrical-engineer/learn/` on the student machine. PG-only courses stay out of the public Learn rail ([`CANNOT_DO.md`](CANNOT_DO.md) `CD-PG-TIER`).
 
-**Gap matrix:** Semester-by-semester solve / explain / **compose** coverage (circuit canvas and Control Studio today; FSM and peer editors next) lives in [`planning/IITR_SEMESTER_GAP_MATRIX.md`](planning/IITR_SEMESTER_GAP_MATRIX.md). That doc is the backlog for interactive composition surfaces, not an eval gold set.
+**Gap matrix:** Semester-by-semester solve / explain / **Studio** coverage (Circuit, Control Studio, Digital Studio, …) lives in [`planning/IITR_SEMESTER_GAP_MATRIX.md`](planning/IITR_SEMESTER_GAP_MATRIX.md). That doc is the backlog for interactive Studios, not an eval gold set.
 
 ## What this does not decide
 
