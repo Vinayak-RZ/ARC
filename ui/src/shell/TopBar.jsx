@@ -10,6 +10,7 @@ const VIEW_LABEL = {
   studio: "Studio",
   gallery: "Gallery",
   library: "Library",
+  learn: "Learn",
   settings: "Settings",
 };
 
@@ -21,7 +22,7 @@ function studioLabLabel(labId) {
   return LAB_CATEGORIES.find((c) => c.labId === labId)?.title || labId || "Lab";
 }
 
-export function TopBar({ runMeta, onPrimaryAction, primaryLabel, runAgainPrimary, onNavigate }) {
+export function TopBar({ runMeta, runTitle, onPrimaryAction, primaryLabel, runAgainPrimary, onNavigate }) {
   const view = useLayout((s) => s.view);
   const id = useLayout((s) => s.currentRunId);
   const drawer = useLayout((s) => s.parametersOpen);
@@ -50,7 +51,11 @@ export function TopBar({ runMeta, onPrimaryAction, primaryLabel, runAgainPrimary
       clickable: Boolean(id && view === "problems"),
     });
     if (view === "problems" && id && runMeta) {
-      crumbs.push({ label: displayTitle(runMeta), go: null, clickable: false });
+      crumbs.push({
+        label: displayTitle({ ...runMeta, title: runTitle || runMeta.title }),
+        go: null,
+        clickable: false,
+      });
     }
   }
 

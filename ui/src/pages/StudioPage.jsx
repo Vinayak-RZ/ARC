@@ -32,6 +32,7 @@ function StudioCard({ title, blurb, preview, tag, onClick }) {
 export function StudioPage({ onNavigate }) {
   const tab = useLayout((s) => s.studioTab) || "home";
   const lab = useLayout((s) => s.studioLab);
+  const studioRunId = useLayout((s) => s.studioRunId) || "";
   const setStudio = useLayout((s) => s.setStudio);
   const [runs, setRuns] = useState([]);
   const [selected, setSelected] = useState("");
@@ -171,8 +172,8 @@ export function StudioPage({ onNavigate }) {
       ) : null}
 
       {tab === "circuits" ? (
-        <div className="studio-workspace-pane">
-          <CircuitSandbox />
+        <div className="studio-workspace-pane studio-circuits">
+          <CircuitSandbox linkedRunId={studioRunId} />
         </div>
       ) : null}
 
