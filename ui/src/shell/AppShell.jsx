@@ -160,8 +160,6 @@ export function AppShell() {
         runs={runs}
         onRunsChange={reload}
         onOpenProblem={openProblem}
-        onOpenLearn={() => navigate({ view: "learn" })}
-        onOpenSubject={(sid) => navigate({ view: "learn", subject: sid })}
         seeding={seeding}
       />
     );

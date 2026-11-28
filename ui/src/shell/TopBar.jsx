@@ -44,7 +44,8 @@ export function TopBar({ runMeta, runTitle, onPrimaryAction, primaryLabel, runAg
         clickable: false,
       });
     }
-  } else {
+  } else if (view !== "home") {
+    // Playbook §3.1: do not repeat the page name in the top bar on Home.
     crumbs.push({
       label: VIEW_LABEL[view] || "Arc",
       go: { view },
@@ -63,20 +64,24 @@ export function TopBar({ runMeta, runTitle, onPrimaryAction, primaryLabel, runAg
   const runAgainClass = runAgainPrimary ? "button-primary button-compact" : "button-secondary button-compact";
   return (
     <header className="product-topbar">
-      <nav className="breadcrumb" aria-label="Breadcrumb">
-        {crumbs.map((c, i) => (
-          <span key={`${c.label}-${i}`}>
-            {i > 0 ? <span className="breadcrumb-sep">/</span> : null}
-            {c.clickable ? (
-              <button type="button" className="breadcrumb-link" onClick={() => go(c.go || { view: "problems" })}>
-                {c.label}
-              </button>
-            ) : (
-              <span className={i === crumbs.length - 1 ? "breadcrumb-current" : ""}>{c.label}</span>
-            )}
-          </span>
-        ))}
-      </nav>
+      {crumbs.length ? (
+        <nav className="breadcrumb" aria-label="Breadcrumb">
+          {crumbs.map((c, i) => (
+            <span key={`${c.label}-${i}`}>
+              {i > 0 ? <span className="breadcrumb-sep">/</span> : null}
+              {c.clickable ? (
+                <button type="button" className="breadcrumb-link" onClick={() => go(c.go || { view: "problems" })}>
+                  {c.label}
+                </button>
+              ) : (
+                <span className={i === crumbs.length - 1 ? "breadcrumb-current" : ""}>{c.label}</span>
+              )}
+            </span>
+          ))}
+        </nav>
+      ) : (
+        <div className="breadcrumb" aria-hidden="true" />
+      )}
       <div className="topbar-actions">
         {agentEditing ? (
           <>

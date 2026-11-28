@@ -114,9 +114,14 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false }) {
         </div>
       ) : null}
       <footer className="sidebar-foot">
-        <button type="button" className="sidebar-nav-item" title="Agent connected">
+        <button
+          type="button"
+          className="sidebar-nav-item"
+          title="This window cannot see your coding agent. Open Settings to connect one."
+          onClick={() => onNavigate({ view: "settings" })}
+        >
           <Plug size={18} strokeWidth={1.5} />
-          {!collapsed ? <span>Agent connected</span> : null}
+          {!collapsed ? <span>Connect an agent</span> : null}
         </button>
         <button
           type="button"

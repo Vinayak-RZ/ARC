@@ -5,12 +5,15 @@ const SIDEBAR_KEY = "arc-sidebar-collapsed";
 function readSidebarCollapsed() {
   try {
     const v = localStorage.getItem(SIDEBAR_KEY);
-    // Default collapsed on first visit (no stored preference).
-    if (v === null) return true;
-    return v === "1";
+    if (v === "0" || v === "1") return v === "1";
   } catch {
-    return true;
+    return false;
   }
+  // Playbook: expanded at 1280 and above until the person chooses.
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    return !window.matchMedia("(min-width: 1280px)").matches;
+  }
+  return false;
 }
 
 function writeSidebarCollapsed(collapsed) {
