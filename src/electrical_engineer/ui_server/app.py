@@ -1049,10 +1049,12 @@ def create_app(root: Path | None = None) -> FastAPI:
             "goldens_base": "/api/visual-kit/golden/",
         }
 
+    from electrical_engineer.ui_server.digital_studio_routes import register_digital_studio_routes
     from electrical_engineer.ui_server.learn_routes import register_learn_routes
     from electrical_engineer.ui_server.studio_routes import register_studio_routes
 
     register_studio_routes(app, root=cwd)
+    register_digital_studio_routes(app, root=cwd)
     register_learn_routes(app, root=cwd)
 
     @app.get("/api/visual-kit/golden/{rel_path:path}", response_model=None)
