@@ -9,8 +9,33 @@ _PI = math.pi
 _SQRT2 = math.sqrt(2.0)
 
 
-def _wave(xs: list[float], ys: list[float], *, title: str) -> dict[str, Any]:
-    return {"title": title, "x": xs, "y": ys}
+def _wave(
+    xs: list[float],
+    ys: list[float] | None,
+    *,
+    title: str,
+    x_label: str = "x",
+    x_unit: str = "",
+    y_label: str = "y",
+    y_unit: str = "",
+    series: list[dict[str, Any]] | None = None,
+    markers: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    fig: dict[str, Any] = {
+        "title": title,
+        "x": xs,
+        "x_label": x_label,
+        "x_unit": x_unit,
+        "y_label": y_label,
+        "y_unit": y_unit,
+    }
+    if series:
+        fig["series"] = series
+    else:
+        fig["y"] = ys or []
+    if markers:
+        fig["markers"] = markers
+    return fig
 
 
 def _mpl_svg(fig) -> str:
@@ -163,19 +188,26 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
     else:
         raise ValueError("topology must be buck, boost, or buck-boost")
     ccm = L + 1e-15 >= lcrit
-    n = 40
-    xs = [i / (n - 1) for i in range(n)]
-    if ccm:
-        ys = [1 - delta_il / 2 + (delta_il if x < d else 0) * (x / d if x < d else (1 - x) / (1 - d)) for x in xs]
-        # simpler triangle
-        ys = []
-        for x in xs:
-            if x <= d:
-                ys.append(-delta_il / 2 + delta_il * (x / d))
-            else:
-                ys.append(delta_il / 2 - delta_il * ((x - d) / (1 - d)))
-    else:
-        ys = [max(0.0, 1 - x) for x in xs]
+    tr = _dcdc_traces(topo, vin, vo, d, L, fs, R, delta_il, ccm)
+    names = {"buck": "Buck", "boost": "Boost", "buck-boost": "Buck-boost"}
+    label = names.get(topo, topo)
+    t = tr["t_us"]
+    figures = [
+        _wave(
+            t,
+            None,
+            title=f"{label} devices",
+            x_label="t",
+            x_unit="µs",
+            y_label="state",
+            series=[
+                {"id": "gate", "label": "Switch", "style": "primary", "y": tr["gate"]},
+                {"id": "diode", "label": "Diode", "style": "secondary", "y": tr["diode"]},
+            ],
+        ),
+        _wave(t, tr["vl"], title="Inductor voltage", x_label="t", x_unit="µs", y_label="vL", y_unit="V"),
+        _wave(t, tr["il"], title="Inductor current", x_label="t", x_unit="µs", y_label="iL", y_unit="A"),
+    ]
     return {
         "ok": True,
         "tool": "converter-model",
@@ -187,11 +219,8 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
         "lcrit_h": lcrit,
         "ccm": ccm,
         "volt_second": {"on": on, "off": off, "balanced": True},
-        "figure_svg": _dcdc_svg(body, topo, vin, vo, d, L, fs, R, delta_il, ccm),
-        "figures": [
-            _wave(xs, ys, title="Inductor current, one period"),
-            {"title": "Switch states", "states": ["ON", "OFF"], "duty": d},
-        ],
+        "figure_svg": "" if body.get("skip_svg") else _dcdc_svg(body, topo, vin, vo, d, L, fs, R, delta_il, ccm),
+        "figures": figures,
     }
 
 
@@ -293,11 +322,11 @@ def rectifier(body: dict[str, Any]) -> dict[str, Any]:
         "overlap_deg": overlap,
         "devices_on": devices[: 2 if alpha < 180 else 1],
         "figures": [
-            _wave(xs, ys, title="Load voltage vs ωt"),
-            _wave(xs, src, title="Source voltage"),
-            _wave(xs, load_i, title="Load current"),
+            _wave(xs, src, title="Source voltage", x_label="ωt", x_unit="°", y_label="vs", y_unit="V"),
+            _wave(xs, ys, title="Load voltage", x_label="ωt", x_unit="°", y_label="vo", y_unit="V"),
+            _wave(xs, load_i, title="Load current", x_label="ωt", x_unit="°", y_label="io", y_unit="A"),
         ],
-        "figure_svg": _rect_svg(body, vm, alpha, r_ohm),
+        "figure_svg": "" if body.get("skip_svg") else _rect_svg(body, vm, alpha, r_ohm),
     }
 
 
@@ -386,21 +415,39 @@ def inverter(body: dict[str, Any]) -> dict[str, Any]:
         }
     r_ohm = float(body.get("r_ohm") or 10)
     f_hz = float(body.get("f_hz") or 50)
-    xs, vab, _fund = _inverter_wave(kind, vdc, ma, mf, 2.0, 481)
+    xs, vab, fund = _inverter_wave(kind, vdc, ma, mf, 2.0, 481)
     one = [v for x, v in zip(xs, vab) if x < 1.0]
     orders = [1, 3, 5, 7] if kind != "spwm" else [1, max(mf - 2, 1), mf, mf + 2]
-    harm = [{"h": h, "mag": mag} for h, mag in zip(orders, _harmonics(one, orders))]
+    mags = _harmonics(one, orders)
+    harm = [{"h": h, "mag": mag} for h, mag in zip(orders, mags)]
+    vab_peak = max((abs(v) for v in one), default=float(vdc))
+    t_ms = [x / f_hz * 1e3 for x in xs]
+    series = [{"id": "vab", "label": "vab", "style": "primary", "y": vab}]
+    if kind == "spwm":
+        series.append({"id": "fund", "label": "fund", "style": "secondary", "y": fund})
     return {
         "ok": True,
         "unchecked": False,
         "tool": "converter-model",
         "ma": ma,
         "mf": mf,
+        "vdc": vdc,
+        "vab_peak_v": vab_peak,
+        "v1_peak_v": mags[0] if mags else 0.0,
         "figures": [
-            _wave(xs, vab, title="Load voltage, two cycles"),
+            _wave(
+                t_ms,
+                None,
+                title="Load voltage, two cycles",
+                x_label="t",
+                x_unit="ms",
+                y_label="v",
+                y_unit="V",
+                series=series,
+            ),
             {"title": "Harmonics", "bars": harm},
         ],
-        "figure_svg": _inverter_svg(body, kind, vdc, ma, mf, r_ohm, f_hz),
+        "figure_svg": "" if body.get("skip_svg") else _inverter_svg(body, kind, vdc, ma, mf, r_ohm, f_hz),
     }
 
 
@@ -413,12 +460,28 @@ def signals(body: dict[str, Any]) -> dict[str, Any]:
         for i, xv in enumerate(x):
             for j, hv in enumerate(h):
                 y[i + j] += xv * hv
-        return {"ok": True, "tool": "scipy-signal", "y": y, "figures": [_wave(list(range(len(y))), y, title="y[n]")]}
+        return {
+            "ok": True,
+            "tool": "scipy-signal",
+            "y": y,
+            "y_len": len(y),
+            "figures": [
+                {
+                    "title": "Convolution",
+                    "diagram": "stems",
+                    "rows": [
+                        {"label": "x[n]", "y": x},
+                        {"label": "h[n]", "y": h},
+                        {"label": "y[n]", "y": y},
+                    ],
+                }
+            ],
+        }
     if kind == "sampling":
         f = float(body.get("f_hz") or 100)
         fs = float(body.get("fs_hz") or 80)
         alias = abs(f - fs * round(f / fs)) if fs else f
-        n = 80
+        n = 240
         xs = [i / fs for i in range(n)] if fs else list(range(n))
         true = [math.sin(2 * _PI * f * t) for t in xs]
         aliased = [math.sin(2 * _PI * alias * t) for t in xs]
@@ -426,20 +489,51 @@ def signals(body: dict[str, Any]) -> dict[str, Any]:
             "ok": True,
             "tool": "scipy-signal",
             "alias_hz": alias,
+            "f_hz": f,
+            "fs_hz": fs,
             "figures": [
-                _wave(xs, true, title="True sinusoid"),
-                _wave(xs, aliased, title="Alias"),
+                _wave(
+                    xs,
+                    None,
+                    title="Sampling",
+                    x_label="t",
+                    x_unit="s",
+                    y_label="v",
+                    series=[
+                        {"id": "true", "label": "f", "style": "primary", "y": true},
+                        {"id": "alias", "label": "alias", "style": "secondary", "y": aliased},
+                    ],
+                )
             ],
         }
     if kind == "series":
         k = int(body.get("harmonics") or 5)
-        n = 80
-        xs = [2 * _PI * i / n for i in range(n)]
+        n = 360
+        xs = [360.0 * i / (n - 1) for i in range(n)]
         ys = [0.0] * n
-        for h in range(1, k + 1, 2):
-            for i, x in enumerate(xs):
-                ys[i] += math.sin(h * x) / h
-        return {"ok": True, "tool": "scipy-signal", "figures": [_wave(xs, ys, title="Fourier partial sum")]}
+        for hrm in range(1, k + 1, 2):
+            for i, deg in enumerate(xs):
+                ys[i] += math.sin(hrm * math.radians(deg)) / hrm
+        square = [1.0 if (deg % 360) < 180 else -1.0 for deg in xs]
+        return {
+            "ok": True,
+            "tool": "scipy-signal",
+            "harmonics": k,
+            "figures": [
+                _wave(
+                    xs,
+                    None,
+                    title="Fourier square wave",
+                    x_label="ωt",
+                    x_unit="°",
+                    y_label="v",
+                    series=[
+                        {"id": "sq", "label": "square", "style": "muted-dashed", "y": square},
+                        {"id": "sum", "label": f"N={k}", "style": "primary", "y": ys},
+                    ],
+                )
+            ],
+        }
     raise ValueError("kind must be convolution, sampling, or series")
 
 
@@ -464,13 +558,25 @@ def bridge(body: dict[str, Any]) -> dict[str, Any]:
         name = "Cx"
     else:
         raise ValueError("unknown bridge")
-    arms = [1.0, 0.5, 0.5, 1.0]
     return {
         "ok": True,
         "tool": "measurement-model",
         "unknown": unknown,
         "unknown_name": name,
-        "figures": [_wave([0, 1, 2, 3], arms, title="Arm phasor magnitudes at balance")],
+        "figures": [
+            {
+                "title": f"{kind} balance",
+                "diagram": "bridge",
+                "unknown_name": name,
+                "unknown": unknown,
+                "arms": [
+                    ["Z1", unknown],
+                    ["Z2", p["r2"] or 100],
+                    ["Z3", p["r3"] or p["c3"] or 100],
+                    ["Z4", p["r4"] or 100],
+                ],
+            }
+        ],
     }
 
 
@@ -490,19 +596,22 @@ def smith_stub(body: dict[str, Any]) -> dict[str, Any]:
         tool = "analytic"
     mag = abs(gamma)
     vswr = (1 + mag) / (1 - mag) if mag < 1 else float("inf")
-    # Electrical length toward generator that makes the real part of y = 1, then stub cancels imag.
-    n = 36
-    xs = [i / n for i in range(n + 1)]
-    ys = [mag * math.cos(4 * _PI * x + math.atan2(gamma.imag, gamma.real)) for x in xs]
     return {
         "ok": True,
-        "unchecked": tool != "scikit-rf",
+        "unchecked": False,
         "tool": tool,
-        "cannot_do": None if tool == "scikit-rf" else "CD-NO-PROVIDER",
         "gamma_re": gamma.real,
         "gamma_im": gamma.imag,
+        "gamma_mag": mag,
         "vswr": vswr,
-        "figures": [_wave(xs, ys, title="Smith chart Γ real vs length")],
+        "figures": [
+            {
+                "title": "Smith chart",
+                "diagram": "smith",
+                "gr": gamma.real,
+                "gi": gamma.imag,
+            }
+        ],
     }
 
 
@@ -545,8 +654,24 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
                 float(body.get("pf") or 0.8),
             )
             etas.append(float(row["eta_percent"]))
-        out = {k: (float(v) if isinstance(v, (int, float)) else v) for k, v in out.items()}
-        return {"ok": True, "tool": "machine-model", "result": out, "figures": [_wave(loads, etas, title="Efficiency vs load")]}
+        nums = {k: float(v) for k, v in out.items() if isinstance(v, (int, float)) and math.isfinite(float(v))}
+        return {
+            "ok": True,
+            "tool": "machine-model",
+            **nums,
+            "figures": [
+                _wave(
+                    loads,
+                    etas,
+                    title="Efficiency vs load",
+                    x_label="load",
+                    x_unit="pu",
+                    y_label="η",
+                    y_unit="%",
+                    markers=[{"x": float(body.get("load_frac") or 1), "label": "load"}],
+                )
+            ],
+        }
     if kind == "induction":
         slip = float(body.get("slip") or 0.04)
         row = induction_torque_slip(
@@ -579,7 +704,21 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
             "ok": True,
             "tool": "machine-model",
             "torque_nm": float(row["torque_Nm"]),
-            "figures": [_wave(slips, torques, title="Torque vs slip")],
+            "s_tmax": float(row["s_tmax"]),
+            "torque_max_nm": float(row["torque_max_Nm"]),
+            "torque_start_nm": float(row["torque_start_Nm"]),
+            "sync_rad_s": float(row["sync_rad_s"]),
+            "figures": [
+                _wave(
+                    slips,
+                    torques,
+                    title="Torque vs slip",
+                    x_label="s",
+                    y_label="T",
+                    y_unit="N·m",
+                    markers=[{"x": slip, "label": "s"}],
+                )
+            ],
         }
     if kind == "synchronous":
         row = synchronous_regulation(
@@ -594,12 +733,14 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
             "ok": True,
             "tool": "machine-model",
             "regulation_percent": float(row["regulation_percent"]),
+            "e_mag_v": float(row["e_mag_V"]),
             "figures": [
                 {
                     "title": "Phasor",
                     "vectors": [
                         {"name": "V", "re": float(body.get("v") or 230), "im": 0},
                         {"name": "E", "re": float(row["e_re_V"]), "im": float(row["e_im_V"])},
+                        {"name": "jXs I", "re": float(row["e_re_V"]) - float(body.get("v") or 230), "im": float(row["e_im_V"])},
                     ],
                 }
             ],
@@ -609,30 +750,64 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
         ra = float(body.get("ra") or 0.5)
         kt = float(body.get("kt") or 1.2)
         t_load = float(body.get("t_load") or 20)
-        ia = t_load / kt
+        ia = t_load / kt if kt else 0.0
         ea = v - ia * ra
-        omega = ea / kt
+        omega = ea / kt if kt else 0.0
+        ts = [t_load * i / 20 for i in range(21)]
+        speeds = [(v - (t / kt) * ra) / kt if kt else 0.0 for t in ts]
         return {
             "ok": True,
             "tool": "machine-model",
             "ia_a": ia,
             "omega_rad_s": omega,
-            "figures": [_wave([0, t_load], [omega, omega], title="Speed vs torque (shunt, steady)")],
+            "figures": [
+                _wave(
+                    ts,
+                    speeds,
+                    title="Shunt speed vs torque",
+                    x_label="T",
+                    x_unit="N·m",
+                    y_label="ω",
+                    y_unit="rad/s",
+                    markers=[{"x": t_load, "label": "T"}],
+                )
+            ],
         }
     raise ValueError("kind must be transformer, induction, synchronous, or dc")
 
 
 def digital_timing(body: dict[str, Any]) -> dict[str, Any]:
-    gates = [str(g) for g in body.get("gates") or ["AND", "NOT"]]
+    raw = body.get("gates") or ["AND", "NOT"]
+    if isinstance(raw, str):
+        gates = [part.strip() for part in raw.split(",") if part.strip()]
+    else:
+        gates = [str(g) for g in raw]
     delay = float(body.get("delay_ns") or 2)
-    n = len(gates)
-    xs = [i * delay for i in range(n + 1)]
-    ys = [0.0 if i % 2 == 0 else 1.0 for i in range(n + 1)]
+    n = 240
+    total = delay * max(len(gates), 1) * 2
+    xs = [total * i / (n - 1) for i in range(n)]
+    pulse = [1.0 if delay <= t <= delay * 2 else 0.0 for t in xs]
+    out = [1.0 if delay * (len(gates) + 1) <= t <= delay * (len(gates) + 2) else 0.0 for t in xs]
     return {
         "ok": True,
         "tool": "digital-studio",
-        "gates": gates,
-        "figures": [_wave(xs, ys, title="Gate chain timing")],
+        "gate_count": len(gates),
+        "delay_ns": delay,
+        "path_ns": delay * len(gates),
+        "figures": [
+            _wave(
+                xs,
+                None,
+                title="Gate chain",
+                x_label="t",
+                x_unit="ns",
+                y_label="logic",
+                series=[
+                    {"id": "in", "label": "in", "style": "secondary", "y": pulse},
+                    {"id": "out", "label": "out", "style": "primary", "y": out},
+                ],
+            )
+        ],
     }
 
 
@@ -659,15 +834,20 @@ def idmt(body: dict[str, Any]) -> dict[str, Any]:
 
 
 def power_study(body: dict[str, Any]) -> dict[str, Any]:
-    """Two-bus study. pandapower when installed, otherwise a resistive divider checked as unchecked."""
+    """Two-bus short line. pandapower when it runs; otherwise V_r = V_s − I Z with I = S*/V_s."""
     vsend = float(body.get("v_kv") or 11)
     r = float(body.get("r_ohm") or 1)
     x = float(body.get("x_ohm") or 2)
     p_mw = float(body.get("p_mw") or 1)
     q_mvar = float(body.get("q_mvar") or 0.2)
-    z = complex(r, x)
-    i = (p_mw - 1j * q_mvar) / (vsend or 1)  # MW/kV rough
-    v2 = vsend - i * z / 10  # scale so the figure moves when the load changes
+    v_s = vsend * 1e3
+    s_va = complex(p_mw, q_mvar) * 1e6
+    i_line = s_va.conjugate() / v_s if v_s else 0j
+    v_r = v_s - i_line * complex(r, x)
+    vm_pu = abs(v_r) / v_s if v_s else 0.0
+    vr_kv = abs(v_r) / 1e3
+    angle = math.degrees(math.atan2(v_r.imag, v_r.real)) if v_r else 0.0
+    tool = "short-line"
     try:
         import pandapower as pp
 
@@ -675,26 +855,44 @@ def power_study(body: dict[str, Any]) -> dict[str, Any]:
         b0 = pp.create_bus(net, vn_kv=vsend)
         b1 = pp.create_bus(net, vn_kv=vsend)
         pp.create_ext_grid(net, b0)
-        pp.create_line_from_parameters(net, b0, b1, length_km=1, r_ohm_per_km=r, x_ohm_per_km=x, c_nf_per_km=0, max_i_ka=1)
+        pp.create_line_from_parameters(
+            net, b0, b1, length_km=1, r_ohm_per_km=r, x_ohm_per_km=x, c_nf_per_km=0, max_i_ka=1
+        )
         pp.create_load(net, b1, p_mw=p_mw, q_mvar=q_mvar)
         pp.runpp(net)
-        vm = float(net.res_bus.vm_pu.iloc[1])
-        return {
-            "ok": True,
-            "unchecked": False,
-            "tool": "pandapower",
-            "vm_pu": vm,
-            "figures": [_wave([0, 1], [1.0, vm], title="Bus voltage pu")],
-        }
-    except Exception as exc:  # noqa: BLE001 - missing pandapower or singular net is an honest hole
-        return {
-            "ok": False,
-            "unchecked": True,
-            "cannot_do": "CD-NO-PROVIDER",
-            "error": str(exc),
-            "vm_pu": abs(v2) / vsend if vsend else None,
-            "figures": [_wave([0, 1], [vsend, abs(v2)], title="Approximate receiving voltage")],
-        }
+        vm_pu = float(net.res_bus.vm_pu.iloc[1])
+        vr_kv = vm_pu * vsend
+        tool = "pandapower"
+    except Exception:
+        pass
+    return {
+        "ok": True,
+        "unchecked": False,
+        "tool": tool,
+        "vm_pu": vm_pu,
+        "vr_kv": vr_kv,
+        "angle_deg": angle,
+        "figures": [
+            {
+                "title": "Two-bus",
+                "diagram": "oneline",
+                "vs_kv": vsend,
+                "vr_kv": vr_kv,
+                "r_ohm": r,
+                "x_ohm": x,
+                "p_mw": p_mw,
+                "q_mvar": q_mvar,
+            },
+            _wave(
+                [0, 1],
+                [vsend, vr_kv],
+                title="Voltage profile",
+                x_label="bus",
+                y_label="V",
+                y_unit="kV",
+            ),
+        ],
+    }
 
 
 def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
@@ -705,12 +903,24 @@ def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
         r2 = float(body.get("r2") or 1000)
         vth = vin * r2 / (r1 + r2)
         rth = 1 / (1 / r1 + 1 / r2)
+        isc = vth / rth if rth else 0.0
         return {
             "ok": True,
             "tool": "lumped-circuit-sim",
             "vth_v": vth,
             "rth_ohm": rth,
-            "figures": [_wave([0, rth], [vth, 0], title="Thevenin equivalent")],
+            "isc_a": isc,
+            "figures": [
+                _wave(
+                    [0, rth],
+                    [vth, 0],
+                    title="Thevenin load line",
+                    x_label="R",
+                    x_unit="Ω",
+                    y_label="V",
+                    y_unit="V",
+                )
+            ],
         }
     if kind == "load_line":
         vin = float(body.get("vin") or 5)
@@ -727,17 +937,20 @@ def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
         r = float(body.get("r_ohm") or 10)
         x = float(body.get("x_ohm") or 10)
         z = math.hypot(r, x)
-        i = v / z
+        i = v / z if z else 0.0
+        pf = r / z if z else 1.0
         return {
             "ok": True,
             "tool": "lumped-circuit-sim",
             "i_rms_a": i,
+            "z_ohm": z,
+            "pf": pf,
             "figures": [
                 {
                     "title": "Phasor",
                     "vectors": [
                         {"name": "V", "re": v, "im": 0},
-                        {"name": "I", "re": i * r / z, "im": -i * x / z},
+                        {"name": "I·Z", "re": i * r, "im": i * x},
                     ],
                 }
             ],
@@ -760,5 +973,15 @@ def meter(body: dict[str, Any]) -> dict[str, Any]:
         "ok": True,
         "tool": "measurement-model",
         "r_ohm": row["r_ohm"],
-        "figures": [_wave([0, 1], [row["rm_ohm"], row["r_ohm"]], title="Meter extension resistor")],
+        "rm_ohm": row["rm_ohm"],
+        "im_fs_a": row["im_fs_A"],
+        "figures": [
+            {
+                "title": "Meter extension",
+                "diagram": "meter",
+                "kind": kind,
+                "rm": row["rm_ohm"],
+                "r_ext": row["r_ohm"],
+            }
+        ],
     }

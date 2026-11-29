@@ -16,7 +16,7 @@ const TABS = [
   { id: "activity", label: "Activity" },
 ];
 
-export function ProblemDetailPage({ id, data: initialData, runMeta }) {
+export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate }) {
   const [data, setData] = useState(initialData);
   useEffect(() => {
     setData(initialData);
@@ -56,7 +56,16 @@ export function ProblemDetailPage({ id, data: initialData, runMeta }) {
 
   return (
     <div className="page-column problem-detail">
-      <ProblemHeader runMeta={runMeta} data={data} />
+      <ProblemHeader
+        runMeta={runMeta}
+        data={data}
+        onNavigate={onNavigate}
+        onRunAgain={() => {
+          setStale(false);
+          refreshRun();
+        }}
+        runAgainPrimary={stale}
+      />
       {renderSlot("run.result", { id, runMeta })}
       <LabVerifyPanel
         runId={id}

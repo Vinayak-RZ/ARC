@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { CommandPalette } from "./CommandPalette.jsx";
+import { MobileNav } from "./MobileNav.jsx";
 import { Sidebar } from "./Sidebar.jsx";
-import { TopBar } from "./TopBar.jsx";
 import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
 import { useLayout } from "../store.js";
@@ -168,14 +168,7 @@ export function AppShell() {
   }, [clearRun, setLearnSubject, setRun, setStudio, setStudioRunId, setView]);
 
   const openProblem = (runId) => navigate({ view: "problems", runId });
-  const stale = useLayout((s) => s.parametersStale);
   const runMeta = id ? runs.find((r) => r.id === id) || { id, title: data?.title, modified_at: data?.modified_at } : null;
-  let primaryLabel = null;
-  let onPrimary = null;
-  if (view === "problems" && id) {
-    primaryLabel = "Run again";
-    onPrimary = () => openProblem(id);
-  }
   let workspace = null;
   if (view === "home") {
     workspace = (
@@ -210,11 +203,12 @@ export function AppShell() {
         onReload={reload}
         onOpenProblem={openProblem}
         onTryExample={() => navigate({ view: "home" })}
+        onNewProblem={() => navigate({ view: "home" })}
         seeding={seeding}
       />
     );
   } else if (view === "problems" && id) {
-    workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} />;
+    workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} onNavigate={navigate} />;
   } else if (view === "studio") workspace = <StudioPage onNavigate={navigate} />;
   else if (view === "gallery") workspace = renderSlot("visual.gallery");
   else if (view === "library") workspace = renderSlot("rag.inventory");
@@ -232,18 +226,11 @@ export function AppShell() {
         loading={runsLoading}
       />
       <div className="product-main">
-        <TopBar
-          runMeta={runMeta}
-          runTitle={data?.title}
-          primaryLabel={primaryLabel}
-          onPrimaryAction={onPrimary}
-          runAgainPrimary={view === "problems" && id && stale}
-          onNavigate={navigate}
-        />
         <main id="workspace" className="workspace product-workspace">
           <Suspense fallback={<WorkspaceFallback />}>{workspace}</Suspense>
         </main>
       </div>
+      <MobileNav onNavigate={navigate} />
       <CommandPalette runs={runs} onNavigate={navigate} />
       <AchievementsPanel open={achievementsOpen} onClose={() => setAchievementsOpen(false)} />
       <UnlockToast />

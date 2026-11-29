@@ -18,11 +18,13 @@ export function DiagramView({ diagram }) {
       </div>
     );
   }
+  const panels = diagram.panels || [];
   return (
     <div className="se-diagram-view">
       {diagram.title ? <h3 className="se-diagram-title">{diagram.title}</h3> : null}
-      {(diagram.panels || []).map((panel, i) => (
-        <section key={i} className="se-panel">
+      {!panels.length ? <p className="hint">This run has no diagram panels.</p> : null}
+      {panels.map((panel, i) => (
+        <section key={`${panel.kind}-${panel.title || i}`} className="se-panel">
           {panel.title ? <h4>{panel.title}</h4> : null}
           {panel.kind === "schematic" ? <Schematic panel={panel} /> : null}
           {panel.kind === "block" ? <BlockDiagram panel={panel} /> : null}

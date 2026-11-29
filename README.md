@@ -55,7 +55,7 @@ That circuits pack check is **31/31**. Full `electrical-engineer eval` (no `--pa
 
 ## See it work
 
-Every number below was produced by the app. The screenshots come from the round 14 capture in `artifacts/ux-review/round-14/` (commit `6a9e2ce2`, ngspice 44.2) and the clips are screen recordings of the same build. Nothing is typed in by hand.
+Every number below was produced by the app. The hero and the shared-circuit panels are recordings of a real series-RLC run. The studio stills are the current light UI. Nothing is typed in by hand.
 
 ### You and the agent work on the same circuit
 
@@ -77,18 +77,26 @@ The last panel is the point of Arc: an agent that integrates the same circuit wi
 
 Three-phase full bridge, R load, 415 V line to line. The y axis is held at 0 to 600 V (`?ymax=600`) so you can watch the waveform shrink: sweeping α from 0° to 120° moves the output from continuous six-pulse conduction (560.11 V at 2°) through 280.22 V at 60° into discontinuous pulses and down to 0 V. The capture script checks the lab's Vo readout against the Python closed-form references for each converter and load across a grid of firing angles.
 
-### More of the app
+### Studios
+
+Three composition canvases, then syllabus studies that plot as you change a number.
 
 | | |
 |---|---|
-| ![Home: ask a problem, with worked examples such as Series RLC step, SMIB swing and economic dispatch](docs/assets/readme/showcase-home-dark.png) | ![Control Studio: DC motor PID loop with gain and phase margins and a step response](docs/assets/readme/showcase-studio-layout-after-simulate-1440-dark.png) |
-| **Home.** Ask in plain words or start from a worked example. | **Control Studio.** Wire a block diagram, simulate, read margins and the step. |
-| ![Control Studio step response with settling time marked](docs/assets/readme/showcase-studio-step-settled-light.png) | ![Rectifier waveform lab with converter, load and firing angle controls](docs/assets/readme/showcase-lab-rectifier-light.png) |
-| **Step response.** Settling time and final value read off the simulation. | **Rectifier lab.** Six converters, four load types, live waveform and Vo, Io, PF. |
-| ![Gallery of engine-rendered figures: equal-area criterion, AGC, dispatch, Bode, Nyquist, root locus](docs/assets/readme/showcase-gallery-light.png) | ![Reference library with search across sources](docs/assets/readme/showcase-library-dark.png) |
-| **Gallery.** Every figure is rendered by an engine, not drawn by the model. | **Library.** The references the agent cites, searchable. |
-| ![Command palette open over the problems list](docs/assets/readme/showcase-cmdk-open-light.png) | ![Learn: courses by semester such as Power Systems and Power Electronics](docs/assets/readme/showcase-learn-landing-dark.png) |
-| **Cmd+K.** Jump anywhere from the keyboard. | **Learn.** Coursework organised by semester and subject. |
+| ![Control Studio: PID around a DC motor, phase margin 94.6 degrees, step settles in 0.43 s](docs/assets/readme/showcase-control-light.png) | ![Digital Studio: state machine S0 to S3 with the transition table underneath](docs/assets/readme/showcase-digital-light.png) |
+| **Control Studio.** Wire the loop, read the margins, watch the step. | **Digital Studio.** Draw the state machine. The table follows the drawing. |
+| ![Circuit Studio: series RLC, 10 V source, 10 ohm, 10 mH, 100 µF](docs/assets/readme/showcase-circuit-light.png) | ![DC-DC buck: duty 0.4, Vo 4.80 V, switch, inductor voltage, and inductor current](docs/assets/readme/showcase-dcdc-light.png) |
+| **Circuit Studio.** Place the parts. Series RLC is one preset. | **DC–DC.** Duty, L, and C sit on the rail. Vo and the waveforms update together. |
+| ![Induction machine: torque versus slip, T 83.28 N·m at slip 0.04, peak 166.2 N·m](docs/assets/readme/showcase-machines-light.png) | ![Smith chart: ZL 100 + j50 on 50 ohm, magnitude of gamma 0.45, VSWR 2.62](docs/assets/readme/showcase-smith-light.png) |
+| **Machines.** Torque–slip for an induction motor, or efficiency, a phasor, a shunt speed line. | **Smith chart.** Move ZL. The point, \|Γ\|, and VSWR move with it. |
+
+### Ask a problem
+
+<p align="center">
+  <img src="docs/assets/readme/showcase-home-light.png" width="960" alt="Home: ask a problem, with worked examples such as Series RLC step and SMIB swing">
+</p>
+
+Ask in plain words, or open a worked example. A checked run keeps the engine number next to the derivation. The series RLC panels at the start of this section are that check.
 
 Try it locally:
 

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MascotState } from "../components/MascotState.jsx";
+import { bindFocusTrap } from "../lib/focusTrap.js";
 
 const CAPTIONS = {
   "power.swing_equal_area": "Equal-area check after clearing a fault on an SMIB machine",
@@ -54,6 +55,16 @@ export function VisualGallery() {
   const [status, setStatus] = useState("loading");
   const [active, setActive] = useState(null);
   const [busy, setBusy] = useState(false);
+  const lightboxRef = useRef(null);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const close = () => setActive(null);
+    const panel = lightboxRef.current;
+    const focusable = panel?.querySelector("button, [href], input, select, textarea");
+    focusable?.focus?.();
+    return bindFocusTrap(panel, close);
+  }, [active]);
 
   useEffect(() => {
     setStatus("loading");
@@ -129,9 +140,11 @@ export function VisualGallery() {
   }
 
   return (
-    <section className="visual-gallery" aria-label="Arc Visual Kit gallery">
-      <h1>Gallery</h1>
-      <p className="visual-gallery-lede">Figures checked by the engines.</p>
+    <section className="page-column visual-gallery" aria-label="Arc Visual Kit gallery">
+      <header className="page-header">
+        <h1>Gallery</h1>
+        <p className="home-lede visual-gallery-lede">Figures checked by the engines.</p>
+      </header>
       <div className="gallery-filters" role="group" aria-label="Filter by subject">
         {Object.entries(PACK_LABELS).map(([key, label]) => (
           <button
@@ -166,6 +179,7 @@ export function VisualGallery() {
       </div>
       {active ? (
         <div
+          ref={lightboxRef}
           className="gallery-lightbox"
           role="dialog"
           aria-modal="true"

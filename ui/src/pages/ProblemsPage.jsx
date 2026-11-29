@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowUpRight, RotateCw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 import { relativeTime } from "../units/format.js";
 import { MascotState } from "../components/MascotState.jsx";
@@ -24,11 +24,33 @@ function titleCaseSubject(s) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-export function ProblemsPage({ runs, loading, error, onOpenProblem, onTryExample, onReload, seeding = false }) {
+export function ProblemsPage({
+  runs,
+  loading,
+  error,
+  onOpenProblem,
+  onTryExample,
+  onReload,
+  seeding = false,
+  onNewProblem,
+}) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [madeByFilter, setMadeByFilter] = useState("all");
+  const searchRef = useRef(null);
+
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || e.target?.isContentEditable) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const counts = useMemo(
     () => ({
       all: runs.length,
@@ -127,11 +149,28 @@ export function ProblemsPage({ runs, loading, error, onOpenProblem, onTryExample
     );
   }
   return (
-    <div className="problems-page">
-      <h1>Problems</h1>
+    <div className="page-column problems-page">
+      <header className="page-header page-header-row">
+        <div className="page-header-copy">
+          <h1>Problems</h1>
+          <p className="home-lede">Checked runs from this lab. Open one to see the work.</p>
+        </div>
+        {onNewProblem ? (
+          <div className="page-header-actions">
+            <button type="button" className="button-primary button-compact" onClick={onNewProblem}>
+              New problem
+            </button>
+          </div>
+        ) : null}
+      </header>
       <div className="problems-toolbar">
         <div className="problems-search-wrap">
+          <label className="visually-hidden" htmlFor="problems-search">
+            Search problems
+          </label>
           <input
+            id="problems-search"
+            ref={searchRef}
             className="run-search"
             type="search"
             placeholder="Search problems"
@@ -205,15 +244,16 @@ export function ProblemsPage({ runs, loading, error, onOpenProblem, onTryExample
             </thead>
             <tbody>
               {items.map((run) => (
-                <tr
-                  key={run.id}
-                  className="problems-row"
-                  onClick={() => onOpenProblem(run.id)}
-                  title={displayTitle(run)}
-                >
+                <tr key={run.id} className="problems-row">
                   <td>
-                    {displayTitle(run)}
-                    {run.sample ? <span className="sample-badge">Sample</span> : null}
+                    <button
+                      type="button"
+                      className="problems-row-title"
+                      onClick={() => onOpenProblem(run.id)}
+                    >
+                      {displayTitle(run)}
+                      {run.sample ? <span className="sample-badge">Sample</span> : null}
+                    </button>
                   </td>
                   <td>
                     <span className="subject-tag">{titleCaseSubject(run.subject || subjectTag(run))}</span>
@@ -229,24 +269,10 @@ export function ProblemsPage({ runs, loading, error, onOpenProblem, onTryExample
                     <button
                       type="button"
                       className="row-action-quiet"
-                      aria-label="Open problem"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenProblem(run.id);
-                      }}
+                      aria-label={`Open ${displayTitle(run)}`}
+                      onClick={() => onOpenProblem(run.id)}
                     >
                       <ArrowUpRight size={16} strokeWidth={1.5} />
-                    </button>
-                    <button
-                      type="button"
-                      className="row-action-quiet"
-                      aria-label="Refresh list"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onReload();
-                      }}
-                    >
-                      <RotateCw size={16} strokeWidth={1.5} />
                     </button>
                   </td>
                 </tr>

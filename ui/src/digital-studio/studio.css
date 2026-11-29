@@ -2,8 +2,8 @@
 
 .ds-app.digital-studio {
   font-family: var(--ee-font-sans, Inter, system-ui, sans-serif);
-  color: var(--ee-color-ink, #202020);
-  background: var(--ee-color-canvas, #fafaf9);
+  color: var(--ee-color-ink);
+  background: var(--ee-color-canvas);
   max-width: none;
 }
 
@@ -13,7 +13,7 @@
   min-height: 0;
   gap: 0;
   grid-template-columns: 220px minmax(0, 1fr);
-  grid-template-rows: 40px minmax(320px, 1fr) minmax(220px, 32vh);
+  grid-template-rows: 44px minmax(320px, 1fr) minmax(220px, 32vh);
   grid-template-areas:
     "bar bar"
     "palette canvas"
@@ -27,9 +27,9 @@
 
 .ds-palette {
   grid-area: palette;
-  border-right: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border-right: 1px solid var(--ee-color-hairline);
   padding: 12px;
-  background: var(--ee-color-surface, #fff);
+  background: var(--ee-color-surface-card);
   overflow: auto;
 }
 
@@ -38,16 +38,16 @@
   position: relative;
   min-height: 0;
   background:
-    linear-gradient(var(--ee-color-hairline, #e4e4e2) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ee-color-hairline, #e4e4e2) 1px, transparent 1px);
+    linear-gradient(var(--ee-color-hairline) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ee-color-hairline) 1px, transparent 1px);
   background-size: 16px 16px;
-  background-color: var(--ee-color-canvas, #fafaf9);
+  background-color: var(--ee-color-canvas);
 }
 
 .ds-dock {
   grid-area: dock;
-  border-top: 1px solid var(--ee-color-hairline, #e4e4e2);
-  background: var(--ee-color-surface, #fff);
+  border-top: 1px solid var(--ee-color-hairline);
+  background: var(--ee-color-surface-card);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -57,7 +57,7 @@
   display: flex;
   gap: 4px;
   padding: 8px 12px 0;
-  border-bottom: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border-bottom: 1px solid var(--ee-color-hairline);
 }
 
 .ds-dock-tabs button {
@@ -67,14 +67,14 @@
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: var(--ee-color-muted, #8a8a86);
+  color: var(--ee-color-muted);
   cursor: pointer;
   border-bottom: 2px solid transparent;
 }
 
 .ds-dock-tabs button.is-active {
-  color: var(--ee-color-ink, #202020);
-  border-bottom-color: var(--ee-color-primary, #2f6feb);
+  color: var(--ee-color-ink);
+  border-bottom-color: var(--ee-color-primary);
 }
 
 .ds-dock-body {
@@ -88,8 +88,8 @@
   width: 84px;
   height: 84px;
   border-radius: 999px;
-  border: 2px solid var(--ee-color-ink, #202020);
-  background: var(--ee-color-surface, #fff);
+  border: 2px solid var(--ee-color-ink);
+  background: var(--ee-color-surface-card);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -101,18 +101,18 @@
 }
 
 .ds-state-node.is-initial {
-  box-shadow: 0 0 0 3px var(--ee-color-surface, #fff), 0 0 0 5px var(--ee-color-ink, #202020);
+  box-shadow: 0 0 0 3px var(--ee-color-surface-card), 0 0 0 5px var(--ee-color-ink);
 }
 
 .ds-state-node.is-active {
-  background: var(--ee-color-primary-tint, #eef3fe);
-  border-color: var(--ee-color-primary, #2f6feb);
+  background: var(--ee-color-primary-tint);
+  border-color: var(--ee-color-primary);
   animation: ds-pulse 180ms ease-out;
 }
 
 .ds-state-node.is-selected {
-  border-color: var(--ee-color-primary, #2f6feb);
-  box-shadow: 0 0 0 3px var(--ee-color-primary-tint, #eef3fe);
+  border-color: var(--ee-color-primary);
+  box-shadow: 0 0 0 3px var(--ee-color-primary-tint);
 }
 
 .ds-state-node .ds-state-label {
@@ -122,7 +122,7 @@
 .ds-state-node .ds-out {
   font-family: var(--ee-font-mono, ui-monospace, monospace);
   font-size: 11px;
-  color: var(--ee-color-body, #5f5f5c);
+  color: var(--ee-color-body);
   font-weight: 500;
 }
 
@@ -130,8 +130,8 @@
   width: 12px !important;
   height: 12px !important;
   border-radius: 50% !important;
-  background: var(--ee-color-surface, #fff) !important;
-  border: 2px solid var(--ee-color-primary, #2f6feb) !important;
+  background: var(--ee-color-surface-card) !important;
+  border: 2px solid var(--ee-color-primary) !important;
   opacity: 0.85;
 }
 
@@ -140,7 +140,7 @@
   width: 16px !important;
   height: 16px !important;
   opacity: 1;
-  box-shadow: 0 0 0 4px var(--ee-color-primary-tint, #eef3fe);
+  box-shadow: 0 0 0 4px var(--ee-color-primary-tint);
 }
 
 .ds-wire-hint {
@@ -151,9 +151,9 @@
   margin: 0;
   padding: 6px 10px;
   border-radius: 8px;
-  border: 1px solid var(--ee-color-hairline, #e4e4e2);
-  background: color-mix(in srgb, var(--ee-color-surface, #fff) 92%, transparent);
-  color: var(--ee-color-body, #5f5f5c);
+  border: 1px solid var(--ee-color-hairline);
+  background: color-mix(in srgb, var(--ee-color-surface-card) 92%, transparent);
+  color: var(--ee-color-body);
   font-size: 12px;
   pointer-events: none;
 }
@@ -170,7 +170,7 @@
 .ds-inspector {
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border-top: 1px solid var(--ee-color-hairline);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -182,7 +182,7 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ee-color-muted, #8a8a86);
+  color: var(--ee-color-muted);
 }
 
 .ds-inspector-field {
@@ -190,16 +190,16 @@
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
-  color: var(--ee-color-body, #5f5f5c);
+  color: var(--ee-color-body);
 }
 
 .ds-inspector-field input {
   font: inherit;
   padding: 6px 8px;
-  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border: 1px solid var(--ee-color-hairline);
   border-radius: 6px;
-  background: var(--ee-color-surface, #fff);
-  color: var(--ee-color-ink, #202020);
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
 }
 
 .ds-inspector-check {
@@ -227,20 +227,20 @@
 
 .ds-table th,
 .ds-table td {
-  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border: 1px solid var(--ee-color-hairline);
   padding: 6px 10px;
   text-align: center;
   min-width: 44px;
 }
 
 .ds-table th {
-  background: var(--ee-color-surface-subtle, #f5f5f4);
+  background: var(--ee-color-surface-soft);
   font-weight: 600;
 }
 
 .ds-table td.is-mismatch {
-  border-color: var(--ee-semantic-down, #d0312d);
-  background: color-mix(in srgb, var(--ee-semantic-down, #d0312d) 8%, white);
+  border-color: var(--ee-semantic-down);
+  background: color-mix(in srgb, var(--ee-semantic-down) 8%, var(--ee-color-surface-card));
 }
 
 .ds-table td.ds-cell-btn {
@@ -249,7 +249,7 @@
 }
 
 .ds-table td.ds-cell-btn:focus-visible {
-  outline: 2px solid var(--ee-color-primary, #2f6feb);
+  outline: 2px solid var(--ee-color-primary);
   outline-offset: -2px;
 }
 
@@ -262,22 +262,22 @@
 .ds-kmap-cell {
   min-width: 48px;
   min-height: 48px;
-  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border: 1px solid var(--ee-color-hairline);
   border-radius: 6px;
-  background: var(--ee-color-surface, #fff);
+  background: var(--ee-color-surface-card);
   font-family: var(--ee-font-mono, ui-monospace, monospace);
   font-weight: 600;
   cursor: pointer;
 }
 
 .ds-kmap-cell.is-one {
-  background: var(--ee-color-primary-tint, #eef3fe);
-  border-color: var(--ee-color-primary, #2f6feb);
+  background: var(--ee-color-primary-tint);
+  border-color: var(--ee-color-primary);
 }
 
 .ds-kmap-cell.is-x {
-  background: var(--ee-color-surface-subtle, #f5f5f4);
-  color: var(--ee-color-muted, #8a8a86);
+  background: var(--ee-color-surface-soft);
+  color: var(--ee-color-muted);
 }
 
 .ds-sim {
@@ -298,13 +298,13 @@
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
-  color: var(--ee-color-muted, #8a8a86);
+  color: var(--ee-color-muted);
 }
 
 .ds-sim-controls input[type="text"] {
   font-family: var(--ee-font-mono, ui-monospace, monospace);
   padding: 8px 10px;
-  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border: 1px solid var(--ee-color-hairline);
   border-radius: 6px;
   min-width: 180px;
   font-size: 14px;
@@ -323,9 +323,9 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border: 1px solid var(--ee-color-hairline);
   border-radius: 8px;
-  background: var(--ee-color-surface-subtle, #f5f5f4);
+  background: var(--ee-color-surface-soft);
 }
 
 .ds-sim-summary .hint {
@@ -342,7 +342,7 @@
 
 .ds-timing {
   position: relative;
-  border: 1px solid var(--ee-color-hairline, #e4e4e2);
+  border: 1px solid var(--ee-color-hairline);
   border-radius: 8px;
   padding: 10px;
   overflow-x: auto;
@@ -365,7 +365,7 @@
 .ds-timing-cell {
   text-align: center;
   padding: 6px 0;
-  background: var(--ee-color-surface-subtle, #f5f5f4);
+  background: var(--ee-color-surface-soft);
   border-radius: 4px;
   border: 1px solid transparent;
   font: inherit;
@@ -374,14 +374,14 @@
 }
 
 .ds-timing-cell.is-high {
-  background: var(--ee-color-primary-tint, #eef3fe);
-  color: var(--ee-color-primary, #2f6feb);
+  background: var(--ee-color-primary-tint);
+  color: var(--ee-color-primary);
   font-weight: 600;
 }
 
 .ds-timing-cell.is-current {
-  border-color: var(--ee-color-copper, #e07a3f);
-  box-shadow: inset 0 0 0 1px var(--ee-color-copper, #e07a3f);
+  border-color: var(--ee-color-copper);
+  box-shadow: inset 0 0 0 1px var(--ee-color-copper);
 }
 
 .ds-playhead {
@@ -389,7 +389,7 @@
   top: 8px;
   bottom: 8px;
   width: 2px;
-  background: var(--ee-color-copper, #e07a3f);
+  background: var(--ee-color-copper);
   transition: left 120ms ease-out;
   pointer-events: none;
 }
@@ -397,8 +397,8 @@
 .ds-results {
   padding: 8px 12px;
   font-size: 13px;
-  border-top: 1px solid var(--ee-color-hairline, #e4e4e2);
-  background: var(--ee-color-surface-subtle, #f5f5f4);
+  border-top: 1px solid var(--ee-color-hairline);
+  background: var(--ee-color-surface-soft);
 }
 
 .ds-results .ds-sop {
@@ -406,13 +406,16 @@
   font-weight: 600;
 }
 
+.ds-error-hint {
+  color: var(--ee-semantic-down);
+}
 .ds-badge-stale {
   display: inline-block;
   margin-left: 8px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ee-color-copper, #e07a3f) 18%, white);
-  color: var(--ee-color-ink, #202020);
+  background: color-mix(in srgb, var(--ee-color-copper) 18%, var(--ee-color-surface-card));
+  color: var(--ee-color-ink);
   font-size: 11px;
   font-weight: 600;
 }

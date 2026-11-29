@@ -1,9 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
-
 @import "./tokens.css";
 
 .cs-app.control-studio {
-  font-family: var(--cs-font);
+  font-family: var(--ee-font-sans, var(--cs-font));
   color: var(--cs-text);
   background: var(--cs-canvas);
   max-width: none;
@@ -140,8 +138,8 @@
 }
 
 .studio-margin .num {
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 16px;
+  line-height: 22px;
   font-weight: 600;
   color: var(--cs-text);
 }
@@ -354,8 +352,8 @@
   font-size: 12px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: var(--cs-warn-tint, #fff4e0);
-  color: var(--cs-warn, #b45309);
+  background: var(--ee-semantic-warn-tint);
+  color: var(--cs-warning);
 }
 
 .studio-window-segment {
@@ -405,7 +403,8 @@
   overflow: hidden;
 }
 
-.studio-crumb {
+.studio-crumb,
+.studio-bar-title {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -416,9 +415,15 @@
   overflow: hidden;
   white-space: nowrap;
 }
-.studio-crumb .breadcrumb-current {
+.studio-crumb .breadcrumb-current,
+.studio-bar-heading {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.studio-bar-heading {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cs-text);
 }
 
 .studio-bar-actions {
@@ -1173,7 +1178,14 @@
   background: color-mix(in srgb, var(--cs-surface) 90%, transparent);
   color: var(--cs-text-secondary, var(--cs-text));
   font-size: 12px;
-  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+.studio-wire-hint .text-link {
+  pointer-events: auto;
+  flex-shrink: 0;
 }
 
 .studio-port-handle.is-tap {

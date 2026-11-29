@@ -72,13 +72,13 @@ function minimapColor(node) {
     case "sum":
       return "var(--cs-accent)";
     case "pid":
-      return "#0d9488";
+      return "var(--cs-pid)";
     case "plant":
       return "var(--cs-copper)";
     case "scope":
       return "var(--cs-text)";
     case "source":
-      return "#6366f1";
+      return "var(--cs-source)";
     default:
       return "var(--cs-text-muted)";
   }
@@ -178,6 +178,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const [revision, setRevision] = useState(0);
   const [lastSimRevision, setLastSimRevision] = useState(null);
   const [connecting, setConnecting] = useState(false);
+  const [wireHintOpen, setWireHintOpen] = useState(true);
   const [fitBump, setFitBump] = useState(0);
   // Bumped whenever the node objects are replaced from the diagram; see FitViewOnChange.
   const [nodesEpoch, setNodesEpoch] = useState(0);
@@ -555,12 +556,12 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
 
   if (!sessionId && !session && !booting && bootKey === 0) {
     return (
-      <section className="cs-app control-studio studio-idle card-surface">
+      <section className="cs-app control-studio studio-idle">
         <h2>Control block diagrams</h2>
         <p className="hint">Start a session, wire blocks, then simulate step response and margins.</p>
-        <div className="learn-lab-grid studio-pick-grid">
+        <div className="studio-pick-list">
           {GOLDEN_TEMPLATES.map((t) => (
-            <button key={t.id} type="button" className="learn-lab-card" onClick={startTemplate}>
+            <button key={t.id} type="button" className="studio-pick-row" onClick={startTemplate}>
               <strong>{t.title}</strong>
               <span className="hint">{t.blurb}</span>
             </button>
@@ -649,7 +650,14 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         />
         <StudioPalette groups={groups} onDragStart={(item) => placeBlock(item)} />
         <div className={`studio-canvas${connecting ? " is-connecting" : ""}`}>
-          <p className="studio-wire-hint">Drag a port onto another port. Click a wire, then Delete, to remove it.</p>
+          {wireHintOpen ? (
+            <p className="studio-wire-hint">
+              Drag a port onto another port. Click a wire, then Delete, to remove it.
+              <button type="button" className="text-link" onClick={() => setWireHintOpen(false)}>
+                Dismiss
+              </button>
+            </p>
+          ) : null}
           <CanvasDrop onDropBlock={placeBlock}>
             <FlowZoomHelpers zoomApi={zoomApi} setZoomPct={setZoomPct} />
             <ReactFlow

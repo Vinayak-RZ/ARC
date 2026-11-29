@@ -11,6 +11,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useAchievements } from "../hooks/useLearn.js";
+import { bindFocusTrap } from "../lib/focusTrap.js";
 
 const ICONS = {
   Zap,
@@ -33,17 +34,14 @@ function groupOf(id) {
 export function AchievementsPanel({ open, onClose }) {
   const { data, reload } = useAchievements();
   const closeRef = useRef(null);
+  const panelRef = useRef(null);
   useEffect(() => {
     if (open) reload();
   }, [open, reload]);
   useEffect(() => {
     if (!open) return undefined;
     closeRef.current?.focus();
-    function onKey(e) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return bindFocusTrap(panelRef.current, onClose);
   }, [open, onClose]);
 
   const groups = useMemo(() => {
@@ -59,6 +57,7 @@ export function AchievementsPanel({ open, onClose }) {
   return (
     <div className="learn-drawer-overlay" role="presentation" onClick={onClose}>
       <aside
+        ref={panelRef}
         className="learn-drawer"
         role="dialog"
         aria-modal="true"

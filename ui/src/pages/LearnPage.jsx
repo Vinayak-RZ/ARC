@@ -11,9 +11,9 @@ function Bone({ className = "" }) {
 
 export function LearnSkeleton() {
   return (
-    <div className="learn-page" aria-busy="true" aria-label="Loading curriculum">
-      <header className="learn-header">
-        <div>
+    <div className="page-column learn-page" aria-busy="true" aria-label="Loading curriculum">
+      <header className="page-header page-header-row learn-header">
+        <div className="page-header-copy">
           <Bone className="learn-bone-title" />
           <Bone className="learn-bone-lede" />
         </div>
@@ -63,22 +63,20 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
   }, [ach]);
 
   if (loading) {
-    return (
-      <LearnSkeleton />
-    );
+    return <LearnSkeleton />;
   }
   if (error || !data) {
     return (
-      <div className="learn-page">
+      <div className="page-column learn-page">
         <MascotState kind="error" title="Could not load curriculum" actionLabel="Retry" onAction={reload} />
       </div>
     );
   }
 
   return (
-    <div className="learn-page">
-      <header className="page-header learn-header">
-        <div>
+    <div className="page-column learn-page">
+      <header className="page-header page-header-row learn-header">
+        <div className="page-header-copy">
           <h1>Learn</h1>
           <p className="home-lede">Your degree, semester by semester</p>
         </div>

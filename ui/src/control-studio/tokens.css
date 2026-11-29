@@ -15,10 +15,12 @@
   --cs-accent-hover: var(--ee-color-primary-active, #2459c9);
   --cs-accent-50: #eef3fe;
   --cs-accent-700: #1d47a3;
-  --cs-copper: #e07a3f;
-  --cs-success: #2f9e6a;
-  --cs-warning: #e0a526;
-  --cs-critical: #d0312d;
+  --cs-copper: var(--ee-color-copper, #e07a3f);
+  --cs-pid: var(--ee-color-copper, #e07a3f);
+  --cs-source: var(--ee-color-primary-ink, #1d47a3);
+  --cs-success: var(--ee-semantic-up, #2f9e6a);
+  --cs-warning: var(--ee-semantic-warn, #e0a526);
+  --cs-critical: var(--ee-semantic-down, #d0312d);
   --cs-radius-sm: 4px;
   --cs-radius-md: 6px;
   --cs-space-1: 4px;
@@ -27,7 +29,7 @@
   --cs-space-4: 16px;
   --cs-space-5: 24px;
   --cs-space-6: 32px;
-  --cs-font: "Geist", "Inter", system-ui, sans-serif;
+  --cs-font: var(--ee-font-sans, "Geist", "Inter", system-ui, sans-serif);
   --cs-type-title: 20px;
   --cs-type-body: 14px;
   --cs-type-label: 11px;

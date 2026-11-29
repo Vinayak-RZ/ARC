@@ -11,7 +11,7 @@ test.describe("product navigation", () => {
     const recent = page.locator(".sidebar-recent-item").first();
     if (await recent.count()) {
       await recent.click();
-      await expect(page.locator(".product-topbar .breadcrumb")).toContainText("/");
+      await expect(page.locator(".page-crumb")).toContainText("Problems");
       await page.getByRole("button", { name: "Problems", exact: true }).click();
       await expect(page.locator("main h1")).toHaveText("Problems");
       await expect(page).toHaveURL(/view=problems/);

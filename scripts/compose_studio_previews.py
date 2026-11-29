@@ -115,9 +115,6 @@ def main() -> None:
     # Circuit — pure schematic (no sandbox chrome)
     save("circuits.png", pad(Image.open(GOLD / "circuits" / "schematic.rlc_series.png"), margin=0.12))
 
-    # Problem diagrams — block diagram visual
-    save("diagrams.png", pad(Image.open(GOLD / "control" / "control.block_diagram.png"), margin=0.1))
-
     # Labs — visuals only (waveforms / curves), never settings panels
     rect = OUT / "_rectifier_wave.png"
     conv = OUT / "_converter_wave.png"
