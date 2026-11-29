@@ -23,13 +23,6 @@ export const STUDIO_WORKSPACES = [
     preview: "/studio-previews/circuits.png",
   },
   {
-    id: "diagrams",
-    title: "Problem diagrams",
-    blurb: "Read-only multi-panel diagrams from solved runs (schematic, block, waveforms).",
-    tab: "diagrams",
-    preview: "/studio-previews/diagrams.png",
-  },
-  {
     id: "dcdc",
     title: "DC–DC converters",
     blurb: "Buck, boost, and buck-boost. Volt-second balance, ripple, and CCM or DCM.",

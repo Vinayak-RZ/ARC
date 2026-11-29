@@ -34,11 +34,49 @@ export function Canvas({ id }) {
   return <CanvasInner id={id} />;
 }
 
+function exportDiagramSvg() {
+  const svg = document.querySelector(".se-diagram-view svg");
+  if (!svg) return;
+  const clone = svg.cloneNode(true);
+  const style = getComputedStyle(document.documentElement);
+  const colors = [
+    "--ee-color-ink",
+    "--ee-color-body",
+    "--ee-color-primary",
+    "--ee-color-muted",
+    "--ee-color-surface-card",
+    "--ee-color-hairline",
+    "--ee-color-copper",
+    "--ee-semantic-up",
+    "--ee-semantic-down",
+    "--ee-color-primary-tint",
+    "--ee-color-primary-ink",
+  ];
+  let css = ":root{";
+  for (const c of colors) css += `${c}:${style.getPropertyValue(c)};`;
+  css += "}";
+  const styleEl = document.createElementNS("http://www.w3.org/2000/svg", "style");
+  styleEl.textContent = css;
+  clone.insertBefore(styleEl, clone.firstChild);
+  const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "arc-diagram.svg";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function CanvasInner({ id }) {
   const data = useRunGraph(id);
   if (data?.diagram?.panels?.length) {
     return (
-      <div className="canvas-lab control-only">
+      <div className="canvas-lab control-only diagram-run-view">
+        <div className="diagram-run-toolbar">
+          <button type="button" className="button-secondary button-compact" onClick={exportDiagramSvg}>
+            Export SVG
+          </button>
+        </div>
         <DiagramView diagram={data.diagram} />
       </div>
     );

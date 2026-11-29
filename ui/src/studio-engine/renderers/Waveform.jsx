@@ -119,7 +119,7 @@ export function Waveform({ panel }) {
   const xAxis = panel.x?.unit ? `${xTitle})` : panel.x?.label || "x";
 
   return (
-    <div className="se-waveform" ref={ref}>
+    <div className="se-waveform">
       <div className="se-waveform-head">
         {panel.title ? <h4 className="se-waveform-title">{panel.title}</h4> : null}
         <span className="se-waveform-axes" aria-hidden>
@@ -129,6 +129,7 @@ export function Waveform({ panel }) {
           {showTable ? "Hide values" : "Show values"}
         </button>
       </div>
+      <div className="se-waveform-plot" ref={ref}>
       <svg
         width="100%"
         height={h}
@@ -229,6 +230,7 @@ export function Waveform({ panel }) {
         </text>
         <YAxisSvgTitle axis={panel.y} cx={12} cy={h / 2} />
       </svg>
+      </div>
       {showTable ? (
         <table className="se-wave-table">
           <thead>

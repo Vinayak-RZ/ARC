@@ -10,7 +10,6 @@ const TABS = [
   ["control", "control.png"],
   ["digital", "digital.png"],
   ["circuits", "circuits.png"],
-  ["diagrams", "diagrams.png"],
   ["dcdc", "dcdc.png", true],
   ["rectifier", "rectifier.png", true],
   ["inverter", "inverter.png", true],

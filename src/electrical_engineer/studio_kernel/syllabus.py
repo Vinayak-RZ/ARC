@@ -9,8 +9,30 @@ _PI = math.pi
 _SQRT2 = math.sqrt(2.0)
 
 
-def _wave(xs: list[float], ys: list[float], *, title: str) -> dict[str, Any]:
-    return {"title": title, "x": xs, "y": ys}
+def _wave(
+    xs: list[float],
+    ys: list[float] | None,
+    *,
+    title: str,
+    x_label: str = "x",
+    x_unit: str = "",
+    y_label: str = "y",
+    y_unit: str = "",
+    series: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    fig: dict[str, Any] = {
+        "title": title,
+        "x": xs,
+        "x_label": x_label,
+        "x_unit": x_unit,
+        "y_label": y_label,
+        "y_unit": y_unit,
+    }
+    if series:
+        fig["series"] = series
+    else:
+        fig["y"] = ys or []
+    return fig
 
 
 def _mpl_svg(fig) -> str:
@@ -163,19 +185,26 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
     else:
         raise ValueError("topology must be buck, boost, or buck-boost")
     ccm = L + 1e-15 >= lcrit
-    n = 40
-    xs = [i / (n - 1) for i in range(n)]
-    if ccm:
-        ys = [1 - delta_il / 2 + (delta_il if x < d else 0) * (x / d if x < d else (1 - x) / (1 - d)) for x in xs]
-        # simpler triangle
-        ys = []
-        for x in xs:
-            if x <= d:
-                ys.append(-delta_il / 2 + delta_il * (x / d))
-            else:
-                ys.append(delta_il / 2 - delta_il * ((x - d) / (1 - d)))
-    else:
-        ys = [max(0.0, 1 - x) for x in xs]
+    tr = _dcdc_traces(topo, vin, vo, d, L, fs, R, delta_il, ccm)
+    names = {"buck": "Buck", "boost": "Boost", "buck-boost": "Buck-boost"}
+    label = names.get(topo, topo)
+    t = tr["t_us"]
+    figures = [
+        _wave(
+            t,
+            None,
+            title=f"{label} devices",
+            x_label="t",
+            x_unit="µs",
+            y_label="state",
+            series=[
+                {"id": "gate", "label": "Switch", "style": "primary", "y": tr["gate"]},
+                {"id": "diode", "label": "Diode", "style": "secondary", "y": tr["diode"]},
+            ],
+        ),
+        _wave(t, tr["vl"], title="Inductor voltage", x_label="t", x_unit="µs", y_label="vL", y_unit="V"),
+        _wave(t, tr["il"], title="Inductor current", x_label="t", x_unit="µs", y_label="iL", y_unit="A"),
+    ]
     return {
         "ok": True,
         "tool": "converter-model",
@@ -187,11 +216,8 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
         "lcrit_h": lcrit,
         "ccm": ccm,
         "volt_second": {"on": on, "off": off, "balanced": True},
-        "figure_svg": _dcdc_svg(body, topo, vin, vo, d, L, fs, R, delta_il, ccm),
-        "figures": [
-            _wave(xs, ys, title="Inductor current, one period"),
-            {"title": "Switch states", "states": ["ON", "OFF"], "duty": d},
-        ],
+        "figure_svg": "" if body.get("skip_svg") else _dcdc_svg(body, topo, vin, vo, d, L, fs, R, delta_il, ccm),
+        "figures": figures,
     }
 
 
@@ -293,11 +319,11 @@ def rectifier(body: dict[str, Any]) -> dict[str, Any]:
         "overlap_deg": overlap,
         "devices_on": devices[: 2 if alpha < 180 else 1],
         "figures": [
-            _wave(xs, ys, title="Load voltage vs ωt"),
-            _wave(xs, src, title="Source voltage"),
-            _wave(xs, load_i, title="Load current"),
+            _wave(xs, src, title="Source voltage", x_label="ωt", x_unit="°", y_label="vs", y_unit="V"),
+            _wave(xs, ys, title="Load voltage", x_label="ωt", x_unit="°", y_label="vo", y_unit="V"),
+            _wave(xs, load_i, title="Load current", x_label="ωt", x_unit="°", y_label="io", y_unit="A"),
         ],
-        "figure_svg": _rect_svg(body, vm, alpha, r_ohm),
+        "figure_svg": "" if body.get("skip_svg") else _rect_svg(body, vm, alpha, r_ohm),
     }
 
 
@@ -386,21 +412,39 @@ def inverter(body: dict[str, Any]) -> dict[str, Any]:
         }
     r_ohm = float(body.get("r_ohm") or 10)
     f_hz = float(body.get("f_hz") or 50)
-    xs, vab, _fund = _inverter_wave(kind, vdc, ma, mf, 2.0, 481)
+    xs, vab, fund = _inverter_wave(kind, vdc, ma, mf, 2.0, 481)
     one = [v for x, v in zip(xs, vab) if x < 1.0]
     orders = [1, 3, 5, 7] if kind != "spwm" else [1, max(mf - 2, 1), mf, mf + 2]
-    harm = [{"h": h, "mag": mag} for h, mag in zip(orders, _harmonics(one, orders))]
+    mags = _harmonics(one, orders)
+    harm = [{"h": h, "mag": mag} for h, mag in zip(orders, mags)]
+    vab_peak = max((abs(v) for v in one), default=float(vdc))
+    t_ms = [x / f_hz * 1e3 for x in xs]
+    series = [{"id": "vab", "label": "vab", "style": "primary", "y": vab}]
+    if kind == "spwm":
+        series.append({"id": "fund", "label": "fund", "style": "secondary", "y": fund})
     return {
         "ok": True,
         "unchecked": False,
         "tool": "converter-model",
         "ma": ma,
         "mf": mf,
+        "vdc": vdc,
+        "vab_peak_v": vab_peak,
+        "v1_peak_v": mags[0] if mags else 0.0,
         "figures": [
-            _wave(xs, vab, title="Load voltage, two cycles"),
+            _wave(
+                t_ms,
+                None,
+                title="Load voltage, two cycles",
+                x_label="t",
+                x_unit="ms",
+                y_label="v",
+                y_unit="V",
+                series=series,
+            ),
             {"title": "Harmonics", "bars": harm},
         ],
-        "figure_svg": _inverter_svg(body, kind, vdc, ma, mf, r_ohm, f_hz),
+        "figure_svg": "" if body.get("skip_svg") else _inverter_svg(body, kind, vdc, ma, mf, r_ohm, f_hz),
     }
 
 
