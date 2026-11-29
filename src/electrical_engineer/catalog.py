@@ -64,20 +64,34 @@ def load_recipe(recipe_id: str, cwd: Path | None = None) -> Recipe:
     raise FileNotFoundError(recipe_id)
 
 
+@lru_cache(maxsize=4)
+def _recipe_index(root_s: str) -> dict[str, dict[str, Any]]:
+    """One scan of the workflow tree. Learn used to rescan it for every topic."""
+    root = Path(root_s)
+    out: dict[str, dict[str, Any]] = {}
+    if not root.is_dir():
+        return out
+    for path in root.glob("**/*.yaml"):
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        rid = str(data.get("id") or path.stem)
+        folder = path.parent.name
+        pack = data.get("pack") or (folder if folder in _PACK_IDS else None)
+        out[rid] = {
+            "id": rid,
+            "title": data.get("title"),
+            "pack": pack,
+            "sample_problem": data.get("sample_problem"),
+        }
+    return out
+
+
 def load_recipe_meta(recipe_id: str, cwd: Path | None = None) -> dict[str, Any]:
     """Return title/pack/sample_problem from the YAML (unknown keys preserved)."""
     root = workflows_root(cwd)
-    for path in root.glob("**/*.yaml"):
-        data = yaml.safe_load(path.read_text()) or {}
-        if str(data.get("id") or path.stem) == recipe_id:
-            pack = path.parent.name if path.parent.name in _PACK_IDS else None
-            return {
-                "id": recipe_id,
-                "title": data.get("title"),
-                "pack": data.get("pack") or pack,
-                "sample_problem": data.get("sample_problem"),
-            }
-    raise FileNotFoundError(recipe_id)
+    hit = _recipe_index(str(root.resolve())).get(recipe_id)
+    if hit is None:
+        raise FileNotFoundError(recipe_id)
+    return dict(hit)
 
 
 @lru_cache(maxsize=8)

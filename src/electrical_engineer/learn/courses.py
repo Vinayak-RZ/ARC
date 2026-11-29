@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -18,14 +19,19 @@ def index_path(cwd: Path | None = None) -> Path:
     return courses_dir(cwd) / "INDEX.yaml"
 
 
-def load_index(cwd: Path | None = None) -> dict[str, Any]:
-    path = index_path(cwd)
+@lru_cache(maxsize=2)
+def _index_cached(path_s: str) -> dict[str, Any]:
+    path = Path(path_s)
     if not path.is_file():
         return {"schema": "arc.courses.v1", "courses": []}
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     if not isinstance(data, dict):
         return {"schema": "arc.courses.v1", "courses": []}
     return data
+
+
+def load_index(cwd: Path | None = None) -> dict[str, Any]:
+    return _index_cached(str(index_path(cwd).resolve()))
 
 
 def allowed_files(cwd: Path | None = None) -> set[tuple[str, str]]:

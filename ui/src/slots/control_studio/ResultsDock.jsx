@@ -6,6 +6,7 @@ const TABS = [
   { id: "step", label: "Step" },
   { id: "bode", label: "Bode" },
   { id: "rlocus", label: "Root locus" },
+  { id: "nyquist", label: "Nyquist" },
 ];
 
 function splitValue(raw) {
@@ -62,6 +63,12 @@ function MarginsStrip({ margins, stale }) {
           </div>
         );
       })}
+      {margins?.error_constants ? (
+        <p className="studio-margin-meta">
+          Step error {Number(margins.error_constants.ess_step).toPrecision(3)}
+          {margins.routh ? `, Routh ${margins.routh.stable ? "stable" : "unstable"}` : ""}
+        </p>
+      ) : null}
     </dl>
   );
 }

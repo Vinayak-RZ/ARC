@@ -6,16 +6,21 @@ import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
 import { useLayout } from "../store.js";
 import { applyTheme, getStoredTheme } from "./theme.js";
+import { LearnPage, LearnSkeleton } from "../pages/LearnPage.jsx";
+import { SubjectPage } from "../pages/SubjectPage.jsx";
+import { warmLearnData } from "../hooks/useLearn.js";
 const HomePage = lazy(() => import("../pages/HomePage.jsx").then((m) => ({ default: m.HomePage })));
 const ProblemsPage = lazy(() => import("../pages/ProblemsPage.jsx").then((m) => ({ default: m.ProblemsPage })));
 const ProblemDetailPage = lazy(() => import("../pages/ProblemDetailPage.jsx").then((m) => ({ default: m.ProblemDetailPage })));
 const SettingsPage = lazy(() => import("../pages/SettingsPage.jsx").then((m) => ({ default: m.SettingsPage })));
-const LearnPage = lazy(() => import("../pages/LearnPage.jsx").then((m) => ({ default: m.LearnPage })));
-const SubjectPage = lazy(() => import("../pages/SubjectPage.jsx").then((m) => ({ default: m.SubjectPage })));
 const StudioPage = lazy(() => import("../pages/StudioPage.jsx").then((m) => ({ default: m.StudioPage })));
 import { AchievementsPanel } from "../components/AchievementsPanel.jsx";
 import { UnlockToast } from "../components/UnlockToast.jsx";
 import { renderSlot } from "../slots/registry.js";
+
+function WorkspaceFallback() {
+  return <LearnSkeleton />;
+}
 
 function readUrlState() {
   const q = new URLSearchParams(window.location.search);
@@ -120,6 +125,24 @@ export function AppShell() {
         setStudioRunId(studioRun);
       }
     }
+    // ponytail: warm Learn before first click so SPA nav does not blank on lazy/network
+    const warm = () => {
+      warmLearnData();
+      import("../pages/HomePage.jsx");
+      import("../pages/ProblemsPage.jsx");
+      import("../pages/StudioPage.jsx");
+    };
+    let idleId;
+    let timeoutId;
+    if (typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(warm);
+    } else {
+      timeoutId = setTimeout(warm, 200);
+    }
+    return () => {
+      if (idleId != null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
+      if (timeoutId != null) clearTimeout(timeoutId);
+    };
   }, [setLearnSubject, setRun, setStudio, setStudioRunId, setThemeMode, setView]);
 
   useEffect(() => {
@@ -160,8 +183,6 @@ export function AppShell() {
         runs={runs}
         onRunsChange={reload}
         onOpenProblem={openProblem}
-        onOpenLearn={() => navigate({ view: "learn" })}
-        onOpenSubject={(sid) => navigate({ view: "learn", subject: sid })}
         seeding={seeding}
       />
     );
@@ -203,7 +224,13 @@ export function AppShell() {
       <a className="skip" href="#workspace">
         Skip to workspace
       </a>
-      <Sidebar runs={runs} onNavigate={navigate} onNewProblem={() => navigate({ view: "home" })} seeding={seeding} />
+      <Sidebar
+        runs={runs}
+        onNavigate={navigate}
+        onNewProblem={() => navigate({ view: "home" })}
+        seeding={seeding}
+        loading={runsLoading}
+      />
       <div className="product-main">
         <TopBar
           runMeta={runMeta}
@@ -214,7 +241,7 @@ export function AppShell() {
           onNavigate={navigate}
         />
         <main id="workspace" className="workspace product-workspace">
-          <Suspense fallback={null}>{workspace}</Suspense>
+          <Suspense fallback={<WorkspaceFallback />}>{workspace}</Suspense>
         </main>
       </div>
       <CommandPalette runs={runs} onNavigate={navigate} />

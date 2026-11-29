@@ -21,6 +21,8 @@ from electrical_engineer.digital_studio.mcp_tools import handle_tool as digital_
 from electrical_engineer.rag.retrieve import retrieve
 from electrical_engineer.runner.fsm import parse_recipe
 from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+from electrical_engineer.studio_kernel.mcp_tools import TOOL_DEFS as SYLLABUS_TOOLS
+from electrical_engineer.studio_kernel.mcp_tools import handle_tool as syllabus_handle
 from electrical_engineer.unchecked import UNCHECKED
 
 ASK_ON_MCP = {"photo-to-netlist", "compose-from-parts", "control-diagram-to-model"}
@@ -172,7 +174,7 @@ TOOLS = [
             "required": ["solution_trace"],
         },
     },
-] + CONTROL_STUDIO_TOOLS + DIGITAL_STUDIO_TOOLS + CIRCUIT_TOOLS + COLLAB_TOOLS
+] + CONTROL_STUDIO_TOOLS + DIGITAL_STUDIO_TOOLS + SYLLABUS_TOOLS + CIRCUIT_TOOLS + COLLAB_TOOLS
 
 
 def fail_closed(run_id: str | None = None) -> dict[str, Any]:
@@ -445,6 +447,8 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             return _ok(control_studio_handle(name, args))
         if name.startswith("digital_studio_"):
             return _ok(digital_studio_handle(name, args))
+        if name == "syllabus_simulate":
+            return _ok(syllabus_handle(name, args))
         if name.startswith("arc_circuit_"):
             return _ok(circuit_handle(name, args))
         if name.startswith("arc_lab_"):

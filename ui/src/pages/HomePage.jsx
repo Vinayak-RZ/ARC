@@ -4,7 +4,6 @@ import { Shortcut } from "../components/Shortcut.jsx";
 import { ExampleThumb } from "../components/ExampleThumb.jsx";
 import { MascotState } from "../components/MascotState.jsx";
 import { ArcMascot } from "../mascot/index.js";
-import { useCurriculum } from "../hooks/useLearn.js";
 import { relativeTime } from "../units/format.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 
@@ -32,8 +31,6 @@ export function HomePage({
   runs,
   onRunsChange,
   onOpenProblem,
-  onOpenLearn,
-  onOpenSubject,
   seeding = false,
 }) {
   const [examples, setExamples] = useState([]);
@@ -48,16 +45,9 @@ export function HomePage({
   const [lastUnchecked, setLastUnchecked] = useState(null);
   const [phIndex, setPhIndex] = useState(0);
   const areaRef = useRef(null);
-  const { data: curriculum, error: curriculumError } = useCurriculum();
   const recent = [...runs]
     .sort((a, b) => Number(b.modified_at || 0) - Number(a.modified_at || 0))
     .slice(0, 3);
-
-  const currentSemester = useMemo(() => {
-    if (!curriculum) return null;
-    const n = curriculum.current_semester;
-    return (curriculum.semesters || []).find((s) => s.n === n) || null;
-  }, [curriculum]);
 
   const filteredExamples = useMemo(() => {
     if (!examplePack) return examples;
@@ -218,20 +208,6 @@ export function HomePage({
           </button>
         </div>
       </form>
-      {packs.length > 0 ? (
-        <section className="home-section capabilities-section">
-          <h2>What Arc can do</h2>
-          <div className="capability-grid">
-            {packs.map((p) => (
-              <button key={p.id} type="button" className="capability-card" onClick={() => selectPack(p.id)}>
-                <span className="capability-label">{p.label}</span>
-                <span className="capability-count">{p.recipe_count} recipes</span>
-                <span className="hint">{p.blurb}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
       <section className="home-section">
         <h2>Try an example</h2>
         {packs.length > 0 ? (
@@ -282,38 +258,26 @@ export function HomePage({
           </button>
         ) : null}
       </section>
-      {curriculum && !curriculumError && currentSemester?.subjects?.length ? (
-        <section className="home-section home-continue-learn">
-          <div className="home-continue-learn-head">
-            <h2>Continue learning</h2>
-            {onOpenLearn ? (
-              <button type="button" className="button-secondary" onClick={onOpenLearn}>
-                Open Learn
-              </button>
-            ) : null}
-          </div>
-          <ul className="home-continue-rows">
-            {currentSemester.subjects.map((subj) => (
-              <li key={subj.id}>
-                <button
-                  type="button"
-                  className="home-continue-row"
-                  onClick={() => onOpenSubject?.(subj.id)}
-                  disabled={!onOpenSubject}
-                >
-                  <span className="learn-code-label">{subj.code || subj.id}</span>
-                  <span className="example-card-title">{subj.title}</span>
-                  <span className="hint">
-                    {subj.progress?.total
-                      ? `${subj.progress?.done || 0} / ${subj.progress.total} topics`
-                      : "Not started"}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <section className="home-section home-collab" aria-labelledby="home-collab-title">
+        <h2 id="home-collab-title">You and the agent</h2>
+        <ol className="home-collab-beats">
+          <li>
+            <strong>Agent builds</strong>
+            <span className="hint">Places the circuit and derives the peak.</span>
+          </li>
+          <li>
+            <strong>You edit</strong>
+            <span className="hint">Change a part. The old derivation goes out of date.</span>
+          </li>
+          <li>
+            <strong>The lab decides</strong>
+            <span className="hint">ngspice agrees, or it flags the difference.</span>
+          </li>
+        </ol>
+        <button type="button" className="button-secondary" disabled={busy} onClick={() => solveExample("rlc-step")}>
+          Open the series RLC step
+        </button>
+      </section>
       {seeding && recent.length === 0 ? (
         <section className="home-section">
           <MascotState kind="loading" size={56} title="Preparing sample problems…" message="Checking a few recipes so Recent is not empty." />
@@ -322,28 +286,27 @@ export function HomePage({
       {recent.length > 0 ? (
         <section className="home-section continue-section">
           <h2>Continue</h2>
-          <div className="continue-grid">
+          <ul className="home-continue-rows">
             {recent.map((run) => (
-              <button key={run.id} type="button" className="continue-card" onClick={() => onOpenProblem(run.id)}>
-                <span className="subject-chip-muted">{run.subject || subjectTag(run)}</span>
-                <span className="example-card-title">
-                  {displayTitle(run)}
-                  {run.sample ? <span className="sample-badge">Sample</span> : null}
-                </span>
-                <span className="hint continue-meta">{relativeTime(run.modified_at)}</span>
-                <span className={run.unchecked ? "status-badge unchecked" : "status-badge checked"}>
-                  {run.unchecked ? "Unchecked" : "Checked"}
-                </span>
-              </button>
+              <li key={run.id}>
+                <button type="button" className="home-continue-row" onClick={() => onOpenProblem(run.id)}>
+                  <span className="subject-chip-muted">{run.subject || subjectTag(run)}</span>
+                  <span className="home-continue-main">
+                    <span className="example-card-title">
+                      {displayTitle(run)}
+                      {run.sample ? <span className="sample-badge">Sample</span> : null}
+                    </span>
+                    <span className="hint continue-meta">{relativeTime(run.modified_at)}</span>
+                  </span>
+                  <span className={run.unchecked ? "status-badge unchecked" : "status-badge checked"}>
+                    {run.unchecked ? "Unchecked" : "Checked"}
+                  </span>
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       ) : null}
-      <section className="home-section agent-card">
-        <h2>Agent</h2>
-        <p className="hint">Agent connected · builds the same circuits and control graphs you edit here.</p>
-        <p className="hint">Last activity appears in Continue when a run finishes.</p>
-      </section>
     </div>
   );
 }

@@ -55,6 +55,7 @@ def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str
         return spice_of[root]
 
     lines = ["* arc.circuit.v1"]
+    diode = False
     for node in nodes:
         kind = node.get("type")
         if kind in {"ground", "junction"}:
@@ -63,7 +64,7 @@ def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str
         n2 = spice(f"{node['id']}.n2")
         ref = str(node.get("refdes") or node["id"])
         val = node.get("value")
-        if val is None:
+        if val is None and kind not in {"diode", "opamp", "mutual"}:
             raise CompileError(f"missing value for {ref}")
         if kind == "source_v":
             if step_sources:
@@ -73,9 +74,25 @@ def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str
                 lines.append(f"{ref} {n1} {n2} DC {val}")
         elif kind == "source_i":
             lines.append(f"{ref} {n1} {n2} DC {val}")
+        elif kind == "switch":
+            closed = float(val) >= 0.5
+            lines.append(f"R{ref} {n1} {n2} {1e-3 if closed else 1e9}")
+        elif kind == "diode":
+            lines.append(f"D{ref} {n1} {n2} DMOD")
+            diode = True
+        elif kind in {"vcvs", "opamp"}:
+            gain = 1e5 if kind == "opamp" else float(val)
+            cp = spice(str(node.get("ctrl_p") or f"{node['id']}.n1"))
+            cn = spice(str(node.get("ctrl_n") or f"{node['id']}.n2"))
+            lines.append(f"E{ref} {n1} {n2} {cp} {cn} {gain}")
+        elif kind == "mutual":
+            pair = str(node.get("pair") or "L1 L2")
+            lines.append(f"K{ref} {pair} {val if val is not None else 0.9}")
         elif kind in {"resistor", "capacitor", "inductor"}:
             lines.append(f"{ref} {n1} {n2} {val}")
         else:
             raise CompileError(f"unknown type {kind}")
+    if diode:
+        lines.append(".model DMOD D(Is=1e-14 N=1)")
     lines.append(".end")
     return "\n".join(lines) + "\n"

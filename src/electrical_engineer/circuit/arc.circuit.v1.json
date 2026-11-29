@@ -20,9 +20,9 @@
   },
   "$defs": {
     "partType": {
-      "enum": ["resistor", "capacitor", "inductor", "source_v", "source_i", "ground", "junction"]
+      "enum": ["resistor", "capacitor", "inductor", "source_v", "source_i", "ground", "junction", "switch", "diode", "vcvs", "opamp", "mutual"]
     },
-    "rot": { "enum": [0, 90] },
+    "rot": { "enum": [0, 90, 180, 270] },
     "node": {
       "type": "object",
       "additionalProperties": false,

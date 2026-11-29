@@ -1,10 +1,14 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Copy, RotateCw } from "lucide-react";
+import { ArrowUpRight, RotateCw } from "lucide-react";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 import { relativeTime } from "../units/format.js";
 import { MascotState } from "../components/MascotState.jsx";
 
-const STATUS_CHIPS = [{ id: "checked", label: "Checked" }];
+const STATUS_CHIPS = [
+  { id: "all", label: "All" },
+  { id: "checked", label: "Checked" },
+  { id: "unchecked", label: "Unchecked" },
+];
 
 function timeGroup(ts) {
   const delta = Date.now() / 1000 - Number(ts || 0);
@@ -22,7 +26,7 @@ function titleCaseSubject(s) {
 
 export function ProblemsPage({ runs, loading, error, onOpenProblem, onTryExample, onReload, seeding = false }) {
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("checked");
+  const [status, setStatus] = useState("all");
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [madeByFilter, setMadeByFilter] = useState("all");
   const counts = useMemo(
@@ -201,7 +205,12 @@ export function ProblemsPage({ runs, loading, error, onOpenProblem, onTryExample
             </thead>
             <tbody>
               {items.map((run) => (
-                <tr key={run.id} className="problems-row" onClick={() => onOpenProblem(run.id)} title={run.id}>
+                <tr
+                  key={run.id}
+                  className="problems-row"
+                  onClick={() => onOpenProblem(run.id)}
+                  title={displayTitle(run)}
+                >
                   <td>
                     {displayTitle(run)}
                     {run.sample ? <span className="sample-badge">Sample</span> : null}
@@ -238,17 +247,6 @@ export function ProblemsPage({ runs, loading, error, onOpenProblem, onTryExample
                       }}
                     >
                       <RotateCw size={16} strokeWidth={1.5} />
-                    </button>
-                    <button
-                      type="button"
-                      className="row-action-quiet"
-                      aria-label="Copy problem id"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void navigator.clipboard?.writeText(run.id);
-                      }}
-                    >
-                      <Copy size={16} strokeWidth={1.5} />
                     </button>
                   </td>
                 </tr>

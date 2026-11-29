@@ -8,10 +8,21 @@ export const PARTS = [
   { type: "inductor", label: "Inductor", unit: "H", prefix: "L" },
   { type: "source_v", label: "Voltage", unit: "V", prefix: "V" },
   { type: "source_i", label: "Current", unit: "A", prefix: "I" },
+  { type: "switch", label: "Switch", unit: "", prefix: "S" },
+  { type: "diode", label: "Diode", unit: "", prefix: "D" },
+  { type: "vcvs", label: "VCVS", unit: "", prefix: "E" },
+  { type: "opamp", label: "Op-amp", unit: "", prefix: "U" },
+  { type: "mutual", label: "Mutual", unit: "", prefix: "K" },
   { type: "ground", label: "Ground", unit: "", prefix: "Gnd" },
 ];
 
 const PREFIX = Object.fromEntries(PARTS.map((p) => [p.type, p.prefix.toLowerCase()]));
+
+/** Clockwise quarter-turns. n1 stays the tail (diode anode, source +). */
+export function normRot(value) {
+  const rot = Number(value);
+  return rot === 90 || rot === 180 || rot === 270 ? rot : 0;
+}
 
 export function toFlow(graph) {
   const src = graph && typeof graph === "object" ? graph : {};
@@ -24,7 +35,7 @@ export function toFlow(graph) {
         refdes: n.refdes || n.id,
         value: n.value,
         unit: n.unit || "",
-        rot: Number(n.rot) === 90 ? 90 : 0,
+        rot: normRot(n.rot),
       },
   }));
   const edges = (src.edges || []).map((e) => {
@@ -70,7 +81,7 @@ export function fromFlow(nodes, edges) {
       unit: n.data?.unit || "",
       x: n.position?.x || 0,
       y: n.position?.y || 0,
-      rot: Number(n.data?.rot) === 90 ? 90 : 0,
+      rot: normRot(n.data?.rot),
     })),
     edges: (edges || []).map((e) => ({
       id: e.id,

@@ -5,6 +5,45 @@ import { MascotState } from "../components/MascotState.jsx";
 import { ArcMascot } from "../mascot/index.js";
 import { packLabel } from "../lib/packLabels.js";
 
+function Bone({ className = "" }) {
+  return <div className={`learn-bone ${className}`} />;
+}
+
+export function LearnSkeleton() {
+  return (
+    <div className="learn-page" aria-busy="true" aria-label="Loading curriculum">
+      <header className="learn-header">
+        <div>
+          <Bone className="learn-bone-title" />
+          <Bone className="learn-bone-lede" />
+        </div>
+        <Bone className="learn-bone-mascot" />
+      </header>
+      <div className="learn-achievements-strip" aria-hidden="true">
+        <Bone className="learn-bone-badge" />
+        <Bone className="learn-bone-badge" />
+        <Bone className="learn-bone-badge" />
+        <Bone className="learn-bone-btn" />
+      </div>
+      <div className="learn-semester-rail" aria-hidden="true">
+        {Array.from({ length: 8 }, (_, i) => (
+          <Bone key={i} className="learn-bone-chip" />
+        ))}
+      </div>
+      <div className="learn-subject-grid" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="learn-subject-card">
+            <Bone className="learn-bone-code" />
+            <Bone className="learn-bone-name" />
+            <Bone className="learn-bone-line" />
+            <Bone className="learn-bone-bar" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function LearnPage({ onOpenSubject, onOpenAchievements }) {
   const { data, error, loading, reload } = useCurriculum();
   const { data: ach } = useAchievements();
@@ -25,9 +64,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
 
   if (loading) {
     return (
-      <div className="learn-page">
-        <div className="shimmer learn-shimmer" aria-busy="true" />
-      </div>
+      <LearnSkeleton />
     );
   }
   if (error || !data) {
@@ -82,12 +119,17 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
             type="button"
             role="tab"
             aria-selected={sem === n}
+            aria-label={n === current ? `Semester ${n}, current` : `Semester ${n}`}
             tabIndex={sem === n ? 0 : -1}
             className={sem === n ? "chip is-pressed" : "chip"}
             onClick={() => setSem(n)}
           >
             S{n}
-            {n === current ? <span className="learn-now">Now</span> : null}
+            {n === current ? (
+              <span className="learn-now" aria-hidden="true">
+                Now
+              </span>
+            ) : null}
           </button>
         ))}
       </div>

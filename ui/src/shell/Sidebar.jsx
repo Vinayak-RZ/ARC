@@ -32,7 +32,7 @@ function statusDot(run) {
   return "checked";
 }
 
-export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false }) {
+export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loading = false }) {
   const collapsed = useLayout((s) => s.sidebarCollapsed);
   const view = useLayout((s) => s.view);
   const current = useLayout((s) => s.currentRunId);
@@ -86,8 +86,9 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false }) {
       {!collapsed ? (
         <div className="sidebar-recent">
           <p className="sidebar-section-label">Recent</p>
-          {seeding && recent.length === 0 ? <p className="hint">Preparing samples…</p> : null}
-          {!seeding && recent.length === 0 ? <p className="hint">No problems yet.</p> : null}
+          {loading && recent.length === 0 ? <p className="hint">Loading…</p> : null}
+          {!loading && seeding && recent.length === 0 ? <p className="hint">Preparing samples…</p> : null}
+          {!loading && !seeding && recent.length === 0 ? <p className="hint">No problems yet.</p> : null}
           {recent.map((run) => (
             <button
               key={run.id}
@@ -114,9 +115,14 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false }) {
         </div>
       ) : null}
       <footer className="sidebar-foot">
-        <button type="button" className="sidebar-nav-item" title="Agent connected">
+        <button
+          type="button"
+          className="sidebar-nav-item"
+          title="This window cannot see your coding agent. Open Settings to connect one."
+          onClick={() => onNavigate({ view: "settings" })}
+        >
           <Plug size={18} strokeWidth={1.5} />
-          {!collapsed ? <span>Agent connected</span> : null}
+          {!collapsed ? <span>Connect an agent</span> : null}
         </button>
         <button
           type="button"

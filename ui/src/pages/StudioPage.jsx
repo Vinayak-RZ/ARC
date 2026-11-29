@@ -3,7 +3,9 @@ import { useLayout } from "../store.js";
 import { renderSlot } from "../slots/registry.js";
 import { DiagramView } from "../studio-engine/DiagramView.jsx";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
-import { LAB_CATEGORIES, STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
+import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
+import { SyllabusStudio } from "../studio-engine/SyllabusStudio.jsx";
+import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
 import "../studio-engine/labs/RectifierLab.jsx";
 import "../studio-engine/labs/ConverterLab.jsx";
@@ -122,10 +124,6 @@ export function StudioPage({ onNavigate }) {
       {tab === "home" ? (
         <>
           <section className="home-section studio-home-section">
-            <div className="studio-section-head">
-              <h2>Studios</h2>
-              <p className="hint">Interactive canvases for blocks, logic, circuits, and solved-run diagrams.</p>
-            </div>
             <div className="studio-showcase-grid">
               {STUDIO_WORKSPACES.map((w) => (
                 <StudioCard
@@ -134,24 +132,6 @@ export function StudioPage({ onNavigate }) {
                   blurb={w.blurb}
                   preview={w.preview}
                   onClick={() => openWorkspace(w.tab)}
-                />
-              ))}
-            </div>
-          </section>
-          <section className="home-section studio-home-section">
-            <div className="studio-section-head">
-              <h2>Simulation laboratories</h2>
-              <p className="hint">One lab per family — pick topology and parameters inside.</p>
-            </div>
-            <div className="studio-lab-grid">
-              {LAB_CATEGORIES.map((l) => (
-                <StudioCard
-                  key={l.id}
-                  title={l.title}
-                  blurb={l.blurb}
-                  preview={l.preview}
-                  tag={l.tag}
-                  onClick={() => openSimLab(l.labId)}
                 />
               ))}
             </div>
@@ -208,6 +188,28 @@ export function StudioPage({ onNavigate }) {
         <div className="studio-workspace-pane studio-labs">
           {SimLab ? <SimLab /> : <p className="hint">Unknown lab.</p>}
         </div>
+      ) : null}
+
+      {tab === "dcdc" ? (
+        <div className="studio-workspace-pane studio-circuits">
+          <CircuitSandbox initialGraph={BUCK} presets={DCDC_PRESETS} storageKey="arc-dcdc-graph-v3" studyKind="dcdc" />
+        </div>
+      ) : null}
+
+      {tab === "rectifier" ? (
+        <div className="studio-workspace-pane studio-circuits">
+          <CircuitSandbox initialGraph={RECT_FULL} presets={RECT_PRESETS} storageKey="arc-rect-graph-v3" studyKind="rectifier" />
+        </div>
+      ) : null}
+
+      {tab === "inverter" ? (
+        <div className="studio-workspace-pane studio-circuits">
+          <CircuitSandbox initialGraph={INVERTER_H} presets={INV_PRESETS} storageKey="arc-inv-graph-v3" studyKind="inverter" />
+        </div>
+      ) : null}
+
+      {["machine", "power", "signals", "smith", "bridge", "circuit", "timing", "meter"].includes(tab) ? (
+        <SyllabusStudio kind={tab === "timing" ? "digital" : tab} />
       ) : null}
     </div>
   );

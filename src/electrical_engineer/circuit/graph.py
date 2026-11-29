@@ -347,9 +347,9 @@ def parse_graph(data: dict[str, Any] | None) -> dict[str, Any]:
         try:
             rot = int(rot_raw)
         except (TypeError, ValueError) as exc:
-            raise GraphError("rot must be 0 or 90") from exc
+            raise GraphError("rot must be 0, 90, 180, or 270") from exc
         if rot not in ALLOWED_ROT:
-            raise GraphError("rot must be 0 or 90")
+            raise GraphError("rot must be 0, 90, 180, or 270")
         out_nodes.append(
             {
                 "id": nid,
@@ -360,6 +360,9 @@ def parse_graph(data: dict[str, Any] | None) -> dict[str, Any]:
                 "x": float(raw.get("x") or 0),
                 "y": float(raw.get("y") or 0),
                 "rot": rot,
+                "ctrl_p": raw.get("ctrl_p"),
+                "ctrl_n": raw.get("ctrl_n"),
+                "pair": raw.get("pair"),
             }
         )
     out_edges = []
