@@ -3,6 +3,7 @@ import { PARTS } from "./graph.js";
 const GROUPS = [
   { name: "Passives", types: ["resistor", "capacitor", "inductor"] },
   { name: "Sources", types: ["source_v", "source_i"] },
+  { name: "Devices", types: ["switch", "diode"] },
   { name: "Reference", types: ["ground"] },
 ];
 

@@ -1,4 +1,5 @@
 import { Handle, Position } from "@xyflow/react";
+import { normRot } from "./graph.js";
 
 function Glyph({ kind }) {
   if (kind === "capacitor") {
@@ -33,6 +34,22 @@ function Glyph({ kind }) {
       <svg width="20" height="20" aria-hidden="true">
         <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" />
         <path d="M10 4 V15 M7 12 L10 15 L13 12" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (kind === "diode") {
+    return (
+      <svg width="22" height="16" aria-hidden="true">
+        <path d="M2 8 H7 L15 2 V14 L7 8 H2 M15 8 H20 M15 2 V14" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (kind === "switch") {
+    return (
+      <svg width="26" height="16" aria-hidden="true">
+        <path d="M2 12 H8 L20 4 M20 4 H24 M2 12 H2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <circle cx="8" cy="12" r="1.6" fill="currentColor" />
+        <circle cx="20" cy="12" r="1.6" fill="currentColor" />
       </svg>
     );
   }
@@ -71,6 +88,8 @@ function formatPartValue(kind, value, unit) {
   }
   if (kind === "source_v") return `${v} V`;
   if (kind === "source_i") return `${v} A`;
+  if (kind === "switch") return v >= 0.5 ? "closed" : "open";
+  if (kind === "diode") return "diode";
   return unit ? `${v} ${unit}` : String(v);
 }
 
@@ -93,16 +112,22 @@ export function JunctionNode({ selected }) {
 export function PartNode({ data, selected }) {
   const kind = data?.kind;
   if (kind === "junction") return <JunctionNode selected={selected} />;
-  const rot = Number(data?.rot) === 90 ? 90 : 0;
+  const rot = normRot(data?.rot);
   const twoPort = kind !== "ground";
-  const vertical = rot === 90;
-  const n1Pos = vertical ? Position.Top : Position.Left;
-  const n2Pos = vertical ? Position.Bottom : Position.Right;
+  const vertical = rot === 90 || rot === 270;
+  const [n1Pos, n2Pos] = {
+    0: [Position.Left, Position.Right],
+    90: [Position.Top, Position.Bottom],
+    180: [Position.Right, Position.Left],
+    270: [Position.Bottom, Position.Top],
+  }[rot];
   const valueLabel = formatPartValue(kind, data?.value, data?.unit);
   return (
     <div className={["part-node", selected ? "is-selected" : "", vertical ? "is-vertical" : ""].filter(Boolean).join(" ")}>
       {twoPort ? <Handle type="source" position={n1Pos} id="n1" className="circuit-port" /> : <Handle type="source" position={Position.Top} id="n1" className="circuit-port" />}
-      <Glyph kind={kind} />
+      <span style={{ display: "inline-flex", transform: `rotate(${rot}deg)` }}>
+        <Glyph kind={kind} />
+      </span>
       <span className="part-ref">{data?.refdes}</span>
       {valueLabel ? <span className="part-value">{valueLabel}</span> : null}
       {data?.diffChip ? <span className="lab-changes-chip part-diff-chip">{data.diffChip}</span> : null}

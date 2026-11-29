@@ -55,6 +55,7 @@ def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str
         return spice_of[root]
 
     lines = ["* arc.circuit.v1"]
+    diode = False
     for node in nodes:
         kind = node.get("type")
         if kind in {"ground", "junction"}:
@@ -78,7 +79,7 @@ def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str
             lines.append(f"R{ref} {n1} {n2} {1e-3 if closed else 1e9}")
         elif kind == "diode":
             lines.append(f"D{ref} {n1} {n2} DMOD")
-            lines.append(".model DMOD D(Is=1e-14 N=1)")
+            diode = True
         elif kind in {"vcvs", "opamp"}:
             gain = 1e5 if kind == "opamp" else float(val)
             cp = spice(str(node.get("ctrl_p") or f"{node['id']}.n1"))
@@ -91,5 +92,7 @@ def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str
             lines.append(f"{ref} {n1} {n2} {val}")
         else:
             raise CompileError(f"unknown type {kind}")
+    if diode:
+        lines.append(".model DMOD D(Is=1e-14 N=1)")
     lines.append(".end")
     return "\n".join(lines) + "\n"

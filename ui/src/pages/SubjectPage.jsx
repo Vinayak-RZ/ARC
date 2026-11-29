@@ -81,8 +81,20 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
 
   if (loading) {
     return (
-      <div className="learn-page">
-        <div className="shimmer learn-shimmer" aria-busy="true" />
+      <div className="learn-subject-page" aria-busy="true" aria-label="Loading subject">
+        <header className="learn-subject-header">
+          <div className="learn-bone learn-bone-code" />
+          <div className="learn-bone learn-bone-title" />
+          <div className="learn-bone learn-bone-lede" />
+        </header>
+        <div className="learn-subject-layout">
+          <aside className="learn-outline" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="learn-bone learn-bone-line" />
+            ))}
+          </aside>
+          <div className="learn-bone learn-bone-notes" aria-hidden="true" />
+        </div>
       </div>
     );
   }

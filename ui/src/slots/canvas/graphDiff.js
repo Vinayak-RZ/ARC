@@ -1,5 +1,7 @@
 /** Electrical diff between agent baseline and current lab graph. */
 
+import { normRot } from "./graph.js";
+
 function nodeKey(n) {
   return String(n?.id || "");
 }
@@ -77,7 +79,7 @@ export function decorateFlowNodes(nodes, diff, baselineGraph) {
         refdes: b.refdes || b.id,
         value: b.value,
         unit: b.unit || "",
-        rot: Number(b.rot) === 90 ? 90 : 0,
+        rot: normRot(b.rot),
         ghost: true,
         diffTag: "−",
       },

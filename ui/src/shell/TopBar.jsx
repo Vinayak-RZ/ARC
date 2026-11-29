@@ -44,8 +44,8 @@ export function TopBar({ runMeta, runTitle, onPrimaryAction, primaryLabel, runAg
         clickable: false,
       });
     }
-  } else if (view !== "home") {
-    // Playbook §3.1: do not repeat the page name in the top bar on Home.
+  } else if (view !== "home" && view !== "studio") {
+    // Playbook §3.1: do not repeat the page name in the top bar on Home / Studio home.
     crumbs.push({
       label: VIEW_LABEL[view] || "Arc",
       go: { view },

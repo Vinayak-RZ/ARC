@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -19,20 +20,26 @@ def curriculum_path() -> Path:
     return _CURRICULUM_PATH
 
 
-def load_curriculum(root: Path | None = None) -> dict[str, Any]:
-    del root  # packaged YAML; root reserved for future checkout overlays
+@lru_cache(maxsize=1)
+def _read_curriculum() -> dict[str, Any]:
     data = yaml.safe_load(_CURRICULUM_PATH.read_text(encoding="utf-8")) or {}
     if not isinstance(data, dict):
         raise TypeError("curriculum.yaml must be a mapping")
     return data
 
 
+def load_curriculum(root: Path | None = None) -> dict[str, Any]:
+    del root  # packaged YAML; root reserved for future checkout overlays
+    return _read_curriculum()
+
+
 def _coverage_path(cwd: Path | None = None) -> Path:
     return project_root(cwd) / "knowledge" / "COVERAGE.yaml"
 
 
-def _load_coverage_units(cwd: Path | None = None) -> dict[str, list[dict[str, str]]]:
-    path = _coverage_path(cwd)
+@lru_cache(maxsize=2)
+def _coverage_cached(path_s: str) -> dict[str, list[dict[str, str]]]:
+    path = Path(path_s)
     if not path.is_file():
         return {}
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -46,6 +53,10 @@ def _load_coverage_units(cwd: Path | None = None) -> dict[str, list[dict[str, st
     # electives live under knowledge/ug-ee/electives — COVERAGE may not list them;
     # fall back to directory chapter folders when units_from starts with electives/
     return out
+
+
+def _load_coverage_units(cwd: Path | None = None) -> dict[str, list[dict[str, str]]]:
+    return _coverage_cached(str(_coverage_path(cwd).resolve()))
 
 
 def _elective_units(cwd: Path | None, rel: str) -> list[dict[str, str]]:

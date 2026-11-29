@@ -3,6 +3,7 @@ import { useLayout } from "../store.js";
 import { renderSlot } from "../slots/registry.js";
 import { DiagramView } from "../studio-engine/DiagramView.jsx";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
+import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
 import { SyllabusStudio } from "../studio-engine/SyllabusStudio.jsx";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
@@ -123,10 +124,6 @@ export function StudioPage({ onNavigate }) {
       {tab === "home" ? (
         <>
           <section className="home-section studio-home-section">
-            <div className="studio-section-head">
-              <h2>Studios</h2>
-              <p className="hint">Interactive canvases for blocks, logic, circuits, and solved-run diagrams.</p>
-            </div>
             <div className="studio-showcase-grid">
               {STUDIO_WORKSPACES.map((w) => (
                 <StudioCard
@@ -193,7 +190,25 @@ export function StudioPage({ onNavigate }) {
         </div>
       ) : null}
 
-      {["dcdc", "rectifier", "inverter", "machine", "power", "signals", "smith", "bridge", "circuit", "timing", "meter"].includes(tab) ? (
+      {tab === "dcdc" ? (
+        <div className="studio-workspace-pane studio-circuits">
+          <CircuitSandbox initialGraph={BUCK} presets={DCDC_PRESETS} storageKey="arc-dcdc-graph-v3" studyKind="dcdc" />
+        </div>
+      ) : null}
+
+      {tab === "rectifier" ? (
+        <div className="studio-workspace-pane studio-circuits">
+          <CircuitSandbox initialGraph={RECT_FULL} presets={RECT_PRESETS} storageKey="arc-rect-graph-v3" studyKind="rectifier" />
+        </div>
+      ) : null}
+
+      {tab === "inverter" ? (
+        <div className="studio-workspace-pane studio-circuits">
+          <CircuitSandbox initialGraph={INVERTER_H} presets={INV_PRESETS} storageKey="arc-inv-graph-v3" studyKind="inverter" />
+        </div>
+      ) : null}
+
+      {["machine", "power", "signals", "smith", "bridge", "circuit", "timing", "meter"].includes(tab) ? (
         <SyllabusStudio kind={tab === "timing" ? "digital" : tab} />
       ) : null}
     </div>

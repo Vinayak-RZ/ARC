@@ -1,16 +1,52 @@
 import { useCallback, useEffect, useState } from "react";
 
-export function useCurriculum() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const reload = useCallback(() => {
-    setLoading(true);
-    fetch("/api/learn/curriculum")
-      .then((r) => {
-        if (!r.ok) throw new Error("failed");
-        return r.json();
+/** Module cache so remounts / first Learn open do not flash an empty workspace. */
+let curriculumCache = null;
+let curriculumInflight = null;
+let achievementsCache = null;
+
+function fetchCurriculum() {
+  if (curriculumCache) return Promise.resolve(curriculumCache);
+  if (curriculumInflight) return curriculumInflight;
+  curriculumInflight = fetch("/api/learn/curriculum")
+    .then((r) => {
+      if (!r.ok) throw new Error("failed");
+      return r.json();
+    })
+    .then((d) => {
+      curriculumCache = d;
+      return d;
+    })
+    .finally(() => {
+      curriculumInflight = null;
+    });
+  return curriculumInflight;
+}
+
+/** Warm cache from AppShell idle so the first Learn click already has data. */
+export function warmLearnData() {
+  fetchCurriculum().catch(() => {});
+  if (!achievementsCache) {
+    fetch("/api/learn/achievements")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) achievementsCache = d;
       })
+      .catch(() => {});
+  }
+}
+
+export function useCurriculum() {
+  const [data, setData] = useState(curriculumCache);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(!curriculumCache);
+  const reload = useCallback((bust = false) => {
+    if (bust) {
+      curriculumCache = null;
+      curriculumInflight = null;
+    }
+    setLoading(!curriculumCache);
+    fetchCurriculum()
       .then((d) => {
         setData(d);
         setError("");
@@ -22,13 +58,13 @@ export function useCurriculum() {
       .finally(() => setLoading(false));
   }, []);
   useEffect(() => {
-    reload();
+    reload(false);
   }, [reload]);
-  return { data, error, loading, reload };
+  return { data, error, loading, reload: () => reload(true) };
 }
 
 export function useAchievements() {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(achievementsCache);
   const [error, setError] = useState("");
   const reload = useCallback(() => {
     fetch("/api/learn/achievements")
@@ -37,6 +73,7 @@ export function useAchievements() {
         return r.json();
       })
       .then((d) => {
+        achievementsCache = d;
         setData(d);
         setError("");
         if (d.newly_unlocked?.length) {

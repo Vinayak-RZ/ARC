@@ -12,6 +12,24 @@ from electrical_engineer.studio_kernel.syllabus import (
 )
 
 
+def test_buck_plot_is_two_periods_and_balances():
+    from electrical_engineer.studio_kernel.syllabus import _dcdc_traces
+
+    fs = 5e4
+    tr = _dcdc_traces("buck", 12, 4.8, 0.4, 1e-4, fs, 10, ((12 - 4.8) * 0.4) / (1e-4 * fs), True)
+    assert tr["t_us"][-1] == pytest.approx(2 / fs * 1e6)
+    assert sum(tr["vl"]) / len(tr["vl"]) == pytest.approx(0, abs=0.05)
+    assert sum(tr["il"]) / len(tr["il"]) == pytest.approx(4.8 / 10, rel=0.05)
+
+
+def test_six_step_fundamental_matches_the_square_wave():
+    row = inverter({"kind": "six-step", "vdc": 100, "ma": 0.8, "theme": "light"})
+    assert row["figure_svg"].startswith("<svg")
+    assert "#fafa" in row["figure_svg"].lower()
+    h1 = row["figures"][1]["bars"][0]["mag"]
+    assert h1 == pytest.approx(4 * 100 / 3.141592653589793, rel=0.03)
+
+
 def test_buck_volt_second_and_dcm():
     ccm = dcdc({"topology": "buck", "vin": 12, "duty": 0.5, "l_h": 1e-3, "c_f": 1e-4, "fs_hz": 1e4, "r_ohm": 10})
     assert ccm["vo_v"] == pytest.approx(6)

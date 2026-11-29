@@ -13,6 +13,120 @@ def _wave(xs: list[float], ys: list[float], *, title: str) -> dict[str, Any]:
     return {"title": title, "x": xs, "y": ys}
 
 
+def _mpl_svg(fig) -> str:
+    """Matplotlib SVG markup for the page. The browser draws this; there is no PNG."""
+    import io
+    import re
+
+    import matplotlib.pyplot as plt
+
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg")
+    plt.close(fig)
+    raw = buf.getvalue()
+    start = raw.find("<svg")
+    svg = raw[start:] if start >= 0 else raw
+    end = svg.find(">")
+    head, rest = svg[:end], svg[end:]
+    head = re.sub(r'\s(?:width|height)="[^"]*"', "", head)
+    return head + rest
+
+
+def _theme(body: dict[str, Any]):
+    from electrical_engineer.visual_kit.design_tokens import get_theme
+
+    name = "dark" if str(body.get("theme") or "light") == "dark" else "light"
+    return get_theme(name)
+
+
+def _style(ax, theme) -> None:
+    from electrical_engineer.visual_kit.mpl_theme import apply_theme
+
+    apply_theme(ax, theme)
+    ax.tick_params(labelsize=7.5)
+    ax.xaxis.label.set_fontsize(8)
+    ax.yaxis.label.set_fontsize(8)
+    ax.title.set_fontsize(10)
+
+
+def _legend(ax, theme) -> None:
+    ax.legend(frameon=False, fontsize=7, loc="upper right", labelcolor=theme.ink)
+
+
+def _dcdc_traces(topo: str, vin: float, vo: float, d: float, L: float, fs: float, R: float, delta_il: float, ccm: bool) -> dict[str, list[float]]:
+    """Two switching periods. Inductor voltage averages to zero when volt-seconds balance."""
+    n = 401
+    xs = [2 * i / (n - 1) for i in range(n)]
+    io = abs(vo) / R
+    if topo == "buck":
+        il_avg = io
+        v_off = abs(vo)
+    elif topo == "boost":
+        il_avg = io / (1 - d)
+        v_off = max(vo - vin, 1e-9)
+    else:
+        il_avg = io / (1 - d)
+        v_off = max(abs(vo), 1e-9)
+    fall = (delta_il * L / v_off) * fs
+
+    def at(x: float) -> tuple[float, float, float, float]:
+        p = x % 1
+        on = p < d
+        diode = (not on) and (ccm or p < d + fall)
+        if topo == "buck":
+            vl = (vin - vo) if on else (-vo if diode else 0.0)
+        elif topo == "boost":
+            vl = vin if on else ((vin - vo) if diode else 0.0)
+        else:
+            vl = vin if on else (vo if diode else 0.0)
+        if ccm:
+            il = il_avg - delta_il / 2 + delta_il * (p / d) if p <= d else il_avg + delta_il / 2 - delta_il * ((p - d) / (1 - d))
+        elif p <= d:
+            il = delta_il * (p / d)
+        elif fall > 1e-9 and p <= min(1.0, d + fall):
+            il = delta_il * (1 - (p - d) / fall)
+        else:
+            il = 0.0
+        return x / fs * 1e6, vl, il, 1.0 if diode else 0.0
+
+    cols = [at(x) for x in xs]
+    return {
+        "t_us": [c[0] for c in cols],
+        "vl": [c[1] for c in cols],
+        "il": [c[2] for c in cols],
+        "gate": [1.0 if (x % 1) < d else 0.0 for x in xs],
+        "diode": [c[3] for c in cols],
+    }
+
+
+def _dcdc_svg(body: dict[str, Any], topo: str, vin: float, vo: float, d: float, L: float, fs: float, R: float, delta_il: float, ccm: bool) -> str:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    theme = _theme(body)
+    tr = _dcdc_traces(topo, vin, vo, d, L, fs, R, delta_il, ccm)
+    names = {"buck": "Buck", "boost": "Boost", "buck-boost": "Buck-boost"}
+    fig, axes = plt.subplots(3, 1, figsize=(5.2, 2.85), sharex=True, layout="constrained")
+    for ax in axes:
+        _style(ax, theme)
+    axes[0].step(tr["t_us"], tr["gate"], where="post", color=theme.primary, linewidth=1.2, label="Switch")
+    axes[0].step(tr["t_us"], tr["diode"], where="post", color=theme.copper, linewidth=1.2, label="Diode")
+    axes[0].set_yticks([0, 1], ["off", "on"])
+    axes[0].set_ylim(-0.2, 1.45)
+    axes[0].set_ylabel("Devices")
+    axes[0].set_title(f"{names.get(topo, topo)} · two periods")
+    _legend(axes[0], theme)
+    axes[1].plot(tr["t_us"], tr["vl"], color=theme.primary, linewidth=1.2)
+    axes[1].axhline(0, color=theme.muted, linewidth=0.6)
+    axes[1].set_ylabel("vL (V)")
+    axes[2].plot(tr["t_us"], tr["il"], color=theme.success, linewidth=1.2)
+    axes[2].set_ylabel("iL (A)")
+    axes[2].set_xlabel("Time (µs)")
+    return _mpl_svg(fig)
+
+
 def dcdc(body: dict[str, Any]) -> dict[str, Any]:
     topo = str(body.get("topology") or "buck")
     vin = float(body.get("vin") or 12)
@@ -73,6 +187,7 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
         "lcrit_h": lcrit,
         "ccm": ccm,
         "volt_second": {"on": on, "off": off, "balanced": True},
+        "figure_svg": _dcdc_svg(body, topo, vin, vo, d, L, fs, R, delta_il, ccm),
         "figures": [
             _wave(xs, ys, title="Inductor current, one period"),
             {"title": "Switch states", "states": ["ON", "OFF"], "duty": d},
@@ -110,25 +225,56 @@ def _rect_vo(p: dict[str, Any]) -> float:
     raise ValueError(f"unknown topology {topo}")
 
 
+def _rect_traces(vm: float, alpha_deg: float, r_ohm: float) -> tuple[list[float], list[float], list[float], list[float]]:
+    """Two mains cycles of a single-phase bridge on R. Thyristors conduct from α to the zero crossing."""
+    n = 721
+    degs = [720.0 * i / (n - 1) for i in range(n)]
+    vs, vo, io = [], [], []
+    for deg in degs:
+        s = vm * math.sin(math.radians(deg))
+        local = deg % 360.0
+        if alpha_deg <= local <= 180.0 and s > 0:
+            v = s
+        elif 180.0 + alpha_deg <= local <= 360.0 and s < 0:
+            v = -s
+        else:
+            v = 0.0
+        vs.append(s)
+        vo.append(v)
+        io.append(v / r_ohm if r_ohm else 0.0)
+    return degs, vs, vo, io
+
+
+def _rect_svg(body: dict[str, Any], vm: float, alpha: float, r_ohm: float) -> str:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    theme = _theme(body)
+    degs, vs, vo, io = _rect_traces(vm, alpha, r_ohm)
+    fig, axes = plt.subplots(3, 1, figsize=(5.2, 2.85), sharex=True, layout="constrained")
+    for ax in axes:
+        _style(ax, theme)
+    axes[0].plot(degs, vs, color=theme.primary, linewidth=1.15)
+    axes[0].set_ylabel("vs (V)")
+    axes[0].set_title("Single-phase bridge · two cycles")
+    axes[1].plot(degs, vo, color=theme.copper, linewidth=1.15)
+    axes[1].set_ylabel("vo (V)")
+    axes[2].plot(degs, io, color=theme.success, linewidth=1.15)
+    axes[2].set_ylabel("io (A)")
+    axes[2].set_xlabel("ωt (deg)")
+    return _mpl_svg(fig)
+
+
 def rectifier(body: dict[str, Any]) -> dict[str, Any]:
     vo = _rect_vo(body)
     alpha = float(body.get("alpha_deg") or 0)
     v_rms = float(body.get("v_rms") or 230)
     topo = str(body.get("topology") or "full1")
     vm = _SQRT2 * v_rms
-    n = 72
-    xs, ys, src = [], [], []
-    for i in range(n):
-        deg = 360.0 * i / n
-        xs.append(deg)
-        rad = math.radians(deg)
-        s = vm * math.sin(rad)
-        src.append(s)
-        firing = deg >= alpha and deg <= alpha + 180
-        if topo.startswith(("full", "semi")):
-            ys.append(abs(s) if firing and abs(s) == max(abs(s), 0) else (abs(vm * math.sin(rad)) if firing else 0.0))
-        else:
-            ys.append(s if firing and s > 0 else 0.0)
+    r_ohm = float(body.get("r_ohm") or 10)
+    xs, src, ys, load_i = _rect_traces(vm, alpha, r_ohm)
     devices = ["T1", "T2"] if "full" in topo or "semi" in topo else ["T1"]
     if topo.endswith("3"):
         devices = ["T1", "T2", "T3", "D4", "D5", "D6"] if topo.startswith("semi") else ["T1", "T2", "T3", "T4", "T5", "T6"]
@@ -149,9 +295,80 @@ def rectifier(body: dict[str, Any]) -> dict[str, Any]:
         "figures": [
             _wave(xs, ys, title="Load voltage vs ωt"),
             _wave(xs, src, title="Source voltage"),
-            _wave(xs, [abs(v) * 0.01 for v in ys], title="Device current"),
+            _wave(xs, load_i, title="Load current"),
         ],
+        "figure_svg": _rect_svg(body, vm, alpha, r_ohm),
     }
+
+
+def _harmonics(samples: list[float], orders: list[int]) -> list[float]:
+    n = len(samples)
+    mags = []
+    for h in orders:
+        s = 0.0
+        c = 0.0
+        for i, y in enumerate(samples):
+            ang = 2 * _PI * h * i / n
+            s += y * math.sin(ang)
+            c += y * math.cos(ang)
+        mags.append(2 * math.hypot(s, c) / n)
+    return mags
+
+
+def _inverter_wave(kind: str, vdc: float, ma: float, mf: int, cycles: float, n: int) -> tuple[list[float], list[float], list[float]]:
+    xs = [cycles * i / (n - 1) for i in range(n)]
+    if kind == "spwm":
+        vab, fund = [], []
+        for x in xs:
+            ref = ma * math.sin(2 * _PI * x)
+            p = (x * mf) % 1.0
+            tri = -1 + 4 * p if p < 0.5 else 1 - 4 * (p - 0.5)
+            vab.append(vdc if ref >= tri else -vdc)
+            fund.append(ma * vdc * math.sin(2 * _PI * x))
+        return xs, vab, fund
+    vab = [vdc if (x % 1) < 0.5 else -vdc for x in xs]
+    return xs, vab, vab
+
+
+def _inverter_svg(body: dict[str, Any], kind: str, vdc: float, ma: float, mf: int, r_ohm: float, f_hz: float) -> str:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    theme = _theme(body)
+    xs, vab, fund = _inverter_wave(kind, vdc, ma, mf, 2.0, 801 if kind == "spwm" else 401)
+    one = [v for x, v in zip(xs, vab) if x < 1.0]
+    orders = [1, 3, 5, 7] if kind != "spwm" else [1, max(mf - 2, 1), mf, mf + 2]
+    mags = _harmonics(one, orders)
+    t_ms = [x / f_hz * 1e3 for x in xs]
+    io = [v / r_ohm if r_ohm else 0.0 for v in vab]
+    fig, axes = plt.subplots(3, 1, figsize=(5.2, 2.85), sharex=False, layout="constrained")
+    for ax in axes:
+        _style(ax, theme)
+    if kind == "spwm":
+        axes[0].plot(t_ms, vab, color=theme.primary, linewidth=0.8, label="vab")
+        axes[0].plot(t_ms, fund, color=theme.copper, linewidth=1.15, label="fundamental")
+        _legend(axes[0], theme)
+        axes[0].set_title("Bipolar SPWM · two cycles")
+    else:
+        va = [vdc / 2 if (x % 1) < 0.5 else -vdc / 2 for x in xs]
+        axes[0].plot(t_ms, va, color=theme.primary, linewidth=1.1, label="va")
+        axes[0].plot(t_ms, [-v for v in va], color=theme.copper, linewidth=1.1, label="vb")
+        _legend(axes[0], theme)
+        axes[0].set_title("H-bridge six-step · two cycles")
+        axes[0].set_ylabel("va, vb (V)" if kind != "spwm" else "vab (V)")
+    axes[1].plot(t_ms, vab, color=theme.primary, linewidth=1.05, label="vab")
+    twin = axes[1].twinx()
+    _style(twin, theme)
+    twin.plot(t_ms, io, color=theme.success, linewidth=1.05, label="io")
+    twin.set_ylabel("io (A)")
+    axes[1].set_ylabel("vab (V)")
+    axes[1].set_xlabel("Time (ms)")
+    axes[2].bar([str(h) for h in orders], mags, color=theme.primary, width=0.65)
+    axes[2].set_xlabel("Harmonic")
+    axes[2].set_ylabel("Peak (V)")
+    return _mpl_svg(fig)
 
 
 def inverter(body: dict[str, Any]) -> dict[str, Any]:
@@ -167,14 +384,12 @@ def inverter(body: dict[str, Any]) -> dict[str, Any]:
             "error": "ma > 1 is unchecked",
             "figures": [],
         }
-    n = 90
-    xs = [i / (n - 1) for i in range(n)]
-    if kind == "spwm":
-        ys = [ma * vdc * math.sin(2 * _PI * x) for x in xs]
-        harm = [{"h": 1, "mag": ma * vdc / 2}, {"h": mf, "mag": 0.2 * vdc}]
-    else:
-        ys = [vdc / 2 if (x % 1) < 0.5 else -vdc / 2 for x in xs]
-        harm = [{"h": 1, "mag": (2 * vdc) / _PI}, {"h": 5, "mag": (2 * vdc) / (5 * _PI)}]
+    r_ohm = float(body.get("r_ohm") or 10)
+    f_hz = float(body.get("f_hz") or 50)
+    xs, vab, _fund = _inverter_wave(kind, vdc, ma, mf, 2.0, 481)
+    one = [v for x, v in zip(xs, vab) if x < 1.0]
+    orders = [1, 3, 5, 7] if kind != "spwm" else [1, max(mf - 2, 1), mf, mf + 2]
+    harm = [{"h": h, "mag": mag} for h, mag in zip(orders, _harmonics(one, orders))]
     return {
         "ok": True,
         "unchecked": False,
@@ -182,9 +397,10 @@ def inverter(body: dict[str, Any]) -> dict[str, Any]:
         "ma": ma,
         "mf": mf,
         "figures": [
-            _wave(xs, ys, title="Pole voltage"),
+            _wave(xs, vab, title="Load voltage, two cycles"),
             {"title": "Harmonics", "bars": harm},
         ],
+        "figure_svg": _inverter_svg(body, kind, vdc, ma, mf, r_ohm, f_hz),
     }
 
 

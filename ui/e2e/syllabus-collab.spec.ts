@@ -17,5 +17,6 @@ test("dc-dc studio: agent result, then a human duty change", async ({ page, requ
   await page.getByLabel("duty").fill("0.25");
   await page.getByRole("button", { name: "Simulate" }).click();
   await expect(page.getByText("Inductor current, one period")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/"vo_v": 3/)).toBeVisible();
+  await expect(page.getByText("vo_v")).toBeVisible();
+  await expect(page.getByText("3.000")).toBeVisible();
 });
