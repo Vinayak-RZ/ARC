@@ -55,7 +55,13 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loadi
             </div>
           </>
         ) : null}
-        <button type="button" className="icon-btn" title="Toggle sidebar (Ctrl+B)" onClick={toggle}>
+        <button
+          type="button"
+          className="icon-btn"
+          title="Toggle sidebar (Ctrl+B)"
+          aria-label="Toggle sidebar"
+          onClick={toggle}
+        >
           {collapsed ? <PanelLeftOpen size={18} strokeWidth={1.5} /> : <PanelLeftClose size={18} strokeWidth={1.5} />}
         </button>
       </div>
@@ -75,10 +81,11 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loadi
             type="button"
             title={collapsed ? label : undefined}
             className="sidebar-nav-item"
+            aria-label={collapsed ? label : undefined}
             aria-current={view === id ? "page" : undefined}
             onClick={() => onNavigate({ view: id })}
           >
-            <Icon size={18} strokeWidth={1.5} />
+            <Icon size={18} strokeWidth={1.5} aria-hidden />
             {!collapsed ? <span>{label}</span> : null}
           </button>
         ))}

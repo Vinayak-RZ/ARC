@@ -1,4 +1,5 @@
 import { Position } from "@xyflow/react";
+import { MessageSquare } from "lucide-react";
 import { InPort, OutPort } from "./ports.jsx";
 
 function badge(data) {
@@ -21,7 +22,11 @@ function errs(data) {
 function pinNote(data) {
   const note = (data?.notes || []).find((n) => n.block_id === data.blockId);
   if (!note) return null;
-  return <span className="studio-note-pin" title={note.text}>💬</span>;
+  return (
+    <span className="studio-note-pin" title={note.text} aria-label="Note">
+      <MessageSquare size={12} strokeWidth={1.5} aria-hidden />
+    </span>
+  );
 }
 
 function shell(cls, selected, data, children, ports) {

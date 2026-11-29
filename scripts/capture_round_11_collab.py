@@ -333,7 +333,7 @@ def _capture_theme(browser, *, theme: str) -> dict:
     narrow.goto(f"{BASE}/?view=home", wait_until="domcontentloaded")
     _set_theme(narrow, theme)
     key_1024 = [
-        ("?view=home", "home-empty", ".example-grid-six"),
+        ("?view=home", "home-empty", ".example-list"),
         ("?view=problems", "problems-list", ".problems-table, .problems-empty"),
         ("?view=gallery", "gallery", ".gallery-card"),
         ("?view=library", "library", ".library"),

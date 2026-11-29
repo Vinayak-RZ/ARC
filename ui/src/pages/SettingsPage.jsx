@@ -16,16 +16,11 @@ export function SettingsPage({ onRunsChange }) {
   const themeMode = useLayout((s) => s.themeMode);
   const setThemeMode = useLayout((s) => s.setThemeMode);
   const [tab, setTab] = useState("agents");
-  const [scorecardDetail, setScorecardDetail] = useState("");
   const [engines, setEngines] = useState([]);
   const [version, setVersion] = useState("");
   const [dataMsg, setDataMsg] = useState("");
 
   useEffect(() => {
-    fetch("/api/frontier/scorecard")
-      .then((r) => r.json())
-      .then((d) => setScorecardDetail(d.markdown || ""))
-      .catch(() => setScorecardDetail(""));
     fetch("/api/engines")
       .then((r) => r.json())
       .then((d) => {
@@ -65,11 +60,11 @@ export function SettingsPage({ onRunsChange }) {
   }
 
   return (
-    <div className="settings-page settings-page-rail">
-      <header className="settings-hero">
-        <div>
+    <div className="page-column settings-page settings-page-rail">
+      <header className="page-header page-header-row settings-hero">
+        <div className="page-header-copy">
           <h1>Settings</h1>
-          <p className="hint">Local lab preferences. Nothing leaves this machine unless you copy it.</p>
+          <p className="home-lede">Local lab preferences. Nothing leaves this machine unless you copy it.</p>
         </div>
         <ArcMascot mode="ambient" size={48} label="Arc" />
       </header>

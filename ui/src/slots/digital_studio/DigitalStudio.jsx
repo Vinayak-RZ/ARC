@@ -454,15 +454,15 @@ export function DigitalStudio({ autoBoot = false }) {
 
   if (!sessionId && !session && !booting && bootKey === 0 && !autoBoot) {
     return (
-      <section className="ds-app digital-studio studio-idle card-surface">
-        <h2>Digital — FSM &amp; logic</h2>
+      <section className="ds-app digital-studio studio-idle">
+        <h2>Digital: FSM and logic</h2>
         <p className="hint">Build state machines, transition tables, and K-maps. Simulate input sequences.</p>
-        <div className="learn-lab-grid studio-pick-grid">
+        <div className="studio-pick-list">
           {templates.map((t) => (
             <button
               key={t.id}
               type="button"
-              className="learn-lab-card"
+              className="studio-pick-row"
               data-id={t.id}
               data-title={t.title}
               onClick={startTemplate}
@@ -507,15 +507,18 @@ export function DigitalStudio({ autoBoot = false }) {
     <section className="ds-app digital-studio studio">
       <ReactFlowProvider>
         <header className="studio-bar" aria-label="Digital Studio toolbar">
-          <div className="studio-segment" role="group" aria-label="Machine type">
-            <button type="button" className={machineType === "moore" ? "is-active" : ""} aria-pressed={machineType === "moore"} onClick={() => setMachine("moore")}>
-              Moore
-            </button>
-            <button type="button" className={machineType === "mealy" ? "is-active" : ""} aria-pressed={machineType === "mealy"} onClick={() => setMachine("mealy")}>
-              Mealy
-            </button>
+          <div className="studio-bar-title">
+            <strong className="studio-bar-heading">State machine</strong>
+            <div className="studio-segment" role="group" aria-label="Machine type">
+              <button type="button" className={machineType === "moore" ? "is-active" : ""} aria-pressed={machineType === "moore"} onClick={() => setMachine("moore")}>
+                Moore
+              </button>
+              <button type="button" className={machineType === "mealy" ? "is-active" : ""} aria-pressed={machineType === "mealy"} onClick={() => setMachine("mealy")}>
+                Mealy
+              </button>
+            </div>
+            {resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
           </div>
-          {resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
           <div className="studio-bar-actions">
             <button
               type="button"
@@ -552,7 +555,7 @@ export function DigitalStudio({ autoBoot = false }) {
             Drag a blue port onto another state. Select a transition, then Flip — or double-click the edge. Delete removes the selection.
           </p>
           {capMessage ? (
-            <p className="hint" style={{ color: "var(--ee-semantic-down)" }}>
+            <p className="hint ds-error-hint" role="status">
               {capMessage}
             </p>
           ) : null}
@@ -672,6 +675,7 @@ export function DigitalStudio({ autoBoot = false }) {
               markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
             }}
             fitView
+            proOptions={{ hideAttribution: true }}
             onInit={(inst) => {
               fitRef.current = () => inst.fitView({ padding: 0.2 });
             }}
@@ -895,7 +899,7 @@ export function DigitalStudio({ autoBoot = false }) {
                   </div>
                 </div>
                 {simResult && !simResult.ok ? (
-                  <p className="hint" style={{ color: "var(--ee-semantic-down)" }}>
+                  <p className="hint ds-error-hint" role="alert">
                     {(simResult.errors || []).join("; ") || simResult.error}
                   </p>
                 ) : null}

@@ -216,6 +216,7 @@ def _run_list_item(folder: Path) -> dict:
         "modified_at": modified_at,
         "is_studio_session": name.startswith("cs-"),
         "sample": _is_sample_run(folder),
+        "has_diagram": (folder / "diagram.json").is_file(),
     }
 
 

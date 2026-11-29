@@ -74,7 +74,7 @@ export const STUDIO_WORKSPACES = [
   {
     id: "smith",
     title: "Smith chart",
-    blurb: "Load reflection coefficient and VSWR. scikit-rf when it is installed.",
+    blurb: "Load reflection coefficient and VSWR on the chart.",
     tab: "smith",
     preview: "/studio-previews/smith.png",
   },

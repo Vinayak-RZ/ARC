@@ -233,7 +233,14 @@ function BooksTab() {
     <div className="library-books">
       <p className="hint">Add textbooks and lab sheets you have rights to. They stay on this machine.</p>
       <div className="library-sources-toolbar">
-        <input className="run-search" type="search" placeholder="Search sources" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input
+          className="run-search"
+          type="search"
+          placeholder="Search sources"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search sources"
+        />
         <button type="button" className="button-primary button-compact" onClick={() => setAddOpen(true)}>
           Add a book
         </button>
@@ -413,8 +420,11 @@ function BooksTab() {
 export function Library() {
   const [tab, setTab] = useState("reference");
   return (
-    <section className="library" aria-labelledby="library-title">
-      <h1 id="library-title">Library</h1>
+    <section className="page-column library" aria-labelledby="library-title">
+      <header className="page-header">
+        <h1 id="library-title">Library</h1>
+        <p className="home-lede">NEC/IEEE tables on this machine, plus books you add.</p>
+      </header>
       <div className="settings-tabs tabs-underline" role="tablist">
         <button type="button" role="tab" className="tab-underline" aria-selected={tab === "reference"} onClick={() => setTab("reference")}>
           Reference

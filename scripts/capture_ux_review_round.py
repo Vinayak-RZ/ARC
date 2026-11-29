@@ -904,7 +904,7 @@ def main() -> int:
                 narrow_name = "home-scrolled-1024.png" if args.round >= 10 else "home-scrolled-1280.png"
                 narrow = browser.new_page(viewport={"width": narrow_w, "height": H})
                 narrow.goto(f"http://{HOST}:{PORT}/?view=home", wait_until="domcontentloaded")
-                narrow.wait_for_selector(".example-grid-six", timeout=15000)
+                narrow.wait_for_selector(".example-list", timeout=15000)
                 narrow.evaluate("() => document.querySelector('.agent-card')?.scrollIntoView({block: 'end'})")
                 narrow.wait_for_timeout(300)
                 snap(narrow_name, narrow)
@@ -912,7 +912,7 @@ def main() -> int:
                 if args.round < 10 or args.round >= 11:
                     wide = browser.new_page(viewport={"width": 1440, "height": H})
                     wide.goto(f"http://{HOST}:{PORT}/?view=home", wait_until="domcontentloaded")
-                    wide.wait_for_selector(".example-grid-six", timeout=15000)
+                    wide.wait_for_selector(".example-list", timeout=15000)
                     wide.evaluate("() => document.querySelector('.agent-card')?.scrollIntoView({block: 'end'})")
                     wide.wait_for_timeout(300)
                     snap("home-scrolled-1440.png", wide)
@@ -920,7 +920,7 @@ def main() -> int:
                 if args.round >= 11:
                     mid = browser.new_page(viewport={"width": 1280, "height": 800})
                     mid.goto(f"http://{HOST}:{PORT}/?view=home", wait_until="domcontentloaded")
-                    mid.wait_for_selector(".example-grid-six", timeout=15000)
+                    mid.wait_for_selector(".example-list", timeout=15000)
                     mid.evaluate("() => document.querySelector('.agent-card')?.scrollIntoView({block: 'end'})")
                     mid.wait_for_timeout(300)
                     snap("home-scrolled-1280.png", mid)
@@ -929,7 +929,7 @@ def main() -> int:
                     mid_dark.goto(f"http://{HOST}:{PORT}/?view=home", wait_until="domcontentloaded")
                     _set_theme(mid_dark, "dark")
                     mid_dark.reload(wait_until="domcontentloaded")
-                    mid_dark.wait_for_selector(".example-grid-six", timeout=15000)
+                    mid_dark.wait_for_selector(".example-list", timeout=15000)
                     mid_dark.evaluate("() => document.querySelector('.agent-card')?.scrollIntoView({block: 'end'})")
                     mid_dark.wait_for_timeout(300)
                     snap("home-scrolled-1280-dark.png", mid_dark)

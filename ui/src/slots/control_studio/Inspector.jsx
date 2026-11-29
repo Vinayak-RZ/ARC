@@ -23,7 +23,7 @@ export function StudioInspector({ selected, blockIssues, onPatch, onComment, not
     return (
       <aside className="studio-inspector">
         <h3>Inspector</h3>
-        <p className="cs-margins-hint">Select a block to tune parameters, then Simulate again.</p>
+        <p className="cs-margins-hint">Select a block on the canvas to edit its parameters.</p>
       </aside>
     );
   }

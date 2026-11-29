@@ -705,17 +705,25 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
       <div className="cs-app control-studio studio studio-circuit-app">
         <header className="studio-bar" aria-label="Circuit toolbar">
-          <div className="studio-crumb">
-            <span className="breadcrumb-current">Circuit sandbox</span>
+          <div className="studio-bar-title">
+            <strong className="studio-bar-heading">
+              {studyKind === "dcdc"
+                ? "DC–DC converters"
+                : studyKind === "rectifier"
+                  ? "Rectifiers"
+                  : studyKind === "inverter"
+                    ? "Inverters"
+                    : "Circuit sandbox"}
+            </strong>
           </div>
           <div className="studio-bar-actions">
             {linkedRunId ? (
               <button
                 type="button"
-                className={showAuthorship ? "button-primary" : "button-secondary"}
+                className={showAuthorship ? "button-primary button-compact" : "button-secondary button-compact"}
                 onClick={() => setShowAuthorship((v) => !v)}
               >
-                Show authorship
+                {showAuthorship ? "Hide authorship" : "Show authorship"}
               </button>
             ) : null}
             <button
@@ -728,18 +736,19 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             </button>
           </div>
         </header>
-        <div className="studio-circuit-presets">
+        <div className="studio-circuit-presets" role="group" aria-label="Presets">
           {(presets || EXAMPLES).map(([id, label]) => (
             <button
               key={id}
               type="button"
-              className={presetId === id ? "button-primary" : "button-secondary"}
+              className={presetId === id ? "chip is-pressed" : "chip"}
+              aria-pressed={presetId === id}
               onClick={() => loadExample(id)}
             >
               {label}
             </button>
           ))}
-          <button type="button" className="button-secondary" onClick={clearCanvas}>
+          <button type="button" className="chip" onClick={clearCanvas}>
             Clear
           </button>
         </div>
@@ -783,7 +792,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             <Background gap={16} color="var(--ee-color-hairline)" />
           </ReactFlow>
         </div>
-        <section className="studio-results studio-circuit-results card-surface" aria-live="polite">
+        <section className="studio-results studio-circuit-results" aria-live="polite">
           {!sim && !study ? (
             <p className="hint">{studyKind ? "Press Simulate for the averaged result. Parts and wires stay editable." : "Press Simulate to plot capacitor voltage Vc(t)."}</p>
           ) : (

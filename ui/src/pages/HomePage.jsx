@@ -150,12 +150,12 @@ export function HomePage({
 
   return (
     <div className="page-column home-product">
-      <header className="page-header home-header-with-mascot">
-        <div>
+      <header className="page-header page-header-row home-header-with-mascot">
+        <div className="page-header-copy">
           <h1>Ask a problem</h1>
           <p className="home-lede">Arc checks answers with real engines. Your agent can edit the same problem.</p>
         </div>
-        <ArcMascot mode={mascotMode} size={64} label="Arc" arrive />
+        <ArcMascot mode={mascotMode} size={56} label="Arc" arrive />
       </header>
       <form className="composer-card composer-card-compact" onSubmit={askProblem}>
         <div className="composer-top">
@@ -164,6 +164,8 @@ export function HomePage({
               type="button"
               className="subject-chip"
               aria-expanded={popover}
+              aria-haspopup="listbox"
+              aria-label={`Subject: ${subjectLabel}`}
               onClick={() => setPopover((v) => !v)}
             >
               {subjectLabel}
@@ -191,7 +193,11 @@ export function HomePage({
             ) : null}
           </div>
         </div>
+        <label className="visually-hidden" htmlFor="home-prompt">
+          Problem prompt
+        </label>
         <textarea
+          id="home-prompt"
           ref={areaRef}
           className="composer-input composer-input-inset"
           value={prompt}
@@ -234,21 +240,23 @@ export function HomePage({
             ))}
           </div>
         ) : null}
-        <div className="example-grid example-grid-six">
+        <div className="example-list">
           {visibleExamples.map((ex) => (
             <button
               key={ex.id}
               type="button"
-              className="example-card"
+              className="example-card example-row"
               disabled={busy}
               onClick={() => solveExample(ex.id)}
             >
-              <div className="example-thumb-frame example-thumb-wrap">
+              <div className="example-thumb-frame example-thumb-wrap example-row-thumb" aria-hidden="true">
                 <ExampleThumb id={ex.id} />
               </div>
-              <span className="subject-chip-muted">{ex.subject}</span>
-              <span className="example-card-title">{ex.title}</span>
-              <span className="hint">{ex.caption}</span>
+              <span className="example-row-copy">
+                <span className="subject-chip-muted">{ex.subject}</span>
+                <span className="example-card-title">{ex.title}</span>
+                <span className="hint">{ex.caption}</span>
+              </span>
             </button>
           ))}
         </div>

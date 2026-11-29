@@ -114,19 +114,23 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
     : [...new Set((subject.topics || []).flatMap((t) => t.labs || []))];
 
   return (
-    <div className="learn-subject-page">
-      <header className="learn-subject-header">
-        <nav className="learn-breadcrumb" aria-label="Breadcrumb">
-          <button type="button" className="text-link" onClick={onBack}>
+    <div className="page-column learn-subject-page">
+      <header className="page-header learn-subject-header">
+        <nav className="page-crumb" aria-label="Breadcrumb">
+          <button type="button" className="breadcrumb-link" onClick={onBack}>
             Learn
           </button>
-          <span aria-hidden> / </span>
+          <span className="breadcrumb-sep" aria-hidden>
+            /
+          </span>
           <span>S{subject.semester}</span>
-          <span aria-hidden> / </span>
-          <span>{subject.code || subject.title}</span>
+          <span className="breadcrumb-sep" aria-hidden>
+            /
+          </span>
+          <span className="breadcrumb-current">{subject.code || subject.title}</span>
         </nav>
         <h1>{subject.title}</h1>
-        <p className="hint">
+        <p className="home-lede">
           {subject.source === "provided" ? "Your notes" : "Inferred syllabus"}
           {" · "}
           {subject.progress?.total
