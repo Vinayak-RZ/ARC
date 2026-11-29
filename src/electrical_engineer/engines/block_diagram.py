@@ -9,7 +9,7 @@ from typing import Any
 def _parse_tf(block: dict[str, Any]):
     import control
 
-    if "num" in block and "den" in block:
+    if block.get("num") is not None and block.get("den") is not None:
         return control.tf(block["num"], block["den"])
     raw = str(block.get("tf") or block.get("transfer_function") or "1").strip()
     if raw in ("1", "1.0"):
@@ -28,15 +28,17 @@ def _parse_tf(block: dict[str, Any]):
         den_s = den_s.strip().strip("()")
         try:
             num = [float(num_s)]
+            if den_s in ("1", "1.0"):
+                return control.tf(num, [1.0])
         except ValueError:
-            raise ValueError(f"unsupported numerator {num_s}") from None
-        if den_s in ("1", "1.0"):
-            return control.tf(num, [1.0])
-        raise ValueError(f"unsupported denominator {den_s}; use num/den arrays")
+            pass
+    from electrical_engineer.studio_kernel.rational import TfParseError, tf_high_first
+
     try:
-        return control.tf([float(raw)], [1.0])
-    except ValueError:
-        raise ValueError(f"unsupported tf {raw}") from None
+        num_h, den_h = tf_high_first(raw)
+    except TfParseError as exc:
+        raise ValueError(str(exc)) from exc
+    return control.tf(num_h, den_h)
 
 
 def compose_plant(problem: dict[str, Any]):

@@ -221,6 +221,22 @@ def simulate(
             plt.close()
 
     y_ss = float(y_step[-1]) if len(y_step) else None
+    routh = None
+    error_constants = None
+    try:
+        import numpy as np
+
+        from electrical_engineer.engines.solvers.control import routh_hurwitz
+
+        den = np.atleast_1d(np.squeeze(getattr(sys, "den", []))).astype(float).tolist()
+        if den:
+            routh = routh_hurwitz(den)
+        if y_ss is not None and math.isfinite(y_ss) and abs(1.0 - y_ss) > 1e-6:
+            error_constants = {"ess_step": 1.0 - y_ss, "Kp": y_ss / (1.0 - y_ss)}
+        elif y_ss is not None:
+            error_constants = {"ess_step": 0.0, "Kp": None}
+    except (TypeError, ValueError):
+        routh = None
     return {
         "ok": True,
         "unchecked": False,
@@ -231,4 +247,6 @@ def simulate(
         "y_final": y_ss,
         "step_series": step_series,
         "compose": meta,
+        "routh": routh,
+        "error_constants": error_constants,
     }

@@ -39,6 +39,22 @@ def _block_tf(block: dict[str, Any]):
         return dc_motor_tf(p)
     if btype == "pid":
         return pid_tf(p)
+    if btype == "lead":
+        alpha = float(p.get("alpha") or 2.0)
+        tau = float(p.get("tau") or 0.1)
+        return control.tf([alpha * tau, 1.0], [tau, 1.0])
+    if btype == "lag":
+        beta = float(p.get("beta") or 5.0)
+        tau = float(p.get("tau") or 1.0)
+        return control.tf([tau, 1.0], [beta * tau, 1.0])
+    if btype == "lead_lag":
+        alpha = float(p.get("alpha") or 2.0)
+        beta = float(p.get("beta") or 5.0)
+        tau_lead = float(p.get("tau") or 0.1)
+        tau_lag = float(p.get("tau_lag") or 1.0)
+        lead = control.tf([alpha * tau_lead, 1.0], [tau_lead, 1.0])
+        lag = control.tf([tau_lag, 1.0], [beta * tau_lag, 1.0])
+        return control.series(lead, lag)
     if btype == "integrator":
         return control.tf([1.0], [1.0, 0.0])
     if btype == "derivative":
@@ -168,17 +184,10 @@ def _unity_from_wired(diagram: dict[str, Any]):
     if feedback_id and feedback_id in by_id:
         fb_block = by_id[feedback_id]
         # Output tap from plant or scope path is unity feedback (sensor), not the plant TF again.
-        if fb_block["type"] in (
-            "plant_dc_motor",
-            "plant_first_order",
-            "transfer_function",
-            "scope",
-        ):
+        if fb_block["type"] in ("scope", "plant_dc_motor", "plant_first_order"):
             h = control.tf([1.0], [1.0])
-        elif fb_block["type"] == "gain":
-            h = _block_tf(fb_block)
         else:
-            h = control.tf([1.0], [1.0])
+            h = _block_tf(fb_block)
     else:
         h = control.tf([1.0], [1.0])
     sys = control.feedback(g, h, sign=sign)

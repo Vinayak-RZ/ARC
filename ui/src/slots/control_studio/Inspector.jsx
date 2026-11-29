@@ -55,6 +55,22 @@ export function StudioInspector({ selected, blockIssues, onPatch, onComment, not
       {t === "transfer_function" ? (
         <Field label="Transfer function" value={p.tf ?? ""} onChange={(v) => onPatch({ tf: v })} error={issues[0]?.message} />
       ) : null}
+      {t === "lead" || t === "lead_lag" ? (
+        <>
+          <Field label="alpha" type="number" value={p.alpha ?? ""} onChange={(v) => onPatch({ alpha: Number(v) })} />
+          <Field label="tau" type="number" value={p.tau ?? ""} onChange={(v) => onPatch({ tau: Number(v) })} />
+        </>
+      ) : null}
+      {t === "lag" || t === "lead_lag" ? (
+        <>
+          <Field label="beta" type="number" value={p.beta ?? ""} onChange={(v) => onPatch({ beta: Number(v) })} />
+          {t === "lag" ? (
+            <Field label="tau" type="number" value={p.tau ?? ""} onChange={(v) => onPatch({ tau: Number(v) })} />
+          ) : (
+            <Field label="tau lag" type="number" value={p.tau_lag ?? ""} onChange={(v) => onPatch({ tau_lag: Number(v) })} />
+          )}
+        </>
+      ) : null}
       {t === "sum" ? (
         <Field label="Signs" value={p.signs ?? "+-"} onChange={(v) => onPatch({ signs: v })} error={issues[0]?.message} />
       ) : null}

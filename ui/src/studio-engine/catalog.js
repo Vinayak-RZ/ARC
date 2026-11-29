@@ -29,6 +29,54 @@ export const STUDIO_WORKSPACES = [
     tab: "diagrams",
     preview: "/studio-previews/diagrams.png",
   },
+  {
+    id: "dcdc",
+    title: "DC–DC converters",
+    blurb: "Buck, boost, and buck-boost. Volt-second balance, ripple, and CCM or DCM.",
+    tab: "dcdc",
+  },
+  {
+    id: "rectifier",
+    title: "Rectifiers",
+    blurb: "Half, semi, and full converters. Firing angle, overlap, and device conduction.",
+    tab: "rectifier",
+  },
+  {
+    id: "inverter",
+    title: "Inverters",
+    blurb: "Six-step and SPWM waveforms and harmonics. ma above 1 stays unchecked.",
+    tab: "inverter",
+  },
+  {
+    id: "machine",
+    title: "Machines",
+    blurb: "Transformer tests, torque–slip, synchronous phasor, and DC shunt speed.",
+    tab: "machine",
+  },
+  {
+    id: "power",
+    title: "Power one-line",
+    blurb: "Two-bus load flow. Voltages move when the load changes.",
+    tab: "power",
+  },
+  {
+    id: "signals",
+    title: "Signals",
+    blurb: "Convolution, Fourier partial sums, and sampling with the alias drawn on top.",
+    tab: "signals",
+  },
+  {
+    id: "smith",
+    title: "Smith chart",
+    blurb: "Load reflection coefficient and VSWR. scikit-rf when it is installed.",
+    tab: "smith",
+  },
+  {
+    id: "bridge",
+    title: "Measurements",
+    blurb: "Wheatstone, Kelvin, Maxwell, Hay, and Schering balance.",
+    tab: "bridge",
+  },
 ];
 
 /** Generalized laboratory families — each opens one multi-topology lab. */

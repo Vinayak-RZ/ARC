@@ -1,0 +1,51 @@
+"""One simulate endpoint for the syllabus studios."""
+
+from __future__ import annotations
+
+import math
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from electrical_engineer.studio_kernel import syllabus
+
+
+def _finite(obj):
+    if isinstance(obj, float):
+        if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+            return None
+        return obj
+    if isinstance(obj, dict):
+        return {k: _finite(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_finite(v) for v in obj]
+    return obj
+
+
+_FNS = {
+    "dcdc": syllabus.dcdc,
+    "rectifier": syllabus.rectifier,
+    "inverter": syllabus.inverter,
+    "signals": syllabus.signals,
+    "bridge": syllabus.bridge,
+    "smith": syllabus.smith_stub,
+    "machine": syllabus.machine_case,
+    "power": syllabus.power_study,
+    "idmt": syllabus.idmt,
+    "digital": syllabus.digital_timing,
+}
+
+
+def register_syllabus_routes(app: FastAPI) -> None:
+    @app.post("/api/syllabus/{kind}")
+    async def run_syllabus(kind: str, request: Request) -> dict:
+        fn = _FNS.get(kind)
+        if fn is None:
+            return JSONResponse({"ok": False, "error": "unknown studio"}, status_code=404)
+        body = await request.json()
+        if not isinstance(body, dict):
+            return JSONResponse({"ok": False, "error": "JSON object required"}, status_code=400)
+        try:
+            return _finite(fn(body))
+        except ValueError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)

@@ -8,6 +8,11 @@ export const PARTS = [
   { type: "inductor", label: "Inductor", unit: "H", prefix: "L" },
   { type: "source_v", label: "Voltage", unit: "V", prefix: "V" },
   { type: "source_i", label: "Current", unit: "A", prefix: "I" },
+  { type: "switch", label: "Switch", unit: "", prefix: "S" },
+  { type: "diode", label: "Diode", unit: "", prefix: "D" },
+  { type: "vcvs", label: "VCVS", unit: "", prefix: "E" },
+  { type: "opamp", label: "Op-amp", unit: "", prefix: "U" },
+  { type: "mutual", label: "Mutual", unit: "", prefix: "K" },
   { type: "ground", label: "Ground", unit: "", prefix: "Gnd" },
 ];
 

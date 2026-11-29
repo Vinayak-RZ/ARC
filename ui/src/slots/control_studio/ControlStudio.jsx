@@ -110,8 +110,9 @@ function applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMs
     step: `/api/control-studio/sessions/${sid}/plot/step`,
     bode: `/api/control-studio/sessions/${sid}/plot/bode`,
     rlocus: `/api/control-studio/sessions/${sid}/plot/root_locus`,
+    nyquist: `/api/control-studio/sessions/${sid}/plot/nyquist`,
   });
-  setMargins(an);
+  setMargins({ ...(an && typeof an === "object" ? an : {}), routh: sim.routh, error_constants: sim.error_constants });
   if (sim.step_series) setStepData?.(sim.step_series);
   setMsg("");
   onSuccess?.();

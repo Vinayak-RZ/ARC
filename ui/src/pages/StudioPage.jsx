@@ -3,6 +3,7 @@ import { useLayout } from "../store.js";
 import { renderSlot } from "../slots/registry.js";
 import { DiagramView } from "../studio-engine/DiagramView.jsx";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
+import { SyllabusStudio } from "../studio-engine/SyllabusStudio.jsx";
 import { LAB_CATEGORIES, STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
 import "../studio-engine/labs/RectifierLab.jsx";
@@ -208,6 +209,10 @@ export function StudioPage({ onNavigate }) {
         <div className="studio-workspace-pane studio-labs">
           {SimLab ? <SimLab /> : <p className="hint">Unknown lab.</p>}
         </div>
+      ) : null}
+
+      {["dcdc", "rectifier", "inverter", "machine", "power", "signals", "smith", "bridge"].includes(tab) ? (
+        <SyllabusStudio kind={tab} />
       ) : null}
     </div>
   );

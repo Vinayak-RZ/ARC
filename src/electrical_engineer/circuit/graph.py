@@ -360,6 +360,9 @@ def parse_graph(data: dict[str, Any] | None) -> dict[str, Any]:
                 "x": float(raw.get("x") or 0),
                 "y": float(raw.get("y") or 0),
                 "rot": rot,
+                "ctrl_p": raw.get("ctrl_p"),
+                "ctrl_n": raw.get("ctrl_n"),
+                "pair": raw.get("pair"),
             }
         )
     out_edges = []

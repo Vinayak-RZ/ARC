@@ -247,10 +247,21 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             return JSONResponse({"ok": False, "error": "; ".join(port_errs[:3])}, status_code=400)
         problem = _graph_series_rlc(parsed)
         if problem is None:
-            return JSONResponse(
-                {"ok": False, "error": "Sandbox simulate needs a series R–L–C graph (V, R, L, C, GND)."},
-                status_code=400,
-            )
+            analysis = str(body.get("analysis") or "dc") if isinstance(body, dict) else "dc"
+            with tempfile.TemporaryDirectory() as tmp:
+                sim = simulate_graph(parsed, {"analysis": analysis, "probe": body.get("probe") or "v(1)"}, run_dir=Path(tmp))
+            if not sim.get("ok"):
+                return JSONResponse(
+                    {"ok": False, "error": sim.get("error") or sim.get("reason") or "simulate failed", "unchecked": True, "cir": sim.get("cir")},
+                    status_code=200,
+                )
+            return {
+                "ok": True,
+                "simulated": sim.get("simulated"),
+                "engine": sim.get("engine"),
+                "cir": sim.get("cir"),
+                "figures": [{"title": "Netlist", "text": sim.get("cir") or ""}],
+            }
         problem |= {
             "analysis": "tran",
             "t_s": body.get("t_s") if isinstance(body, dict) else None,

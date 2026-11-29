@@ -94,6 +94,9 @@ def build_parser() -> argparse.ArgumentParser:
     ds.add_argument("--golden", default=None)
     ds.add_argument("--input-string", default="")
     ds.add_argument("--out")
+    sy = sub.add_parser("syllabus", help="Run a syllabus studio simulator")
+    sy.add_argument("studio", choices=("dcdc", "rectifier", "inverter", "signals", "bridge", "smith", "machine", "power", "idmt", "digital"))
+    sy.add_argument("--params", default="{}", help="JSON object of studio inputs")
     lab = sub.add_parser("lab", help="Shared lab artifacts on runs (circuit)")
     lab.add_argument(
         "action",
@@ -221,6 +224,14 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(out, indent=2))
             return 0 if not out.get("empty") else 1
         print(args.action)
+        return 0
+    if args.cmd == "syllabus":
+        import json
+
+        from electrical_engineer.studio_kernel.mcp_tools import handle_tool
+
+        params = json.loads(args.params)
+        print(json.dumps(handle_tool("syllabus_simulate", {"studio": args.studio, "params": params}), indent=2))
         return 0
     if args.cmd == "control-studio":
         import json
