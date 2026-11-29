@@ -82,6 +82,20 @@ def test_compile_current_source() -> None:
     assert "R1" in cir
 
 
+def test_compile_switch_is_a_resistor() -> None:
+    graph = {
+        "schema": SCHEMA,
+        "nodes": [
+            {"id": "s1", "type": "switch", "refdes": "S1", "value": 1, "x": 0, "y": 0},
+            {"id": "gnd", "type": "ground", "refdes": "Gnd", "value": 0, "x": 0, "y": 1},
+        ],
+        "edges": [{"id": "e1", "from": "s1.n2", "to": "gnd.n1"}],
+    }
+    cir = compile_netlist(parse_graph(graph))
+    assert "RS1" in cir
+    assert "0.001" in cir
+
+
 def test_missing_ground() -> None:
     bad = {"nodes": [{"id": "r1", "type": "resistor", "refdes": "R1", "value": 1}], "edges": []}
     try:

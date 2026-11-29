@@ -70,3 +70,23 @@ def test_syllabus_route_agent_then_human():
     im2 = machine_case({"kind": "induction", "slip": 0.04, "r2": 0.8})
     assert im["torque_nm"] != im2["torque_nm"]
     assert im["figures"][0]["title"].startswith("Torque")
+
+
+def test_six_rectifiers_and_thevenin_and_meter():
+    from electrical_engineer.engines.solvers.power_electronics import rectifier_3ph
+    from electrical_engineer.studio_kernel.syllabus import circuit_study, meter
+
+    for topo in ("hw1", "semi1", "full1", "hw3", "semi3", "full3"):
+        row = rectifier({"topology": topo, "v_rms": 415 if topo.endswith("3") else 230, "alpha_deg": 30, "load": "RL"})
+        assert row["figures"]
+        assert row["vo_v"] > 0
+    overlap = rectifier({"topology": "full1", "v_rms": 230, "alpha_deg": 30, "load": "RL", "ls_h": 0.001, "io_a": 10})
+    assert overlap["overlap_deg"] > 0
+    semi = rectifier_3ph(415, 30, "semi", io_a=10, ls_h=0.001)
+    assert semi["Vo_V"] > 0
+    th = circuit_study({"kind": "thevenin", "vin": 10, "r1": 1000, "r2": 1000})
+    assert th["vth_v"] == pytest.approx(5)
+    assert th["figures"]
+    shunt = meter({"kind": "ammeter_shunt", "rm": 100, "im_fs": 0.001, "i_range": 0.1})
+    assert shunt["r_ohm"] > 0
+    assert shunt["figures"]

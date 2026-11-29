@@ -77,40 +77,25 @@ export const STUDIO_WORKSPACES = [
     blurb: "Wheatstone, Kelvin, Maxwell, Hay, and Schering balance.",
     tab: "bridge",
   },
+  {
+    id: "circuit-study",
+    title: "Circuit studies",
+    blurb: "Thevenin equivalent, a diode load line, and an AC phasor.",
+    tab: "circuit",
+  },
+  {
+    id: "digital-timing",
+    title: "Gate timing",
+    blurb: "A short AND, OR, NOT chain and its timing strip, beside Digital Studio.",
+    tab: "timing",
+  },
+  {
+    id: "meter",
+    title: "Meter extension",
+    blurb: "Ammeter shunt and voltmeter multiplier.",
+    tab: "meter",
+  },
 ];
 
-/** Generalized laboratory families — each opens one multi-topology lab. */
-export const LAB_CATEGORIES = [
-  {
-    id: "rectifiers",
-    title: "Rectifiers",
-    blurb: "Half-, semi-, and full-wave; single- and three-phase. Sweep α, load type, and source inductance.",
-    labId: "rectifier",
-    preview: "/studio-previews/lab-rectifiers.png",
-    tag: "Power electronics",
-  },
-  {
-    id: "converters",
-    title: "DC–DC converters",
-    blurb: "Buck, boost, and buck-boost CCM waveforms with duty cycle and Lcrit checks.",
-    labId: "converter",
-    preview: "/studio-previews/lab-converters.png",
-    tag: "Power electronics",
-  },
-  {
-    id: "protection",
-    title: "Protection & relays",
-    blurb: "IDMT curves, CTI coordination, and relay grading for feeder protection studies.",
-    labId: "idmt",
-    preview: "/studio-previews/lab-protection.png",
-    tag: "Power systems",
-  },
-  {
-    id: "compensators",
-    title: "Compensators",
-    blurb: "Lead compensator Bode design against phase-margin targets — plant vs compensated.",
-    labId: "lead",
-    preview: "/studio-previews/lab-compensators.png",
-    tag: "Control",
-  },
-];
+/** Course labs now live on the syllabus studio cards. */
+export const LAB_CATEGORIES = [];

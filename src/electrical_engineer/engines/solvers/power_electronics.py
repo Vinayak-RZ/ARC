@@ -77,8 +77,10 @@ def rectifier_3ph(
             vo -= (3.0 * w * ls_h * io_a) / (2.0 * _PI)
     elif topology == "full":
         vo = (3.0 * vll_pk / _PI) * cos_a - (3.0 * w * ls_h * io_a) / _PI
+    elif topology == "semi":
+        vo = (3.0 * vll_pk / (2.0 * _PI)) * (1.0 + cos_a) - (3.0 * w * ls_h * io_a) / (2.0 * _PI)
     else:
-        raise ValueError(f"topology must be half or full, got {topology!r}")
+        raise ValueError(f"topology must be half, semi, or full, got {topology!r}")
     pf = (3.0 / _PI) * cos_a if topology == "full" else None
     is_rms = math.sqrt(2.0 / 3.0) * io_a if io_a else 0.0
     out = {

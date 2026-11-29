@@ -132,16 +132,24 @@ def rectifier(body: dict[str, Any]) -> dict[str, Any]:
     devices = ["T1", "T2"] if "full" in topo or "semi" in topo else ["T1"]
     if topo.endswith("3"):
         devices = ["T1", "T2", "T3", "D4", "D5", "D6"] if topo.startswith("semi") else ["T1", "T2", "T3", "T4", "T5", "T6"]
+    ls = float(body.get("ls_h") or 0)
+    io = float(body.get("io_a") or 0)
+    overlap = 0.0
+    if ls > 0 and io > 0 and vm > 0:
+        from electrical_engineer.engines.solvers.power_electronics import _mu_deg
+
+        overlap = _mu_deg(math.cos(math.radians(alpha)), 2 * 2 * _PI * 50 * ls * io, vm, math.radians(alpha))
     return {
         "ok": True,
         "tool": "converter-model",
         "vo_v": vo,
         "alpha_deg": alpha,
-        "overlap_deg": float(body.get("overlap_deg") or 0),
+        "overlap_deg": overlap,
         "devices_on": devices[: 2 if alpha < 180 else 1],
         "figures": [
             _wave(xs, ys, title="Load voltage vs ωt"),
             _wave(xs, src, title="Source voltage"),
+            _wave(xs, [abs(v) * 0.01 for v in ys], title="Device current"),
         ],
     }
 
@@ -471,3 +479,70 @@ def power_study(body: dict[str, Any]) -> dict[str, Any]:
             "vm_pu": abs(v2) / vsend if vsend else None,
             "figures": [_wave([0, 1], [vsend, abs(v2)], title="Approximate receiving voltage")],
         }
+
+
+def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
+    kind = str(body.get("kind") or "thevenin")
+    if kind == "thevenin":
+        vin = float(body.get("vin") or 10)
+        r1 = float(body.get("r1") or 1000)
+        r2 = float(body.get("r2") or 1000)
+        vth = vin * r2 / (r1 + r2)
+        rth = 1 / (1 / r1 + 1 / r2)
+        return {
+            "ok": True,
+            "tool": "lumped-circuit-sim",
+            "vth_v": vth,
+            "rth_ohm": rth,
+            "figures": [_wave([0, rth], [vth, 0], title="Thevenin equivalent")],
+        }
+    if kind == "load_line":
+        vin = float(body.get("vin") or 5)
+        r = float(body.get("r_ohm") or 1000)
+        xs = [i * vin / 20 for i in range(21)]
+        line = [(vin - v) / r for v in xs]
+        return {
+            "ok": True,
+            "tool": "lumped-circuit-sim",
+            "figures": [_wave(xs, line, title="Diode load line")],
+        }
+    if kind == "ac":
+        v = float(body.get("v_rms") or 10)
+        r = float(body.get("r_ohm") or 10)
+        x = float(body.get("x_ohm") or 10)
+        z = math.hypot(r, x)
+        i = v / z
+        return {
+            "ok": True,
+            "tool": "lumped-circuit-sim",
+            "i_rms_a": i,
+            "figures": [
+                {
+                    "title": "Phasor",
+                    "vectors": [
+                        {"name": "V", "re": v, "im": 0},
+                        {"name": "I", "re": i * r / z, "im": -i * x / z},
+                    ],
+                }
+            ],
+        }
+    raise ValueError("kind must be thevenin, load_line, or ac")
+
+
+def meter(body: dict[str, Any]) -> dict[str, Any]:
+    from electrical_engineer.engines.solvers.measurements import meter_range_extension
+
+    kind = str(body.get("kind") or "ammeter_shunt")
+    row = meter_range_extension(
+        kind,
+        float(body.get("rm") or 100),
+        float(body.get("im_fs") or 0.001),
+        float(body.get("i_range") or 0.1),
+        float(body.get("v_range") or 10),
+    )
+    return {
+        "ok": True,
+        "tool": "measurement-model",
+        "r_ohm": row["r_ohm"],
+        "figures": [_wave([0, 1], [row["rm_ohm"], row["r_ohm"]], title="Meter extension resistor")],
+    }

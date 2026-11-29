@@ -33,6 +33,8 @@ _FNS = {
     "power": syllabus.power_study,
     "idmt": syllabus.idmt,
     "digital": syllabus.digital_timing,
+    "circuit": syllabus.circuit_study,
+    "meter": syllabus.meter,
 }
 
 

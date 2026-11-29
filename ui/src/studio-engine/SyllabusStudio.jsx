@@ -51,6 +51,19 @@ const FIELDS = {
     ["p_mw", "1"],
     ["q_mvar", "0.2"],
   ],
+  circuit: [
+    ["kind", "thevenin"],
+    ["vin", "10"],
+    ["r1", "1000"],
+    ["r2", "1000"],
+  ],
+  digital: [["gates", "AND,NOT"]],
+  meter: [
+    ["kind", "ammeter_shunt"],
+    ["rm", "100"],
+    ["im_fs", "0.001"],
+    ["i_range", "0.1"],
+  ],
 };
 
 function Wave({ fig }) {
@@ -88,7 +101,7 @@ export function SyllabusStudio({ kind }) {
     const body = {};
     for (const [key, fallback] of spec) {
       const raw = values[key] ?? fallback;
-      if (key === "x" || key === "h") body[key] = String(raw).split(",").map(Number);
+      if (key === "x" || key === "h" || key === "gates") body[key] = String(raw).split(",").map((part) => (key === "gates" ? part.trim() : Number(part)));
       else if (key === "topology" || key === "kind" || key === "load") body[key] = raw;
       else body[key] = Number(raw);
     }

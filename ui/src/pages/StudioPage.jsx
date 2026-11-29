@@ -4,7 +4,7 @@ import { renderSlot } from "../slots/registry.js";
 import { DiagramView } from "../studio-engine/DiagramView.jsx";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
 import { SyllabusStudio } from "../studio-engine/SyllabusStudio.jsx";
-import { LAB_CATEGORIES, STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
+import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
 import "../studio-engine/labs/RectifierLab.jsx";
 import "../studio-engine/labs/ConverterLab.jsx";
@@ -139,24 +139,6 @@ export function StudioPage({ onNavigate }) {
               ))}
             </div>
           </section>
-          <section className="home-section studio-home-section">
-            <div className="studio-section-head">
-              <h2>Simulation laboratories</h2>
-              <p className="hint">One lab per family — pick topology and parameters inside.</p>
-            </div>
-            <div className="studio-lab-grid">
-              {LAB_CATEGORIES.map((l) => (
-                <StudioCard
-                  key={l.id}
-                  title={l.title}
-                  blurb={l.blurb}
-                  preview={l.preview}
-                  tag={l.tag}
-                  onClick={() => openSimLab(l.labId)}
-                />
-              ))}
-            </div>
-          </section>
         </>
       ) : null}
 
@@ -211,8 +193,8 @@ export function StudioPage({ onNavigate }) {
         </div>
       ) : null}
 
-      {["dcdc", "rectifier", "inverter", "machine", "power", "signals", "smith", "bridge"].includes(tab) ? (
-        <SyllabusStudio kind={tab} />
+      {["dcdc", "rectifier", "inverter", "machine", "power", "signals", "smith", "bridge", "circuit", "timing", "meter"].includes(tab) ? (
+        <SyllabusStudio kind={tab === "timing" ? "digital" : tab} />
       ) : null}
     </div>
   );

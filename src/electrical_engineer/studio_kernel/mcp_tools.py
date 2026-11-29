@@ -9,7 +9,7 @@ from electrical_engineer.studio_kernel import syllabus
 TOOL_DEFS: list[dict[str, Any]] = [
     {
         "name": "syllabus_simulate",
-        "description": "Simulate a syllabus studio (dcdc, rectifier, inverter, signals, bridge, smith, machine, power, idmt, digital).",
+        "description": "Simulate a syllabus studio (dcdc, rectifier, inverter, signals, bridge, smith, machine, power, idmt, digital, circuit, meter).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -32,6 +32,8 @@ _FNS = {
     "power": syllabus.power_study,
     "idmt": syllabus.idmt,
     "digital": syllabus.digital_timing,
+    "circuit": syllabus.circuit_study,
+    "meter": syllabus.meter,
 }
 
 
