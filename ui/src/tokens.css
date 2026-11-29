@@ -3078,6 +3078,11 @@ a { color: var(--ee-color-primary); }
   overflow: auto;
   scrollbar-width: none;
 }
+.studio-page-workspace .studio-workspace-pane:has(.syllabus-studio.is-instrument) {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
 .studio-page-workspace .studio-workspace-pane .ds-app.digital-studio.studio,
 .studio-page-workspace .studio-workspace-pane .cs-app.control-studio.studio {
   flex: 1;
@@ -3090,6 +3095,30 @@ a { color: var(--ee-color-primary); }
   .studio-lab-grid { grid-template-columns: 1fr; }
 }
 .syllabus-studio { display: flex; flex-direction: column; gap: 12px; min-height: 0; height: 100%; padding: 16px 24px 28px; overflow: auto; scrollbar-width: none; }
+.syllabus-studio.is-instrument {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  height: 100%;
+  flex: 1;
+}
+.syllabus-studio.is-instrument .syllabus-rail { border-bottom: 1px solid var(--ee-color-hairline); }
+.syllabus-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 14px 12px;
+  overflow: hidden;
+}
+.syllabus-stage .pe-figure-stack { flex: 1; min-height: 0; }
+.pe-diagram { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pe-diagram figcaption { font-size: 12px; font-weight: 600; color: var(--ee-color-ink); }
+.pe-diagram svg { width: 100%; height: auto; max-height: 100%; flex: 1; }
+.pe-stems { gap: 6px; overflow: auto; }
+.pe-stem-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12px; font-weight: 600; }
+.pe-stem-row svg { height: 48px; }
 .syllabus-studio::-webkit-scrollbar { display: none; }
 .syllabus-lede { margin: 0; max-width: 62ch; }
 .syllabus-studio-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; min-height: 0; }

@@ -78,8 +78,9 @@ def test_syllabus_route_agent_then_human():
     relay = idmt({"i_fault_a": 400, "ct_primary_a": 100, "tms": 0.2})
     assert relay["t_operate_s"] > 0
     assert relay["figures"]
-    timing = digital_timing({"gates": ["AND", "NOT", "AND"]})
-    assert len(timing["figures"][0]["x"]) == 4
+    timing = digital_timing({"gates": ["AND", "NOT", "AND"], "delay_ns": 2})
+    assert timing["path_ns"] == 6
+    assert timing["figures"][0]["series"]
     y = signals({"kind": "convolution", "x": [1, 2], "h": [1, 1]})
     assert y["y"] == [1, 3, 2]
     wx = bridge({"kind": "wheatstone", "r2": 100, "r3": 200, "r4": 100})

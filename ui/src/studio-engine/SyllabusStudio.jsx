@@ -1,167 +1,157 @@
-import { useState } from "react";
-import { FIELDS, LABELS, SELECTS, OUT_SKIP, OUT_LABELS, bodyFromValues } from "./syllabusFields.js";
+import { useEffect, useMemo, useState } from "react";
+import {
+  FIELDS,
+  LABELS,
+  SELECTS,
+  OUT_SKIP,
+  OUT_LABELS,
+  bodyFromValues,
+  defaultsFor,
+  visibleFieldKeys,
+  formatReadout,
+} from "./syllabusFields.js";
+import { StudyFigures } from "./studyFigures.jsx";
 
-function Wave({ fig }) {
-  if (fig.vectors?.length) {
-    const scale = Math.max(...fig.vectors.map((v) => Math.hypot(v.re, v.im)), 1);
-    return (
-      <figure className="syllabus-wave">
-        <figcaption>{fig.title}</figcaption>
-        <svg viewBox="0 0 300 220" role="img" aria-label={fig.title}>
-          <line x1="40" y1="110" x2="280" y2="110" stroke="currentColor" strokeOpacity="0.25" />
-          <line x1="40" y1="20" x2="40" y2="200" stroke="currentColor" strokeOpacity="0.25" />
-          {fig.vectors.map((v) => (
-            <line
-              key={v.name}
-              x1="40"
-              y1="110"
-              x2={40 + (v.re / scale) * 200}
-              y2={110 - (v.im / scale) * 80}
-              stroke="currentColor"
-              strokeWidth="2"
-            />
-          ))}
-        </svg>
-      </figure>
-    );
-  }
-  const xs = fig.x || [];
-  const ys = fig.y || [];
-  if (!xs.length || !ys.length) return null;
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const span = maxY - minY || 1;
-  const d = xs
-    .map((x, i) => {
-      const px = ((x - xs[0]) / ((xs[xs.length - 1] - xs[0]) || 1)) * 280 + 8;
-      const py = 70 - ((ys[i] - minY) / span) * 60;
-      return `${i === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`;
-    })
-    .join(" ");
-  return (
-    <figure className="syllabus-wave">
-      <figcaption>{fig.title}</figcaption>
-      <svg viewBox="0 0 300 80" role="img" aria-label={fig.title}>
-        <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-    </figure>
-  );
-}
-
-function FieldControl({ fieldKey, studioKind, value, onChange }) {
-  const label = LABELS[fieldKey] || fieldKey;
-  const options = SELECTS[studioKind]?.[fieldKey];
-  if (options) {
-    return (
-      <label>
-        {label}
-        <select aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
-          {options.map(([id, text]) => (
-            <option key={id} value={id}>
-              {text}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  }
-  return (
-    <label>
-      {label}
-      <input aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
-    </label>
-  );
-}
+const READOUT_FIRST = [
+  "eta_percent",
+  "torque_nm",
+  "s_tmax",
+  "torque_max_nm",
+  "regulation_percent",
+  "e_mag_v",
+  "ia_a",
+  "omega_rad_s",
+  "vm_pu",
+  "vr_kv",
+  "angle_deg",
+  "gamma_mag",
+  "vswr",
+  "unknown",
+  "alias_hz",
+  "harmonics",
+  "vth_v",
+  "rth_ohm",
+  "isc_a",
+  "i_rms_a",
+  "z_ohm",
+  "pf",
+  "path_ns",
+  "gate_count",
+  "r_ohm",
+  "y_len",
+];
 
 export function SyllabusStudio({ kind }) {
   const spec = FIELDS[kind] || [];
-  const [values, setValues] = useState(() => Object.fromEntries(spec));
+  const [values, setValues] = useState(() => defaultsFor(kind));
   const [out, setOut] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const key = JSON.stringify(values);
+  const shown = visibleFieldKeys(kind, values);
 
-  async function run() {
-    setErr("");
-    setBusy(true);
-    const body = bodyFromValues(kind, values);
-    try {
-      const res = await fetch(`/api/syllabus/${kind}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!data.ok && data.unchecked) {
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setBusy(true);
+      setErr("");
+      try {
+        const res = await fetch(`/api/syllabus/${kind}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...bodyFromValues(kind, values), skip_svg: true }),
+        });
+        const data = await res.json();
+        if (cancelled) return;
+        if (!res.ok || data.ok === false) {
+          setErr(data.error || "simulate failed");
+          setOut(data.figures ? data : null);
+          return;
+        }
         setOut(data);
-        setErr(data.error || "unchecked");
-        return;
+      } catch {
+        if (!cancelled) setErr("Could not reach the study model.");
+      } finally {
+        if (!cancelled) setBusy(false);
       }
-      if (!res.ok || data.ok === false) {
-        setErr(data.error || "simulate failed");
-        setOut(null);
-        return;
-      }
-      setOut(data);
-    } catch {
-      setErr("simulate failed");
-      setOut(null);
-    } finally {
-      setBusy(false);
-    }
-  }
+    }, 160);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [kind, key]);
 
-  const numbers = out
-    ? Object.entries(out).filter(
-        ([key, v]) => !OUT_SKIP.has(key) && (typeof v === "number" || typeof v === "boolean"),
-      )
-    : [];
+  const readouts = useMemo(() => {
+    if (!out) return [];
+    const bag = { ...out, ...(out.result || {}) };
+    const keys = Object.keys(bag).filter(
+      (name) => !OUT_SKIP.has(name) && (typeof bag[name] === "number" || typeof bag[name] === "boolean"),
+    );
+    keys.sort((a, b) => {
+      const ia = READOUT_FIRST.indexOf(a);
+      const ib = READOUT_FIRST.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    return keys.slice(0, 6).map((name) => ({
+      key: name,
+      label: OUT_LABELS[name] || name,
+      value: formatReadout(name, bag[name]),
+    }));
+  }, [out]);
 
   return (
-    <div className="syllabus-studio">
-      <p className="syllabus-lede hint">Set parameters, then simulate. The figure updates with the result.</p>
-      <div className="syllabus-studio-body">
-        <form
-          className="syllabus-fields"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run();
-          }}
-        >
-          {spec.map(([key]) => (
-            <FieldControl
-              key={key}
-              fieldKey={key}
-              studioKind={kind}
-              value={values[key]}
-              onChange={(next) => setValues((v) => ({ ...v, [key]: next }))}
-            />
-          ))}
-          <button type="submit" className="button-primary" disabled={busy}>
-            {busy ? "Simulating…" : "Simulate"}
-          </button>
-          {err ? (
-            <p className="syllabus-error" role="alert">
-              {err}
-            </p>
-          ) : null}
-        </form>
-        <div className="syllabus-figure">
-          {!out ? <p className="hint">Press Simulate to draw the figure.</p> : null}
-          {numbers.length ? (
-            <dl className="syllabus-readout">
-              {numbers.map(([key, value]) => (
-                <div key={key}>
-                  <dt>{OUT_LABELS[key] || key}</dt>
-                  <dd>{typeof value === "number" ? value.toPrecision(4) : String(value)}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-          {(out?.figures || []).map((fig) => (
-            <Wave key={fig.title} fig={fig} />
-          ))}
-        </div>
+    <div className="syllabus-studio is-instrument">
+      <div className="pe-study-rail syllabus-rail" role="group" aria-label="Study parameters">
+        {shown.map((fieldKey) => {
+          const label = LABELS[fieldKey] || fieldKey;
+          const options = SELECTS[kind]?.[fieldKey];
+          const value = values[fieldKey] ?? spec.find(([k]) => k === fieldKey)?.[1] ?? "";
+          return (
+            <label key={fieldKey} className="pe-study-field">
+              <span>{label}</span>
+              {options ? (
+                <select
+                  aria-label={label}
+                  value={value}
+                  disabled={busy}
+                  onChange={(e) => setValues((v) => ({ ...v, [fieldKey]: e.target.value }))}
+                >
+                  {options.map(([id, text]) => (
+                    <option key={id} value={id}>
+                      {text}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  aria-label={label}
+                  value={value}
+                  disabled={busy}
+                  onChange={(e) => setValues((v) => ({ ...v, [fieldKey]: e.target.value }))}
+                />
+              )}
+            </label>
+          );
+        })}
       </div>
+      <section className="syllabus-stage" aria-live="polite">
+        {err ? (
+          <p className="syllabus-error" role="alert">
+            {err}
+          </p>
+        ) : null}
+        {readouts.length ? (
+          <dl className="pe-readout-strip syllabus-readout">
+            {readouts.map((row) => (
+              <div key={row.key}>
+                <dt>{row.label}</dt>
+                <dd className="tabular-nums">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <StudyFigures figures={out?.figures} />
+      </section>
     </div>
   );
 }
