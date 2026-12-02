@@ -11,10 +11,23 @@
    gets a white flash on every reload. Reads the stored choice only; "auto" means
    no attribute, which lets the prefers-color-scheme media query decide. */
 (function () {
+  var root = document.documentElement;
+  var embedded = window.parent !== window;
+  if (embedded) root.setAttribute("data-arc-embedded", "true");
   try {
-    var t = localStorage.getItem("sn-theme");
-    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    var appTheme = localStorage.getItem("arc-theme");
+    var theme = appTheme === "automatic" ? "automatic" :
+      (appTheme === "light" || appTheme === "dark" ? appTheme : localStorage.getItem("sn-theme"));
+    if (theme === "light" || theme === "dark") root.setAttribute("data-theme", theme);
+    else root.removeAttribute("data-theme");
   } catch (e) {}
+  if (embedded) window.addEventListener("message", function (event) {
+    if (event.source !== window.parent || event.origin !== window.location.origin) return;
+    var data = event.data || {};
+    if (data.type === "arc-theme" && (data.theme === "light" || data.theme === "dark")) {
+      root.setAttribute("data-theme", data.theme);
+    }
+  });
 })();
 </script>
 
@@ -36,17 +49,17 @@
   --sans: ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono: ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;
 
-  --paper:#fbfaf7;  --paper-2:#f3f1ec;  --paper-3:#eceae3;
-  --chrome:#f4f2ec; --chrome-2:#e9e6de;
-  --ink:#1c1e22;    --ink-soft:#434852; --ink-faint:#6d7480;
-  --rule:#ddd9d0;   --rule-2:#c8c3b7;
+  --paper:#ffffff;  --paper-2:#ebeff4;  --paper-3:#e1e7ee;
+  --chrome:#f4f6f8; --chrome-2:#ebeff4;
+  --ink:#1b2430;    --ink-soft:#465568; --ink-faint:#59697c;
+  --rule:#d5dde6;   --rule-2:#bec9d6;
 
-  --accent:#17496e;      /* structure: chapter numbers, axes, headings */
-  --accent-2:#2b7bb0;   /* secondary trace */
-  --warn:#a6400c;        /* watch out, traps */
-  --exam:#6a2b7d;        /* exam notes */
-  --good:#1b6446;        /* key results */
-  --why:#8a6a12;         /* why it happens */
+  --accent:#285fc5;      /* structure: chapter numbers, axes, headings */
+  --accent-2:#1d47a3;   /* secondary trace */
+  --warn:#8a4b0f;        /* watch out, traps */
+  --exam:#8a4b0f;        /* exam notes */
+  --good:#1a6b45;        /* key results */
+  --why:#1d47a3;         /* why it happens */
 
   --shadow:0 1px 2px rgba(20,22,26,.05),0 4px 14px rgba(20,22,26,.045);
   --shadow-lift:0 2px 6px rgba(20,22,26,.07),0 12px 34px rgba(20,22,26,.07);
@@ -64,24 +77,24 @@
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --paper:#15171a;  --paper-2:#1c1f23;  --paper-3:#23272c;
-    --chrome:#101215; --chrome-2:#191c20;
-    --ink:#e7e5e0;    --ink-soft:#b9bcc2; --ink-faint:#8b9099;
-    --rule:#2e3339;   --rule-2:#3d434a;
-    --accent:#7fb6dd; --accent-2:#5f9ec9; --warn:#e08b5c;
-    --exam:#c79ad6;   --good:#6cc29b;     --why:#d9b55e;
+    --paper:#1e2835;  --paper-2:#171f29;  --paper-3:#293646;
+    --chrome:#111821; --chrome-2:#1e2835;
+    --ink:#f2f5f9;    --ink-soft:#b8c4d3; --ink-faint:#a9b7c9;
+    --rule:#354356;   --rule-2:#485a70;
+    --accent:#8bb4ff; --accent-2:#a5c6ff; --warn:#ffc17d;
+    --exam:#e8935f;   --good:#75d9a4;     --why:#a5c6ff;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.26);
     --shadow-lift:0 2px 8px rgba(0,0,0,.36),0 14px 38px rgba(0,0,0,.4);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --paper:#15171a;  --paper-2:#1c1f23;  --paper-3:#23272c;
-  --chrome:#101215; --chrome-2:#191c20;
-  --ink:#e7e5e0;    --ink-soft:#b9bcc2; --ink-faint:#8b9099;
-  --rule:#2e3339;   --rule-2:#3d434a;
-  --accent:#7fb6dd; --accent-2:#5f9ec9; --warn:#e08b5c;
-  --exam:#c79ad6;   --good:#6cc29b;     --why:#d9b55e;
+  --paper:#1e2835;  --paper-2:#171f29;  --paper-3:#293646;
+  --chrome:#111821; --chrome-2:#1e2835;
+  --ink:#f2f5f9;    --ink-soft:#b8c4d3; --ink-faint:#a9b7c9;
+  --rule:#354356;   --rule-2:#485a70;
+  --accent:#8bb4ff; --accent-2:#a5c6ff; --warn:#ffc17d;
+  --exam:#e8935f;   --good:#75d9a4;     --why:#a5c6ff;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.26);
   --shadow-lift:0 2px 8px rgba(0,0,0,.36),0 14px 38px rgba(0,0,0,.4);
   color-scheme:dark;
@@ -591,6 +604,7 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
   details.reveal > *{display:block}
 }
 </style>
+<style>:root[data-arc-embedded="true"] .themebtn{display:none!important}</style>
 </head>
 <body>
 <a class="skip" href="#doc">Skip to content</a>
@@ -7108,36 +7122,36 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
   --sans: ui-sans-serif,-apple-system,&quot;Segoe UI&quot;,Inter,Roboto,&quot;Helvetica Neue&quot;,Arial,sans-serif;
   --serif: &quot;Iowan Old Style&quot;,&quot;Palatino Linotype&quot;,Palatino,Charter,Georgia,serif;
   --mono: ui-monospace,&quot;SF Mono&quot;,&quot;Cascadia Mono&quot;,Consolas,monospace;
-  --paper:#fbfaf7; --paper-2:#f3f1ec; --paper-3:#eceae3;
-  --chrome:#f4f2ec; --chrome-2:#e9e6de;
-  --ink:#1c1e22; --ink-soft:#434852; --ink-faint:#6d7480;
-  --rule:#ddd9d0; --rule-2:#c8c3b7;
-  --accent:#17496e; --accent-2:#2b7bb0; --warn:#a6400c; --exam:#6a2b7d;
-  --good:#1b6446; --why:#8a6a12;
+  --paper:#ffffff; --paper-2:#ebeff4; --paper-3:#e1e7ee;
+  --chrome:#f4f6f8; --chrome-2:#ebeff4;
+  --ink:#1b2430; --ink-soft:#465568; --ink-faint:#59697c;
+  --rule:#d5dde6; --rule-2:#bec9d6;
+  --accent:#285fc5; --accent-2:#1d47a3; --warn:#8a4b0f; --exam:#8a4b0f;
+  --good:#1a6b45; --why:#1d47a3;
   --fill:rgba(23,73,110,.12); --band:rgba(166,64,12,.13);
   --shadow:0 1px 2px rgba(20,22,26,.05),0 4px 14px rgba(20,22,26,.045);
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme=&quot;light&quot;]){
-    --paper:#15171a; --paper-2:#1c1f23; --paper-3:#23272c;
-    --chrome:#101215; --chrome-2:#191c20;
-    --ink:#e7e5e0; --ink-soft:#b9bcc2; --ink-faint:#8b9099;
-    --rule:#2e3339; --rule-2:#3d434a;
-    --accent:#7fb6dd; --accent-2:#5f9ec9; --warn:#e08b5c; --exam:#c79ad6;
-    --good:#6cc29b; --why:#d9b55e;
+    --paper:#1e2835; --paper-2:#171f29; --paper-3:#293646;
+    --chrome:#111821; --chrome-2:#1e2835;
+    --ink:#f2f5f9; --ink-soft:#b8c4d3; --ink-faint:#a9b7c9;
+    --rule:#354356; --rule-2:#485a70;
+    --accent:#8bb4ff; --accent-2:#a5c6ff; --warn:#ffc17d; --exam:#e8935f;
+    --good:#75d9a4; --why:#a5c6ff;
     --fill:rgba(127,182,221,.14); --band:rgba(224,139,92,.16);
     --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.26);
     color-scheme:dark;
   }
 }
 :root[data-theme=&quot;dark&quot;]{
-  --paper:#15171a; --paper-2:#1c1f23; --paper-3:#23272c;
-  --chrome:#101215; --chrome-2:#191c20;
-  --ink:#e7e5e0; --ink-soft:#b9bcc2; --ink-faint:#8b9099;
-  --rule:#2e3339; --rule-2:#3d434a;
-  --accent:#7fb6dd; --accent-2:#5f9ec9; --warn:#e08b5c; --exam:#c79ad6;
-  --good:#6cc29b; --why:#d9b55e;
+  --paper:#1e2835; --paper-2:#171f29; --paper-3:#293646;
+  --chrome:#111821; --chrome-2:#1e2835;
+  --ink:#f2f5f9; --ink-soft:#b8c4d3; --ink-faint:#a9b7c9;
+  --rule:#354356; --rule-2:#485a70;
+  --accent:#8bb4ff; --accent-2:#a5c6ff; --warn:#ffc17d; --exam:#e8935f;
+  --good:#75d9a4; --why:#a5c6ff;
   --fill:rgba(127,182,221,.14); --band:rgba(224,139,92,.16);
   --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.26);
   color-scheme:dark;

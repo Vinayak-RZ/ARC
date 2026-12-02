@@ -4,15 +4,29 @@ courses:
     title: Power Systems-II
     pack: power
     files:
-      - {file: power-systems-ii-notes.html, label: Study notes, kind: notes}
+      - {file: power-systems-ii-notes.html, label: Study notes and interactives, kind: notes}
   - code: EEC-303
     title: Power Electronics
     pack: power_electronics
     files:
-      - {file: power-electronics-notes.html, label: Study notes, kind: notes}
+      - {file: power-electronics-notes.html, label: Foundations notes, kind: notes}
+      - {file: power-electronics-study-notes.html, label: Post-midterm study notes, kind: notes}
+      - {file: power-electronics-question-bank.html, label: Past papers and question bank, kind: practice}
+      - {file: power-electronics-tutorials-solved.html, label: Tutorials solved, kind: practice}
       - {file: rectifier-waveform-lab.html, label: Rectifier waveform lab (original), kind: lab}
+  - code: EEC-351
+    title: Fundamentals of AI/ML
+    pack: null
+    files:
+      - {file: ai-ml-study-notes.html, label: Study notes and interactives, kind: notes}
   - code: EET-123
     title: Industrial Controller Design I
     pack: control
     files:
       - {file: industrial-controller-design-i-notes.html, label: Study notes, kind: notes}
+  - code: ECC-201
+    title: Fundamentals of Communication Systems (EC Department)
+    pack: null
+    files:
+      - {file: communication-systems-study-notes.html, label: Study notes, kind: notes}
+      - {file: communication-systems-question-bank.html, label: Question bank and mock quizzes, kind: practice}

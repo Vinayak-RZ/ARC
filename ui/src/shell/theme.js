@@ -1,16 +1,23 @@
 const KEY = "arc-theme";
+const THEME_MODES = new Set(["automatic", "system", "light", "dark"]);
+
+export function normalizeThemeMode(mode) {
+  if (!THEME_MODES.has(mode)) return "automatic";
+  return mode === "system" ? "automatic" : mode;
+}
 
 export function getStoredTheme() {
   try {
-    return localStorage.getItem(KEY) || "system";
+    return normalizeThemeMode(localStorage.getItem(KEY));
   } catch {
-    return "system";
+    return "automatic";
   }
 }
 
 export function resolveTheme(mode) {
-  if (mode === "dark") return "dark";
-  if (mode === "light") return "light";
+  const normalized = normalizeThemeMode(mode);
+  if (normalized === "dark") return "dark";
+  if (normalized === "light") return "light";
   if (typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches) {
     return "dark";
   }
@@ -18,10 +25,20 @@ export function resolveTheme(mode) {
 }
 
 export function applyTheme(mode) {
-  const resolved = resolveTheme(mode);
-  document.documentElement.dataset.theme = resolved;
+  const normalized = normalizeThemeMode(mode);
+  const resolved = resolveTheme(normalized);
+  const root = document.documentElement;
+  root.dataset.theme = resolved;
+  root.style.colorScheme = resolved;
+  document.querySelectorAll("iframe").forEach((frame) => {
+    frame.contentWindow?.postMessage({ type: "arc-theme", theme: resolved }, "*");
+  });
+  document.querySelector('meta[name="theme-color"]')?.setAttribute(
+    "content",
+    resolved === "dark" ? "#111821" : "#F4F6F8",
+  );
   try {
-    localStorage.setItem(KEY, mode);
+    localStorage.setItem(KEY, normalized);
   } catch {
     /* ignore */
   }

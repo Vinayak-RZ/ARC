@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7,10 +7,23 @@
 <title>Rectifier Waveform Lab</title>
 <script>
 (function () {
+  var root = document.documentElement;
+  var embedded = window.parent !== window;
+  if (embedded) root.setAttribute("data-arc-embedded", "true");
   try {
-    var t = localStorage.getItem("sn-theme");
-    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    var appTheme = localStorage.getItem("arc-theme");
+    var theme = appTheme === "automatic" ? "automatic" :
+      (appTheme === "light" || appTheme === "dark" ? appTheme : localStorage.getItem("sn-theme"));
+    if (theme === "light" || theme === "dark") root.setAttribute("data-theme", theme);
+    else root.removeAttribute("data-theme");
   } catch (e) {}
+  if (embedded) window.addEventListener("message", function (event) {
+    if (event.source !== window.parent || event.origin !== window.location.origin) return;
+    var data = event.data || {};
+    if (data.type === "arc-theme" && (data.theme === "light" || data.theme === "dark")) {
+      root.setAttribute("data-theme", data.theme);
+    }
+  });
 })();
 </script>
 <style>
@@ -18,36 +31,36 @@
   --sans: ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
   --serif: "Iowan Old Style","Palatino Linotype",Palatino,Charter,Georgia,serif;
   --mono: ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
-  --paper:#fbfaf7; --paper-2:#f3f1ec; --paper-3:#eceae3;
-  --chrome:#f4f2ec; --chrome-2:#e9e6de;
-  --ink:#1c1e22; --ink-soft:#434852; --ink-faint:#6d7480;
-  --rule:#ddd9d0; --rule-2:#c8c3b7;
-  --accent:#17496e; --accent-2:#2b7bb0; --warn:#a6400c; --exam:#6a2b7d;
-  --good:#1b6446; --why:#8a6a12;
+  --paper:#ffffff; --paper-2:#ebeff4; --paper-3:#e1e7ee;
+  --chrome:#f4f6f8; --chrome-2:#ebeff4;
+  --ink:#1b2430; --ink-soft:#465568; --ink-faint:#59697c;
+  --rule:#d5dde6; --rule-2:#bec9d6;
+  --accent:#285fc5; --accent-2:#1d47a3; --warn:#8a4b0f; --exam:#8a4b0f;
+  --good:#1a6b45; --why:#1d47a3;
   --fill:rgba(23,73,110,.12); --band:rgba(166,64,12,.13);
   --shadow:0 1px 2px rgba(20,22,26,.05),0 4px 14px rgba(20,22,26,.045);
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --paper:#15171a; --paper-2:#1c1f23; --paper-3:#23272c;
-    --chrome:#101215; --chrome-2:#191c20;
-    --ink:#e7e5e0; --ink-soft:#b9bcc2; --ink-faint:#8b9099;
-    --rule:#2e3339; --rule-2:#3d434a;
-    --accent:#7fb6dd; --accent-2:#5f9ec9; --warn:#e08b5c; --exam:#c79ad6;
-    --good:#6cc29b; --why:#d9b55e;
+    --paper:#1e2835; --paper-2:#171f29; --paper-3:#293646;
+    --chrome:#111821; --chrome-2:#1e2835;
+    --ink:#f2f5f9; --ink-soft:#b8c4d3; --ink-faint:#a9b7c9;
+    --rule:#354356; --rule-2:#485a70;
+    --accent:#8bb4ff; --accent-2:#a5c6ff; --warn:#ffc17d; --exam:#e8935f;
+    --good:#75d9a4; --why:#a5c6ff;
     --fill:rgba(127,182,221,.14); --band:rgba(224,139,92,.16);
     --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.26);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --paper:#15171a; --paper-2:#1c1f23; --paper-3:#23272c;
-  --chrome:#101215; --chrome-2:#191c20;
-  --ink:#e7e5e0; --ink-soft:#b9bcc2; --ink-faint:#8b9099;
-  --rule:#2e3339; --rule-2:#3d434a;
-  --accent:#7fb6dd; --accent-2:#5f9ec9; --warn:#e08b5c; --exam:#c79ad6;
-  --good:#6cc29b; --why:#d9b55e;
+  --paper:#1e2835; --paper-2:#171f29; --paper-3:#293646;
+  --chrome:#111821; --chrome-2:#1e2835;
+  --ink:#f2f5f9; --ink-soft:#b8c4d3; --ink-faint:#a9b7c9;
+  --rule:#354356; --rule-2:#485a70;
+  --accent:#8bb4ff; --accent-2:#a5c6ff; --warn:#ffc17d; --exam:#e8935f;
+  --good:#75d9a4; --why:#a5c6ff;
   --fill:rgba(127,182,221,.14); --band:rgba(224,139,92,.16);
   --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.26);
   color-scheme:dark;
@@ -142,14 +155,15 @@ td.m{font-family:var(--mono)}
 select{font:inherit;font-size:.82rem;background:var(--paper-2);color:var(--ink);border:1px solid var(--rule-2);border-radius:6px;padding:.25rem .4rem;width:100%}
 @media print{aside.panel,.alpha .chips,#sweep,header .btn{display:none}.shell{display:block}.plot{break-inside:avoid;box-shadow:none}}
 </style>
+<style>:root[data-arc-embedded="true"] .themebtn{display:none!important}</style>
 </head>
 <body>
 <header class="top">
   <div class="grow">
     <h1>Rectifier Waveform Lab</h1>
-    <div class="sub">EEC-303 · every controlled-rectifier case from the Ch 15 formula sheet, simulated in the time domain · <a href="EEC-303_Power-Electronics_Study-Notes.html#ch16">open the notes</a></div>
+    <div class="sub">EEC-303 Â· every controlled-rectifier case from the Ch 15 formula sheet, simulated in the time domain Â· <a href="power-electronics-study-notes.html#ch16">open the notes</a></div>
   </div>
-  <button class="btn" id="theme" type="button" title="Toggle light / dark">◐ theme</button>
+  <button class="btn" id="theme" type="button" title="Toggle light / dark">â— theme</button>
 </header>
 
 <div class="shell">
@@ -172,15 +186,15 @@ select{font:inherit;font-size:.82rem;background:var(--paper-2);color:var(--ink);
   <div class="ctl-h">Load</div>
   <div class="seg" role="radiogroup">
     <label><input type="radio" name="load" value="R" checked><span>R</span></label>
-    <label><input type="radio" name="load" value="RL"><span>R–L</span></label>
-    <label><input type="radio" name="load" value="RLE"><span>R–L–E</span></label>
-    <label><input type="radio" name="load" value="CC"><span>Constant I<sub>o</sub> (L→∞)</span></label>
+    <label><input type="radio" name="load" value="RL"><span>Râ€“L</span></label>
+    <label><input type="radio" name="load" value="RLE"><span>Râ€“Lâ€“E</span></label>
+    <label><input type="radio" name="load" value="CC"><span>Constant I<sub>o</sub> (Lâ†’âˆž)</span></label>
   </div>
 
 </div><div class="grp">
   <div class="ctl-h">Extras</div>
   <label class="tog" id="fwdWrap"><input type="checkbox" id="fwd"><span>Freewheeling diode across the load<small id="fwdNote"></small></span></label>
-  <label class="tog" id="lsWrap"><input type="checkbox" id="ls"><span>Source inductance L<sub>s</sub> (overlap μ)<small id="lsNote"></small></span></label>
+  <label class="tog" id="lsWrap"><input type="checkbox" id="ls"><span>Source inductance L<sub>s</sub> (overlap Î¼)<small id="lsNote"></small></span></label>
 
   <div class="ctl-h">Parameters</div>
   <div class="rng"><div class="lab"><span id="vLab">Supply V (rms)</span><b id="vOut"></b></div><input type="range" id="V" min="50" max="500" step="5"></div>
@@ -189,7 +203,7 @@ select{font:inherit;font-size:.82rem;background:var(--paper-2);color:var(--ink);
   <div class="rng" id="Erow"><div class="lab"><span>E (back-EMF / battery)</span><b id="EOut"></b></div><input type="range" id="E" min="-400" max="400" step="5" value="100"></div>
   <div class="rng" id="Iorow"><div class="lab"><span>I<sub>o</sub> (constant)</span><b id="IoOut"></b></div><input type="range" id="Io" min="1" max="100" step="1" value="20"></div>
   <div class="rng" id="Lsrow"><div class="lab"><span>L<sub>s</sub> per line</span><b id="LsOut"></b></div><input type="range" id="Ls" min="0.1" max="10" step="0.1" value="2"></div>
-  <p class="hint">f = 50 Hz. Thyristors receive a wide gate pulse (held for one conduction slot), so a device fires as soon as it becomes forward-biased after α — the usual textbook assumption, and what makes 6-pulse double-pulsing automatic.</p>
+  <p class="hint">f = 50 Hz. Thyristors receive a wide gate pulse (held for one conduction slot), so a device fires as soon as it becomes forward-biased after Î± â€” the usual textbook assumption, and what makes 6-pulse double-pulsing automatic.</p>
 
 </div><div class="grp">
   <div class="ctl-h">Show</div>
@@ -210,9 +224,9 @@ select{font:inherit;font-size:.82rem;background:var(--paper-2);color:var(--ink);
 <main class="stage">
   <div class="alpha">
     <div class="row">
-      <div class="big">α = <span id="aOut">45</span>°</div>
+      <div class="big">Î± = <span id="aOut">45</span>Â°</div>
       <input type="range" id="alpha" min="0" max="180" step="1" value="45" aria-label="Firing angle alpha in degrees">
-      <button class="btn" id="sweep" type="button">▶ sweep</button>
+      <button class="btn" id="sweep" type="button">â–¶ sweep</button>
     </div>
     <div class="row" style="margin-top:.35rem">
       <div class="chips" id="chips"></div>
@@ -237,14 +251,14 @@ var $ = function(id){ return document.getElementById(id); };
 
 /* ---------------- converter definitions ----------------
    Each converter = a positive device group (cathodes to + rail) and a negative group
-   (anodes to − rail) or the neutral. b = natural-commutation reference; fires at b+α. */
+   (anodes to âˆ’ rail) or the neutral. b = natural-commutation reference; fires at b+Î±. */
 var CONV = {
-  hw1:  {label:"1-φ half-wave controlled", fam:1, ph:["s"], pos:[{n:"T1",ph:0,b:0}], neg:null, gw:180, pulses:1, lsOK:false, fwdOK:true, piv:"V<sub>m</sub>"},
-  semi1:{label:"1-φ semiconverter", fam:1, ph:["a","b"], pos:[{n:"T1",ph:0,b:0},{n:"T2",ph:1,b:180}], neg:[{n:"D1",ph:0,dio:true},{n:"D2",ph:1,dio:true}], gw:180, pulses:2, lsOK:false, fwdOK:false, piv:"V<sub>m</sub>"},
-  full1:{label:"1-φ full converter", fam:1, ph:["a","b"], pos:[{n:"T1",ph:0,b:0},{n:"T3",ph:1,b:180}], neg:[{n:"T4",ph:0,b:180},{n:"T2",ph:1,b:0}], gw:180, pulses:2, lsOK:true, loopN:1, fwdOK:true, piv:"V<sub>m</sub>"},
-  hw3:  {label:"3-φ half-wave (3-pulse)", fam:3, ph:["a","b","c"], pos:[{n:"T1",ph:0,b:30},{n:"T2",ph:1,b:150},{n:"T3",ph:2,b:270}], neg:null, gw:120, pulses:3, lsOK:true, loopN:1, fwdOK:true, piv:"√3 V<sub>m</sub> = V<sub>LL,pk</sub>"},
-  semi3:{label:"3-φ semiconverter", fam:3, ph:["a","b","c"], pos:[{n:"T1",ph:0,b:30},{n:"T3",ph:1,b:150},{n:"T5",ph:2,b:270}], neg:[{n:"D4",ph:0,dio:true},{n:"D6",ph:1,dio:true},{n:"D2",ph:2,dio:true}], gw:120, pulses:3, lsOK:false, fwdOK:false, piv:"V<sub>LL,pk</sub>"},
-  full3:{label:"3-φ full converter (6-pulse)", fam:3, ph:["a","b","c"], pos:[{n:"T1",ph:0,b:30},{n:"T3",ph:1,b:150},{n:"T5",ph:2,b:270}], neg:[{n:"T4",ph:0,b:210},{n:"T6",ph:1,b:330},{n:"T2",ph:2,b:90}], gw:120, pulses:6, lsOK:true, loopN:2, fwdOK:true, piv:"V<sub>LL,pk</sub>"}
+  hw1:  {label:"1-Ï† half-wave controlled", fam:1, ph:["s"], pos:[{n:"T1",ph:0,b:0}], neg:null, gw:180, pulses:1, lsOK:false, fwdOK:true, piv:"V<sub>m</sub>"},
+  semi1:{label:"1-Ï† semiconverter", fam:1, ph:["a","b"], pos:[{n:"T1",ph:0,b:0},{n:"T2",ph:1,b:180}], neg:[{n:"D1",ph:0,dio:true},{n:"D2",ph:1,dio:true}], gw:180, pulses:2, lsOK:false, fwdOK:false, piv:"V<sub>m</sub>"},
+  full1:{label:"1-Ï† full converter", fam:1, ph:["a","b"], pos:[{n:"T1",ph:0,b:0},{n:"T3",ph:1,b:180}], neg:[{n:"T4",ph:0,b:180},{n:"T2",ph:1,b:0}], gw:180, pulses:2, lsOK:true, loopN:1, fwdOK:true, piv:"V<sub>m</sub>"},
+  hw3:  {label:"3-Ï† half-wave (3-pulse)", fam:3, ph:["a","b","c"], pos:[{n:"T1",ph:0,b:30},{n:"T2",ph:1,b:150},{n:"T3",ph:2,b:270}], neg:null, gw:120, pulses:3, lsOK:true, loopN:1, fwdOK:true, piv:"âˆš3 V<sub>m</sub> = V<sub>LL,pk</sub>"},
+  semi3:{label:"3-Ï† semiconverter", fam:3, ph:["a","b","c"], pos:[{n:"T1",ph:0,b:30},{n:"T3",ph:1,b:150},{n:"T5",ph:2,b:270}], neg:[{n:"D4",ph:0,dio:true},{n:"D6",ph:1,dio:true},{n:"D2",ph:2,dio:true}], gw:120, pulses:3, lsOK:false, fwdOK:false, piv:"V<sub>LL,pk</sub>"},
+  full3:{label:"3-Ï† full converter (6-pulse)", fam:3, ph:["a","b","c"], pos:[{n:"T1",ph:0,b:30},{n:"T3",ph:1,b:150},{n:"T5",ph:2,b:270}], neg:[{n:"T4",ph:0,b:210},{n:"T6",ph:1,b:330},{n:"T2",ph:2,b:90}], gw:120, pulses:6, lsOK:true, loopN:2, fwdOK:true, piv:"V<sub>LL,pk</sub>"}
 };
 var famV = {1:230, 3:415};
 
@@ -482,43 +496,43 @@ function metrics(P, r){
 function formula(P, r, M){
   var a = P.alpha*DEG, Vm = r.Vm, VLL = Math.sqrt(3)*Vm, pi = Math.PI, I = M.Iavg, Xs = r.Xs;
   var R = P.load === "R", clamp = R || (M.fwdUsed && (M.cont || r.E === 0)), f = null;
-  if (P.ls && R) return {none:"The textbook overlap drop assumes a ripple-free I<sub>o</sub>; with a pure R load the current follows v<sub>o</sub>, so no closed form applies. Use R–L with large L or constant I<sub>o</sub>."};
+  if (P.ls && R) return {none:"The textbook overlap drop assumes a ripple-free I<sub>o</sub>; with a pure R load the current follows v<sub>o</sub>, so no closed form applies. Use Râ€“L with large L or constant I<sub>o</sub>."};
   var lsD = 0, lsTxt = "";
   if (P.ls){
-    if (P.conv === "full1"){ lsD = 2*Xs*I/pi; lsTxt = " − 2ωL<sub>s</sub>I<sub>o</sub>/π"; }
-    if (P.conv === "hw3"){ lsD = 3*Xs*I/(2*pi); lsTxt = " − 3ωL<sub>s</sub>I<sub>o</sub>/2π"; }
-    if (P.conv === "full3"){ lsD = 3*Xs*I/pi; lsTxt = " − 3ωL<sub>s</sub>I<sub>o</sub>/π"; }
+    if (P.conv === "full1"){ lsD = 2*Xs*I/pi; lsTxt = " âˆ’ 2Ï‰L<sub>s</sub>I<sub>o</sub>/Ï€"; }
+    if (P.conv === "hw3"){ lsD = 3*Xs*I/(2*pi); lsTxt = " âˆ’ 3Ï‰L<sub>s</sub>I<sub>o</sub>/2Ï€"; }
+    if (P.conv === "full3"){ lsD = 3*Xs*I/pi; lsTxt = " âˆ’ 3Ï‰L<sub>s</sub>I<sub>o</sub>/Ï€"; }
   }
   var g0 = null, b0 = null;
   if (!M.cont && M.iruns.length){ g0 = M.iruns[0][0]*H; b0 = g0 + M.iruns[0][1]*H; }
   var E = r.E;
   switch (P.conv){
     case "hw1":
-      if (clamp) f = {e:"V<sub>o</sub> = (V<sub>m</sub>/2π)(1 + cos α)", v:Vm/(2*pi)*(1+Math.cos(a)), c: R ? "R load, any α" : "freewheeling diode clamps v<sub>o</sub> at 0"};
-      else if (M.cont) f = {e:"V<sub>o</sub> = 0 (T1 never turns off)", v:0, c:"stiff current without a FWD — the thyristor is dragged through the whole negative half"};
-      else if (!M.fwdUsed) f = {e:"V<sub>o</sub> = (1/2π)[V<sub>m</sub>(cos γ − cos β) + E(2π − β + γ)]", v:(Vm*(Math.cos(g0*DEG)-Math.cos(b0*DEG)) + E*(2*pi - (b0-g0)*DEG))/(2*pi), c:"discontinuous; γ = "+g0.toFixed(1)+"°, β = "+b0.toFixed(1)+"°"};
+      if (clamp) f = {e:"V<sub>o</sub> = (V<sub>m</sub>/2Ï€)(1 + cos Î±)", v:Vm/(2*pi)*(1+Math.cos(a)), c: R ? "R load, any Î±" : "freewheeling diode clamps v<sub>o</sub> at 0"};
+      else if (M.cont) f = {e:"V<sub>o</sub> = 0 (T1 never turns off)", v:0, c:"stiff current without a FWD â€” the thyristor is dragged through the whole negative half"};
+      else if (!M.fwdUsed) f = {e:"V<sub>o</sub> = (1/2Ï€)[V<sub>m</sub>(cos Î³ âˆ’ cos Î²) + E(2Ï€ âˆ’ Î² + Î³)]", v:(Vm*(Math.cos(g0*DEG)-Math.cos(b0*DEG)) + E*(2*pi - (b0-g0)*DEG))/(2*pi), c:"discontinuous; Î³ = "+g0.toFixed(1)+"Â°, Î² = "+b0.toFixed(1)+"Â°"};
       break;
     case "semi1":
-      if (M.cont || E === 0) f = {e:"V<sub>o</sub> = (V<sub>m</sub>/π)(1 + cos α)", v:Vm/pi*(1+Math.cos(a)), c:"cannot go negative; holds whenever v<sub>o</sub> is never at E"};
+      if (M.cont || E === 0) f = {e:"V<sub>o</sub> = (V<sub>m</sub>/Ï€)(1 + cos Î±)", v:Vm/pi*(1+Math.cos(a)), c:"cannot go negative; holds whenever v<sub>o</sub> is never at E"};
       break;
     case "full1":
-      if (clamp) f = {e:"V<sub>o</sub> = (V<sub>m</sub>/π)(1 + cos α)", v:Vm/pi*(1+Math.cos(a)), c: R ? "R load — v<sub>o</sub> is |v<sub>s</sub>| from α" : "FWD clamps the negative part"};
-      else if (M.cont) f = {e:"V<sub>o</sub> = (2V<sub>m</sub>/π) cos α" + lsTxt, v:2*Vm/pi*Math.cos(a) - lsD, c:"continuous conduction"};
-      else if (!M.fwdUsed) f = {e:"V<sub>o</sub> = (1/π)[V<sub>m</sub>(cos γ − cos β) + E(π − β + γ)]", v:(Vm*(Math.cos(g0*DEG)-Math.cos(b0*DEG)) + E*(pi - (b0-g0)*DEG))/pi, c:"discontinuous; γ = "+g0.toFixed(1)+"°, β = "+b0.toFixed(1)+"°"};
+      if (clamp) f = {e:"V<sub>o</sub> = (V<sub>m</sub>/Ï€)(1 + cos Î±)", v:Vm/pi*(1+Math.cos(a)), c: R ? "R load â€” v<sub>o</sub> is |v<sub>s</sub>| from Î±" : "FWD clamps the negative part"};
+      else if (M.cont) f = {e:"V<sub>o</sub> = (2V<sub>m</sub>/Ï€) cos Î±" + lsTxt, v:2*Vm/pi*Math.cos(a) - lsD, c:"continuous conduction"};
+      else if (!M.fwdUsed) f = {e:"V<sub>o</sub> = (1/Ï€)[V<sub>m</sub>(cos Î³ âˆ’ cos Î²) + E(Ï€ âˆ’ Î² + Î³)]", v:(Vm*(Math.cos(g0*DEG)-Math.cos(b0*DEG)) + E*(pi - (b0-g0)*DEG))/pi, c:"discontinuous; Î³ = "+g0.toFixed(1)+"Â°, Î² = "+b0.toFixed(1)+"Â°"};
       break;
     case "hw3":
-      if (clamp && P.alpha > 30) f = {e:"V<sub>o</sub> = (3V<sub>m</sub>/2π)[1 + cos(30° + α)]", v:3*Vm/(2*pi)*(1+Math.cos(a+pi/6)), c:"30° ≤ α ≤ 150°, output clamped at 0"};
-      else if (clamp || M.cont) f = {e:"V<sub>o</sub> = (3√3V<sub>m</sub>/2π) cos α" + lsTxt, v:3*Math.sqrt(3)*Vm/(2*pi)*Math.cos(a) - lsD, c: clamp ? "α ≤ 30° — humps still join" : "continuous conduction"};
+      if (clamp && P.alpha > 30) f = {e:"V<sub>o</sub> = (3V<sub>m</sub>/2Ï€)[1 + cos(30Â° + Î±)]", v:3*Vm/(2*pi)*(1+Math.cos(a+pi/6)), c:"30Â° â‰¤ Î± â‰¤ 150Â°, output clamped at 0"};
+      else if (clamp || M.cont) f = {e:"V<sub>o</sub> = (3âˆš3V<sub>m</sub>/2Ï€) cos Î±" + lsTxt, v:3*Math.sqrt(3)*Vm/(2*pi)*Math.cos(a) - lsD, c: clamp ? "Î± â‰¤ 30Â° â€” humps still join" : "continuous conduction"};
       break;
     case "semi3":
-      if (M.cont || E === 0) f = {e:"V<sub>o</sub> = (3V<sub>LL,m</sub>/2π)(1 + cos α)", v:3*VLL/(2*pi)*(1+Math.cos(a)), c:"cannot invert"};
+      if (M.cont || E === 0) f = {e:"V<sub>o</sub> = (3V<sub>LL,m</sub>/2Ï€)(1 + cos Î±)", v:3*VLL/(2*pi)*(1+Math.cos(a)), c:"cannot invert"};
       break;
     case "full3":
-      if (clamp && P.alpha > 60) f = {e:"V<sub>o</sub> = (3V<sub>LL,m</sub>/π)[1 + cos(60° + α)]" + (P.alpha >= 120 ? " → 0 for α ≥ 120°" : ""), v:P.alpha >= 120 ? 0 : 3*VLL/pi*(1+Math.cos(a+pi/3)), c:"60° ≤ α ≤ 120°, output clamped at 0"};
-      else if (clamp || M.cont) f = {e:"V<sub>o</sub> = (3V<sub>LL,m</sub>/π) cos α" + lsTxt, v:3*VLL/pi*Math.cos(a) - lsD, c: clamp ? "α ≤ 60° — still continuous" : "continuous conduction"};
+      if (clamp && P.alpha > 60) f = {e:"V<sub>o</sub> = (3V<sub>LL,m</sub>/Ï€)[1 + cos(60Â° + Î±)]" + (P.alpha >= 120 ? " â†’ 0 for Î± â‰¥ 120Â°" : ""), v:P.alpha >= 120 ? 0 : 3*VLL/pi*(1+Math.cos(a+pi/3)), c:"60Â° â‰¤ Î± â‰¤ 120Â°, output clamped at 0"};
+      else if (clamp || M.cont) f = {e:"V<sub>o</sub> = (3V<sub>LL,m</sub>/Ï€) cos Î±" + lsTxt, v:3*VLL/pi*Math.cos(a) - lsD, c: clamp ? "Î± â‰¤ 60Â° â€” still continuous" : "continuous conduction"};
       break;
   }
-  if (f && P.ls){ f.c += " · drop uses simulated I<sub>o</sub> = " + I.toFixed(2) + " A"; if (!r.CC){ f.approx = true; f.c += " · approximate: real current ripples during μ"; } }
+  if (f && P.ls){ f.c += " Â· drop uses simulated I<sub>o</sub> = " + I.toFixed(2) + " A"; if (!r.CC){ f.approx = true; f.c += " Â· approximate: real current ripples during Î¼"; } }
   return f;
 }
 
@@ -539,7 +553,7 @@ function frame(Wd, h, ylo, yhi, unit){
   var s = "", t;
   var step = Wd < 560 ? 90 : 60;
   for (t=0; t<=720; t+=30) s += '<line class="'+(t%180===0?'g2':'g1')+'" x1="'+X(t)+'" x2="'+X(t)+'" y1="'+m.t+'" y2="'+(h-m.b)+'"/>';
-  for (t=0; t<=720; t+=step) s += '<text class="tk" text-anchor="middle" x="'+X(t)+'" y="'+(h-6)+'">'+t+'°</text>';
+  for (t=0; t<=720; t+=step) s += '<text class="tk" text-anchor="middle" x="'+X(t)+'" y="'+(h-6)+'">'+t+'Â°</text>';
   niceTicks(ylo, yhi, 4).forEach(function(v){
     s += '<line class="g1" x1="'+m.l+'" x2="'+(Wd-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/>';
     s += '<text class="tk" text-anchor="end" x="'+(m.l-5)+'" y="'+(Y(v)+3.5)+'">'+fmt(v)+'</text>';
@@ -581,7 +595,7 @@ function envelopes(P, Vm){
   var C = P.C, list = [];
   var ph = function(m){ return function(t){ return Vm*Math.sin((t - m*120)*DEG); }; };
   if (P.conv === "hw1") list.push({f:ph(0), n:sub("v","s")});
-  else if (C.fam === 1){ list.push({f:ph(0), n:sub("v","s")}); list.push({f:function(t){ return -Vm*Math.sin(t*DEG); }, n:"−"+sub("v","s")}); }
+  else if (C.fam === 1){ list.push({f:ph(0), n:sub("v","s")}); list.push({f:function(t){ return -Vm*Math.sin(t*DEG); }, n:"âˆ’"+sub("v","s")}); }
   else if (P.conv === "hw3"){ ["a","b","c"].forEach(function(x, m){ list.push({f:ph(m), n:sub("v",x)}); }); }
   else {
     [[0,1],[0,2],[1,2],[1,0],[2,0],[2,1]].forEach(function(pq){
@@ -602,7 +616,7 @@ function segName(P, key){
   if (P.conv === "hw1") return {t:sub("v","s"), d:dev};
   if (!nd) return {t:sub("v", C.ph[pd.ph]), d:dev};
   if (pd.ph === nd.ph) return {t:"0", d:dev + " (freewheel)"};
-  if (C.fam === 1) return {t: pd.ph === 0 ? sub("v","s") : "−" + sub("v","s"), d:dev};
+  if (C.fam === 1) return {t: pd.ph === 0 ? sub("v","s") : "âˆ’" + sub("v","s"), d:dev};
   return {t:sub("v", C.ph[pd.ph] + C.ph[nd.ph]), d:dev};
 }
 
@@ -623,7 +637,7 @@ function render(){
   if (views.pV){
     var lo = -vpk*1.24, hi = vpk*1.22;
     if (r.E){ lo = Math.min(lo, r.E*1.1); hi = Math.max(hi, r.E*1.1); }
-    pn = panel("pV", "Output voltage v<sub>o</sub>", "dashed: source voltages · shaded: v<sub>o</sub> · green: average · purple: firing instants", 300);
+    pn = panel("pV", "Output voltage v<sub>o</sub>", "dashed: source voltages Â· shaded: v<sub>o</sub> Â· green: average Â· purple: firing instants", 300);
     fr = frame(pn.W, pn.h, lo, hi, "V");
     var X = fr.X, Y = fr.Y; body = "";
     // overlap bands
@@ -659,7 +673,7 @@ function render(){
       var ya = Y(refV) + (refV === 0 ? -14 : 14);
       body += '<circle cx="'+X(ref)+'" cy="'+Y(refV)+'" r="3.5" fill="none" stroke="var(--exam)" stroke-width="1.6"/>';
       body += '<line x1="'+X(ref)+'" x2="'+X(fire)+'" y1="'+ya+'" y2="'+ya+'" stroke="var(--exam)" stroke-width="1.3" marker-end="url(#ah)" marker-start="url(#ah2)"/>';
-      body += '<text text-anchor="middle" x="'+((X(ref)+X(fire))/2)+'" y="'+(ya-4)+'" style="fill:var(--exam);font-size:12px;font-weight:700">α</text>';
+      body += '<text text-anchor="middle" x="'+((X(ref)+X(fire))/2)+'" y="'+(ya-4)+'" style="fill:var(--exam);font-size:12px;font-weight:700">Î±</text>';
       body = '<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--exam)"/></marker><marker id="ah2" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M8 0L0 4L8 8z" fill="var(--exam)"/></marker></defs>' + body;
     }
     // segment labels
@@ -681,7 +695,7 @@ function render(){
 
   /* ---- load current ---- */
   if (views.pI){
-    pn = panel("pI", "Load current i<sub>o</sub>", M.cont ? "continuous" : "discontinuous — current falls to zero", 160);
+    pn = panel("pI", "Load current i<sub>o</sub>", M.cont ? "continuous" : "discontinuous â€” current falls to zero", 160);
     var imx = Math.max(M.imax, 1e-3);
     fr = frame(pn.W, pn.h, 0, imx*1.25, "A");
     var di = pathArr(r.i, fr.X, fr.Y, 1);
@@ -694,10 +708,10 @@ function render(){
 
   /* ---- conduction chart ---- */
   if (views.pG){
-    var rows = devs.map(function(d, k){ return {n:d.n + " (" + (P.conv === "hw1" ? "s" : C.ph[d.ph]) + (k < C.pos.length ? (C.neg ? "+" : "") : "−") + ")", k:k, dio:!!d.dio, grp:k < C.pos.length ? "p" : "n", d:d}; });
+    var rows = devs.map(function(d, k){ return {n:d.n + " (" + (P.conv === "hw1" ? "s" : C.ph[d.ph]) + (k < C.pos.length ? (C.neg ? "+" : "") : "âˆ’") + ")", k:k, dio:!!d.dio, grp:k < C.pos.length ? "p" : "n", d:d}; });
     if (r.fwdOn) rows.push({n:"FWD", k:-1, dio:true, grp:"f"});
     var rh = 22, hh = rows.length*rh + 42;
-    pn = panel("pG", "Conduction chart", "bars: device carrying current · hatched: overlap · ▲ gate pulse", hh);
+    pn = panel("pG", "Conduction chart", "bars: device carrying current Â· hatched: overlap Â· â–² gate pulse", hh);
     var fg = frame(pn.W, pn.h, 0, 1, "");
     fg.s = fg.s.replace(/<line class="g1" x1="\d+(\.\d+)?" x2="[\d.]+" y1="[\d.]+" y2="[\d.]+"\/><text class="tk" text-anchor="end"[^<]*<\/text>/g, "");
     body = '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--paper)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--warn)" stroke-width="3"/></pattern></defs>';
@@ -731,7 +745,7 @@ function render(){
   if (views.pS){
     var ia = r.line[0], imxs = 1e-3; for (s=0;s<N;s++) imxs = Math.max(imxs, Math.abs(ia[s]));
     var nmS = C.fam === 1 ? "i<sub>s</sub>" : "i<sub>a</sub>";
-    pn = panel("pS", "Supply current " + nmS, "dashed purple: fundamental · dotted: v" + (C.fam===1?"<sub>s</sub>":"<sub>a</sub>") + " (scaled) for phase reference · φ<sub>1</sub> = " + (-M.phi1/DEG).toFixed(1) + "° lag", 170);
+    pn = panel("pS", "Supply current " + nmS, "dashed purple: fundamental Â· dotted: v" + (C.fam===1?"<sub>s</sub>":"<sub>a</sub>") + " (scaled) for phase reference Â· Ï†<sub>1</sub> = " + (-M.phi1/DEG).toFixed(1) + "Â° lag", 170);
     fr = frame(pn.W, pn.h, -imxs*1.3, imxs*1.3, "A");
     body = '<path class="env" style="stroke-dasharray:1 3" d="'+pathFn(function(t){ return imxs*1.1*Math.sin(t*DEG); }, fr.X, fr.Y)+'"/>';
     body += '<path class="env" style="stroke:var(--exam);stroke-dasharray:6 3;opacity:1" d="'+pathFn(function(t){ return M.b1*Math.sin(t*DEG) + M.a1*Math.cos(t*DEG); }, fr.X, fr.Y)+'"/>';
@@ -744,7 +758,7 @@ function render(){
     var dv = r.dV[selDev], dvmx = 1e-3, piv = 0, fwdB = 0;
     for (s=0;s<N;s++){ dvmx = Math.max(dvmx, Math.abs(dv[s])); piv = Math.max(piv, -dv[s]); fwdB = Math.max(fwdB, dv[s]); }
     M.piv = piv; M.fwdB = fwdB;
-    pn = panel("pT", "Voltage across " + devs[selDev].n, "peak reverse " + piv.toFixed(0) + " V · peak forward blocking " + fwdB.toFixed(0) + " V", 170);
+    pn = panel("pT", "Voltage across " + devs[selDev].n, "peak reverse " + piv.toFixed(0) + " V Â· peak forward blocking " + fwdB.toFixed(0) + " V", 170);
     fr = frame(pn.W, pn.h, -dvmx*1.15, dvmx*1.15, "V");
     var dpv = pathArr(dv, fr.X, fr.Y, 1);
     body = '<path class="vofill" style="fill:var(--band)" d="'+dpv+'L'+fr.X(720)+' '+fr.Y(0)+'L'+fr.X(0)+' '+fr.Y(0)+'Z"/>';
@@ -754,14 +768,14 @@ function render(){
 
   /* ---- rails ---- */
   if (views.pR && C.fam === 3){
-    pn = panel("pR", "Rail potentials vs phase voltages", "v<sub>o</sub> is the vertical gap between the + rail and the − rail (or neutral)", 240);
+    pn = panel("pR", "Rail potentials vs phase voltages", "v<sub>o</sub> is the vertical gap between the + rail and the âˆ’ rail (or neutral)", 240);
     fr = frame(pn.W, pn.h, -Vm*1.15, Vm*1.15, "V");
     body = "";
     ["a","b","c"].forEach(function(x, m){ body += '<path class="env" d="'+pathFn(function(t){ return Vm*Math.sin((t - m*120)*DEG); }, fr.X, fr.Y)+'"/>'; });
     var dpr = pathArr(r.rp, fr.X, fr.Y, 1), dnr = pathArr(r.rn, fr.X, fr.Y, 1);
     body += '<path class="vo" d="'+dpr+'"/>' + '<path class="vo" style="stroke:var(--accent-2);stroke-dasharray:' + (C.neg ? "0" : "5 3") + '" d="'+dnr+'"/>';
     body += '<text class="lbl" x="'+(fr.X(720)-4)+'" y="'+(fr.m.t+10)+'" text-anchor="end" style="fill:var(--accent)">+ rail</text>';
-    body += '<text class="lbl" x="'+(fr.X(720)-4)+'" y="'+(fr.h-fr.m.b-4)+'" text-anchor="end" style="fill:var(--accent-2)">'+(C.neg ? "− rail" : "neutral")+'</text>';
+    body += '<text class="lbl" x="'+(fr.X(720)-4)+'" y="'+(fr.h-fr.m.b-4)+'" text-anchor="end" style="fill:var(--accent-2)">'+(C.neg ? "âˆ’ rail" : "neutral")+'</text>';
     finish(pn, fr, body);
   }
   if (!views.pT){ var dvx = r.dV[selDev]; M.piv = 0; M.fwdB = 0; for (s=0;s<N;s++){ M.piv = Math.max(M.piv, -dvx[s]); M.fwdB = Math.max(M.fwdB, dvx[s]); } }
@@ -774,23 +788,23 @@ function render(){
 /* ---------------- readouts ---------------- */
 function cards(P, r, M, devs, sel){
   var f = formula(P, r, M), h = "";
-  h += '<div class="card"><div class="k">Average output V<sub>o</sub> (simulated)</div><div class="v">'+M.Vo.toFixed(1)+' V</div><div class="d">'+(M.Vo/r.Vm).toFixed(4)+' × V<sub>m</sub> · V<sub>m</sub> = '+r.Vm.toFixed(1)+' V ('+(P.C.fam===3?"phase peak":"supply peak")+')</div></div>';
+  h += '<div class="card"><div class="k">Average output V<sub>o</sub> (simulated)</div><div class="v">'+M.Vo.toFixed(1)+' V</div><div class="d">'+(M.Vo/r.Vm).toFixed(4)+' Ã— V<sub>m</sub> Â· V<sub>m</sub> = '+r.Vm.toFixed(1)+' V ('+(P.C.fam===3?"phase peak":"supply peak")+')</div></div>';
   if (f && f.none){
     h += '<div class="card formula"><div class="k">Closed-form check</div><div class="f">No standard formula</div><div class="d">'+f.none+'</div></div>';
   } else if (f){
     var err = Math.abs(f.v - M.Vo), ok = err <= Math.max(0.004*r.Vm, (f.approx ? 0.04 : 0.01)*Math.abs(f.v));
-    h += '<div class="card formula"><div class="k">Closed-form check</div><div class="f">'+f.e+'</div><div class="v">'+f.v.toFixed(1)+' V <span class="'+(ok?"ok":"bad")+'">'+(ok?"✓ matches":"≠ sim ("+(f.v-M.Vo).toFixed(1)+")")+'</span></div><div class="d">'+f.c+'</div></div>';
+    h += '<div class="card formula"><div class="k">Closed-form check</div><div class="f">'+f.e+'</div><div class="v">'+f.v.toFixed(1)+' V <span class="'+(ok?"ok":"bad")+'">'+(ok?"âœ“ matches":"â‰  sim ("+(f.v-M.Vo).toFixed(1)+")")+'</span></div><div class="d">'+f.c+'</div></div>';
   } else {
-    h += '<div class="card formula"><div class="k">Closed-form check</div><div class="f">No standard formula</div><div class="d">Discontinuous with a back-EMF in this topology — integrate v<sub>o</sub> piecewise over the intervals in the conduction table (off intervals sit at E).</div></div>';
+    h += '<div class="card formula"><div class="k">Closed-form check</div><div class="f">No standard formula</div><div class="d">Discontinuous with a back-EMF in this topology â€” integrate v<sub>o</sub> piecewise over the intervals in the conduction table (off intervals sit at E).</div></div>';
   }
   var mode = r.CC ? "constant current (ideal)" : M.cont ? "continuous" : "discontinuous";
   var br = "";
-  if (!M.cont && M.iruns.length){ var q = M.iruns[0]; br = "conducts "+(q[0]*H).toFixed(1)+"° → "+((q[0]+q[1])*H).toFixed(1)+"° (" + (q[1]*H).toFixed(1) + "° per pulse)"; }
-  h += '<div class="card"><div class="k">Load current</div><div class="v">'+M.Iavg.toFixed(2)+' A <span style="font-size:.8rem;font-weight:400">avg</span></div><div class="d">'+mode+' · rms '+M.Irms.toFixed(2)+' A'+(br?'<br>'+br:"")+'</div></div>';
-  if (P.ls) h += '<div class="card"><div class="k">Overlap angle <span style="text-transform:none">μ</span></div><div class="v">'+(M.muAll ? "&gt; slot" : M.mu.toFixed(1)+"°")+'</div><div class="d">'+(M.muAll ? '<span class="bad">overlap never ends — reduce L<sub>s</sub> or I<sub>o</sub></span>' : 'measured; cos(α+μ) = cos α − 2ωL<sub>s</sub>I<sub>o</sub>/V'+(P.conv==="full1"?'<sub>m</sub>':'<sub>LL,m</sub>'))+'<br>ωL<sub>s</sub> = '+r.Xs.toFixed(3)+' Ω</div></div>';
-  h += '<div class="card"><div class="k">Supply side</div><div class="v">PF '+M.PF.toFixed(3)+'</div><div class="d">I<sub>s,rms</sub> '+M.Is.toFixed(2)+' A · I<sub>1</sub> '+M.I1.toFixed(2)+' A · THD '+(M.THD*100).toFixed(1)+'%<br>DPF cos φ<sub>1</sub> = '+M.DPF.toFixed(3)+' · P = '+(M.P/1000).toFixed(2)+' kW</div></div>';
+  if (!M.cont && M.iruns.length){ var q = M.iruns[0]; br = "conducts "+(q[0]*H).toFixed(1)+"Â° â†’ "+((q[0]+q[1])*H).toFixed(1)+"Â° (" + (q[1]*H).toFixed(1) + "Â° per pulse)"; }
+  h += '<div class="card"><div class="k">Load current</div><div class="v">'+M.Iavg.toFixed(2)+' A <span style="font-size:.8rem;font-weight:400">avg</span></div><div class="d">'+mode+' Â· rms '+M.Irms.toFixed(2)+' A'+(br?'<br>'+br:"")+'</div></div>';
+  if (P.ls) h += '<div class="card"><div class="k">Overlap angle <span style="text-transform:none">Î¼</span></div><div class="v">'+(M.muAll ? "&gt; slot" : M.mu.toFixed(1)+"Â°")+'</div><div class="d">'+(M.muAll ? '<span class="bad">overlap never ends â€” reduce L<sub>s</sub> or I<sub>o</sub></span>' : 'measured; cos(Î±+Î¼) = cos Î± âˆ’ 2Ï‰L<sub>s</sub>I<sub>o</sub>/V'+(P.conv==="full1"?'<sub>m</sub>':'<sub>LL,m</sub>'))+'<br>Ï‰L<sub>s</sub> = '+r.Xs.toFixed(3)+' Î©</div></div>';
+  h += '<div class="card"><div class="k">Supply side</div><div class="v">PF '+M.PF.toFixed(3)+'</div><div class="d">I<sub>s,rms</sub> '+M.Is.toFixed(2)+' A Â· I<sub>1</sub> '+M.I1.toFixed(2)+' A Â· THD '+(M.THD*100).toFixed(1)+'%<br>DPF cos Ï†<sub>1</sub> = '+M.DPF.toFixed(3)+' Â· P = '+(M.P/1000).toFixed(2)+' kW</div></div>';
   var d = r.dI[sel], sa=0, sq=0; for (var s=0;s<N;s++){ sa += d[s]; sq += d[s]*d[s]; }
-  h += '<div class="card"><div class="k">Device '+devs[sel].n+'</div><div class="v">'+(sa/N).toFixed(2)+' A <span style="font-size:.8rem;font-weight:400">avg</span></div><div class="d">rms '+Math.sqrt(sq/N).toFixed(2)+' A · PIV seen '+M.piv.toFixed(0)+' V<br>theory PIV = '+P.C.piv+' = '+(P.C.fam===3 && P.conv!=="hw1" ? Math.sqrt(3)*r.Vm : r.Vm).toFixed(0)+' V</div></div>';
+  h += '<div class="card"><div class="k">Device '+devs[sel].n+'</div><div class="v">'+(sa/N).toFixed(2)+' A <span style="font-size:.8rem;font-weight:400">avg</span></div><div class="d">rms '+Math.sqrt(sq/N).toFixed(2)+' A Â· PIV seen '+M.piv.toFixed(0)+' V<br>theory PIV = '+P.C.piv+' = '+(P.C.fam===3 && P.conv!=="hw1" ? Math.sqrt(3)*r.Vm : r.Vm).toFixed(0)+' V</div></div>';
   $("cards").innerHTML = h;
 }
 function ctable(P, r, M, devs){
@@ -799,10 +813,10 @@ function ctable(P, r, M, devs){
   function row(name, arr){
     var rr = runs(function(s){ return arr[s] > thr; });
     if (!rr.length){ h += '<tr><td>'+name+'</td><td class="m" colspan="2">never</td></tr>'; return; }
-    if (rr[0][2]){ h += '<tr><td>'+name+'</td><td class="m">whole cycle</td><td class="m">360°</td></tr>'; return; }
+    if (rr[0][2]){ h += '<tr><td>'+name+'</td><td class="m">whole cycle</td><td class="m">360Â°</td></tr>'; return; }
     rr.forEach(function(q, k){
       var t0 = q[0]*H, t1 = t0 + q[1]*H;
-      h += '<tr><td>'+(k ? "" : name)+'</td><td class="m">'+t0.toFixed(1)+'° → '+(t1 > 360 ? (t1-360).toFixed(1)+'° (next cycle)' : t1.toFixed(1)+'°')+'</td><td class="m">'+(q[1]*H).toFixed(1)+'°</td></tr>';
+      h += '<tr><td>'+(k ? "" : name)+'</td><td class="m">'+t0.toFixed(1)+'Â° â†’ '+(t1 > 360 ? (t1-360).toFixed(1)+'Â° (next cycle)' : t1.toFixed(1)+'Â°')+'</td><td class="m">'+(q[1]*H).toFixed(1)+'Â°</td></tr>';
     });
   }
   devs.forEach(function(d, k){ row(d.n + (d.dio ? " (diode)" : ""), r.dI[k]); });
@@ -812,9 +826,9 @@ function ctable(P, r, M, devs){
 }
 function notes(P, r, M){
   var C = P.C, a = P.alpha, L = [], W = [];
-  var refTxt = C.fam === 1 ? "the supply zero crossing (0°, 180°)" :
-    P.conv === "hw3" ? "the natural commutation point, 30° after the phase zero crossing" : "the natural commutation point (30°, 90°, 150° … — where two line voltages cross)";
-  L.push("Measure α from " + refTxt + ". Draw a dotted line there, then another α later where the gate pulse arrives.");
+  var refTxt = C.fam === 1 ? "the supply zero crossing (0Â°, 180Â°)" :
+    P.conv === "hw3" ? "the natural commutation point, 30Â° after the phase zero crossing" : "the natural commutation point (30Â°, 90Â°, 150Â° â€¦ â€” where two line voltages cross)";
+  L.push("Measure Î± from " + refTxt + ". Draw a dotted line there, then another Î± later where the gate pulse arrives.");
   // sequence of segments over one cycle
   var seq = [], cur = null, s0 = 0;
   for (var s=0;s<N;s++){ var k = r.seg[s]; if (k !== cur){ if (cur !== null) seq.push([cur, (s - s0)*H]); cur = k; s0 = s; } }
@@ -823,33 +837,33 @@ function notes(P, r, M){
   var txt = seq.filter(function(q){ return q[1] >= 1; }).slice(0, 14).map(function(q){
     var nm = segName(P, q[0]);
     var t = q[0] === "off" ? (r.E ? "E (all off)" : "0 (all off)") : q[0] === "ov" ? "overlap" : nm ? nm.t.replace(/<tspan[^>]*>([^<]*)<\/tspan><tspan[^>]*><\/tspan>/g, "<sub>$1</sub>") + " [" + nm.d + "]" : "?";
-    return t + " " + q[1].toFixed(0) + "°";
+    return t + " " + q[1].toFixed(0) + "Â°";
   });
-  L.push("Over one cycle v<sub>o</sub> follows: " + txt.join(" → ") + ".");
+  L.push("Over one cycle v<sub>o</sub> follows: " + txt.join(" â†’ ") + ".");
   var ripple = C.pulses;
   if (P.conv === "semi3" && a > 0) ripple = 3;
-  L.push("Ripple repeats " + ripple + "× per supply cycle (" + ripple*F + " Hz) — draw exactly that many identical pulses in 360°.");
-  if (M.negVo && !r.fwdOn) L.push("v<sub>o</sub> goes <b>negative</b> after each supply zero crossing: the inductance forces current on, so the conducting thyristor stays on into the negative half. Shade that negative area — it is what reduces V<sub>o</sub>.");
-  if (M.zeroSeg) L.push(r.fwdOn ? "The FWD clamps v<sub>o</sub> at zero wherever the bridge output would go negative — draw flat zero segments, not negative ones." : "v<sub>o</sub> sits at zero while the current freewheels through a thyristor and diode in the same leg.");
+  L.push("Ripple repeats " + ripple + "Ã— per supply cycle (" + ripple*F + " Hz) â€” draw exactly that many identical pulses in 360Â°.");
+  if (M.negVo && !r.fwdOn) L.push("v<sub>o</sub> goes <b>negative</b> after each supply zero crossing: the inductance forces current on, so the conducting thyristor stays on into the negative half. Shade that negative area â€” it is what reduces V<sub>o</sub>.");
+  if (M.zeroSeg) L.push(r.fwdOn ? "The FWD clamps v<sub>o</sub> at zero wherever the bridge output would go negative â€” draw flat zero segments, not negative ones." : "v<sub>o</sub> sits at zero while the current freewheels through a thyristor and diode in the same leg.");
   if (!M.cont && !r.CC){
     var q = M.iruns[0];
-    L.push("Current is discontinuous: it builds from zero at " + (q[0]*H).toFixed(0) + "° and dies at β = " + ((q[0]+q[1])*H % 360).toFixed(0) + "°. Between β and the next firing every device is off, so v<sub>o</sub> = " + (r.E ? "E (the line at " + r.E + " V)" : "0") + ".");
+    L.push("Current is discontinuous: it builds from zero at " + (q[0]*H).toFixed(0) + "Â° and dies at Î² = " + ((q[0]+q[1])*H % 360).toFixed(0) + "Â°. Between Î² and the next firing every device is off, so v<sub>o</sub> = " + (r.E ? "E (the line at " + r.E + " V)" : "0") + ".");
     if (r.E && P.load === "RLE"){
       var th1 = Math.asin(Math.min(1, Math.abs(r.E)/((C.fam===3&&C.neg?Math.sqrt(3):1)*r.Vm*(C.fam===1&&P.conv!=="hw1"?1:1))))/DEG;
-      if (r.E > 0 && C.fam === 1) L.push("With E > 0 a thyristor can only turn on when its source voltage exceeds E. If α is earlier than that crossing (θ<sub>1</sub> ≈ " + th1.toFixed(1) + "° for a single-phase supply), conduction starts at θ<sub>1</sub>, not α.");
+      if (r.E > 0 && C.fam === 1) L.push("With E > 0 a thyristor can only turn on when its source voltage exceeds E. If Î± is earlier than that crossing (Î¸<sub>1</sub> â‰ˆ " + th1.toFixed(1) + "Â° for a single-phase supply), conduction starts at Î¸<sub>1</sub>, not Î±.");
     }
   }
-  if (r.CC) L.push("Constant I<sub>o</sub>: current waveforms are flat-topped rectangles. Each supply-current block has height I<sub>o</sub>; the fundamental lags v<sub>s</sub> by " + (P.ls ? "≈ α + μ/2" : "α") + ".");
-  if (P.ls) L.push("Source inductance: at every commutation both outgoing and incoming devices conduct for μ = " + M.mu.toFixed(1) + "°, and v<sub>o</sub> follows the <b>average</b> of the two source voltages (the notch). The lost volt-seconds give the drop ΔV. Supply-current edges become sloped ramps of width μ.");
-  if (C.neg && C.fam === 3 && P.conv === "full3") L.push("Six-pulse: each thyristor conducts 120°, a new one fires every 60°, sequence 61 → 12 → 23 → 34 → 45 → 56. In discontinuous mode both devices of a pair must be gated (double pulsing / wide pulse).");
-  if (P.conv === "hw3" && P.load === "R") L.push(a <= 30 ? "R load, α ≤ 30°: humps still join — continuous, each thyristor 120°." : "R load, α > 30°: the phase crosses zero before the next device fires, so v<sub>o</sub> drops to 0 — the humps separate. V<sub>o</sub> reaches zero at α = 150°.");
-  if (P.conv === "hw1" && r.CC && !r.fwdOn) W.push("A half-wave converter cannot carry a ripple-free current without a freewheeling diode — V<sub>o</sub> averages to zero. Tick the FWD.");
-  if (M.Vo < -1e-3) L.push("V<sub>o</sub> < 0: inversion mode — the load (E) is pushing power back into the AC supply. This needs α > 90° and a source on the DC side.");
-  if ((C.label.indexOf("semi") >= 0 || P.conv.indexOf("semi") === 0) && a > 0) L.push("A semiconverter can never invert: its diodes give a freewheel path that holds v<sub>o</sub> ≥ 0.");
-  if (P.ls && M.mu + a > 180) W.push("α + μ exceeds 180° — commutation failure in inverting mode.");
+  if (r.CC) L.push("Constant I<sub>o</sub>: current waveforms are flat-topped rectangles. Each supply-current block has height I<sub>o</sub>; the fundamental lags v<sub>s</sub> by " + (P.ls ? "â‰ˆ Î± + Î¼/2" : "Î±") + ".");
+  if (P.ls) L.push("Source inductance: at every commutation both outgoing and incoming devices conduct for Î¼ = " + M.mu.toFixed(1) + "Â°, and v<sub>o</sub> follows the <b>average</b> of the two source voltages (the notch). The lost volt-seconds give the drop Î”V. Supply-current edges become sloped ramps of width Î¼.");
+  if (C.neg && C.fam === 3 && P.conv === "full3") L.push("Six-pulse: each thyristor conducts 120Â°, a new one fires every 60Â°, sequence 61 â†’ 12 â†’ 23 â†’ 34 â†’ 45 â†’ 56. In discontinuous mode both devices of a pair must be gated (double pulsing / wide pulse).");
+  if (P.conv === "hw3" && P.load === "R") L.push(a <= 30 ? "R load, Î± â‰¤ 30Â°: humps still join â€” continuous, each thyristor 120Â°." : "R load, Î± > 30Â°: the phase crosses zero before the next device fires, so v<sub>o</sub> drops to 0 â€” the humps separate. V<sub>o</sub> reaches zero at Î± = 150Â°.");
+  if (P.conv === "hw1" && r.CC && !r.fwdOn) W.push("A half-wave converter cannot carry a ripple-free current without a freewheeling diode â€” V<sub>o</sub> averages to zero. Tick the FWD.");
+  if (M.Vo < -1e-3) L.push("V<sub>o</sub> < 0: inversion mode â€” the load (E) is pushing power back into the AC supply. This needs Î± > 90Â° and a source on the DC side.");
+  if ((C.label.indexOf("semi") >= 0 || P.conv.indexOf("semi") === 0) && a > 0) L.push("A semiconverter can never invert: its diodes give a freewheel path that holds v<sub>o</sub> â‰¥ 0.");
+  if (P.ls && M.mu + a > 180) W.push("Î± + Î¼ exceeds 180Â° â€” commutation failure in inverting mode.");
   var h = '<h4>What to draw for this case</h4><ul>' + L.map(function(x){ return "<li>" + x + "</li>"; }).join("") + '</ul>';
   W.forEach(function(w){ h += '<div class="warnbox">' + w + '</div>'; });
-  h += '<h4>Exam checklist</h4><ul><li>Draw the source voltages dashed first, mark natural commutation points, then α.</li><li>Label each output segment with the voltage it follows (v<sub>ab</sub>, v<sub>ac</sub> …) and the devices on.</li><li>Draw i<sub>o</sub>, then the device and supply currents as blocks of i<sub>o</sub> beneath, on the same time axis.</li><li>Mark the average V<sub>o</sub> and state the formula with its validity condition.</li></ul>';
+  h += '<h4>Exam checklist</h4><ul><li>Draw the source voltages dashed first, mark natural commutation points, then Î±.</li><li>Label each output segment with the voltage it follows (v<sub>ab</sub>, v<sub>ac</sub> â€¦) and the devices on.</li><li>Draw i<sub>o</sub>, then the device and supply currents as blocks of i<sub>o</sub> beneath, on the same time axis.</li><li>Mark the average V<sub>o</sub> and state the formula with its validity condition.</li></ul>';
   $("notes").innerHTML = h;
 }
 
@@ -864,8 +878,8 @@ function hover(ev){
   var xp = m.l + t/720*(GEOM.W - m.l - m.r);
   cursors.forEach(function(c){ c.setAttribute("x1", xp); c.setAttribute("x2", xp); c.style.display = ""; });
   var devs = P.C.pos.concat(P.C.neg || []), sel = +$("dev").value || 0;
-  $("hover").innerHTML = "ωt = " + t.toFixed(1) + "° (" + (t % 360).toFixed(1) + "°) · v<sub>o</sub> = " + r.vo[s].toFixed(1) + " V · i<sub>o</sub> = " + r.i[s].toFixed(2) +
-    " A · on: " + r.state[s] + " · " + (P.C.fam===1?"i<sub>s</sub>":"i<sub>a</sub>") + " = " + r.line[0][s].toFixed(2) + " A · v<sub>" + devs[sel].n + "</sub> = " + r.dV[sel][s].toFixed(1) + " V";
+  $("hover").innerHTML = "Ï‰t = " + t.toFixed(1) + "Â° (" + (t % 360).toFixed(1) + "Â°) Â· v<sub>o</sub> = " + r.vo[s].toFixed(1) + " V Â· i<sub>o</sub> = " + r.i[s].toFixed(2) +
+    " A Â· on: " + r.state[s] + " Â· " + (P.C.fam===1?"i<sub>s</sub>":"i<sub>a</sub>") + " = " + r.line[0][s].toFixed(2) + " A Â· v<sub>" + devs[sel].n + "</sub> = " + r.dV[sel][s].toFixed(1) + " V";
 }
 
 /* ---------------- UI wiring ---------------- */
@@ -890,33 +904,33 @@ function syncUI(){
   $("Lsrow").style.display = lsOn ? "" : "none";
   $("lsWrap").classList.toggle("dis", !C.lsOK);
   $("ls").disabled = !C.lsOK;
-  $("lsNote").innerHTML = C.lsOK ? "overlap modelled per textbook: load current ≈ constant during μ" : "overlap modelled for the full converters and the 3-pulse converter (the formula-sheet cases)";
+  $("lsNote").innerHTML = C.lsOK ? "overlap modelled per textbook: load current â‰ˆ constant during Î¼" : "overlap modelled for the full converters and the 3-pulse converter (the formula-sheet cases)";
   var fwdOK = C.fwdOK && !lsOn;
   $("fwdWrap").classList.toggle("dis", !fwdOK);
   $("fwd").disabled = !fwdOK;
   $("fwdNote").innerHTML = !C.fwdOK ? "a semiconverter freewheels through its own diodes" : lsOn ? "turn off L<sub>s</sub> to use the FWD" : "";
   $("railView").style.display = C.fam === 3 ? "" : "none";
   $("vOut").textContent = $("V").value + " V";
-  $("ROut").textContent = $("R").value + " Ω";
+  $("ROut").textContent = $("R").value + " Î©";
   $("LOut").textContent = $("L").value + " mH";
   $("EOut").textContent = $("E").value + " V";
   $("IoOut").textContent = $("Io").value + " A";
   $("LsOut").textContent = $("Ls").value + " mH";
   $("aOut").textContent = $("alpha").value;
-  $("aRef").innerHTML = "α measured from " + (C.fam === 1 ? "the supply zero crossing" : "the natural commutation point (30° after the phase zero crossing)");
+  $("aRef").innerHTML = "Î± measured from " + (C.fam === 1 ? "the supply zero crossing" : "the natural commutation point (30Â° after the phase zero crossing)");
 }
 var raf = 0;
 function update(){ syncUI(); if (!raf) raf = requestAnimationFrame(function(){ raf = 0; render(); }); }
 document.querySelectorAll("input,select").forEach(function(el){ el.addEventListener("input", update); el.addEventListener("change", update); });
 [0,30,60,90,120,150,180].forEach(function(v){
-  var b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = v + "°";
+  var b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = v + "Â°";
   b.addEventListener("click", function(){ $("alpha").value = v; update(); });
   $("chips").appendChild(b);
 });
 var sweepT = null, dir = 1;
 $("sweep").addEventListener("click", function(){
-  if (sweepT){ clearInterval(sweepT); sweepT = null; this.textContent = "▶ sweep"; this.classList.remove("on"); return; }
-  this.textContent = "❚❚ stop"; this.classList.add("on");
+  if (sweepT){ clearInterval(sweepT); sweepT = null; this.textContent = "â–¶ sweep"; this.classList.remove("on"); return; }
+  this.textContent = "âšâš stop"; this.classList.add("on");
   sweepT = setInterval(function(){
     var a = +$("alpha").value + dir;
     if (a >= 180 || a <= 0) dir = -dir;
