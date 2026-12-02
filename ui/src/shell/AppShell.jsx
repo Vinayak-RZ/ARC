@@ -6,6 +6,7 @@ import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
 import { useLayout } from "../store.js";
 import { applyTheme, getStoredTheme } from "./theme.js";
+import { ThemeSwitcher } from "./ThemeSwitcher.jsx";
 import { LearnPage, LearnSkeleton } from "../pages/LearnPage.jsx";
 import { SubjectPage } from "../pages/SubjectPage.jsx";
 import { warmLearnData } from "../hooks/useLearn.js";
@@ -146,6 +147,20 @@ export function AppShell() {
   }, [setLearnSubject, setRun, setStudio, setStudioRunId, setThemeMode, setView]);
 
   useEffect(() => {
+    const preference = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!preference) return undefined;
+    const followSystem = () => {
+      if (useLayout.getState().themeMode === "automatic") applyTheme("automatic");
+    };
+    preference.addEventListener?.("change", followSystem);
+    if (!preference.addEventListener) preference.addListener?.(followSystem);
+    return () => {
+      preference.removeEventListener?.("change", followSystem);
+      if (!preference.removeEventListener) preference.removeListener?.(followSystem);
+    };
+  }, []);
+
+  useEffect(() => {
     function onPop() {
       const { view: v, problem, subject, tab, lab, studioRun } = readUrlState();
       if (problem) {
@@ -226,6 +241,9 @@ export function AppShell() {
         loading={runsLoading}
       />
       <div className="product-main">
+        <div className="workspace-tools">
+          <ThemeSwitcher />
+        </div>
         <main id="workspace" className="workspace product-workspace">
           <Suspense fallback={<WorkspaceFallback />}>{workspace}</Suspense>
         </main>

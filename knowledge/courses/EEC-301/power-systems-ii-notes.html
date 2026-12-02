@@ -11,10 +11,23 @@
    gets a white flash on every reload. Reads the stored choice only; "auto" means
    no attribute, which lets the prefers-color-scheme media query decide. */
 (function () {
+  var root = document.documentElement;
+  var embedded = window.parent !== window;
+  if (embedded) root.setAttribute("data-arc-embedded", "true");
   try {
-    var t = localStorage.getItem("sn-theme");
-    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    var appTheme = localStorage.getItem("arc-theme");
+    var theme = appTheme === "automatic" ? "automatic" :
+      (appTheme === "light" || appTheme === "dark" ? appTheme : localStorage.getItem("sn-theme"));
+    if (theme === "light" || theme === "dark") root.setAttribute("data-theme", theme);
+    else root.removeAttribute("data-theme");
   } catch (e) {}
+  if (embedded) window.addEventListener("message", function (event) {
+    if (event.source !== window.parent || event.origin !== window.location.origin) return;
+    var data = event.data || {};
+    if (data.type === "arc-theme" && (data.theme === "light" || data.theme === "dark")) {
+      root.setAttribute("data-theme", data.theme);
+    }
+  });
 })();
 </script>
 
@@ -36,17 +49,17 @@
   --sans: ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono: ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;
 
-  --paper:#fbfaf7;  --paper-2:#f3f1ec;  --paper-3:#eceae3;
-  --chrome:#f4f2ec; --chrome-2:#e9e6de;
-  --ink:#1c1e22;    --ink-soft:#434852; --ink-faint:#6d7480;
-  --rule:#ddd9d0;   --rule-2:#c8c3b7;
+  --paper:#ffffff;  --paper-2:#ebeff4;  --paper-3:#e1e7ee;
+  --chrome:#f4f6f8; --chrome-2:#ebeff4;
+  --ink:#1b2430;    --ink-soft:#465568; --ink-faint:#59697c;
+  --rule:#d5dde6;   --rule-2:#bec9d6;
 
-  --accent:#0e5f6b;      /* structure: chapter numbers, axes, headings */
-  --accent-2:#1b8395;   /* secondary trace */
-  --warn:#a6400c;        /* watch out, traps */
-  --exam:#6a2b7d;        /* exam notes */
-  --good:#1b6446;        /* key results */
-  --why:#8a6a12;         /* why it happens */
+  --accent:#285fc5;      /* structure: chapter numbers, axes, headings */
+  --accent-2:#1d47a3;   /* secondary trace */
+  --warn:#8a4b0f;        /* watch out, traps */
+  --exam:#8a4b0f;        /* exam notes */
+  --good:#1a6b45;        /* key results */
+  --why:#1d47a3;         /* why it happens */
 
   --shadow:0 1px 2px rgba(20,22,26,.05),0 4px 14px rgba(20,22,26,.045);
   --shadow-lift:0 2px 6px rgba(20,22,26,.07),0 12px 34px rgba(20,22,26,.07);
@@ -64,24 +77,24 @@
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --paper:#15171a;  --paper-2:#1c1f23;  --paper-3:#23272c;
-    --chrome:#101215; --chrome-2:#191c20;
-    --ink:#e7e5e0;    --ink-soft:#b9bcc2; --ink-faint:#8b9099;
-    --rule:#2e3339;   --rule-2:#3d434a;
-    --accent:#6fc2cf; --accent-2:#4fa8b6; --warn:#e08b5c;
-    --exam:#c79ad6;   --good:#6cc29b;     --why:#d9b55e;
+    --paper:#1e2835;  --paper-2:#171f29;  --paper-3:#293646;
+    --chrome:#111821; --chrome-2:#1e2835;
+    --ink:#f2f5f9;    --ink-soft:#b8c4d3; --ink-faint:#a9b7c9;
+    --rule:#354356;   --rule-2:#485a70;
+    --accent:#8bb4ff; --accent-2:#a5c6ff; --warn:#ffc17d;
+    --exam:#e8935f;   --good:#75d9a4;     --why:#a5c6ff;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.26);
     --shadow-lift:0 2px 8px rgba(0,0,0,.36),0 14px 38px rgba(0,0,0,.4);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --paper:#15171a;  --paper-2:#1c1f23;  --paper-3:#23272c;
-  --chrome:#101215; --chrome-2:#191c20;
-  --ink:#e7e5e0;    --ink-soft:#b9bcc2; --ink-faint:#8b9099;
-  --rule:#2e3339;   --rule-2:#3d434a;
-  --accent:#6fc2cf; --accent-2:#4fa8b6; --warn:#e08b5c;
-  --exam:#c79ad6;   --good:#6cc29b;     --why:#d9b55e;
+  --paper:#1e2835;  --paper-2:#171f29;  --paper-3:#293646;
+  --chrome:#111821; --chrome-2:#1e2835;
+  --ink:#f2f5f9;    --ink-soft:#b8c4d3; --ink-faint:#a9b7c9;
+  --rule:#354356;   --rule-2:#485a70;
+  --accent:#8bb4ff; --accent-2:#a5c6ff; --warn:#ffc17d;
+  --exam:#e8935f;   --good:#75d9a4;     --why:#a5c6ff;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.26);
   --shadow-lift:0 2px 8px rgba(0,0,0,.36),0 14px 38px rgba(0,0,0,.4);
   color-scheme:dark;
@@ -591,6 +604,7 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
   details.reveal > *{display:block}
 }
 </style>
+<style>:root[data-arc-embedded="true"] .themebtn{display:none!important}</style>
 </head>
 <body>
 <a class="skip" href="#doc">Skip to content</a>
@@ -686,10 +700,10 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
 
   <div class="stats">
     <span>12 chapters</span>
-    <span>50 worked examples</span>
-    <span>33 figures</span>
+    <span>63 worked examples</span>
+    <span>42 figures</span>
     <span>5 interactive</span>
-    <span>~69,200 words</span>
+    <span>~83,700 words</span>
   </div>
 
   <div class="scope">
@@ -785,28 +799,28 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
       <span class="d">Droop $R$ as a deliberate design choice · the power-system block: $K_{ps}$, $T_{ps}$ and where they come from · damping $B$ and the area frequency response $\beta$ · steady-state $\Delta f$ from a load step, and how the increase is actually met · two areas: the synchronising coefficient $T_{12}$, tie-line flow and its sign · ACE, and what each area's ACE is telling the operator</span></a></li>
 
     <li><a href="#ch5"><span class="t">What a Relay Must Decide, and What It Sees<span class="tag post">core</span></span>
-      <span class="d">The crash team and the backup team · protection zones, and why they must overlap · selectivity, sensitivity, speed, reliability, discrimination, stability · primary and backup protection · the coordination time interval, and every term that makes it up · why you cannot measure 20&nbsp;kA directly · the CT, its burden, and why a protective CT is built differently from a metering one · what CT saturation does to a trip decision · why a CT secondary must never be open-circuited · PTs and CVTs · <strong>referring a current through a CT ratio</strong>, which is step one of nearly every numerical in this half · residual current $I_a + I_b + I_c$ · the <strong>R–X plane</strong>, established here because three later chapters need it · numerical relays: sampling rate, samples per cycle and aliasing · why every relay answer ends with a stated action, not a number · dependability against security · primary, back-up, unit and non-unit · CT class, burden and knee point · the induction disc's three torques</span></a></li>
+      <span class="d">The crash team and the backup team · protection zones, and why they must overlap · selectivity, sensitivity, speed, reliability, discrimination, stability · primary and backup protection · the coordination time interval, and every term that makes it up · why you cannot measure 20&nbsp;kA directly · the CT, its burden, and why a protective CT is built differently from a metering one · what CT saturation does to a trip decision · why a CT secondary must never be open-circuited · PTs and CVTs · <strong>referring a current through a CT ratio</strong>, which is step one of nearly every numerical in this half · residual current $I_a + I_b + I_c$ · the <strong>R–X plane</strong>, established here because three later chapters need it · numerical relays: sampling rate, samples per cycle and aliasing · why every relay answer ends with a stated action, not a number · dependability against security · primary, back-up, unit and non-unit · CT class, burden and knee point · the induction disc's three torques · fuses and thermal relays</span></a></li>
 
     <li><a href="#ch6"><span class="t">Overcurrent Protection: Pickup, PSM, TMS and the IDMT Curves<span class="tag post">highest yield</span></span>
-      <span class="d">Asked three times across the two quizzes — the most-asked topic in the course · why an inverse characteristic is the right shape · setting pickup between maximum load and minimum fault current · plug setting multiplier from the CT ratio · what TMS does, and what it does not change · normal, very and extremely inverse, with the constants <strong>reverse-engineered from the master copy's own answers</strong> rather than guessed · the operating-time procedure as a numbered list · instantaneous units and the two-minute route · why IDMT flattens, and the long-time curve · when IDMT stops helping · earth fault: residual and core-balance CTs</span></a></li>
+      <span class="d">Asked three times across the two quizzes — the most-asked topic in the course · why an inverse characteristic is the right shape · setting pickup between maximum load and minimum fault current · plug setting multiplier from the CT ratio · what TMS does, and what it does not change · normal, very and extremely inverse, with the constants <strong>reverse-engineered from the master copy's own answers</strong> rather than guessed · the operating-time procedure as a numbered list · instantaneous units and the two-minute route · why IDMT flattens, and the long-time curve · when IDMT stops helping · earth fault: residual and core-balance CTs · instantaneous, DTOC and IDMT side by side</span></a></li>
 
     <li><a href="#ch7"><span class="t">Directional Relays, the MTA, and Coordination<span class="tag post">core</span></span>
-      <span class="d">Why a plain overcurrent relay is blind on a parallel feeder · polarising quantity and the maximum-torque angle · choosing the right polarising voltage, and the phasor picture that shows restraint versus operate · grading by time, by current and by both · grading a radial feeder end to end · what the coordination margin has to allow for, term by term · the 1.1 rule against a 0.3–0.4 s CTI · the 90°–τ connection</span></a></li>
+      <span class="d">Why a plain overcurrent relay is blind on a parallel feeder · polarising quantity and the maximum-torque angle · choosing the right polarising voltage, and the phasor picture that shows restraint versus operate · grading by time, by current and by both · grading a radial feeder end to end · what the coordination margin has to allow for, term by term · the 1.1 rule against a 0.3–0.4 s CTI · the 90°–τ connection · forward and reverse phasors · the induction directional relay's torque, derived · block diagram · the 90° connection on phase b ($I_b$, $V_{ca}$)</span></a></li>
 
     <li><a href="#ch8"><span class="t">Transformer and Generator Protection<span class="tag post">core</span></span>
-      <span class="d">Placed before differential protection on purpose — inrush is the <em>reason</em> percentage bias and harmonic restraint exist · magnetising inrush: residual flux, the switching instant, and why inrush looks exactly like a fault · how inrush is told apart from a real one · over-fluxing and the V/f relay · Buchholz, and reading a dissolved-gas analysis — which gas signature means which fault · restricted earth fault · generator protection: loss of prime mover and the reverse-power relay · negative-sequence and loss-of-field, briefly · rotor earth-fault protection: why the first fault is harmless and must still be caught, and the DC-injection scheme · the full generator list: negative sequence, loss of excitation, 100% stator earth fault</span></a></li>
+      <span class="d">Placed before differential protection on purpose — inrush is the <em>reason</em> percentage bias and harmonic restraint exist · magnetising inrush: residual flux, the switching instant, and why inrush looks exactly like a fault · how inrush is told apart from a real one · over-fluxing and the V/f relay · Buchholz, and reading a dissolved-gas analysis — which gas signature means which fault · restricted earth fault · generator protection: loss of prime mover and the reverse-power relay · negative-sequence and loss-of-field, briefly · rotor earth-fault protection: why the first fault is harmless and must still be caught, and the DC-injection scheme · the full generator list: negative sequence, loss of excitation, 100% stator earth fault · longitudinal vs transverse differential, with the lecture's own split-phase example · the grounding transformer</span></a></li>
 
     <li><a href="#ch9"><span class="t">Differential Protection and Percentage Bias<span class="tag post">highest yield</span></span>
-      <span class="d">Kirchhoff as a protection principle · why plain differential trips on a through fault it should ignore · CT mismatch, ratio error, tap changers and inrush as the four sources of spill current · the bias characteristic, and what the slope actually buys you · restraint-current conventions, and which one this course uses · the operating threshold · CT ratios on both sides of a transformer, done without sign errors · through-fault stability · dual slope and the stability ratio · the four transformer corrections, second and fifth harmonic, REF · <strong>busbar protection</strong>: the high-impedance scheme, check zone, frame leakage</span></a></li>
+      <span class="d">Kirchhoff as a protection principle · why plain differential trips on a through fault it should ignore · CT mismatch, ratio error, tap changers and inrush as the four sources of spill current · the bias characteristic, and what the slope actually buys you · restraint-current conventions, and which one this course uses · the operating threshold · CT ratios on both sides of a transformer, done without sign errors · through-fault stability · dual slope and the stability ratio · the four transformer corrections, second and fifth harmonic, REF · <strong>busbar protection</strong>: the high-impedance scheme, check zone, frame leakage · P&amp;B's groundwork · the two mid-term proofs: why two slopes, why 200% · designing CTs for a delta-star transformer</span></a></li>
 
     <li><a href="#ch10"><span class="t">Distance Protection and the MHO Relay<span class="tag post">highest yield</span></span>
-      <span class="d">Measuring impedance instead of current, and why that fixes the grading problem at a stroke · apparent impedance, and what the relay actually sees · why the MHO circle is the shape it is, and what makes it inherently directional · three zones, their reaches and their timings · the six measuring units · residual compensation $I_a + k\,I_{res}$ and where $k$ comes from · arc resistance, under-reach and over-reach · power swings and load encroachment · the quadrilateral · infeed, SIR and the CVT transient · primary to secondary ohms</span></a></li>
+      <span class="d">Measuring impedance instead of current, and why that fixes the grading problem at a stroke · apparent impedance, and what the relay actually sees · why the MHO circle is the shape it is, and what makes it inherently directional · three zones, their reaches and their timings · the six measuring units · residual compensation $I_a + k\,I_{res}$ and where $k$ comes from · arc resistance, under-reach and over-reach · power swings and load encroachment · the quadrilateral · infeed, SIR and the CVT transient · primary to secondary ohms · percentage under-reach · three-stepped trip logic · <strong>carrier-aided protection</strong></span></a></li>
 
     <li><a href="#ch11"><span class="t">Interrupting the Fault: Circuit Breakers, RRRV and Fuses<span class="tag post">highest yield</span></span>
       <span class="d">Interrupting a current is not opening a switch · arc energy, and the race between dielectric recovery and deionisation · why the trapped energy oscillates, and where the natural frequency comes from · the lecture's derivation of the restriking voltage, $V_m(1-\cos\omega_n t)$ · restriking voltage, recovery voltage, and the difference that gets confused in exams · <strong>RRRV</strong>, its maximum and its value at a given instant, and where the lecture and the answer key disagree · current chopping and the $I\sqrt{L/C}$ spike · capacitive switching · resistance switching and the critical resistance $\tfrac12\sqrt{L/C}$ · air-blast, oil, $\mathrm{SF}_6$ and vacuum, with their breakdown strengths · breaker ratings · the fuse as the same problem solved by melting: pre-arcing and arcing $I^2t$, total operating time, cut-off current and discrimination</span></a></li>
 
     <li><a href="#ch12"><span class="t">Synthesis, Worked Quizzes, Formula Sheet and Self-Test<span class="tag ref">revision machine</span></span>
-      <span class="d">The three clocks revisited · a decision tree that identifies any relay question in four steps · <strong>both post-midterm quizzes sat end to end</strong>, in the examiner's own fill-in format, checked against his master copy · the complete formula sheet, grouped by clock · conceptual and numerical self-test with answers behind reveals · the 3-mark hardware-experiment write-up template · what the syllabus still names beyond the frontier · what to read if you have one evening · the professor's own "Remember" lists, gathered</span></a></li>
+      <span class="d">The three clocks revisited · a decision tree that identifies any relay question in four steps · <strong>both post-midterm quizzes sat end to end</strong>, in the examiner's own fill-in format, checked against his master copy · the complete formula sheet, grouped by clock · conceptual and numerical self-test with answers behind reveals · the 3-mark hardware-experiment write-up template · what the syllabus still names beyond the frontier · what to read if you have one evening · the professor's own "Remember" lists, gathered · <strong>last year's mid-term, all ten questions solved</strong></span></a></li>
   </ol>
 </nav>
 
@@ -3844,6 +3858,42 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     operating time is a magnet question. Mixing them up is the mistake the sheet flags.</p>
   </div>
 
+  <h3><span class="sec">5.15</span> Two older protective devices: the fuse and the thermal relay
+    <span class="tag ref">P&amp;B §2.2–2.3</span></h3>
+
+  <p>Before relays existed there was the fuse, and it is still the cheapest protection there
+  is. A <strong>fuse</strong> is a thin conductor sized to melt when the current stays too
+  high for too long. It does three jobs in one part: it <em>senses</em> the current (the
+  element heats), <em>compares</em> it with a limit (the element melts), and
+  <em>interrupts</em> it (the gap left by the melted element is quenched). A relay needs a CT,
+  a contact and a breaker to do the same.</p>
+
+  <p>The fuse's time–current curve is inverse, because the heat that melts the element is
+  $I^2 R t$: double the current and the melting time drops to about a quarter. That is the
+  curve the extremely inverse relay of §6.4 is built to sit beside (§6.5 checkpoint). A
+  high-rupturing-capacity (HRC) fuse is fast enough to open <em>before the current reaches its
+  first peak</em>, which limits the let-through energy as well as the time.</p>
+
+  <p>A <strong>thermal relay</strong> turns the same heating law into movement. A bimetallic
+  strip is two metals bonded together, one of which expands more than the other when warm.
+  Carry current through (or beside) the strip and it heats; unequal expansion bends it; at a
+  set bend it trips a contact. Heat builds slowly in a body with thermal inertia, so the relay
+  is deliberately slow. Its job is a <strong>prolonged overload</strong> that is too mild for
+  an overcurrent relay to act on, such as a motor running at 120% of rating for minutes.
+  Letting such an overload last a preset time and then tripping is exactly what a winding
+  needs, because winding temperature, not current as such, is what damages it.</p>
+
+  <div class="box warn">
+    <div class="label">Watch out — three devices, three speeds
+      <span class="tag ref">P&amp;B §2.2–2.4</span></div>
+    <p>Fuse: fastest for heavy faults (under one cycle for HRC), no resetting, no setting
+    dials. Overcurrent relay: faults, with PS and TMS to grade against its neighbours
+    (Chapter&nbsp;6). Thermal relay: slow overloads only, and useless for a fault because the
+    strip cannot heat in a few milliseconds. Asked "why not use a thermal relay as the
+    feeder's fault protection?", the answer is the strip's thermal inertia. This is standard
+    background from the textbook, not something the revision sheet asks for.</p>
+  </div>
+
   <div class="box exam">
     <div class="label">Exam note — the three-part answer shape</div>
     <p>For the rest of this document, every protection worked example ends the same way, and
@@ -3865,6 +3915,11 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     coil (§5.12); never open a CT, the 5P10/10P20/PS and metering classes, burden, and the
     knee-point rule (§5.13); and the induction disc, where damping is zero at standstill so
     the spring sets pickup and the magnet sets time (§5.14).</p>
+    <p><strong>What P&amp;B adds (Ch 2):</strong> the fuse and bimetallic thermal relay as the
+    ancestors of the overcurrent relay (§5.15), and the two-flux torque expression
+    $T \propto \phi_1\phi_2\sin\theta$ that Chapter&nbsp;7 reuses for the directional relay.
+    P&amp;B writes PS in amperes where this document writes a percentage; Chapter&nbsp;6 §6.3
+    shows they agree.</p>
   </div>
 
   <p>With that, you have everything a relay has to work with: a scaled current, possibly a
@@ -4073,6 +4128,19 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     amperes, before you divide. Fault current $4000/80 = 50\ \text{A}$; pickup
     $1.25 \times 5 = 6.25\ \text{A}$; now divide, and PSM is dimensionless by
     construction.</p>
+  </div>
+
+  <div class="box warn">
+    <div class="label">Watch out — P&amp;B writes PS in amperes, this chapter in percent
+      <span class="tag ref">P&amp;B §2.4 · notebook p.4</span></div>
+    <p>P&amp;B defines $\text{PSM} = I_{\text{relay}}/\text{PS}$ with PS the pickup <em>in
+    amperes</em>: a 1&nbsp;A relay with its plug at 50% has $\text{PS} = 0.5\ \text{A}$, and a
+    5&nbsp;A relay current gives $\text{PSM} = 5.0/0.5 = 10$. The notebook and the quiz give PS
+    as a percentage of rating, so the same pickup is $0.50 \times 1\ \text{A}$. The two agree
+    because $\text{PS}_{\text{A}} = \text{PS}_{\%} \times I_{\text{rated}}$, which is the
+    denominator used above. In P&amp;B's own grading example the plug is written
+    "$\text{PS} = 1.0\ \text{A}$" and in the notebook "100%": the same setting. Write whichever
+    form the question uses, and state the unit.</p>
   </div>
 
   <h3><span class="sec">6.4</span> The IDMT formula, and this course's constants</h3>
@@ -4353,6 +4421,11 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     characteristics and why IDMT flattens, the long-time inverse curve ($K = 120$,
     $\alpha = 1$), the 0.989&nbsp;s worked check, when IDMT degenerates, and earth-fault
     protection by residual and core-balance CTs. They are in §6.8 to §6.10.</p>
+    <p><strong>What P&amp;B adds (Ch 2):</strong> the 2025–26 mid-term Q3 asked for the DTOC
+    and IDMT characteristic sketches and for PSM and its significance. PSM is the severity
+    of the fault as the relay sees it: below 1 is load, above 1 the relay picks up, and the
+    bigger the number the more serious the fault (§6.3, §6.11). P&amp;B's DTOC rule of
+    thumb is $Z_s/Z_L \ge 2$ (§6.9).</p>
     <p>Two things follow. First, the examiner <strong>writes the constants on the paper for
     you</strong> when he wants a particular curve — so read the margin before deciding which
     $(k,\alpha)$ to use. Second, PSM is a component of questions that are nominally about
@@ -4517,6 +4590,10 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     dominates</strong>, so that fault current falls appreciably with distance; where source
     impedance dominates, use DTOC. The currents here are my illustrative numbers, not
     course data.</p>
+    <p>P&amp;B turns the idea into a rule of thumb: <strong>recommend DTOC when
+    $Z_s/Z_L \ge 2$</strong>, calling such a feeder "electrically short" however long it is
+    physically. Case (a) has $Z_s/Z_L = 5$, so DTOC; case (b) has $0.125$, so IDMT. The
+    value 2 is P&amp;B's, a guide and not a law.</p>
   </div>
 
   <h3><span class="sec">6.10</span> Earth-fault protection: residual current and the core-balance CT
@@ -4649,6 +4726,89 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
       current.</strong> Fault current only checks that the window of §6.2 is open.</li>
     </ul>
   </div>
+
+  <h3><span class="sec">6.11</span> The three time–current characteristics, drawn side by side
+    <span class="tag ref">P&amp;B §2.4 · mid-term 2025–26 Q3</span></h3>
+
+  <p>Section 6.8 described instantaneous, definite-time and inverse-time relays in words. The
+  mid-term asked for the sketch, so here it is: operating time on the vertical axis, relay
+  current (as a multiple of pickup) on the horizontal. Every curve starts at the pickup line,
+  because below pickup the relay never operates.</p>
+
+  <figure>
+    <svg viewBox="0 0 640 262" role="img"
+         aria-label="Operating time against current for three overcurrent characteristics. A vertical dashed line marks the pick-up value; the relay does nothing to its left. The instantaneous characteristic is a flat line close to the current axis, meaning almost no delay. The definite time characteristic is a flat line at a chosen delay. The inverse definite minimum time characteristic starts very high just above pick-up, falls steeply, crosses the definite-time line, and flattens to a minimum at high current.">
+      <g font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5">
+        <path d="M80 220H606" stroke="currentColor" stroke-width="1.4" fill="none"/>
+        <path d="M606 220l-8-4v8z" fill="currentColor"/>
+        <path d="M80 220V22" stroke="currentColor" stroke-width="1.4" fill="none"/>
+        <path d="M80 22l-4 8h8z" fill="currentColor"/>
+        <text x="598" y="238" text-anchor="end" fill="var(--ink-faint)">relay current (multiple of pick-up)</text>
+        <text x="30" y="120" fill="var(--ink-faint)" transform="rotate(-90 30 120)" text-anchor="middle">operating time</text>
+
+        <!-- pickup line -->
+        <path d="M150 28V220" stroke="var(--ink-faint)" stroke-width="1.3" stroke-dasharray="5 4" fill="none"/>
+        <text x="150" y="240" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">pick-up (PSM = 1)</text>
+        <text x="146" y="40" text-anchor="end" fill="var(--ink-faint)" font-size="9.5">no operation</text>
+
+        <!-- instantaneous -->
+        <path d="M150 212H590" stroke="var(--warn)" stroke-width="2.6" fill="none"/>
+        <text x="590" y="205" text-anchor="end" fill="var(--warn)" font-weight="650">instantaneous: a few ms, no time setting</text>
+
+        <!-- DTOC -->
+        <path d="M150 160H590" stroke="var(--good)" stroke-width="2.6" fill="none"/>
+        <text x="590" y="152" text-anchor="end" fill="var(--good)" font-weight="650">DTOC: fixed delay set by the time dial</text>
+        <path d="M120 160H150" stroke="var(--good)" stroke-width="1" stroke-dasharray="2 2" fill="none"/>
+        <text x="116" y="164" text-anchor="end" fill="var(--good)" font-size="9">t set</text>
+
+        <!-- IDMT -->
+        <path d="M150 66.7L170 120L190 142.9L220 160L260 171.4L320 180L400 185.7L500 189.5L590 191.5"
+              fill="none" stroke="var(--accent)" stroke-width="2.8"/>
+        <text x="176" y="82" fill="var(--accent)" font-weight="650">IDMT: inverse, then a definite minimum</text>
+        <circle cx="220" cy="160" r="3.8" fill="var(--exam)"/>
+        <text x="228" y="132" fill="var(--exam)" font-size="9.5">crossing: slower than DTOC</text>
+        <text x="228" y="144" fill="var(--exam)" font-size="9.5">to the left, faster to the right</text>
+        <text x="500" y="178" text-anchor="middle" fill="var(--accent)" font-size="9.5">floor: core saturation</text>
+      </g>
+    </svg>
+    <figcaption><strong>Figure 6.4 — DTOC is flat, IDMT is inverse, instantaneous is as low as
+    it goes.</strong> The DTOC relay waits the same time for a 2× fault as for a 20× fault. The
+    IDMT relay waits long near pickup and short at high current, then bottoms out at a
+    definite minimum because the iron saturates (§6.8). Where the two cross depends on the
+    settings; the sketch shows the shape, not a calculated curve.</figcaption>
+  </figure>
+
+  <p>Section 6.9 already gave P&amp;B's advice on which to choose. In one line: IDMT wins where
+  fault current falls steeply along the feeder (line impedance dominates), DTOC where it
+  barely falls ($Z_s/Z_L \ge 2$) and is the cheaper relay.</p>
+
+  <div class="box ex">
+    <div class="label">Worked example 8 — apply the $Z_s/Z_L$ rule to a 33&nbsp;kV feeder
+      <span class="tag ref">P&amp;B §2.7.1 · my numbers</span></div>
+    <p><em>A 33&nbsp;kV feeder is protected by a normal-inverse relay, pickup 400&nbsp;A
+    primary, TMS&nbsp;0.1. (a) $Z_s = 6\ \Omega$, $Z_L = 2.4\ \Omega$. (b) $Z_s = 0.8\ \Omega$,
+    $Z_L = 4\ \Omega$. Compare the operating time for a fault at the relay and at the far
+    end, and say which relay type suits each.</em></p>
+    <p>Phase voltage $33000/\sqrt{3} = 19053\ \text{V}$. Fault current is that divided by the
+    impedance to the fault; PSM is that divided by 400; time is
+    $0.014/(\text{PSM}^{0.02}-1)$.</p>
+    <div class="tw"><table>
+      <thead><tr><th></th><th>$I_f$ (A)</th><th>PSM</th><th>$t_{op}$ (s)</th></tr></thead>
+      <tbody>
+        <tr><td>(a) near end ($Z = 6$)</td><td>3175</td><td>7.94</td><td>0.331</td></tr>
+        <tr><td>(a) far end ($Z = 8.4$)</td><td>2268</td><td>5.67</td><td>0.396</td></tr>
+        <tr><td>(b) near end ($Z = 0.8$)</td><td>23,816</td><td>59.5</td><td>0.164</td></tr>
+        <tr><td>(b) far end ($Z = 4.8$)</td><td>3969</td><td>9.92</td><td>0.298</td></tr>
+      </tbody>
+    </table></div>
+    <p>(a) $Z_s/Z_L = 2.5 \ge 2$. (b) $Z_s/Z_L = 0.2$.</p>
+    <p class="read">In (a) the current changes by a factor of 1.4 along the line and the
+    operating time by 0.065&nbsp;s, far less than the 0.3 to 0.4&nbsp;s grading interval of
+    §7.6, so inverse grading has nothing to work with and DTOC is the sensible, cheaper
+    choice. In (b) the current changes sixfold and the time almost doubles, so the relay
+    does discriminate by position and IDMT is justified. A normal-inverse curve is shallow,
+    so even in (b) the gain is modest; a very inverse curve would widen it.</p>
+  </div>
 </section>
 
 <!-- ============================================================
@@ -4709,11 +4869,26 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
   <div class="box key">
     <div class="label">Key result — the directional element's torque</div>
     <p>$$T \;\propto\; V I \cos(\theta - \tau)$$</p>
-    <p>where $\theta$ is the angle by which the current lags the polarising voltage, and
+    <p>where $\theta$ is the angle of the current relative to the polarising voltage, and
     $\tau$ is the <strong>maximum-torque angle (MTA)</strong>, also called the relay
-    characteristic angle — a design constant set by adding phase shift inside the relay.</p>
+    characteristic angle — a design constant set by adding phase shift inside the relay.
+    P&amp;B defines it as the angle between voltage and current at which the relay develops
+    maximum torque (<span class="tag ref">P&amp;B §2.9.2</span>).</p>
     <p>The name says what it is: torque is greatest when $\theta = \tau$, because that is
-    when the cosine is 1.</p>
+    when the cosine is 1. §7.9 derives this expression from the relay's two fluxes.</p>
+  </div>
+
+  <div class="box warn">
+    <div class="label">Watch out — lead or lag? P&amp;B and the quiz measure $\theta$ in opposite senses
+      <span class="tag ref">P&amp;B Fig. 2.23 vs Major Quiz Q4</span></div>
+    <p>P&amp;B draws the current phasor at angle $\theta$ <em>ahead of</em> the polarising
+    voltage and the maximum-torque position at $\tau$ ahead of it, so in P&amp;B lead is
+    positive. Major Quiz Q4 states "MTA = 30° lag" and a current that lags by 150°, so the
+    quiz counts lag as positive. The condition $|\theta - \tau|$ is the same whichever sense
+    you pick, <strong>provided $\theta$ and $\tau$ use the same one</strong>, so the Q4
+    answer does not change. Both are right; the mistake is mixing them. State your sense in
+    one line at the top of an answer. Figure&nbsp;7.1 uses P&amp;B's (lead positive); §7.7 and
+    Figure&nbsp;7.3 measure lag behind $V_a$, as the revision sheet does.</p>
   </div>
 
   <div class="box key">
@@ -4841,22 +5016,48 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
   phase, which stays healthy.</p>
 
   <div class="tw"><table>
-    <thead><tr><th>Connection</th><th>Current</th><th>Polarising voltage</th><th>Typical MTA</th></tr></thead>
+    <thead><tr><th rowspan="2">Connection</th><th colspan="2">Phase&nbsp;a relay</th>
+      <th colspan="2">Phase&nbsp;b relay</th><th colspan="2">Phase&nbsp;c relay</th>
+      <th rowspan="2">Typical MTA (course notes)</th></tr>
+      <tr><th>current</th><th>voltage</th><th>current</th><th>voltage</th>
+      <th>current</th><th>voltage</th></tr></thead>
     <tbody>
-      <tr><td><strong>30°</strong></td><td>$I_a$</td><td>$V_{ac}$</td><td>0° or 30°</td></tr>
-      <tr><td><strong>60°</strong></td><td>$I_a - I_b$</td><td>$V_{ac}$</td><td>0° or 30°</td></tr>
-      <tr><td><strong>90°</strong></td><td>$I_a$</td><td>$V_{bc}$</td><td><strong>30° or
-          45°</strong> — the usual choice for phase faults</td></tr>
-      <tr><td>Earth fault</td><td>$I_{\text{res}} = 3I_0$</td><td>$-3V_0$ (residual
+      <tr><td><strong>30°</strong></td><td>$I_a$</td><td>$V_{ac}$</td><td>$I_b$</td><td>$V_{ba}$</td>
+          <td>$I_c$</td><td>$V_{cb}$</td><td>0° or 30°</td></tr>
+      <tr><td><strong>60°</strong></td><td>$I_a$</td><td>$V_{ac}+V_{bc}$</td><td>$I_b$</td>
+          <td>$V_{ba}+V_{ca}$</td><td>$I_c$</td><td>$V_{cb}+V_{ab}$</td><td>0° or 30°</td></tr>
+      <tr><td><strong>90°</strong></td><td>$I_a$</td><td>$V_{bc}$</td><td>$I_b$</td><td>$V_{ca}$</td>
+          <td>$I_c$</td><td>$V_{ab}$</td><td><strong>30° or 45°</strong> — the usual choice for
+          phase faults</td></tr>
+      <tr><td>Earth fault</td><td colspan="6">$I_{\text{res}} = 3I_0$ with $-3V_0$ (residual
           voltage, from an open-delta PT)</td><td>0° to 45° depending on earthing</td></tr>
     </tbody>
   </table></div>
 
-  <p>The names come from the angle between the current and the voltage under unity-power-factor
-  load. The 90° connection with a 30° or 45° MTA is the common one for phase faults, because
-  $V_{bc}$ barely changes during a fault on phase&nbsp;a, giving a reliable reference, and
-  the MTA then positions the operating half-plane to cover the realistic range of fault
-  angles.</p>
+  <p>The phase rows are P&amp;B's Table 2.4 (<span class="tag ref">P&amp;B §2.9.3</span>). Each
+  relay uses its own phase's current; the three rows differ only in which line voltage is
+  paired with it. The pattern is cyclic: take the phase-$a$ entry and rotate the letters
+  $a \to b \to c \to a$ to get the next two.</p>
+
+  <div class="box warn">
+    <div class="label">Watch out — a common mix-up in the 60° row
+      <span class="tag ref">P&amp;B Table 2.4</span></div>
+    <p>It is easy to write the 60° connection as the current
+    $I_a - I_b$ with $V_{ac}$ (this document's first draft did). P&amp;B's 60° connection uses the <em>phase</em> current
+    $I_a$ with the voltage $V_{ac} + V_{bc}$, which equals $-3V_c$ (a voltage 60° behind
+    $V_a$). Use P&amp;B's, since the lectures follow its notation. The $I_a - I_b$ pairing
+    belongs to a different, delta-current arrangement and is not asked.</p>
+  </div>
+
+  <p>The names come from the angle by which the current at <strong>unity power factor
+  (UPF)</strong> <em>leads</em> the polarising voltage. With $I_a$ in phase with $V_a$:
+  $V_{ac}$ sits 30° behind $V_a$, $V_{ac}+V_{bc}$ sits 60° behind, and $V_{bc}$ sits 90°
+  behind. The 90° connection with a 30° or 45° MTA is the common one for phase faults,
+  because $V_{bc}$ contains no phase-$a$ voltage and so barely changes during a fault on
+  phase&nbsp;a, giving a reliable reference. P&amp;B tests $V_{ab}$ and $V_{ca}$ for the
+  phase-$a$ relay and rejects both: $V_{ab}$ collapses in an a–b fault and leaves the
+  relay with no torque. The MTA then positions the operating half-plane to cover the
+  realistic range of fault angles. Section 7.11 draws the 90° connection for phase&nbsp;b.</p>
 
   <p>For earth faults the reference is the <strong>residual voltage</strong>, which is zero
   under healthy conditions and appears only when the system neutral shifts — i.e. precisely
@@ -5129,7 +5330,8 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     exactly what "state all assumptions" on the rubric is asking for.</p>
   </div>
 
-  <h3><span class="sec">7.5</span> Which relays see which fault</h3>
+  <h3><span class="sec">7.5</span> Which relays see which fault
+    <span class="tag ref">P&amp;B §2.8 · mid-term 2025–26 Q5</span></h3>
 
   <p>One more table from your notes, worth having because it is the kind of thing that is
   quick to ask and easy to get wrong under time pressure. On a three-phase feeder you can fit
@@ -5168,6 +5370,14 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     zero-sequence current</strong>, so $I_{\text{res}} = 0$ and the earth relay stays still —
     correctly, because there is no earth current. It is the phase relays that catch it.</p>
   </div>
+
+  <p>P&amp;B adds two points worth a line each in an answer
+  (<span class="tag ref">P&amp;B §2.8</span>). First, <em>any</em> one of the three phase
+  relays can be left out, not only the one on phase b; the table above simply drops b.
+  Second, the earth relay earns its place beyond cost: a single line-to-ground fault can carry
+  less current than the load (earthing and tower-footing resistance limit it), so a phase
+  relay set above load never sees it. The residual path carries no load current, so
+  its pickup can sit far below load (§6.10).</p>
 
   <h3><span class="sec">7.6</span> One margin, two ways to write it: the 1.1 rule and the CTI
     <span class="tag ref">revision sheet p. 2</span></h3>
@@ -5363,6 +5573,430 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     the polarising voltage directly, as Major Quiz Q4 does.</p>
   </div>
 
+  <h3><span class="sec">7.8</span> Forward and reverse faults, drawn for one phase
+    <span class="tag ref">P&amp;B §2.9–2.9.2 · mid-term 2025–26 Q6(a)</span></h3>
+
+  <p>Section 7.2 said direction is a phase comparison. Here is the comparison itself, on the
+  simplest network that has both kinds of fault: a single source feeding a load bus through
+  two parallel lines, with a relay $R$ at the load end of line&nbsp;1, tripping into line&nbsp;1
+  (the arrangement of §7.1, P&amp;B Fig.&nbsp;2.20). The network is single-phase, so there is
+  one voltage $V$ at the relay bus and one current $I$ in the relay's CT.</p>
+
+  <p><strong>Forward fault, $F_1$ on line&nbsp;1.</strong> The fault is fed from the load bus
+  through the short stretch of line&nbsp;1 between $R$ and $F_1$, as well as from the source.
+  The relay's current flows <em>from the bus into the line</em>. That current is driven by
+  $V$ across an impedance that is mostly reactive (a high-voltage line has $X \gg R$), so it
+  lags $V$ by the line angle $\varphi$, typically 60° to 80°.</p>
+
+  <p><strong>Reverse fault, $F_2$ on line&nbsp;2.</strong> Line&nbsp;1 now carries current
+  <em>out of the line into the bus</em>, on its way to line&nbsp;2 and the fault. The CT sees
+  the same kind of current with the flow reversed, so its phasor is turned through about
+  180°. The bus voltage $V$ falls in magnitude but its phase barely moves, because it is
+  still set by the source behind it. That is why $V$ can serve as the reference and the
+  current is the thing whose angle is measured.</p>
+
+  <figure>
+    <svg viewBox="0 0 640 272" role="img"
+         aria-label="Left: a single source feeds a load bus through two parallel lines. A relay R sits at the load end of line 1, tripping into line 1. A fault F1 on line 1 is forward for R; a fault F2 on line 2 is reverse for R. Right: a phasor diagram with the bus voltage V along the horizontal reference. The forward fault current lags V by about sixty-five degrees, in the operating half-plane. The reverse fault current points the opposite way, about one hundred and fifteen degrees ahead of V, in the restraining half-plane. A dashed line perpendicular to the forward current separates the two regions.">
+      <g font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5">
+        <!-- single-line sketch -->
+        <circle cx="38" cy="70" r="13" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <text x="38" y="74" text-anchor="middle" fill="currentColor" font-size="10">E</text>
+        <path d="M51 70H72" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <path d="M72 36V104" stroke="currentColor" stroke-width="4" fill="none"/>
+        <path d="M72 50H252M72 90H252" stroke="currentColor" stroke-width="1.8" fill="none"/>
+        <path d="M252 36V104" stroke="currentColor" stroke-width="4" fill="none"/>
+        <path d="M252 104V132" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <path d="M252 132l-4-8h8z" fill="currentColor"/>
+        <text x="260" y="130" fill="var(--ink-faint)" font-size="9.5">load</text>
+        <text x="62" y="30" text-anchor="end" fill="var(--ink-faint)" font-size="9.5">source bus</text>
+        <text x="252" y="30" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">load bus (V)</text>
+        <text x="160" y="43" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">line 1</text>
+        <text x="160" y="106" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">line 2</text>
+        <!-- relay -->
+        <rect x="222" y="42" width="16" height="16" rx="2" fill="var(--paper)" stroke="var(--accent)" stroke-width="1.8"/>
+        <text x="230" y="54" text-anchor="middle" fill="var(--accent)" font-size="9.5" font-weight="700">R</text>
+        <path d="M218 50H196" stroke="var(--accent)" stroke-width="2" fill="none"/>
+        <path d="M196 50l8-4v8z" fill="var(--accent)"/>
+        <!-- faults -->
+        <path d="M120 44l8 12M128 44l-8 12" stroke="var(--good)" stroke-width="2.4" fill="none"/>
+        <text x="124" y="70" text-anchor="middle" fill="var(--good)" font-weight="650" font-size="9.5">F<tspan font-size="7.5" dy="3">1</tspan></text>
+        <path d="M120 84l8 12M128 84l-8 12" stroke="var(--warn)" stroke-width="2.4" fill="none"/>
+        <text x="124" y="122" text-anchor="middle" fill="var(--warn)" font-weight="650" font-size="9.5">F<tspan font-size="7.5" dy="3">2</tspan></text>
+        <text x="20" y="168" fill="var(--good)" font-size="9.5" font-weight="650">F<tspan font-size="7.5" dy="3">1</tspan><tspan dy="-3"> on line 1: forward for R. Current leaves the bus.</tspan></text>
+        <text x="20" y="184" fill="var(--warn)" font-size="9.5" font-weight="650">F<tspan font-size="7.5" dy="3">2</tspan><tspan dy="-3"> on line 2: reverse for R. Line 1 feeds the bus.</tspan></text>
+        <text x="20" y="206" fill="var(--ink-faint)" font-size="9.5">Arrow: R's tripping direction, into line 1.</text>
+
+        <!-- phasor panel, origin (480,136) -->
+        <path d="M480 136L584.2 87.4A115 115 0 0 1 375.8 184.6Z" fill="var(--good)" opacity=".14"/>
+        <path d="M480 136L375.8 184.6A115 115 0 0 1 584.2 87.4Z" fill="var(--warn)" opacity=".12"/>
+        <path d="M375.8 184.6L584.2 87.4" stroke="currentColor" stroke-width="1.8" stroke-dasharray="7 4" fill="none"/>
+        <path d="M480 136H612" stroke="currentColor" stroke-width="2.4" fill="none"/>
+        <path d="M612 136l-10-5v10z" fill="currentColor"/>
+        <text x="606" y="128" text-anchor="end" fill="currentColor" font-weight="650">V (reference)</text>
+        <!-- forward: -65 deg, r=100 -->
+        <path d="M480 136L522.3 226.6" stroke="var(--good)" stroke-width="3" fill="none"/>
+        <path d="M522.3 226.6l-1.5-10.5-8.5 4.5z" fill="var(--good)"/>
+        <text x="530" y="238" fill="var(--good)" font-weight="650">I at F<tspan font-size="7.5" dy="3">1</tspan><tspan dy="-3"> (forward)</tspan></text>
+        <text x="530" y="251" fill="var(--good)" font-size="9.5">lags V by φ ≈ 65°</text>
+        <path d="M512 136A32 32 0 0 1 495.3 164.5" fill="none" stroke="var(--good)" stroke-width="1.2"/>
+        <text x="518" y="156" fill="var(--good)" font-size="9.5">φ</text>
+        <!-- reverse: +115 deg, r=100 -->
+        <path d="M480 136L437.7 45.4" stroke="var(--warn)" stroke-width="3" fill="none"/>
+        <path d="M437.7 45.4l1.5 10.5 8.5-4.5z" fill="var(--warn)"/>
+        <text x="430" y="36" text-anchor="end" fill="var(--warn)" font-weight="650">I at F<tspan font-size="7.5" dy="3">2</tspan><tspan dy="-3"> (reverse)</tspan></text>
+        <text x="430" y="49" text-anchor="end" fill="var(--warn)" font-size="9.5">180° from forward</text>
+        <text x="572" y="62" fill="var(--good)" font-weight="700">OPERATE</text>
+        <text x="368" y="226" fill="var(--warn)" font-weight="700">RESTRAIN</text>
+      </g>
+    </svg>
+    <figcaption><strong>Figure 7.4 — Same bus voltage, current turned through about
+    180°.</strong> Left: the network. Right: the relay at the load end of line&nbsp;1 sees its
+    current lag $V$ by about 65° for the forward fault $F_1$, and lead it by about 115° for the
+    reverse fault $F_2$. A relay whose maximum-torque direction lies near the forward fault
+    angle puts the first in its operate half-plane and the second in its restrain half-plane,
+    whatever the fault magnitude. The 65° is an illustrative line angle, not course
+    data.</figcaption>
+  </figure>
+
+  <div class="box key">
+    <div class="label">Key result — what to draw for Q6(a)
+      <span class="tag ref">mid-term 2025–26 Q6</span></div>
+    <ul>
+      <li>$V$ at the relay as the horizontal reference, drawn the same in both cases.</li>
+      <li>Forward: $I$ at $-\varphi$ (lagging by the line angle), and the system diagram with
+      the fault in the tripping direction.</li>
+      <li>Reverse: $I$ at $180° - \varphi$ (leading $V$ by the supplement of $\varphi$).
+      The exact angle depends on the impedance behind the relay; "about 180° from forward" is
+      the point.</li>
+      <li>One sentence: magnitude cannot separate these two, because both can be large; only
+      the angle can.</li>
+    </ul>
+  </div>
+
+  <h3><span class="sec">7.9</span> The induction-type directional relay: phasors and torque
+    <span class="tag ref">P&amp;B §2.5, §2.9.2 · mid-term 2025–26 Q6(b)</span></h3>
+
+  <p>How does a relay compute "the cosine of the angle between $V$ and $I$"? An
+  induction-cup (or disc) element does it with two coils. The <strong>pressure coil</strong>
+  (PC) is driven by the voltage, and the <strong>current coil</strong> (CC) by the current from
+  the CT. Each coil makes a flux in the rotor. The rotor turns with a torque set by the two
+  fluxes, and the angle between them is where the direction information enters.</p>
+
+  <p><strong>Step 1 — two fluxes make a steady torque.</strong> Let the two fluxes through the
+  rotor be
+  $\phi_1 = \Phi_1\sin\omega t$ and $\phi_2 = \Phi_2\sin(\omega t + \alpha)$. Each induces eddy
+  current in the rotor proportional to its <em>rate of change</em>, so
+  $i_1 \propto \omega\Phi_1\cos\omega t$ and $i_2 \propto \omega\Phi_2\cos(\omega t+\alpha)$. A
+  flux pushes on the eddy current the <em>other</em> flux induced, in the opposite sense:</p>
+
+  <p>$$T \;\propto\; \phi_2\, i_1 - \phi_1\, i_2
+    \;\propto\; \Phi_1\Phi_2\bigl[\sin(\omega t+\alpha)\cos\omega t
+      - \cos(\omega t+\alpha)\sin\omega t\bigr]
+    \;=\; \Phi_1\Phi_2\sin\alpha$$</p>
+
+  <p>The time $t$ has cancelled, so the torque is steady, not pulsating. It vanishes if
+  $\alpha = 0$ (one flux alone, or two in phase) and is greatest at $\alpha = 90°$. That is
+  why a single flux turns nothing, and why the shading coil of §5.14 exists.
+  This is <span class="tag ref">P&amp;B §2.5</span>'s derivation in outline, redone here in
+  my own steps.</p>
+
+  <p><strong>Step 2 — find $\alpha$ for the directional relay.</strong> The pressure coil is
+  highly inductive, so its current $I_{PC}$, and the flux $\phi_{PC}$ it produces, lag the
+  applied voltage $V_{PC}$ by a large angle $\theta_{PC}$, typically 70° to 80° (P&amp;B).
+  The current-coil flux $\phi_{CC}$ is in phase with the CT current $I_{CC}$, which sits at
+  angle $\theta$ ahead of $V_{PC}$. The angle between the two fluxes is therefore</p>
+
+  <p>$$\alpha = \theta + \theta_{PC}$$</p>
+
+  <figure>
+    <svg viewBox="0 0 640 290" role="img"
+         aria-label="Phasor diagram of an induction directional relay. The pressure-coil voltage V lies along the horizontal reference. The pressure-coil current and its flux lag V by theta PC, about seventy degrees. The current-coil position for maximum torque lies at the angle tau, equal to ninety degrees minus theta PC, ahead of V, so that it is ninety degrees ahead of the pressure-coil flux. A dashed line along the pressure-coil flux direction is the boundary between the operating half-plane, which contains the maximum-torque position, and the restraining half-plane. An example current-coil current at angle theta is shown, with the angle between the two fluxes marked alpha, equal to theta plus theta PC.">
+      <g font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5">
+        <!-- origin (200,150). theta_PC = 70 -> I_PC at -70. tau = 20. boundary along -70 / +110 -->
+        <path d="M200 150L161.1 45.4A112 112 0 0 1 238.9 254.6Z" fill="var(--good)" opacity=".14"/>
+        <path d="M200 150L238.9 254.6A112 112 0 0 1 161.1 45.4Z" fill="var(--warn)" opacity=".12"/>
+        <path d="M161.1 45.4L238.9 254.6" stroke="currentColor" stroke-width="1.8" stroke-dasharray="7 4" fill="none"/>
+        <!-- V_PC -->
+        <path d="M200 150H336" stroke="currentColor" stroke-width="2.4" fill="none"/>
+        <path d="M336 150l-10-5v10z" fill="currentColor"/>
+        <text x="342" y="154" fill="currentColor" font-weight="650">V<tspan font-size="7.5" dy="3">PC</tspan></text>
+        <!-- I_PC / phi_PC at -70, r=100 -->
+        <path d="M200 150L234.2 244" stroke="var(--exam)" stroke-width="2.8" fill="none"/>
+        <path d="M234.2 244l-1.5-10.5-8.5 4z" fill="var(--exam)"/>
+        <text x="240" y="258" fill="var(--exam)" font-weight="650">I<tspan font-size="7.5" dy="3">PC</tspan><tspan dy="-3">, φ</tspan><tspan font-size="7.5" dy="3">PC</tspan></text>
+        <path d="M236 150A36 36 0 0 1 224.3 183.8" fill="none" stroke="var(--exam)" stroke-width="1.2"/>
+        <text x="236" y="172" fill="var(--exam)" font-size="9.5">θ<tspan font-size="7.5" dy="3">PC</tspan></text>
+        <!-- MTA position at +20, r=120 -->
+        <path d="M200 150L312.8 109" stroke="var(--accent)" stroke-width="2.8" fill="none"/>
+        <path d="M312.8 109L304.8 116.2L302 108.6Z" fill="var(--accent)"/>
+        <text x="318" y="104" fill="var(--accent)" font-weight="650">I<tspan font-size="7.5" dy="3">CC</tspan><tspan dy="-3"> for max torque</tspan></text>
+        <path d="M246 150A46 46 0 0 0 243.2 134.2" fill="none" stroke="var(--accent)" stroke-width="1.2"/>
+        <text x="252" y="142" fill="var(--accent)" font-size="9.5">τ</text>
+        <!-- example I_CC at +60, r=95 -->
+        <path d="M200 150L247.5 67.7" stroke="currentColor" stroke-width="2.2" fill="none"/>
+        <path d="M247.5 67.7L246 78.4L239 74.4Z" fill="currentColor"/>
+        <text x="252" y="64" fill="currentColor" font-size="9.5">I<tspan font-size="7.5" dy="3">CC</tspan><tspan dy="-3"> at θ</tspan></text>
+        <path d="M270 150A70 70 0 0 0 235 89.4" fill="none" stroke="currentColor" stroke-width="1.1" stroke-dasharray="3 2"/>
+        <text x="266" y="118" fill="currentColor" font-size="9.5">θ</text>
+        <text x="298" y="196" fill="var(--good)" font-weight="700">OPERATE</text>
+        <text x="96" y="130" fill="var(--warn)" font-weight="700">RESTRAIN</text>
+        <text x="156" y="30" text-anchor="end" fill="var(--exam)" font-size="9.5">boundary: I<tspan font-size="7.5" dy="3">CC</tspan><tspan dy="-3"> along φ</tspan><tspan font-size="7.5" dy="3">PC</tspan></text>
+
+        <!-- derivation summary -->
+        <g transform="translate(404,150)">
+          <text x="0" y="0" fill="currentColor" font-weight="700">T ∝ φ<tspan font-size="7.5" dy="3">PC</tspan><tspan dy="-3"> φ</tspan><tspan font-size="7.5" dy="3">CC</tspan><tspan dy="-3"> sin α</tspan></text>
+          <text x="0" y="18" fill="currentColor" font-size="10">α = θ + θ<tspan font-size="7.5" dy="3">PC</tspan></text>
+          <text x="0" y="36" fill="currentColor" font-size="10">θ<tspan font-size="7.5" dy="3">PC</tspan><tspan dy="-3"> = 90° − τ</tspan></text>
+          <text x="0" y="54" fill="currentColor" font-size="10">sin(θ + 90° − τ) = cos(θ − τ)</text>
+          <text x="0" y="76" fill="var(--accent)" font-size="11" font-weight="700">T ∝ V I cos(θ − τ)</text>
+        </g>
+      </g>
+    </svg>
+    <figcaption><strong>Figure 7.5 — The pressure-coil flux sets the boundary, and the
+    maximum-torque position sits 90° ahead of it.</strong> $\phi_{PC}$ lags $V$ by
+    $\theta_{PC}$. Torque is greatest when $\phi_{CC}$ is 90° ahead of $\phi_{PC}$, which puts
+    the current at $\tau = 90° - \theta_{PC}$ ahead of $V$. It is zero when the current lies
+    along $\phi_{PC}$ (or opposite), 90° from the maximum-torque position, and negative on
+    the far side. Here $\theta_{PC} = 70°$ and $\tau = 20°$.</figcaption>
+  </figure>
+
+  <p><strong>Step 3 — substitute.</strong> The maximum-torque position needs
+  $\alpha = 90°$ at $\theta = \tau$, so $\tau + \theta_{PC} = 90°$, that is
+  $\tau = 90° - \theta_{PC}$. Then</p>
+
+  <p>$$T \propto \phi_{PC}\phi_{CC}\sin(\theta + 90° - \tau)
+    = \phi_{PC}\phi_{CC}\cos(\theta - \tau)$$</p>
+
+  <p>and since $\phi_{PC} \propto V_{PC}$ and $\phi_{CC} \propto I_{CC}$ (iron unsaturated),</p>
+
+  <div class="box key">
+    <div class="label">Key result — the directional-relay torque
+      <span class="tag ref">P&amp;B §2.9.2</span></div>
+    <p>$$T = K\,V_{PC}\,I_{CC}\cos(\theta - \tau)\qquad \tau = 90° - \theta_{PC}$$</p>
+    <p>An inductive pressure coil with $\theta_{PC} = 70°$ to 80° gives only $\tau$ of 10° to
+    20°. An external resistance or capacitance in the pressure-coil circuit changes
+    $\theta_{PC}$, and so $\tau$, to whatever the application needs. A wattmeter is the
+    special case $\tau = 0$.</p>
+  </div>
+
+  <div class="box ex">
+    <div class="label">Worked example 5 — torque from the two fluxes
+      <span class="tag ref">P&amp;B §2.9.2 · my numbers</span></div>
+    <p><em>An induction directional relay has a pressure coil whose current lags its voltage by
+    $\theta_{PC} = 70°$. Find $\tau$. Then find the torque, as a fraction of the maximum, when
+    the current-coil current is ahead of $V$ by (a) 50° and (b) 130°, and state the two angles
+    at which the torque is zero.</em></p>
+    <p>$\tau = 90° - 70° = 20°$.</p>
+    <p>(a) $\alpha = \theta + \theta_{PC} = 50° + 70° = 120°$, so
+    $T/T_{\max} = \sin 120° = 0.866$. Check with the cosine form:
+    $\cos(50° - 20°) = \cos 30° = 0.866$.</p>
+    <p>(b) $\alpha = 130° + 70° = 200°$, so $T/T_{\max} = \sin 200° = -0.342$. Check:
+    $\cos(130° - 20°) = \cos 110° = -0.342$.</p>
+    <p>Zero torque at $\theta = \tau \pm 90°$, that is $\theta = 110°$ and $\theta = -70°$.</p>
+    <p class="read">(a) lies inside the operating half-plane and gives 86.6% of the maximum
+    torque, so the contact closes. (b) gives a negative torque, 34.2% of the maximum in the
+    restraining sense, so the contact is held open. The angle $-70°$ is the direction of
+    $I_{PC}$ itself: when the two fluxes are in phase, $\sin\alpha = 0$ and nothing turns,
+    which is the boundary drawn in Figure&nbsp;7.5.</p>
+  </div>
+
+  <h3><span class="sec">7.10</span> Block diagram of a directional overcurrent relay
+    <span class="tag ref">P&amp;B §2.9, Fig. 2.28 · mid-term 2025–26 Q3</span></h3>
+
+  <p>A directional overcurrent relay is two relays whose outputs are ANDed. The
+  <strong>overcurrent element</strong> (Chapter&nbsp;6) takes the CT current and, using its
+  plug setting and time setting, decides whether the fault is big enough and how long to
+  wait. The <strong>directional element</strong> takes the CT current <em>and</em> a PT
+  voltage and decides whether the fault is in the tripping direction. The trip circuit is
+  closed only when both agree.</p>
+
+  <figure>
+    <svg viewBox="0 0 640 224" role="img"
+         aria-label="Block diagram of a directional overcurrent relay. The line CT feeds both an overcurrent element, with plug setting and time setting inputs, and a directional element. The line PT feeds the directional element, which has a maximum torque angle setting. The outputs of both elements go to an AND gate, whose output energises the trip coil of the circuit breaker.">
+      <g font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5">
+        <rect x="20" y="36" width="76" height="34" rx="4" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+        <text x="58" y="57" text-anchor="middle" fill="currentColor">Line CT (I)</text>
+        <rect x="20" y="150" width="76" height="34" rx="4" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+        <text x="58" y="171" text-anchor="middle" fill="currentColor">Line PT (V)</text>
+
+        <path d="M96 53H156" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <path d="M156 53l-8-4v8z" fill="currentColor" transform="translate(0,0)"/>
+        <circle cx="124" cy="53" r="2.8" fill="currentColor"/>
+        <path d="M124 53V152H156" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <path d="M156 152l-8-4v8z" fill="currentColor"/>
+        <path d="M96 167H156" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <path d="M156 167l-8-4v8z" fill="currentColor"/>
+
+        <rect x="156" y="32" width="150" height="50" rx="4" fill="var(--paper)" stroke="var(--accent)" stroke-width="1.8"/>
+        <text x="231" y="52" text-anchor="middle" fill="var(--accent)" font-weight="650">Overcurrent element</text>
+        <text x="231" y="68" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">PSM &gt; 1, delay from PS and TMS</text>
+        <rect x="156" y="136" width="150" height="50" rx="4" fill="var(--paper)" stroke="var(--good)" stroke-width="1.8"/>
+        <text x="231" y="156" text-anchor="middle" fill="var(--good)" font-weight="650">Directional element</text>
+        <text x="231" y="172" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">T ∝ VI cos(θ − τ) &gt; 0</text>
+
+        <!-- settings -->
+        <path d="M231 8V32" stroke="var(--accent)" stroke-width="1.4" fill="none"/>
+        <path d="M231 32l-4-8h8z" fill="var(--accent)"/>
+        <text x="237" y="18" fill="var(--accent)" font-size="9.5">plug setting, time setting</text>
+        <path d="M231 212V186" stroke="var(--good)" stroke-width="1.4" fill="none"/>
+        <path d="M231 186l-4 8h8z" fill="var(--good)"/>
+        <text x="237" y="206" fill="var(--good)" font-size="9.5">MTA τ (set by phase shift)</text>
+
+        <!-- to AND -->
+        <path d="M306 57H392V92" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <path d="M392 92l-4-8h8z" fill="currentColor"/>
+        <path d="M306 161H392V128" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <path d="M392 128l-4 8h8z" fill="currentColor"/>
+        <rect x="364" y="92" width="56" height="36" rx="4" fill="var(--paper)" stroke="var(--exam)" stroke-width="1.8"/>
+        <text x="392" y="115" text-anchor="middle" fill="var(--exam)" font-weight="700">AND</text>
+        <path d="M420 110H476" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <path d="M476 110l-8-4v8z" fill="currentColor"/>
+        <rect x="476" y="86" width="140" height="48" rx="4" fill="var(--paper)" stroke="currentColor" stroke-width="1.5"/>
+        <text x="546" y="106" text-anchor="middle" fill="currentColor" font-weight="650">Trip coil</text>
+        <text x="546" y="122" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">breaker opens</text>
+      </g>
+    </svg>
+    <figcaption><strong>Figure 7.6 — Trip only when the current is large and in the tripping
+    direction.</strong> The overcurrent element knows <em>how big</em>; the directional
+    element knows <em>which way</em>. Each is blind to the other's job, so the trip is their
+    AND. P&amp;B notes the extra cost of directional units, which also need a PT, and so
+    recommends them only where fault current can arrive from both sides.</figcaption>
+  </figure>
+
+  <div class="box warn">
+    <div class="label">Watch out — what to write for "PSM and its significance"
+      <span class="tag ref">mid-term 2025–26 Q3</span></div>
+    <p>The same Q3 also asks for PSM. One definition and one sentence of significance:
+    $\text{PSM} = I_{\text{relay}}/\text{PS}$, and it tells you how severe the current is as
+    the relay sees it. Below 1 is normal load, above 1 the relay picks up, and the larger it
+    is the more serious the fault and the shorter the operating time (§6.3, §6.4). The IDMT
+    time depends on PSM, not on amperes, which is why one curve serves every CT ratio.</p>
+  </div>
+
+  <h3><span class="sec">7.11</span> The 90° connection on phase b: $I_b$ with $V_{ca}$
+    <span class="tag ref">P&amp;B §2.9.3, Fig. 2.26, Table 2.4 · mid-term 2025–26 Q7</span></h3>
+
+  <p>Section 7.3's table fixes the pairing. For the phase-$b$ relay in the 90° connection it
+  is $I_b$ with $V_{ca}$, because $V_{ca}$ is the line voltage that contains no phase-$b$
+  voltage. What does the relay actually see? Three things need drawing, and P&amp;B draws them
+  as separate pictures: the voltages, the load current, and the relay's operating plane.</p>
+
+  <p><strong>Voltages and load current.</strong> Take $V_a$ as reference, with phase order
+  $a, b, c$ so $V_b$ lags $V_a$ by 120° and $V_c$ leads by 120°. Then
+  $V_{ca} = V_c - V_a$ sits at 150°, and $\sqrt{3}$ times as long as a phase voltage. At
+  unity power factor $I_b$ is in phase with $V_b$, at $-120°$. The difference from $V_{ca}$ is
+  $-120° - 150° = -270° = +90°$: $I_b$ <strong>leads</strong> $V_{ca}$ by 90°, which is what
+  the name "90° connection" records.</p>
+
+  <p><strong>The operating plane.</strong> Redraw everything with $V_{ca}$ as the horizontal
+  reference. The maximum-torque position is at $\tau$ ahead of it. A phase-$b$ fault
+  with the line angle $\varphi$ makes $I_b$ lag $V_b$ by $\varphi$, so it lies at
+  $90° - \varphi$ ahead of $V_{ca}$. A reverse fault turns it through 180°.</p>
+
+  <figure>
+    <svg viewBox="0 0 640 300" role="img"
+         aria-label="Two panels for the phase b relay in the ninety degree connection. Left: three phase voltages Va, Vb and Vc, the line voltage Vca at one hundred and fifty degrees, and the unity-power-factor load current Ib in phase with Vb at minus one hundred and twenty degrees, so that Ib leads Vca by ninety degrees. Right: the relay's view with Vca along the horizontal reference. The maximum-torque line is at tau equals forty-five degrees. The unity-power-factor current is at ninety degrees, a forward phase b fault at thirty degrees, close to the maximum-torque line, and a reverse fault at minus one hundred and fifty degrees, in the restraining half-plane.">
+      <g font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5">
+        <text x="150" y="18" text-anchor="middle" fill="currentColor" font-weight="700">(a) Voltages and load current</text>
+        <!-- origin (150,160); phase V r=70; Vca r=121 at 150 deg -->
+        <path d="M150 160H220" stroke="currentColor" stroke-width="2" fill="none"/>
+        <path d="M220 160l-9-4.5v9z" fill="currentColor"/>
+        <text x="226" y="164" fill="currentColor" font-weight="650">V<tspan font-size="7.5" dy="3">a</tspan></text>
+        <path d="M150 160L115 220.6" stroke="currentColor" stroke-width="2" fill="none"/>
+        <text x="122" y="226" fill="currentColor" font-weight="650">V<tspan font-size="7.5" dy="3">b</tspan></text>
+        <path d="M150 160L115 99.4" stroke="currentColor" stroke-width="2" fill="none"/>
+        <text x="100" y="70" fill="currentColor" font-weight="650">V<tspan font-size="7.5" dy="3">c</tspan></text>
+        <!-- V_ca at 150: r=121 -> (150-104.8, 160-60.5) = (45.2, 99.5) -->
+        <path d="M150 160L45.2 99.5" stroke="var(--accent)" stroke-width="3" fill="none"/>
+        <path d="M45.2 99.5l10.5 1.5-4.5 8.5z" fill="var(--accent)"/>
+        <text x="40" y="90" fill="var(--accent)" font-weight="650">V<tspan font-size="7.5" dy="3">ca</tspan><tspan dy="-3"> (polarising)</tspan></text>
+        <!-- I_b UPF at -120, r=100 (in phase with Vb): (100, 246.6) -->
+        <path d="M150 160L100 246.6" stroke="var(--exam)" stroke-width="2.4" stroke-dasharray="6 3" fill="none"/>
+        <path d="M100 246.6L108.5 239.9L101.5 235.9Z" fill="var(--exam)"/>
+        <text x="108" y="262" fill="var(--exam)" font-weight="650">I<tspan font-size="7.5" dy="3">b</tspan><tspan dy="-3"> at UPF (in phase with V</tspan><tspan font-size="7.5" dy="3">b</tspan><tspan dy="-3">)</tspan></text>
+        <text x="20" y="282" fill="var(--ink-faint)" font-size="9.5">I<tspan font-size="7.5" dy="3">b</tspan><tspan dy="-3"> leads V</tspan><tspan font-size="7.5" dy="3">ca</tspan><tspan dy="-3"> by 90° at UPF</tspan></text>
+
+        <!-- right panel: origin (470,160) -->
+        <text x="470" y="18" text-anchor="middle" fill="currentColor" font-weight="700">(b) The relay's operating plane (V<tspan font-size="7.5" dy="3">ca</tspan><tspan dy="-3"> as reference)</tspan></text>
+        <path d="M470 160L381.6 71.6A125 125 0 0 1 558.4 248.4Z" fill="var(--good)" opacity=".14"/>
+        <path d="M470 160L558.4 248.4A125 125 0 0 1 381.6 71.6Z" fill="var(--warn)" opacity=".12"/>
+        <path d="M381.6 71.6L558.4 248.4" stroke="currentColor" stroke-width="1.8" stroke-dasharray="7 4" fill="none"/>
+        <path d="M470 160H600" stroke="var(--accent)" stroke-width="2.6" fill="none"/>
+        <path d="M600 160l-10-5v10z" fill="var(--accent)"/>
+        <text x="604" y="178" text-anchor="end" fill="var(--accent)" font-weight="650">V<tspan font-size="7.5" dy="3">ca</tspan></text>
+        <!-- MTA at +45, r=125 -->
+        <path d="M470 160L558.4 71.6" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 3" fill="none"/>
+        <text x="564" y="62" fill="currentColor" font-size="9.5" font-weight="650">MTA line</text>
+        <text x="564" y="74" fill="currentColor" font-size="9.5" font-weight="650">τ = 45°</text>
+        <path d="M510 160A40 40 0 0 0 498.3 131.7" fill="none" stroke="currentColor" stroke-width="1.1"/>
+        <text x="516" y="152" fill="currentColor" font-size="9">τ</text>
+        <!-- UPF at +90, r=95 -->
+        <path d="M470 160V65" stroke="var(--exam)" stroke-width="2.6" fill="none"/>
+        <path d="M470 65l-4.5 10h9z" fill="var(--exam)"/>
+        <text x="462" y="58" text-anchor="end" fill="var(--exam)" font-weight="650">I<tspan font-size="7.5" dy="3">b</tspan><tspan dy="-3"> UPF (90°)</tspan></text>
+        <!-- forward at +30, r=105 -->
+        <path d="M470 160L560.9 107.5" stroke="var(--good)" stroke-width="3" fill="none"/>
+        <path d="M560.9 107.5L554.2 116L550.2 109Z" fill="var(--good)"/>
+        <text x="566" y="112" fill="var(--good)" font-weight="650" font-size="9.5">I<tspan font-size="7.5" dy="3">b</tspan><tspan dy="-3"> fwd (30°)</tspan></text>
+        <!-- reverse at -150, r=105 -->
+        <path d="M470 160L379.1 212.5" stroke="var(--warn)" stroke-width="3" fill="none"/>
+        <path d="M379.1 212.5L389.8 211L385.8 204Z" fill="var(--warn)"/>
+        <text x="372" y="226" text-anchor="end" fill="var(--warn)" font-weight="650" font-size="9.5">I<tspan font-size="7.5" dy="3">b</tspan><tspan dy="-3"> rev (−150°)</tspan></text>
+        <text x="540" y="226" fill="var(--good)" font-weight="700">OPERATE</text>
+        <text x="385" y="242" fill="var(--warn)" font-weight="700">RESTRAIN</text>
+        <text x="470" y="282" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">forward φ = 60° → 30° ahead of V<tspan font-size="7.5" dy="3">ca</tspan><tspan dy="-3">; reverse → 180° away</tspan></text>
+      </g>
+    </svg>
+    <figcaption><strong>Figure 7.7 — Phase-$b$ relay, 90° connection, $\tau = 45°$.</strong>
+    (a) $I_b$ at unity power factor leads $V_{ca}$ by 90°. (b) Seen from $V_{ca}$: the UPF
+    current is at +90°, a forward phase-$b$ fault with $\varphi = 60°$ is at $90° - 60° = +30°$,
+    15° from the maximum-torque line, and the reverse fault at $-150°$ is 195° from it,
+    deep in the restrain half-plane. The UPF position is also inside the operate half-plane;
+    the overcurrent element, not the directional one, keeps the relay from tripping on
+    load.</figcaption>
+  </figure>
+
+  <div class="box key">
+    <div class="label">Key result — what the operating quantity does in each case</div>
+    <div class="tw"><table>
+      <thead><tr><th>Condition ($\tau = 45°$)</th><th>$I_b$ relative to $V_{ca}$</th>
+        <th>$\theta - \tau$</th><th>$\cos(\theta-\tau)$</th><th>Directional element</th></tr></thead>
+      <tbody>
+        <tr><td>UPF load</td><td>+90°</td><td>+45°</td><td>0.707</td>
+          <td>torque positive, but the OC element is not picked up</td></tr>
+        <tr><td>Forward fault, $\varphi = 60°$</td><td>+30°</td><td>−15°</td><td>0.966</td>
+          <td><strong>operates</strong>, near maximum torque</td></tr>
+        <tr><td>Reverse fault</td><td>−150°</td><td>−195° (equivalent to 165°)</td><td>−0.966</td>
+          <td><strong>restrains</strong></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="box ex">
+    <div class="label">Worked example 6 — how wide is the forward window?
+      <span class="tag ref">P&amp;B §2.9.3 · my numbers</span></div>
+    <p><em>A phase-$c$ directional relay is connected at 90° (current $I_c$, voltage
+    $V_{ab}$) with $\tau = 30°$. A forward fault has line angle $\varphi = 70°$. Find the
+    torque as a fraction of the maximum for the forward fault and for the same fault reversed,
+    and the range of $\varphi$ over which a forward fault still operates.</em></p>
+    <p>The UPF current $I_c$ leads $V_{ab}$ by 90° (the cyclic copy of the phase-$b$ case). A
+    fault current lagging $V_c$ by $\varphi$ is therefore at $\theta = 90° - \varphi$ relative
+    to $V_{ab}$.</p>
+    <p>Forward: $\theta = 20°$, $\theta - \tau = -10°$, so
+    $T/T_{\max} = \cos 10° = 0.985$.</p>
+    <p>Reverse: $\theta = 20° - 180° = -160°$, $\theta - \tau = -190°$, equivalent to
+    170°, so $T/T_{\max} = \cos 170° = -0.985$.</p>
+    <p>Operate while $|90° - \varphi - 30°| < 90°$, that is $|60° - \varphi| < 90°$, so
+    $-30° < \varphi < 150°$.</p>
+    <p class="read">The forward fault gives 98.5% of the maximum torque and the reverse fault
+    the same magnitude with the opposite sign, so the relay is sure of both. The window of
+    $\varphi$ from $-30°$ (a slightly leading current) to 150° lag is 180° wide and centred
+    on 60° lag, so it holds any realistic line angle from 30° to 90° with margin. The
+    unity-power-factor load, $\varphi = 0$, gives $\cos 60° = 0.5$, inside the window, which is
+    why the overcurrent element alone has to keep the relay quiet on load.</p>
+  </div>
+
   <div class="box exam">
     <div class="label">Exam note — how this chapter has been asked</div>
     <p><strong>Major Quiz Q4</strong> is the only direct appearance, and it bundles three
@@ -5387,6 +6021,13 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     90°–τ connection, with maximum torque at $90° - \tau$ lag and the 57.4% check
     (§7.7). If a question gives a breaker time, use the 1.1 rule of §7.4; if not, use the
     CTI.</p>
+    <p><strong>What P&amp;B adds (Ch 2), and the 2025–26 mid-term questions it answers:</strong>
+    Q3 block diagram of a directional OC relay (§7.10); Q5 the 11-fault table for two phase
+    relays plus one ground relay (§7.5); Q6(a) forward and reverse phasors (§7.8) and Q6(b) the
+    induction relay's phasors and torque derivation $T \propto VI\cos(\theta-\tau)$ (§7.9);
+    Q7 the 90° connection of phase $b$ with $I_b$ and $V_{ca}$, and the 30°/60°/90° table
+    (§7.3, §7.11). P&amp;B measures $\theta$ and $\tau$ as current leading the polarising
+    voltage; the quiz counts lag (§7.2 warning).</p>
   </div>
 
   <div class="box chk">
@@ -5484,6 +6125,9 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     amperes at full load, so a 0.1&nbsp;A rise is far below any conceivable overcurrent
     setting, and well inside normal load variation. It is also far below the spill current a
     differential relay would need to see (§9.4).</p>
+    <p>(P&amp;B §4.9 works the same numbers, 5&nbsp;kA, 25&nbsp;kW, 5&nbsp;V, on a 400&nbsp;kV system and gets
+    about 0.11&nbsp;A. The notebook's 415&nbsp;kV gives 0.104&nbsp;A; either is "about a tenth of an ampere", which is the
+    point.)</p>
     <p>So the fault is <em>undetectable electrically</em> from outside. Yet 25&nbsp;kW is
     being dissipated in a milliohm inside an oil tank, which will boil the oil locally and
     decompose it. <strong>The only way to detect it is to look for the consequence rather
@@ -5813,6 +6457,12 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     on the core steel and the switching instant, and the sheet quotes the usual band. For the
     end-term, <strong>write 15–20%</strong>. The restraint <em>setting</em> (block above about
     15%) is the same under both.</p>
+    <p>P&amp;B (Table 4.1, §4.7) gives a third, wider list for a typical inrush wave:
+    <strong>second harmonic 30–70%, third 10–30%, DC component 40–60%</strong>, and under 5% for
+    the fourth to seventh. Its inrush peak is 8 to 30 times full-load current. Same physics again: P&amp;B
+    reaches a flux of $3\phi_m$ by taking residual flux equal to $\phi_m$, where §8.3 uses
+    $0.6$–$0.8\,\phi_m$ and gets about $2.8\phi_m$. For the quiz, the sheet's 15–20% and 15% block setting;
+    for a "name the harmonics" question, second is the dominant one in all three sources.</p>
   </div>
 
   <div class="box warn">
@@ -6398,6 +7048,141 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     </ul>
   </div>
 
+  <h3><span class="sec">8.10</span> What P&amp;B adds on the generator
+    <span class="tag ref">P&amp;B Ch 8</span></h3>
+
+  <p>P&amp;B's chapter covers the same ground as §8.7–8.9 under three headings: stator faults,
+  rotor faults and abnormal operating conditions. It has no ANSI numbers and no $I_2^2t$ constants;
+  the revision sheet supplies those. What it adds is below.</p>
+
+  <h4>Tripping a generator is more than opening the breaker</h4>
+
+  <p>A turbo-alternator is a very heavy rotor spinning at 3000&nbsp;rpm in a small air gap, with a boiler,
+  turbine and exciter attached. On a protective trip the main breaker opens, but also the steam is shut
+  or bypassed, the field circuit is interrupted and its stored energy dissipated in a resistor, and the
+  machine is turned slowly on barring gear while it cools evenly. Restarting is slow, because
+  temperatures and pressures must be rebuilt without thermal shock. That is why P&amp;B stresses detecting
+  every abnormal condition early, rather than waiting for a trip <span class="tag ref">P&amp;B §8.1</span>.</p>
+
+  <h4>Longitudinal and transverse differential</h4>
+
+  <p>The ordinary percentage differential of Chapter&nbsp;9, comparing the current entering a stator phase
+  winding with the current leaving it, is P&amp;B's <strong>longitudinal</strong> scheme. It catches phase
+  and earth faults. It <em>cannot</em> see an inter-turn fault on one phase: the shorted turns circulate
+  current inside the winding, and the whole winding still takes in what it passes out.
+  <span class="tag ref">P&amp;B §8.3.3</span></p>
+
+  <p>The <strong>transverse</strong> scheme needs a winding built in two parallel halves per phase. The CTs
+  compare the current in one half with the current in the other. Healthy, they are equal and nothing
+  spills. With an inter-turn fault in one half, that half's current changes and the difference spills into an
+  overcurrent relay.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th></th><th>Transformer differential</th><th>Generator longitudinal</th></tr></thead>
+    <tbody>
+      <tr><td>Voltage at the two CTs</td><td>Different</td><td>Same winding, same voltage</td></tr>
+      <tr><td>CT ratios</td><td>Different, from the turns ratio</td><td>Same</td></tr>
+      <tr><td>Tap changer</td><td>May be present</td><td>None</td></tr>
+      <tr><td>Bias slope</td><td>20–40%</td><td>5–10%</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>So a generator needs far less bias, because it has none of the sources of built-in mismatch.
+  (Chapter&nbsp;9 once gave 20–40% for a generator; the transformer figure is the one that belongs
+  there.)</p>
+
+  <div class="box ex">
+    <div class="label">Worked example 7 — a transverse differential catches what longitudinal cannot <span class="tag ref">P&amp;B §8.3.3</span></div>
+    <p><em>A generator phase winding is in two parallel halves, normally sharing a total of 6000&nbsp;A equally.
+    A short between turns in half 1 reduces its current to 2700&nbsp;A, so half 2 carries 3300&nbsp;A. The
+    transverse CTs are 600:1 (all the same ratio), and the relay is set at 0.4&nbsp;A. Do the
+    longitudinal and transverse schemes operate?</em></p>
+    <p><strong>Longitudinal.</strong> The phase takes 6000&nbsp;A in and passes 6000&nbsp;A out
+    ($2700 + 3300$), so $I_d = 0$. <strong>It does not operate.</strong></p>
+    <p><strong>Transverse.</strong> Secondary currents are $2700/600 = 4.5\ \text{A}$ and
+    $3300/600 = 5.5\ \text{A}$:</p>
+    <p>$$I_{\text{spill}} = 5.5 - 4.5 = 1.0\ \text{A} > 0.4\ \text{A}$$</p>
+    <p class="read">The transverse relay operates, with 2.5 times its setting. The fault has moved current from one
+    half to the other without changing the total, which is exactly what a comparison of the
+    <em>halves</em> detects and a comparison of the <em>ends</em> cannot. The price is the special split
+    winding.</p>
+  </div>
+
+  <div class="box ex">
+    <div class="label">Worked example 8 — the lecture's own split-phase numbers
+      <span class="tag ref">tablet notes, Power systems 4 p. 141</span></div>
+    <p><em>A phase of a generator carries 700&nbsp;A, split equally between two parallel
+    halves of its winding, 350&nbsp;A each. Each half has a 350:5 CT, and the two CT
+    secondaries are cross-connected through an overcurrent relay. An inter-turn fault in
+    one half drops its current to 300&nbsp;A. What current does the relay see?</em></p>
+    <p>Healthy: both secondaries carry $350 \times 5/350 = 5\ \text{A}$, they cancel, and
+    the relay sees nothing. Faulted, the notes' reading: the faulted half has lost 50&nbsp;A,
+    and that is what spills:</p>
+    <p>$$I_{\text{spill}} = (350 - 300)\times\frac{5}{350} = \frac{5}{7}\ \text{A} = 0.714\ \text{A}$$</p>
+    <p>If instead the healthy half picks up the lost current (300&nbsp;A and 400&nbsp;A, still
+    700&nbsp;A in total), the two secondaries are 4.29&nbsp;A and 5.71&nbsp;A:</p>
+    <p>$$I_{\text{spill}} = (400 - 300)\times\frac{5}{350} = 1.43\ \text{A}$$</p>
+    <p class="read">The notes write the answer as $I_{\text{spill}} = 5/7$, which is the
+    50&nbsp;A drop in the faulted half referred through the 350:5 CT. (The notes label the
+    phase currents "700 kA"; at those values the answer would be 5/7&nbsp;kA. Amperes are
+    the sensible reading for a CT of 350:5.) If the healthy half takes up the 50&nbsp;A that
+    the faulted half lost, the difference of the two secondaries is twice that,
+    1.43&nbsp;A. Either way, the longitudinal differential sees 700&nbsp;A in and 700&nbsp;A
+    out and stays silent. If this exact question appears, give the notes' 5/7&nbsp;A with
+    one line of reasoning, and mention the doubled figure only if asked about the
+    healthy half.</p>
+  </div>
+
+  <div class="box key">
+    <div class="label">Key result — how the lecture organises generator protection
+      <span class="tag ref">Power systems 4 pp. 139–141</span></div>
+    <div class="tw"><table>
+      <thead><tr><th>Class</th><th>Stator winding</th><th>Rotor winding</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Electrical faults</strong></td><td>phase faults; inter-turn and
+            ground faults (longitudinal and transverse differential)</td>
+            <td>short-circuit / earth fault (§8.8)</td></tr>
+        <tr><td><strong>Abnormal conditions</strong></td><td>overloading</td>
+            <td>loss of excitation</td></tr>
+        <tr><td><strong>Mechanical</strong></td><td colspan="2">loss of prime mover (§8.7);
+            over-speeding</td></tr>
+      </tbody>
+    </table></div>
+    <p>Two further points from the notes. <strong>The CT connection is the complement of
+    the winding connection</strong>: a star winding gets delta-connected CTs and a delta
+    winding gets star-connected CTs, the same rule as for transformers in §9.9.
+    <strong>The neutral resistor sits behind a step-down grounding transformer.</strong>
+    A resistor big enough to limit the earth-fault current directly would be huge and
+    insulated for the full phase voltage. Put a small resistor on the low-voltage side of a
+    transformer with turns ratio $n$ and the neutral sees it multiplied by $n^2$:
+    $R_{\text{neutral}} = n^2 R_{\text{sec}}$.</p>
+    <p>For example, to limit an earth fault to 10&nbsp;A at a phase voltage of 9.1&nbsp;kV
+    needs $R_{\text{neutral}} = 9100/10 = 910\ \Omega$. Through a 9.1&nbsp;kV/240&nbsp;V
+    grounding transformer ($n = 37.9$, $n^2 = 1438$), the actual resistor is only
+    $910/1438 = 0.63\ \Omega$, a small, low-voltage component. (These numbers are
+    illustrative; the notes give only the reasoning.)</p>
+  </div>
+
+  <h4>Abnormal conditions: the extra points</h4>
+
+  <ul>
+    <li><strong>Over-speed.</strong> If the generator is suddenly disconnected while the turbine
+    is still driven, $P_e = 0$ but $P_m$ is not, and the set accelerates. The governor closes the steam
+    valve; an over-frequency relay or a tachogenerator on the shaft is the back-up detector
+    <span class="tag ref">P&amp;B §8.5.2</span>.</li>
+    <li><strong>Loss of excitation.</strong> Monitoring the field current alone is unreliable, because slip-frequency
+    current is induced in the rotor once the machine is running as an induction generator. The quantity that
+    changes most is the stator-terminal impedance, hence the offset mho of §8.9, with diameter $|X_d|$
+    and offset $X_d'/2$ <span class="tag ref">P&amp;B §8.5.4</span>. P&amp;B delays the trip by
+    <strong>0.5 to 3 s</strong> so the control can change over to a standby exciter, and
+    notes that the impedance locus is fast for a heavily loaded machine and takes seconds for a lightly loaded one.</li>
+    <li><strong>Loss of prime mover.</strong> The stator current falls to just the motoring losses but turns
+    through 180° and the machine <em>keeps supplying</em> reactive power. A directional relay with MTA 180° in
+    generator conventions picks up the reversal; it must be far more sensitive than a feeder directional
+    relay, because the reversed current is only a few per cent of rating
+    <span class="tag ref">P&amp;B §8.5.5</span>. This is the same relay as §8.7.</li>
+  </ul>
+
   <div class="box exam">
     <div class="label">Exam note — three quiz blanks from this chapter</div>
     <div class="tw"><table>
@@ -6419,6 +7204,10 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     ones most likely to appear as a longer end-term question, since they come with derivations rather than just numbers. The DGA table in
     particular is pure recall and exists in only one place in your material, so it is worth
     copying onto a revision card.</p>
+    <p><strong>What P&amp;B adds</strong> <span class="tag ref">P&amp;B Ch 4, 8</span>: the inrush harmonic table,
+    the transformer application chart and the REF on each side (§9.13), and for the generator the
+    longitudinal-versus-transverse split with the 5–10% versus 20–40% bias contrast, over-speed, and the
+    0.5–3&nbsp;s LOE delay (§8.10).</p>
     <p><strong>What the revision sheet emphasises here</strong> <span class="tag ref">revision sheet pp. 5–6</span>:
     the generator list of §8.9 (the ANSI table, $I_2^2 t = K$ with both worked checks, the
     loss-of-excitation offset mho with its three dimensions, and the 95%/100% stator earth
@@ -6437,7 +7226,8 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     which on Figure&nbsp;9.2 is the <em>internal fault</em> trajectory, climbing at twice the
     rate it travels right. Raising the slope from 0.3 to 0.5 shifts the line a little but the
     trajectory still crosses it, because no slope less than 2 can lie above a trajectory of
-    gradient 2. Raising the slope that far would also destroy the relay's sensitivity to real
+    gradient 2 (the proof is §9.12: with $I_2 = 0$, $I_d = I_1$ and $I_r = I_1/2$, so the ratio is exactly 2;
+    a relay of slope $K<2$ with pickup $K_0$ is crossed at $I_r = K_0/(2-K)$). Raising the slope that far would also destroy the relay's sensitivity to real
     faults.</p>
     <p>The fix is <strong>second-harmonic restraint</strong> (§8.5): block tripping while the
     spill current's second-harmonic content exceeds about 15%, which inrush has and fault
@@ -6679,8 +7469,11 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     <p><strong>And what the slope costs:</strong> sensitivity. A steeper bias tolerates more
     CT error but needs a bigger internal fault before it will act, so a high-resistance
     internal fault at high load can hide under a steep characteristic. Typical settings are
-    20% to 40% for a generator and 20% to 50% for a transformer with a tap changer — the
-    tap changer buys the larger number.</p>
+    <strong>5% to 10% for a generator stator</strong> and <strong>20% to 40% for a
+    transformer</strong> <span class="tag ref">P&amp;B §8.3.2</span> — the transformer needs
+    more because its two CTs have different ratios and designs and its tap changer adds a real
+    mismatch, and the generator has none of these (CTs on the same winding, same ratio). An
+    earlier version of this section said 20–40% for a generator; that was wrong (§9.12).</p>
   </div>
 
   <figure>
@@ -6799,7 +7592,9 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
       this step is done.</li>
       <li><strong>Compute the restraint.</strong>
       $I_{\text{bias}} = \tfrac12 \sum_n |I_n|$ — the sum of the <em>magnitudes</em>, halved.
-      Magnitudes, so direction does not cancel here.</li>
+      Magnitudes, so direction does not cancel here. (P&amp;B's two-terminal form uses the
+      signed average instead; the two agree on every through fault and differ only on a
+      double-end-fed internal fault. See the warning in §9.12.)</li>
       <li><strong>Compute the threshold.</strong>
       $I_{\text{threshold}} = k_0 + k\,I_{\text{bias}}$. Convert a percentage bias to a
       fraction first: "50% bias" is $k = 0.5$.</li>
@@ -7343,6 +8138,444 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     </ul>
   </div>
 
+  <h3><span class="sec">9.11</span> The differential scheme as Paithankar and Bhide build it
+    <span class="tag ref">P&amp;B §3.2–3.7</span></h3>
+
+  <p>The professor's revision sheet says P&amp;B is the notation source for Module 4. P&amp;B
+  starts one step earlier than this chapter did: with how the CTs are wired, and with the
+  plain, unbiased scheme. The mid-term answers (§9.12) are built on that groundwork, so here
+  it is.</p>
+
+  <h4>Dot marks: which way does the current come out?</h4>
+
+  <p>A CT's secondary current is only useful if you know which secondary terminal it leaves
+  from. The dot (polarity mark) answers that. Two coupled coils share a flux; a dot marks the
+  terminals that are positive at the same instant. The working rule <span class="tag ref">P&amp;B §3.2</span>:</p>
+
+  <div class="box key">
+    <div class="label">Key result — the dot rule</div>
+    <p><strong>Current entering the dotted terminal of the primary leaves the dotted terminal
+    of the secondary.</strong> Equivalently, currents driven into the dotted terminals of two
+    coupled coils produce fluxes that add.</p>
+  </div>
+
+  <p>Why it matters here: the two CTs of a differential scheme are wired so the through
+  current circulates. Reverse one CT and, on healthy load, the two secondary currents no longer
+  oppose in the pilot loop; they add in the relay branch, and the relay sees twice the load
+  current. Polarity is also why a commissioning engineer checks each CT with a battery and a
+  centre-zero meter: a kick of the needle in the expected direction on making the battery
+  confirms the dot (standard practice; P&amp;B poses it as a review question).</p>
+
+  <h4>The simple (Merz-Price) scheme in four cases</h4>
+
+  <p>Take CTs of the same ratio $n:1$ on each side, secondaries circulating, and an
+  instantaneous overcurrent relay of plug setting $I_p$ in the spill path
+  <span class="tag ref">P&amp;B §3.3</span>.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Condition</th><th>Currents (primary)</th><th>Spill current in relay</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Normal load</td><td>$I_1 = I_2$</td><td>0</td><td>stable</td></tr>
+      <tr><td>External (through) fault</td><td>$I_1 = I_2$, large</td><td>0 if the CTs are ideal</td><td>stable</td></tr>
+      <tr><td>Internal fault, fed from one end</td><td>$I_2 = 0$, $I_1 = I_f$</td><td>$I_f/n$</td><td>trips if $I_f/n > I_p$</td></tr>
+      <tr><td>Internal fault, fed from both ends</td><td>$I_f = I_1 + I_2$</td><td>$I_f/n$</td><td>trips if $I_f/n > I_p$</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>The smallest internal fault it clears is $I_{f,\min} = n\,I_p$. The protected zone is
+  everything between the two CTs, and nothing outside it.</p>
+
+  <h4>Why the simple scheme fails: the CT equivalent circuit</h4>
+
+  <p>Refer the CT to its secondary <span class="tag ref">P&amp;B §3.5.2</span>. The ideal CT delivers
+  $I_p/n$. A shunt magnetising branch (voltage $V_{\text{ex}}$, current $I_m$) steals part of it,
+  and the secondary winding and the burden (relay coil plus pilot-wire resistance) carry the rest:</p>
+
+  <p>$$I_s \;=\; \frac{I_p}{n} - I_m, \qquad V_{\text{ex}} = I_s\,(Z_{\text{sec}} + Z_{\text{burden}})$$</p>
+
+  <p>For an external fault both CTs see the same $I_p$, so the spill is only the difference of
+  the two magnetising currents:</p>
+
+  <p>$$I_{\text{spill}} = I_s^{(1)} - I_s^{(2)} = I_m^{(2)} - I_m^{(1)}$$</p>
+
+  <p>At low current $I_m$ is negligible. But $I_m$ is a non-linear function of $V_{\text{ex}}$ and
+  rises sharply past the knee (§5.6), and the two CTs never saturate alike. So the spill grows
+  faster than the through current, which is the super-linear part used in §9.12. In a
+  transformer the two CTs work at different voltages and different ratios, so they cannot be
+  well matched; on a busbar the matching is good but the through currents are enormous.</p>
+
+  <p><strong>Stability.</strong> P&amp;B defines the <em>through-fault stability limit</em> as the
+  largest through current at which the spill stays below pickup, and the <strong>stability
+  ratio</strong> as that limit divided by the smallest internal fault current that trips
+  <span class="tag ref">P&amp;B §3.5.1</span>. This is the form used in §9.8. For the simple scheme
+  the trip threshold is flat at $I_p$, so the characteristic has slope zero and the stability
+  limit is where the rising spill curve meets that flat line.</p>
+
+  <h4>The percentage relay: torque equation and block diagram</h4>
+
+  <p>The cure is a restraining torque that grows with the through current
+  <span class="tag ref">P&amp;B §3.6</span>. The restraining coil has $N_r$ turns, tapped at the
+  centre so each half carries one CT's current; the operating coil has $N_o$ turns in the spill path.
+  Ampere-turns on the restraining coil are $N_r(I_1+I_2)/2$; on the operating coil, $N_o(I_1-I_2)$. Torque
+  goes as the square of the ampere-turns, so at the point of balance (spring neglected)</p>
+
+  <p>$$\bigl[N_o(I_1-I_2)\bigr]^2 = \Bigl[N_r\,\tfrac{I_1+I_2}{2}\Bigr]^2
+  \;\Longrightarrow\; |I_1 - I_2| = K\,\frac{I_1+I_2}{2}, \qquad K = \frac{N_r}{N_o}$$</p>
+
+  <p>With the spring's constant restraint added, $|I_1-I_2| = K_0 + K\,(I_1+I_2)/2$: a line of slope
+  $K$ and intercept $K_0$, which is exactly §9.4. This is where "restraint is the average"
+  comes from. Two settings sit on the relay: the <strong>slope</strong>, changed by moving the
+  tap on the restraining coil (symmetrically on both halves; typical taps 20, 30, 40%), and the
+  <strong>minimum pickup</strong>, changed by the spring tension.</p>
+
+  <h4>Earth-leakage (current-balance) protection</h4>
+
+  <p>The same balance idea protects people. If a chassis goes live, current leaks to earth that
+  an overcurrent relay would never notice <span class="tag ref">P&amp;B §3.7</span>. Pass the phase and neutral conductors
+  (single-phase), or all three phase conductors (three-phase), through one toroidal core with a
+  pick-up coil. Healthy: the currents cancel, so $I_{ph} - I_n = 0$ or $I_a + I_b + I_c = 0$,
+  no net ampere-turns, no flux, no coil voltage. Leakage: the missing current is
+  $I_{\text{leak}}$, the core sees $N I_{\text{leak}}$ ampere-turns, the pick-up coil
+  energises an overcurrent relay. It is independent of load current, so it can be made very sensitive.</p>
+
+  <h3><span class="sec">9.12</span> Deriving the characteristic: the mid-term questions
+    <span class="tag ref">P&amp;B §3.6 · mid-term 2025–26 Q8, Q10</span></h3>
+
+  <h4>Q8(b): the internal-fault line has slope 200%</h4>
+
+  <p>Take a zone fed from one end only, with an internal fault. CT 2 carries nothing, so $I_2 = 0$.
+  Using the quantities of §9.11:</p>
+
+  <p>$$I_d = |I_1 - I_2| = I_1, \qquad I_r = \frac{I_1 + I_2}{2} = \frac{I_1}{2}
+  \;\Longrightarrow\; \frac{I_d}{I_r} = \frac{I_1}{I_1/2} = 2 = \mathbf{200\%}$$</p>
+
+  <p>Every internal fault of this kind lies on the line $I_d = 2I_r$, whatever its size. A relay
+  whose slope is below 200% therefore always trips on it once $I_r$ is large enough (it crosses
+  at $I_r = K_0/(2-K)$). For a double-end-fed zone, take $I_2$ as flowing the other way. With
+  P&amp;B's signed average the circulating current becomes $(I_1 - |I_2|)/2$, which is smaller than
+  for the single-end-fed fault, so the slope $2(I_1+|I_2|)/(I_1-|I_2|)$ is <strong>greater than
+  200%</strong> (P&amp;B review question 11).</p>
+
+  <div class="box warn">
+    <div class="label">Watch out — two conventions for restraint, same through-fault answer
+      <span class="tag ref">P&amp;B §3.6</span> <span class="tag ref">Major Quiz Q1</span></div>
+    <p>P&amp;B takes the two terminal currents with signs, both measured in the through direction,
+    so the circulating (restraint) current is $(I_1+I_2)/2$ <em>algebraically</em>, and it falls
+    towards zero for an in-feed from both ends. The quiz master copy and §9.5–9.6 use the
+    <em>sum of magnitudes</em> halved, which is needed for a three-feeder busbar. For a
+    through fault the two are identical. For a single-end-fed internal fault they are identical
+    too (the slope is exactly 2). They differ only for a double-end-fed internal fault, where
+    P&amp;B's restraint is smaller, so its slope is above 200% and the magnitude form gives exactly
+    200% when the two currents are in phase. <strong>Write P&amp;B's form for a two-terminal
+    derivation, state which you use, and use magnitudes for a busbar.</strong> A second conflict:
+    older text here gave a generator 20–40% bias; P&amp;B and the revision sheet's use are 5–10%
+    (generator) and 20–40% (transformer).</p>
+  </div>
+
+  <h4>Q8(a): why the characteristic bends</h4>
+
+  <p>Let the through current be $I$ (in pu, the restraint is almost $I$). There are two sources of
+  spurious spill, both from §9.3 and §9.11.</p>
+
+  <ol>
+    <li><strong>Ratio error and tap changer: proportional.</strong> A CT mismatch of a fixed fraction $\varepsilon$
+    gives $I_d = \varepsilon I$. Linear in $I$.</li>
+    <li><strong>Saturation: super-linear.</strong> Above the current $I_s$ at which the worse CT reaches its
+    knee, the extra current is lost into the magnetising branch, a fraction $\sigma$ of the increase:
+    $I_d = \varepsilon I + \sigma\,(I - I_s)$ for $I > I_s$. The slope of the spill curve steps from
+    $\varepsilon$ up to $\varepsilon + \sigma$.</li>
+  </ol>
+
+  <p>The threshold $T(I)$ must stay above this spill curve up to the largest through fault
+  $I_{\max}$. Because the spill curve bends upward, a single line through the origin is only safe if
+  its slope is at least $I_d(I_{\max})/I_{\max} = \varepsilon + \sigma(1 - I_s/I_{\max})$, which is
+  set by the worst point at the far end. That slope is much steeper than the $\varepsilon$ the CTs
+  need at ordinary current, so sensitivity is thrown away where saturation is not a risk. Two
+  lines fix this: $\text{SLP1} > \varepsilon$ up to a breakpoint $\text{BP} = I_s$, then
+  $\text{SLP2} \ge \varepsilon + \sigma$ beyond it. Joined at BP, that is the threshold of §9.8:
+  $T = \text{SLP1}\cdot \text{BP} + \text{SLP2}\,(I - \text{BP})$.</p>
+
+  <p><strong>Numbers.</strong> $\varepsilon = 0.10$, $\sigma = 0.40$, $I_s = 2.0$ pu, $I_{\max} = 6$ pu. The spill is
+  $0.20$ pu at $I = 2$ and $0.10(6) + 0.40(4) = 2.2$ pu at $I = 6$. A single line needs
+  $k > 2.2/6 = 0.37$, say 0.40. The dual line takes SLP1 = 0.20 (twice the CT error), BP = 2.0 and
+  SLP2 = 0.60 (above 0.50): its threshold at $I = 6$ is $0.40 + 0.60(4) = 2.8 > 2.2$, so it is stable.
+  At normal load ($I_r = 1$) the single slope demands a spill of $0.40$ pu to trip and the dual slope only
+  $0.20$ pu, half as much, so the dual line detects internal faults twice as small.</p>
+
+  <figure>
+    <svg viewBox="0 0 690 290" role="img"
+         aria-label="Spill current against restraint current in per unit. A convex curve shows the spurious spill from CT error, with a bend at restraint 2 where saturation begins. A single straight line of slope 0.40 lies above it everywhere but is steep near the origin. A dual-slope line with slope 0.20 up to restraint 2 and 0.60 beyond also lies above the curve and is much lower at small restraint. A steep dashed line of slope 2 marks internal faults of a single-end-fed system.">
+      <g font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5">
+        <path d="M100 230H590M100 230V30" stroke="currentColor" stroke-width="1.4" fill="none"/>
+        <text x="345" y="262" text-anchor="middle" fill="var(--ink-faint)">restraint I<tspan font-size="7.5" dy="3">r</tspan><tspan dy="-3"> (pu)</tspan></text>
+        <text x="30" y="130" fill="var(--ink-faint)" transform="rotate(-90 30 130)" text-anchor="middle">spill I<tspan font-size="7.5" dy="3">d</tspan><tspan dy="-3"> (pu)</tspan></text>
+        <g fill="var(--ink-faint)" font-size="9.5" text-anchor="middle">
+          <text x="100" y="244">0</text><text x="260" y="244">2</text><text x="420" y="244">4</text><text x="580" y="244">6</text>
+        </g>
+        <g fill="var(--ink-faint)" font-size="9.5" text-anchor="end">
+          <text x="94" y="233">0</text><text x="94" y="177">1</text><text x="94" y="121">2</text><text x="94" y="65">3</text>
+        </g>
+        <path d="M260 230V30" stroke="var(--ink-faint)" stroke-width="1" stroke-dasharray="3 3" fill="none"/>
+        <text x="264" y="42" fill="var(--ink-faint)" font-size="9.5">BP = 2.0</text>
+
+        <path d="M100 230L240 34" stroke="var(--warn)" stroke-width="2" stroke-dasharray="8 4" fill="none"/>
+        <text x="148" y="60" fill="var(--warn)" font-size="9.5" font-weight="650">internal fault, single-end-fed:</text>
+        <text x="148" y="72" fill="var(--warn)" font-size="9.5">slope 2 (200%)</text>
+
+        <path d="M100 230L580 95.6" stroke="var(--ink-faint)" stroke-width="2" fill="none"/>
+        <text x="586" y="94" fill="var(--ink-faint)" font-size="9.5">single slope 0.40</text>
+
+        <path d="M100 230L260 207.6L580 73.2" stroke="var(--accent)" stroke-width="2.8" fill="none"/>
+        <text x="586" y="72" fill="var(--accent)" font-size="9.5" font-weight="650">dual 0.20 / 0.60</text>
+
+        <path d="M100 230L260 218.8L580 106.8" stroke="var(--good)" stroke-width="2.2" fill="none"/>
+        <text x="586" y="116" fill="var(--good)" font-size="9.5" font-weight="650">spurious spill</text>
+        <text x="586" y="128" fill="var(--good)" font-size="9.5">0.10 then 0.50</text>
+
+        <path d="M260 207.6V218.8" stroke="currentColor" stroke-width="1.2" fill="none"/>
+        <text x="440" y="212" fill="currentColor" font-size="9.5">at BP the single line is 0.80 pu,</text>
+        <text x="440" y="224" fill="currentColor" font-size="9.5">spill only 0.20 pu</text>
+      </g>
+    </svg>
+    <figcaption><strong>Figure 9.4 — A bent spill curve needs a bent threshold.</strong> The green curve is
+    the spurious spill of a healthy zone: gentle while the CTs are linear, steeper past the knee.
+    The grey single slope clears it everywhere only by being steep from the start. The blue dual slope
+    clears it too, and is half as high at low restraint, where internal faults are small. The dashed
+    red line is the slope-2 line on which every single-end-fed internal fault lies (it leaves the
+    plot at $I_r = 1.75$).</figcaption>
+  </figure>
+
+  <div class="box ex">
+    <div class="label">Worked example 6 — percentage bias in P&amp;B notation <span class="tag ref">mid-term Q10</span></div>
+    <p><em>A percentage differential relay has minimum pickup $K_0 = 0.2\ \text{pu}$ and slope
+    $K = 20\%$. The CTs are 500/5. The secondary currents are $I_1 = 4.8\ \text{A}$ and
+    $I_2 = 5.2\ \text{A}$. Does it operate (a) for a through fault, (b) for an internal fault
+    with the same terminal currents?</em></p>
+    <p><strong>(a) Through fault.</strong> Both currents flow through the zone. In primary terms they are
+    $480$ and $520\ \text{A}$.</p>
+    <p>$$I_d = |I_1 - I_2| = 0.4\ \text{A}, \qquad I_r = \frac{4.8 + 5.2}{2} = 5.0\ \text{A}$$</p>
+    <p>P&amp;B's characteristic is $I_d > K_0 + K I_r$. Reading 0.2 pu as 0.2 A:
+    $T = 0.2 + 0.20(5.0) = 1.2\ \text{A}$. Then $0.4 < 1.2$: <strong>no operation</strong>.
+    The operating point's own slope is $0.4/5.0 = 8\%$, below the relay's 20%.</p>
+    <p><strong>(b) Internal fault.</strong> The fault is fed from both ends, so $I_2$ reverses
+    (it enters the zone) and the spill is the sum of the two:</p>
+    <p>$$I_d = 4.8 + 5.2 = \mathbf{10\ A}, \qquad T = 1.2\ \text{A} \;\Rightarrow\; 10 > 1.2:\ \textbf{trip}$$</p>
+    <p><strong>Robustness.</strong> The verdict should not depend on conventions, so test the extremes.
+    Read 0.2 pu either as 0.2 A or on the relay's rated 5 A, which is 1.0 A. Take restraint
+    as the average (5.0 A) or the sum (10.0 A), and the threshold as intercept form
+    $K_0 + KI_r$ or floor form $\max(K_0, KI_r)$:</p>
+    <div class="tw"><table>
+      <thead><tr><th>$K_0$</th><th>Average, $K_0 + KI_r$</th><th>Average, max form</th><th>Sum, $K_0 + KI_r$</th><th>Sum, max form</th></tr></thead>
+      <tbody>
+        <tr><td>0.2 A</td><td>1.2 A</td><td>1.0 A</td><td>2.2 A</td><td>2.0 A</td></tr>
+        <tr><td>1.0 A</td><td>2.0 A</td><td>1.0 A</td><td>3.0 A</td><td>2.0 A</td></tr>
+      </tbody>
+    </table></div>
+    <p class="read">The threshold lies between 1.0 A and 3.0 A in every reading. The through-fault
+    spill, 0.4 A, is below the smallest of them, so it never trips. The internal-fault spill, 10 A,
+    is above the largest, so it always trips; with P&amp;B's signed restraint it is even clearer, since
+    $(4.8 - 5.2)/2$ has magnitude 0.2 A and the threshold is only about 0.24 A. The answer to write:
+    through fault, 0.4 A against 1.2 A, restrains; internal fault, 10 A, trips; state the convention you used.</p>
+  </div>
+
+  <h3><span class="sec">9.13</span> Transformer differential, P&amp;B style: connections, faults and the design routine
+    <span class="tag ref">P&amp;B §4.2–4.13</span></h3>
+
+  <p>§9.7 and §9.9 gave the corrections. P&amp;B shows <em>why</em> the CT connections come out the
+  way they do, by developing them from the transformer's own winding currents. That is the derivation to
+  reproduce if you are asked to draw the scheme.</p>
+
+  <h4>Developing the connections</h4>
+
+  <p>Take a delta-star transformer, 1:1 turns ratio, star point earthed. The winding on each core leg
+  carries the same current on both sides: delta winding current $I_A$ equals star phase current $I_a$,
+  and so on. The two sides then show different <em>line</em> currents:</p>
+
+  <ul>
+    <li>Star side: the line current is the winding current, $I_a, I_b, I_c$.</li>
+    <li>Delta side: each line current is the difference of two winding currents,
+    $I_A - I_B,\ I_B - I_C,\ I_C - I_A$ (magnitude $\sqrt3$ times a winding current when balanced, and
+    shifted by 30°, as in §9.7).</li>
+  </ul>
+
+  <p>CTs on both sides in star would compare $I_a$ with $I_A - I_B$ and never match. Put the
+  <strong>star-side CTs in delta</strong>: their legs then carry $I_a - I_b,\ I_b - I_c,\ I_c - I_a$,
+  which are exactly the delta-side line currents. The delta-side CTs go in star. Each of the
+  three relay units then compares one matching pair. The rule is the reverse of the power
+  transformer's own connection.</p>
+
+  <h4>An external and an internal c–g fault</h4>
+
+  <p>Let a fault current $I_f$ flow in phase c (c to earth) on the star side. The three relay units are the
+  legs $1 = (a,b)$, $2 = (b,c)$, $3 = (c,a)$. Scale the CTs so that equal primary currents give equal
+  pilot currents.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th></th><th>Unit 1</th><th>Unit 2</th><th>Unit 3</th></tr></thead>
+    <tbody>
+      <tr><td>Star-side CT leg (delta-connected)</td><td>$I_a - I_b = 0$</td><td>$I_b - I_c = -I_f$</td><td>$I_c - I_a = +I_f$</td></tr>
+      <tr><td>Delta-side line current ($I_C = I_f$ in winding C)</td><td>$I_A - I_B = 0$</td><td>$I_B - I_C = -I_f$</td><td>$I_C - I_A = +I_f$</td></tr>
+      <tr><td><strong>External</strong> fault: spill</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td><strong>Internal</strong> fault: star CTs see nothing</td><td>0</td><td>$I_f$ spills</td><td>$I_f$ spills</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>For the external fault the current circulates between the two sides in units 2 and 3, and no unit
+  spills. For the internal fault the delta side still delivers $I_f$ in two lines, but the star CTs carry
+  none, so units 2 and 3 each see a single-end-fed internal fault and both operate (and each sits on the
+  slope-2 line of §9.12). Unit 1 sees nothing. The same triple-dot idea explains the zero-sequence
+  trap of §9.9: the star-side delta absorbs the zero-sequence part. A line-to-ground fault on the
+  star side looks like a line-to-line fault from the delta side, because the delta-side currents in
+  the table are in two lines, equal and opposite.</p>
+
+  <h4>Where does an earth fault drive the most current?</h4>
+
+  <p>The current at the terminals depends on how far down the winding the fault sits
+  <span class="tag ref">P&amp;B §4.4</span>. Let $x$ be the fraction of a star winding measured from the neutral.</p>
+  <ul>
+    <li><strong>Resistance-earthed star:</strong> the terminal current is roughly proportional to
+    $x^2$ (the faulted fraction is driven by a fraction $x$ of the voltage, and the effective turns
+    ratio to the other winding also scales with $x$). A fault 30% from the neutral shows about
+    $0.3^2 = 9\%$ of the terminal-fault value.</li>
+    <li><strong>Solidly earthed star:</strong> no simple law; the smallest current is for a fault
+    30–40% from the neutral.</li>
+    <li><strong>Delta:</strong> the voltage at a fault point is least at the middle of a phase
+    (50% of the phase-to-earth value), so the smallest current is there.</li>
+  </ul>
+
+  <h4>Restricted earth fault on each side</h4>
+
+  <p>§9.9 described REF on the star side. P&amp;B also gives the <strong>delta side</strong>
+  <span class="tag ref">P&amp;B §4.8</span>: the three line CTs of the delta side are paralleled into an
+  overcurrent relay (their sum is the residual current $I_a+I_b+I_c$). There is no neutral CT. It is
+  stable for any fault on the star side because the delta winding passes no zero-sequence current to
+  its line terminals, so the residual stays zero, and for the same reason it only sees earth faults
+  within the delta winding and its connections. In both versions the scheme is a current balance with no
+  restraint from load, so it can be set very sensitively, which is what the high-resistance
+  winding-to-core fault needs.</p>
+
+  <h4>The application chart</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Fault or condition</th><th>Primary protection</th><th>Back-up</th></tr></thead>
+    <tbody>
+      <tr><td>Phase faults</td><td>Percentage differential (with harmonic restraint)</td><td>Overcurrent or distance</td></tr>
+      <tr><td>Earth faults in the winding</td><td>Percentage differential and REF</td><td>Overcurrent / earth-fault</td></tr>
+      <tr><td>Inter-turn faults, oil leakage, incipient faults</td><td>Buchholz</td><td></td></tr>
+      <tr><td>Overload</td><td>Overcurrent relay with thermal image</td><td></td></tr>
+      <tr><td>Over-fluxing</td><td>V/f relay</td><td></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>A small distribution transformer may have only fuses; a generator transformer in a power station
+  has all of the above <span class="tag ref">P&amp;B §4.12</span>. P&amp;B's inter-turn example is the same
+  5&nbsp;kA / 25&nbsp;kW / 5&nbsp;V calculation as §8.2, but on a 400&nbsp;kV system,
+  where the terminal current is about 0.11&nbsp;A.</p>
+
+  <div class="box ex">
+    <div class="label">Worked example 7 — designing the CT scheme for a delta-star transformer <span class="tag ref">P&amp;B §4.13</span></div>
+    <p><em>A 20&nbsp;MVA, 33/11&nbsp;kV delta-star transformer has CTs 400/5 on the 33&nbsp;kV side and
+    2000/5 on the 11&nbsp;kV side. Find the connections, the pilot currents at full load, the spill, and
+    whether a 25% relay with $K_0 = 0.2\ \text{A}$ stays stable on a through fault of 8 times full load.</em></p>
+    <p><strong>1 — line currents.</strong>
+    $I_{33} = \dfrac{20\,000}{\sqrt3 \times 33} = 349.9\ \text{A}$ and
+    $I_{11} = \dfrac{20\,000}{\sqrt3 \times 11} = 1049.7\ \text{A}$.</p>
+    <p><strong>2 — connections.</strong> The 11&nbsp;kV (star) CTs go in <strong>delta</strong>; the
+    33&nbsp;kV (delta) CTs go in <strong>star</strong>.</p>
+    <p><strong>3 — pilot currents.</strong> 33&nbsp;kV CTs (ratio 80), in star:
+    $349.9/80 = 4.374\ \text{A}$. 11&nbsp;kV CTs (ratio 400), in delta:
+    $\dfrac{1049.7}{400} = 2.624\ \text{A}$ in each CT, and the line current of the delta is
+    $\sqrt3 \times 2.624 = 4.545\ \text{A}$.</p>
+    <p><strong>4 — spill and restraint at full load.</strong></p>
+    <p>$$I_d = 4.545 - 4.374 = 0.172\ \text{A}, \qquad I_r = \frac{4.545 + 4.374}{2} = 4.46\ \text{A}$$</p>
+    <p>The built-in mismatch is $0.172/4.46 = 3.8\%$. An interposing CT of ratio $4.545/4.374 = 1.039$ would
+    remove it; the slope absorbs it instead.</p>
+    <p><strong>5 — through fault at $8\times$ full load.</strong> If the mismatch stayed 3.8%, the spill would be
+    $8 \times 0.172 = 1.37\ \text{A}$ and the restraint $8 \times 4.46 = 35.7\ \text{A}$. The threshold is
+    $0.2 + 0.25(35.7) = 9.1\ \text{A}$, so the relay <strong>restrains</strong>.</p>
+    <p class="read">The slope needed just for the mismatch is 3.8%. Adding the tap changer (say $\pm10\%$)
+    and a CT error of 5% gives about 19%, and the next round setting up is 25%. That is the reasoning
+    behind a "minimum recommended percentage bias" question: sum the independent errors, then choose a
+    standard slope above them. The $\sqrt3$ in step 3 is the trap: if the 11&nbsp;kV CTs were wrongly left in star, the pilot
+    current would be 2.624&nbsp;A against 4.374&nbsp;A, a spill of 1.75&nbsp;A at full load with no fault at all.</p>
+  </div>
+
+  <h3><span class="sec">9.14</span> Busbar protection in P&amp;B: what it adds to §9.10
+    <span class="tag ref">P&amp;B §5.2–5.10</span></h3>
+
+  <p>P&amp;B treats the busbar in the same order as §9.10 (simple differential, saturation of one CT,
+  then the high-impedance remedy), and its notation is the one to use. It adds five things §9.10
+  needs to be completed with: the CT-ratio rule, the P&amp;B notation and stability limit, the
+  supervisory relay and the three-phase arrangement.</p>
+
+  <h4>1. One CT ratio for every CT</h4>
+
+  <p>You might choose each CT for its own feeder's full-load current. That fails: the secondaries are then
+  all equal at 1&nbsp;A, but the currents are in and out of different feeders, so they do not sum to
+  zero. Take feeders carrying 400&nbsp;A in, 700&nbsp;A in and 1100&nbsp;A out. Own-ratio CTs (400/1, 700/1,
+  1100/1) give $1 + 1 - 1 = 1\ \text{A}$ of spill on healthy load. Give all three the ratio set by the
+  <strong>largest</strong> feeder, 1100/1: the secondaries are $0.364 + 0.636 - 1.000 = 0$
+  <span class="tag ref">P&amp;B §5.2</span>.</p>
+
+  <h4>2. Why the external fault is the danger, in P&amp;B's picture</h4>
+
+  <p>For an external fault on feeder 3, the faulted feeder's CT carries the sum of all the in-feeds. If it
+  saturates and delivers only 4&nbsp;A when it should deliver 10&nbsp;A, the missing 6&nbsp;A spills into the relay
+  with no fault on the bus. Move the fault a few metres inside and the same CT carries nothing, and the
+  other CTs transform correctly, so the relay trips as it should. That is the point of §9.10's first box
+  and of Figure 9.3.</p>
+
+  <h4>3. Notation and the stability limit</h4>
+
+  <p>P&amp;B writes the saturated-CT branch as $Z_s = R_s + R_L$ ($R_s$ the CT winding, $R_L$ the pilot leads),
+  and the relay branch as the relay coil $R_{OC}$ plus a series stabilising resistor $R_{\text{stab}}$. The
+  settings are tied together by</p>
+
+  <p>$$V_{\text{set}} = I_{pu}\,(R_{\text{stab}} + R_{OC}), \qquad
+  I_{f,\text{ext,max}} = \frac{N\,V_{\text{set}}}{R_s + R_L}, \qquad
+  I_{f,\text{int,min}} = N\bigl(I_{pu} + n I_0\bigr)$$</p>
+
+  <p>$N$ is the common CT ratio, $n$ the number of feeders and $I_0$ the magnetising current of each CT
+  at $V_{\text{set}}$. The <strong>stability ratio</strong> is
+  $S = I_{f,\text{ext,max}} / I_{f,\text{int,min}}$, with a few tens common on EHV busbars.</p>
+
+  <div class="box warn">
+    <div class="label">Watch out — P&amp;B and the revision sheet name the same things differently
+      <span class="tag ref">P&amp;B §5.6</span> <span class="tag ref">revision sheet p. 5</span></div>
+    <ul>
+      <li><strong>Lead resistance.</strong> P&amp;B's $R_L$ is the whole lead loop. The sheet's $R_L$ is one
+      lead, and writes $R_{CT} + 2R_L$. They are the same circuit. Count the leads twice in either.</li>
+      <li><strong>$R_{\text{stab}}$.</strong> P&amp;B's $R_{\text{stab}}$ is the <em>series resistor only</em>
+      and the relay coil is separate. The sheet's $R_{\text{stab}} = V_s/I_{\text{relay}}$ is the
+      <em>total</em> branch resistance. If the relay coil is 20&nbsp;Ω, the 3000&nbsp;Ω of Worked example 5 is a
+      2980&nbsp;Ω resistor in P&amp;B's notation. Write which one you mean.</li>
+      <li>$I_{f,\text{int,min}}$ in the sheet's form is $\text{CTR}(I_{\text{relay}} + \sum I_{\text{mag}})$,
+      the same as P&amp;B's with $\sum I_{\text{mag}} = nI_0$.</li>
+    </ul>
+  </div>
+
+  <p><strong>Check against Worked example 5.</strong> There $V_{\text{set}} = 60\ \text{V}$ and
+  $R_s + R_L = 3 + 3 = 6\ \Omega$, so $I_{f,\text{ext,max}} = 2000 \times 60/6 = 20\ \text{kA}$, which is
+  the 20&nbsp;kA the scheme was designed for. With the primary pickup of 220&nbsp;A the stability ratio is
+  $20\,000/220 = 91$.</p>
+
+  <h4>4. Supervisory relay</h4>
+
+  <p>If a CT secondary or pilot wire opens, the spill equals that CT's load contribution. It is far below
+  the main relay's pickup, so the main relay stays quiet and nobody finds out; the fault only shows when
+  the next through fault arrives. A sensitive over-voltage <strong>supervisory relay</strong> across the
+  same branch senses the small voltage $V_{\text{sup}} = (I_{\text{load}}/N)(R_{\text{stab}} + R_{OC})$ and raises
+  an alarm (not a trip). It is set well below $V_{\text{set}}$, using the largest feeder load, since that
+  CT gives the largest spill <span class="tag ref">P&amp;B §5.9</span>.</p>
+
+  <h4>5. Three-phase busbars, and how P&amp;B compares with §9.10</h4>
+
+  <p>Real busbars are three-phase: the three-phase scheme repeats the single-phase one on each phase
+  <span class="tag ref">P&amp;B §5.10</span>. P&amp;B covers the high-impedance scheme only; §9.10's low-impedance biased scheme with a
+  check zone, frame leakage and directional comparison come from the revision sheet and general practice.
+  The two agree on the physics: design for the external fault, and treat the saturated CT as a short
+  across its own magnetising branch.</p>
+
   <div class="box exam">
     <div class="label">Exam note — how this topic has been asked</div>
     <p>Twice across the two post-midterm quizzes, and in two different directions:</p>
@@ -7357,6 +8590,10 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     of re-asking the same shape with different numbers, is to give you the spill, the
     restraint and the bias and ask for the <em>action</em> — which is step 5 of the
     procedure and one line.</p>
+    <p><strong>What P&amp;B adds</strong> <span class="tag ref">P&amp;B Ch 3–5</span>: the derivations the
+    2025–26 mid-term asked for (200% slope, the dual-slope argument, the percentage-bias numerical,
+    §9.12), the dot rule and simple scheme (§9.11), the connection development for a c–g external
+    versus internal fault (§9.13), and the busbar CT-ratio rule, supervisory relay and notation (§9.14).</p>
     <p><strong>What the revision sheet emphasises here</strong> <span class="tag ref">revision sheet pp. 4–6</span>:
     the dual slope with its breakpoint (0.60&nbsp;pu, not 1.10&nbsp;pu, in §9.8), the four
     transformer corrections and the second-versus-fifth harmonic rule (§9.9), and the whole
@@ -7478,7 +8715,7 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
       <tr><td>$K_3$ operating,<br>$K_2$ restraining</td><td>$K_3 VI\cos(\theta-\tau) > |K_2|V^2$</td>
           <td><strong>MHO</strong> (admittance)</td>
           <td>A circle <em>passing through the origin</em></td></tr>
-      <tr><td>$K_1$ operating,<br>$K_3$ restraining</td><td>$K_1 I^2 > |K_3|VI\sin(\theta-\tau)$</td>
+      <tr><td>$K_1$ operating,<br>$K_3$ restraining, $\tau = 90°$</td><td>$K_1 I^2 > |K_3|VI\cos(\theta-90°) = |K_3|VI\sin\theta$</td>
           <td><strong>Reactance</strong></td>
           <td>A straight line parallel to the $R$ axis</td></tr>
     </tbody>
@@ -7518,6 +8755,34 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     the origin. A fault behind the relay appears in the opposite quadrant (§5.8) and
     therefore <em>cannot</em> be inside the circle. <strong>No separate directional element
     is needed</strong>, which is the MHO's decisive advantage. <em>HP.</em></p>
+  </div>
+
+  <div class="box ex">
+    <div class="label">Proof — where the reactance line comes from <span class="tag ref">P&amp;B §6.4.1</span></div>
+    <p>Let the voltage provide no torque ($K_2 = 0$), the current provide the operating torque
+    and the directional element provide the <em>restraint</em> (its coefficient is negative),
+    with its maximum-torque angle fixed at $\tau = 90°$. The trip condition is</p>
+    <p>$$K_1 I^2 > |K_3|\,V I \cos(\theta - 90°) = |K_3|\,V I \sin\theta
+      \qquad\Longrightarrow\qquad
+      \frac{V}{I}\sin\theta = |Z|\sin\theta = X < \frac{K_1}{|K_3|} = X_{\text{set}}$$</p>
+    <p>$|Z|\sin\theta$ is the reactive part of the apparent impedance. The relay trips on
+    $X < X_{\text{set}}$ whatever $R$ is: a horizontal line, with the whole region below it
+    tripping. That is why arc resistance cannot move the fault out of the zone, and also why
+    load (a point with a small $X$) and reverse faults (a negative $X$) are inside it.</p>
+  </div>
+
+  <div class="box warn">
+    <div class="label">Watch out — P&amp;B's notation for the three derivations <span class="tag ref">P&amp;B §6.3–6.5</span></div>
+    <p>P&amp;B writes the same universal equation, $T = k_1|I_R|^2 + k_2|V_R|^2 +
+    k_3|V_R||I_R|\cos(\theta-\tau) + k_4$, where $I_R$ and $V_R$ are the relay's current and
+    voltage, $\theta$ is the angle between them and $\tau$ the maximum-torque angle. It sets
+    $k_4 \approx 0$ at the verge of operation, makes the sign of the coefficient negative for
+    a restraining term, and writes the settings as $Z_r$ (impedance and mho) and $X_r$
+    (reactance), with $|Z_{\text{seen}}| < Z_r$ for the impedance relay and
+    $|Z_{\text{seen}}| < Z_r\cos(\theta-\tau)$ for the mho. The chapter's $\sqrt{K_1/|K_2|}$
+    and $D = K_3/|K_2|$ are those same $Z_r$. P&amp;B's one-line summaries are worth writing
+    in an answer: the impedance relay is "an overcurrent relay with voltage restraint", the
+    mho relay is "a directional relay with voltage restraint". No conflict of substance.</p>
   </div>
 
   <div class="box key">
@@ -7694,6 +8959,23 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     material), each end tells the other what it sees; a fault that one end sees in Zone 1
     and the other end sees in forward Zone 2 must be inside the line, so both ends may trip
     at once.</p>
+  </div>
+
+  <div class="box warn">
+    <div class="label">Watch out — P&amp;B's zone settings, and where they differ <span class="tag ref">P&amp;B §6.9, Table 6.3</span></div>
+    <p>P&amp;B gives <strong>Zone 1 at 80–90%</strong> (the table above uses the sheet's 80%),
+    <strong>Zone 2 at the whole line plus 50% of the <em>shortest</em> adjoining line</strong>
+    (same as the sheet), and <strong>Zone 3 at the whole line plus 100% of the
+    <em>longest</em> adjoining line plus 10–20% extra</strong> (the sheet's "100–120%"). The
+    book's timings are $T_1= $ Zone 1 time plus the <em>selective time interval</em>, and
+    $T_2 = T_1 + $ the same interval, where the interval is the breaker operating time plus
+    the relay over-travel. It gives no seconds. The sheet's 0.3–0.4 s and 0.8–1.0 s are those
+    intervals with margin added. <strong>Write the sheet's numbers;
+    write P&amp;B's formula for the interval if the question asks how the delay is built.</strong>
+    Why shortest for Zone 2 and longest for Zone 3: a Zone 2 that reached 50% of the longest
+    neighbour would overlap the neighbour's own Zone 2 on the shortest one and lose
+    selectivity; a Zone 3 set from the shortest would leave the longest neighbour without full
+    back-up.</p>
   </div>
 
   <h3><span class="sec">10.4</span> Arc resistance, under-reach, and Major Quiz Q3</h3>
@@ -8352,6 +9634,17 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
   p. 1). Standard practice (not in the course material) is to filter this out or to add a
   short delay to Zone&nbsp;1 for the highest-risk faults.</p>
 
+  <div class="box warn">
+    <div class="label">Watch out — P&amp;B and the sheet disagree on which way the CVT transient pushes <span class="tag ref">P&amp;B §6.8</span></div>
+    <p>P&amp;B lists the DC offset in the fault current and the CVT transient response among
+    the causes of <strong>over-reach</strong>, and the other causes (CT and PT ratio errors,
+    uncertain line parameters, weather) as errors that can fall on either side. The sheet and
+    the paragraph above say the CVT transient makes the relay <em>under-reach</em> for
+    close-in faults. I have not been able to settle this from the course material. For the
+    end-term, write the sheet's statement, and say that the CVT is one of the sources of
+    reach error, which is the point both sources share.</p>
+  </div>
+
   <h4>Power swing and load encroachment, with the sheet's framing</h4>
 
   <p>§10.6 timed the crossing between two characteristics. The sheet states the same test as
@@ -8429,6 +9722,365 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     </ul>
   </div>
 
+  <h3><span class="sec">10.10</span> Under-reach, over-reach, and choosing the characteristic <span class="tag ref">P&amp;B §6.3–6.6</span></h3>
+
+  <p>The word <strong>reach</strong> is the farthest point along the line, in ohms, at which a
+  relay will still operate for a solid fault. Two terms follow from it, and P&amp;B defines
+  both against the <em>setting</em>, not against the line.</p>
+
+  <div class="box key">
+    <div class="label">Key result — the definitions <span class="tag ref">P&amp;B §6.3.4, §6.5.4, §6.8</span></div>
+    <p>Let the set reach be $OA$ (the distance from the relay to the end of the intended
+    zone) and let $OB$ be the farthest fault the relay actually operates for.</p>
+    <p>$$\text{under-reach} = AB = OA - OB,
+      \qquad
+      \text{percentage under-reach} = \frac{AB}{OA}\times 100\%$$</p>
+    <p><strong>Under-reach</strong> means the relay operates for less of the line than it was
+    set to cover. <strong>Over-reach</strong> is the opposite: it operates beyond $OA$.
+    Arc resistance and infeed cause under-reach; outfeed causes over-reach. Both come from the
+    measured impedance no longer being $pZ_L$.</p>
+  </div>
+
+  <p>P&amp;B compares the three relays on the same arc. The reactance relay does not move,
+  because only $X$ is tested. The impedance relay and the mho relay both under-reach, and the
+  mho relay under-reaches <em>more</em>, because a circle through the origin leaves less room
+  to the right of the line than a circle around it does. The next example puts a number on
+  that.</p>
+
+  <div class="box ex">
+    <div class="label">Worked example 7 — percentage under-reach of the impedance and mho relays
+      <span class="tag ref">P&amp;B §6.5.4</span></div>
+    <p><em>A line has $Z_L = 30\angle 75°\ \Omega$. An impedance relay (circle of radius
+    $30\ \Omega$ on the origin) and a mho relay (circle of diameter $30\ \Omega$ along the
+    line angle) are set to the whole line. A fault with a $6\ \Omega$ arc resistance occurs at
+    the fraction $p$ of the line. Find the largest $p$ each relay still operates for, and the
+    percentage under-reach.</em></p>
+    <p><strong>1.</strong> Write the apparent impedance as $Z = x\angle 75° + 6$, with
+    $x = 30p$ the line part in ohms.</p>
+    <p><strong>2. Impedance relay.</strong> Boundary: $|Z|^2 = 30^2$. Expand with
+    $\cos 75° = 0.2588$:</p>
+    <p>$$x^2 + 12x\cos 75° + 36 = 900
+      \;\Longrightarrow\; x^2 + 3.106\,x - 864 = 0
+      \;\Longrightarrow\; x = 27.88\ \Omega$$</p>
+    <p>so $p = 0.929$, an under-reach of $7.06\%$.</p>
+    <p><strong>3. Mho relay.</strong> Its circle has centre $15\angle 75°$ and radius
+    $15\ \Omega$. Let $y = x - 15$ be the position of the fault measured from the centre
+    along the diameter. The boundary is $|y\angle 75° + 6| = 15$:</p>
+    <p>$$y^2 + 3.106\,y + 36 = 225
+      \;\Longrightarrow\; y = 12.28\ \Omega,
+      \qquad x = 27.28\ \Omega$$</p>
+    <p>so $p = 0.909$, an under-reach of $9.06\%$.</p>
+    <p><strong>4. Reactance relay.</strong> The arc adds nothing to $X$: under-reach $0\%$.</p>
+    <p class="read">The same 6&nbsp;Ω arc costs the impedance relay 7.1% of its reach and the
+    mho relay 9.1%, which is P&amp;B's statement that the mho relay under-reaches slightly more.
+    The reactance relay loses nothing, which is why it survives on short lines where the arc is
+    a large share of $|Z_L|$ (§10.8), as long as an mho or offset starter holds back the load.</p>
+  </div>
+
+  <div class="box key">
+    <div class="label">Key result — which characteristic for which line, and the swing behaviour <span class="tag ref">P&amp;B Table 6.2</span></div>
+    <div class="tw"><table>
+      <thead><tr><th></th><th>Impedance</th><th>Reactance</th><th>Mho</th></tr></thead>
+      <tbody>
+        <tr><td>Operating torque</td><td>current</td><td>current</td><td>directional element</td></tr>
+        <tr><td>Restraining torque</td><td>voltage</td><td>directional element ($\tau = 90°$)</td><td>voltage</td></tr>
+        <tr><td>On normal load</td><td>restrains</td><td><strong>trips</strong></td><td>restrains</td></tr>
+        <tr><td>Area on the R–X plane</td><td>moderate</td><td>very large</td><td><strong>smallest</strong></td></tr>
+        <tr><td>On a power swing</td><td>maloperates</td><td>maloperates</td><td>maloperates, but less</td></tr>
+      </tbody>
+    </table></div>
+    <p>The rule P&amp;B draws: <strong>the mho relay for long lines</strong>, which carry heavy
+    load and meet frequent swings and where the arc is small beside $|Z_L|$; <strong>the
+    reactance relay, always with an mho (or other directional) element beside it, for short
+    lines</strong>, where the arc is large beside $|Z_L|$. P&amp;B also notes that the reactance
+    relay is the one used in <em>fault locators</em>, because it reads distance correctly in the
+    presence of fault resistance.</p>
+    <p><strong>Power swing.</strong> During a swing the apparent impedance drifts slowly
+    through the <em>electrical centre</em> of the system (the point on the source–line–source
+    series impedance where the voltage collapses to zero when the machines are 180° apart).
+    There it looks like a metallic fault. The bigger the region a characteristic occupies, the
+    more of the swing locus it catches, so the order of vulnerability is reactance, then
+    impedance, then mho. A very large swing still enters the mho circle, so a <strong>blinder
+    or out-of-step blocking scheme</strong> (§10.6) is added; P&amp;B's rule of thumb is that
+    tripping on a swing has to be blocked more often than it is allowed.</p>
+  </div>
+
+  <h3><span class="sec">10.11</span> The three-stepped scheme and its trip contacts <span class="tag ref">P&amp;B §6.9–6.11</span></h3>
+
+  <p>§10.3 gave the three zones as settings. A relay has to turn them into one trip signal, and
+  P&amp;B does that with a fault detector, a timer and a handful of contacts.</p>
+
+  <div class="box key">
+    <div class="label">Key result — the contact logic</div>
+    <p>A <strong>fault detector</strong> FD (also called a <em>starter</em>) is one more
+    distance element whose reach is set <em>beyond</em> Zone 3 and which operates
+    instantaneously. When it picks up it starts a timer with two outputs, normally open
+    contacts $T_1$ and $T_2$ that close after the delays of Zones 2 and 3. The trip coil is fed
+    from the battery through three parallel branches:</p>
+    <p>$$\text{trip} \;=\; \text{FD}\cdot Z_1 \;+\; Z_2\cdot T_1 \;+\; Z_3\cdot T_2$$</p>
+    <p>A fault in Zone 1 closes FD and $Z_1$ together: no delay. A fault in Zone 2 closes $Z_2$,
+    but the trip waits for $T_1$. A fault in Zone 3 waits for $T_2$. The branches are
+    independent, so the nearest zone that sees the fault is always the fastest.</p>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 640 214" role="img"
+         aria-label="Contact circuit of the three-stepped distance scheme. A battery rail on the left feeds three parallel branches. The first branch has the fault detector contact in series with the Zone 1 contact. The second branch has the Zone 2 contact in series with timer contact T1. The third branch has the Zone 3 contact in series with timer contact T2. The branches join on the right and pass through the circuit breaker trip coil. A timer box is started by the fault detector.">
+      <g font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5">
+        <path d="M44 34V176" stroke="currentColor" stroke-width="2.2" fill="none"/>
+        <path d="M430 34V176" stroke="currentColor" stroke-width="2.2" fill="none"/>
+        <text x="44" y="24" text-anchor="middle" fill="currentColor" font-weight="700">+ battery</text>
+
+        <!-- branch 1 -->
+        <path d="M44 50H120M180 50H260M320 50H430" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <rect x="120" y="38" width="60" height="24" rx="3" fill="var(--accent)" opacity=".16" stroke="var(--accent)" stroke-width="1.8"/>
+        <text x="150" y="54" text-anchor="middle" fill="currentColor">FD</text>
+        <rect x="260" y="38" width="60" height="24" rx="3" fill="var(--accent)" opacity=".16" stroke="var(--accent)" stroke-width="1.8"/>
+        <text x="290" y="54" text-anchor="middle" fill="currentColor">Z<tspan font-size="7.5" dy="3">1</tspan></text>
+        <text x="440" y="46" fill="var(--ink-faint)" font-size="9">instantaneous</text>
+
+        <!-- branch 2 -->
+        <path d="M44 106H120M180 106H260M320 106H430" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <rect x="120" y="94" width="60" height="24" rx="3" fill="var(--good)" opacity=".16" stroke="var(--good)" stroke-width="1.8"/>
+        <text x="150" y="110" text-anchor="middle" fill="currentColor">Z<tspan font-size="7.5" dy="3">2</tspan></text>
+        <rect x="260" y="94" width="60" height="24" rx="3" fill="var(--good)" opacity=".16" stroke="var(--good)" stroke-width="1.8"/>
+        <text x="290" y="110" text-anchor="middle" fill="currentColor">T<tspan font-size="7.5" dy="3">1</tspan></text>
+        <text x="440" y="102" fill="var(--ink-faint)" font-size="9">after T<tspan font-size="7" dy="2">1</tspan></text>
+
+        <!-- branch 3 -->
+        <path d="M44 162H120M180 162H260M320 162H430" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <rect x="120" y="150" width="60" height="24" rx="3" fill="var(--exam)" opacity=".16" stroke="var(--exam)" stroke-width="1.8"/>
+        <text x="150" y="166" text-anchor="middle" fill="currentColor">Z<tspan font-size="7.5" dy="3">3</tspan></text>
+        <rect x="260" y="150" width="60" height="24" rx="3" fill="var(--exam)" opacity=".16" stroke="var(--exam)" stroke-width="1.8"/>
+        <text x="290" y="166" text-anchor="middle" fill="currentColor">T<tspan font-size="7.5" dy="3">2</tspan></text>
+        <text x="440" y="158" fill="var(--ink-faint)" font-size="9">after T<tspan font-size="7" dy="2">2</tspan></text>
+
+        <!-- trip coil -->
+        <path d="M430 106H520" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <circle cx="548" cy="106" r="26" fill="var(--warn)" opacity=".14" stroke="var(--warn)" stroke-width="2"/>
+        <text x="548" y="103" text-anchor="middle" fill="currentColor" font-size="9.5">CB trip</text>
+        <text x="548" y="115" text-anchor="middle" fill="currentColor" font-size="9.5">coil</text>
+        <path d="M574 106H620V196H44" stroke="currentColor" stroke-width="1.6" fill="none"/>
+        <text x="332" y="208" text-anchor="middle" fill="var(--ink-faint)" font-size="9">− battery return</text>
+      </g>
+    </svg>
+    <figcaption><strong>Figure 10.4 — Three parallel branches, one trip coil.</strong> Each
+    branch is an independent route to the trip coil. Only Zone 1 passes through FD alone;
+    Zones 2 and 3 are held back by the timer contacts that FD starts. $T_2$ is longer than
+    $T_1$, so a fault seen by both Zone 2 and Zone 3 trips through the Zone 2 branch first.
+    This is a redrawing of the idea in P&amp;B §6.10, not a copy of its figure.</figcaption>
+  </figure>
+
+  <p>Two practical points from P&amp;B. A full scheme needs six measuring units (§10.5) per
+  zone, so three zones need $3\times 6 = 18$. That is costly, so the <strong>switched distance
+  scheme</strong> keeps three measuring units and lets the fault detector switch the right
+  voltages and currents onto them, cutting the count to about nine. And every unit is set on
+  the <em>positive-sequence</em> impedance of the line, because the positive sequence is the
+  one sequence present in every fault type.</p>
+
+  <div class="box ex">
+    <div class="label">Worked example 8 — three zones for a line, in primary and secondary ohms
+      <span class="tag ref">P&amp;B §6.9, §6.12</span></div>
+    <p><em>Line AB has $|Z_{AB}| = 24\ \Omega$. At B two lines leave: BC with
+    $|Z_{BC}| = 16\ \Omega$ (the longest) and BD with $|Z_{BD}| = 10\ \Omega$ (the shortest).
+    Assume all the lines share one angle, so magnitudes add. Set Zones 1 to 3 (Zone 1 at 80%,
+    Zone 2 as line plus 50% of the shortest, Zone 3 as line plus 120% of the longest), then
+    convert to the relay for a CT of 600/5 and a VT of 132&nbsp;kV/110&nbsp;V.</em></p>
+    <p><strong>1. Primary ohms.</strong></p>
+    <p>$$Z_1 = 0.8(24) = 19.2\ \Omega,\quad
+       Z_2 = 24 + 0.5(10) = 29.0\ \Omega,\quad
+       Z_3 = 24 + 1.2(16) = 43.2\ \Omega$$</p>
+    <p><strong>2. Conversion.</strong> $N_{CT} = 600/5 = 120$ and
+    $N_{VT} = 132\,000/110 = 1200$, so $Z_{\text{sec}} = Z_{\text{pri}}\times 120/1200 =
+    0.1\,Z_{\text{pri}}$:</p>
+    <p>$$Z_1 = 1.92\ \Omega,\qquad Z_2 = 2.90\ \Omega,\qquad Z_3 = 4.32\ \Omega$$</p>
+    <p><strong>3. Times.</strong> Zone 1 has none, Zone 2 trips at $T_1 = 0.35$ s and Zone 3
+    at $T_2 = 0.9$ s, both inside the sheet's ranges. A fault 21&nbsp;Ω from A (87.5% of the
+    line) is outside Zone 1 (19.2&nbsp;Ω) and inside Zone 2 (29&nbsp;Ω), so it trips at
+    0.35 s.</p>
+    <p class="read">Zone 2 comes out at 29.0&nbsp;Ω, close to the 28.8&nbsp;Ω that the
+    shortcut "120% of the line" would give, because BD happens to be about 40% of AB. Zone 3 is
+    set by BC alone: had you used BD (the shortest), you would have written 36&nbsp;Ω and left
+    the last 7&nbsp;Ω of BC without back-up. The relay is set on the secondary numbers; a
+    fault at the end of Zone 1 reads $1.92\ \Omega$ there.</p>
+  </div>
+
+  <h3><span class="sec">10.12</span> Carrier-aided protection <span class="tag ref">P&amp;B Ch 7</span></h3>
+
+  <h4>The end-zone problem</h4>
+
+  <p>Roughly 80% of line faults are transient: an arc across an insulator that goes out by
+  itself if the line is dead for a moment (P&amp;B Table 7.1: 80% transient, 10% semi-permanent,
+  10% permanent). So after tripping, the breaker is <strong>reclosed</strong>, and if the arc
+  has had time to de-ionise (P&amp;B Table 7.2 gives 0.28 s for 220&nbsp;kV and 0.50 s for
+  400&nbsp;kV) the line is back in service. On EHV lines only one reclosure is attempted,
+  because a second one hits the breaker with full fault MVA, and a fast reclosure also helps
+  stability by pulling the machines back together before they drift apart.</p>
+
+  <p>Reclosing needs both ends to open at once. If one end stays closed it keeps feeding the
+  arc and the arc does not clear. Three-stepped distance cannot do that:</p>
+
+  <figure>
+    <svg viewBox="0 0 640 232" role="img"
+         aria-label="A line from bus A on the left to bus B on the right, divided into three regions: the first twenty per cent, the middle sixty per cent and the last twenty per cent. Relay A's Zone 1 bar covers the first eighty per cent and its Zone 2 bar extends past bus B. Relay B's Zone 1 bar covers the last eighty per cent and its Zone 2 bar extends past bus A. The first and last twenty per cent are shaded as fast from one end only; the middle sixty per cent is shaded as fast from both ends.">
+      <g font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5">
+        <rect x="60" y="40" width="104" height="132" fill="var(--warn)" opacity=".13"/>
+        <rect x="164" y="40" width="312" height="132" fill="var(--good)" opacity=".14"/>
+        <rect x="476" y="40" width="104" height="132" fill="var(--warn)" opacity=".13"/>
+        <path d="M60 30V182M580 30V182" stroke="currentColor" stroke-width="2.2" fill="none"/>
+        <text x="60" y="22" text-anchor="middle" fill="currentColor" font-weight="700">Bus A</text>
+        <text x="580" y="22" text-anchor="middle" fill="currentColor" font-weight="700">Bus B</text>
+
+        <path d="M60 64H476" stroke="var(--accent)" stroke-width="5" fill="none"/>
+        <text x="268" y="58" text-anchor="middle" fill="currentColor" font-size="9.5">A: Zone 1, 80%, instant</text>
+        <path d="M60 84H626" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="7 4" fill="none"/>
+        <text x="268" y="98" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">A: Zone 2, timed</text>
+
+        <path d="M580 124H164" stroke="var(--exam)" stroke-width="5" fill="none"/>
+        <text x="372" y="118" text-anchor="middle" fill="currentColor" font-size="9.5">B: Zone 1, 80%, instant</text>
+        <path d="M580 144H14" stroke="var(--exam)" stroke-width="2.4" stroke-dasharray="7 4" fill="none"/>
+        <text x="372" y="158" text-anchor="middle" fill="var(--ink-faint)" font-size="9.5">B: Zone 2, timed</text>
+
+        <text x="112" y="196" text-anchor="middle" fill="var(--warn)" font-size="9.5" font-weight="650">20%: A fast,</text>
+        <text x="112" y="208" text-anchor="middle" fill="var(--warn)" font-size="9.5" font-weight="650">B delayed</text>
+        <text x="320" y="202" text-anchor="middle" fill="var(--good)" font-size="9.5" font-weight="650">middle 60%: both ends fast</text>
+        <text x="528" y="196" text-anchor="middle" fill="var(--warn)" font-size="9.5" font-weight="650">20%: B fast,</text>
+        <text x="528" y="208" text-anchor="middle" fill="var(--warn)" font-size="9.5" font-weight="650">A delayed</text>
+      </g>
+    </svg>
+    <figcaption><strong>Figure 10.5 — Why 40% of the line is not protected at high speed from
+    both ends.</strong> Each end's Zone 1 stops at 80%. A fault in the last 20% beside bus B
+    is in B's Zone 1 (fast) but only in A's Zone 2 (delayed by 0.3–0.4 s). Only the middle 60%
+    is cleared quickly from both ends, so only there can a reclosure be attempted
+    straight away. The dashed bars are the timed Zone 2 reaches.</figcaption>
+  </figure>
+
+  <div class="box why">
+    <div class="label">Why it happens — and what a carrier adds</div>
+    <p>A relay at A knows the voltage and current at A and nothing else. For a fault near
+    bus B, the current at A barely changes between "just inside the line" and "just outside
+    it", so A cannot tell them apart; that is exactly the uncertainty the 20% margin hides.
+    The relay at B, standing next to the fault, sees the current reverse direction between
+    the two cases, a change of about 180°. B has the answer, A has not. A <strong>carrier
+    channel</strong> is a way for B to tell A, within a fraction of a cycle, what B sees.</p>
+  </div>
+
+  <h4>The channel</h4>
+
+  <p>What the channel has to do is small: carry a yes/no signal quickly and reliably. P&amp;B's
+  wish-list: a delay far below one cycle (20&nbsp;ms at 50&nbsp;Hz), modest bandwidth, no
+  loss when the line itself is faulted, the utility's own control, and protection of the
+  equipment from line voltage. The options differ in what they cost and how late they are:</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Channel</th><th>Point to remember</th></tr></thead>
+    <tbody>
+      <tr><td>Leased telephone line</td><td>High running cost; quality not guaranteed</td></tr>
+      <tr><td>Microwave</td><td>Line of sight, many towers, high cost; large bandwidth</td></tr>
+      <tr><td>Satellite</td><td>Round trip to geostationary orbit: $2\times 36\,000\ \text{km} /
+          (3\times 10^5\ \text{km/s}) = 0.24\ \text{s}$, twelve cycles. Too slow</td></tr>
+      <tr><td><strong>Power line carrier (PLC)</strong></td><td>The line itself is the
+          wire, so it is the cheapest; 50–200&nbsp;kHz band; the delay is a few milliseconds
+          even for 1000&nbsp;km</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>For PLC the carrier is injected through a <strong>coupling capacitor</strong>, which
+  drops nearly all of the 50&nbsp;Hz voltage but passes the high-frequency signal, with a
+  series-tuned circuit giving a low-impedance path at the carrier frequency. A
+  <strong>line trap</strong>, a parallel-tuned circuit that is an open circuit at the carrier
+  frequency and passes 50&nbsp;Hz freely, sits at each end and keeps the signal inside the
+  protected line. Coupling can be line-to-ground (one phase) or line-to-line (two phases);
+  line-to-line is more reliable, because a fault on one phase still leaves the other carrying
+  the signal.</p>
+
+  <h4>The schemes</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>Scheme</th><th>What is sent</th><th>What the far end does</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Unit-type directional comparison</strong></td>
+          <td>"I see the fault forward"</td>
+          <td>ANDs the received signal with its own forward-direction contact. Both ends see
+          forward only for a fault inside the line, so both trip at once; for an external fault
+          one end sees reverse and both AND gates stay off. The zone ends exactly at the two
+          buses: a <em>unit</em> scheme.</td></tr>
+      <tr><td><strong>Transfer trip (inter-trip)</strong></td>
+          <td>End B's <em>Zone 1</em> contact sends a trip signal</td>
+          <td>End A trips on receipt, <em>bypassing its own fault detector</em>. Works for the
+          last 20% at A, but the carrier is needed to trip: if it fails, there is no trip.</td></tr>
+      <tr><td><strong>Permissive inter-trip</strong></td>
+          <td>Same signal</td>
+          <td>End A trips only if the signal arrives <em>and</em> its own fault detector has
+          picked up. The fault-detector check guards against noise tripping the breaker.</td></tr>
+      <tr><td><strong>Acceleration of Zone 2</strong></td>
+          <td>Same signal</td>
+          <td>The received signal bypasses the Zone 2 timer contact. Zone 2 must already see
+          the fault, so it trips instantly instead of after $T_1$.</td></tr>
+      <tr><td><strong>Pre-acceleration of Zone 2</strong> (blocking carrier)</td>
+          <td>End B sends a carrier when its directional relay sees the fault
+          <em>beyond</em> its bus</td>
+          <td>Zone 2 at A is pre-set to a short time. A received carrier means "external fault"
+          and switches the full delay back in. No carrier, trip at the short time. If the
+          carrier fails, the scheme falls back to ordinary three-stepped distance.</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="box warn">
+    <div class="label">Watch out — tripping versus blocking <span class="tag ref">P&amp;B §7.5</span></div>
+    <p>In a <strong>tripping carrier</strong> scheme (transfer trip, permissive inter-trip)
+    the signal is needed to trip. If the carrier is lost, or is attenuated by the very fault it
+    must report, the scheme is jeopardised. In a <strong>blocking carrier</strong> scheme
+    (pre-acceleration) the signal is needed to <em>stop</em> a trip, so a lost carrier
+    degrades the scheme to ordinary distance protection. Blocking is the more robust choice,
+    which is why P&amp;B is careful to send the carrier only over a healthy line. The price: a
+    blocking scheme can trip for an external fault when the carrier fails to arrive.
+    The pre-acceleration time cannot be zero: it must exceed
+    $T_{\text{dir}} + T_{\text{prop}} + T_{CRR}$, the directional relay's time, the carrier's
+    propagation time and the receiving relay's time, or the blocking signal arrives too late.</p>
+  </div>
+
+  <h4>Phase comparison</h4>
+
+  <p>The same end-versus-end idea, using current phase. Load or an <em>external</em> fault
+  drives current <em>through</em> the line, so at the two ends the currents, referred to the
+  same CT polarity, are about 180° apart. An <em>internal</em> fault feeds current in from
+  both ends towards the fault, so they come into phase. Each end sends the carrier during the
+  positive half-cycle of its own current. The receiving end demodulates, ANDs the local and
+  remote square waves, and measures the <strong>coincidence time</strong>. With period
+  $T = 20\ \text{ms}$ and phase difference $\varphi$ between the two currents:</p>
+
+  <p>$$t_c = \frac{T}{2}\Bigl(1 - \frac{|\varphi|}{180°}\Bigr)$$</p>
+
+  <p>an internal fault ($\varphi \approx 0$) gives $t_c \approx 10$ ms, an external fault
+  ($\varphi \approx 180°$) gives $t_c \approx 0$. The relay trips when $t_c$ exceeds a
+  threshold (P&amp;B's integrator-and-comparator hardware). The threshold sits between the two
+  extremes, with room for the phase errors that blur them.</p>
+
+  <div class="box ex">
+    <div class="label">Worked example 9 — pre-acceleration time and the phase-comparison threshold
+      <span class="tag ref">P&amp;B §7.5, §7.6</span></div>
+    <p><em>(a) On a 200&nbsp;km line the directional relay takes 25&nbsp;ms, the receiver
+    15&nbsp;ms, and the carrier travels at $3\times 10^5$ km/s. Find the shortest safe
+    pre-accelerated Zone 2 time. (b) A 300&nbsp;km line uses phase comparison at 50&nbsp;Hz.
+    The carrier delay and CT and load errors together can shift the measured phase by up to
+    $\pm$ the carrier delay angle plus 10°. Find the worst-case coincidence time for internal
+    and external faults and choose a threshold.</em></p>
+    <p><strong>(a)</strong> Propagation: $200/(3\times 10^5) = 0.67$ ms. So</p>
+    <p>$$T_{\text{pre}} \ge 25 + 0.67 + 15 = 40.7\ \text{ms}\approx 41\ \text{ms}$$</p>
+    <p>about two cycles. Anything shorter risks tripping on an external fault before the
+    blocking carrier arrives.</p>
+    <p><strong>(b)</strong> Carrier delay over 300&nbsp;km: $300/(3\times 10^5) = 1$ ms, which
+    at 20&nbsp;ms per $360°$ is $1/20\times 360° = 18°$. Total error $\delta = 18° + 10° = 28°$.
+    Internal faults: $|\varphi| \le 28°$, so $t_c \ge 10(1 - 28/180) = 8.44$ ms.
+    External faults: $|\varphi| \ge 152°$, so $t_c \le 10(1 - 152/180) = 1.56$ ms.
+    A threshold of about 5 ms lies between them.</p>
+    <p class="read">(a) says why the "accelerated" Zone 2 is still tens of milliseconds, not
+    zero. (b) shows the design trade: the channel delay eats into the 10 ms internal
+    coincidence and adds to the external one, so a longer line (more delay) squeezes the gap
+    between 8.44 ms and 1.56 ms. A threshold at 5 ms leaves about 3 ms of margin on each side.</p>
+  </div>
+
   <div class="box exam">
     <div class="label">Exam note — how this topic has been asked</div>
     <p><strong>Revision sheet, Module 4(c):</strong> the professor's end-term sheet
@@ -8437,6 +10089,11 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     $k_0 = 0.667$ check (40.79&nbsp;Ω reading as 68.0&nbsp;Ω), the list of what a distance
     relay gets wrong, and the CT/VT conversion. Expect a "which direction does the error go"
     question: infeed under-reaches, arc under-reaches a mho, a missing $k_0$ under-reaches.</p>
+    <p><strong>What P&amp;B adds</strong> (§10.10–10.12): its definition of percentage
+    under-reach, the derivation of the reactance line, the contact logic
+    $\text{FD}\cdot Z_1 + Z_2 T_1 + Z_3 T_2$, and Chapter 7, where the end-zone problem (only
+    the middle 60% is fast from both ends) is the reason for carrier schemes. For each
+    scheme know what is sent and whether the carrier is needed to trip or to block.</p>
     <p>On the quizzes, twice, and both times the arithmetic was the same five steps:</p>
     <ul>
       <li><strong>Major Quiz Q3</strong> — four blanks: apparent impedance, its magnitude,
@@ -10793,6 +12450,232 @@ details.reveal .a{font-size:.94rem; color:var(--ink-soft)}
     In his words, "a protection engineer is a stability engineer working on a shorter
     timescale". That is this document's three clocks, said by the examiner.</p>
   </div>
+
+  <h3><span class="sec">12.10</span> Last year's mid-term (Autumn 2025–26), solved
+    <span class="tag ref">exams/25-mte-1, 25-mte-2</span></h3>
+
+  <p>Last year's mid-term (60 marks, 90 minutes, ten questions) is the closest thing to a
+  model of tomorrow's protection questions, because <strong>unlike this year's mid-term it
+  examined protection</strong>: directional relays, IDMT grading, the 11 fault types,
+  differential bias. Its instructions match the 2025 end-term's: show steps, assume
+  missing values, <em>"unnecessary theoretical writing attracts −1 mark"</em>, a horizontal
+  line between answers, and <strong>"No step marking"</strong> on Q5, Q6(a) and Q7. Every
+  question is answered or mapped below.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Q</th><th>Asks</th><th>Marks</th><th>Where it is taught</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Two-bus case study: P follows angle, Q follows voltage magnitude</td><td>3</td><td>below; Ch 2</td></tr>
+      <tr><td>2</td><td>Direct vs indirect transient-stability methods, merits and demerits, tabular</td><td>2</td><td>below; Ch 2</td></tr>
+      <tr><td>3</td><td>Directional OC relay block diagram; PSM and its significance; DTOC and IDMT sketches</td><td>3+2</td><td>Ch 6, Ch 7</td></tr>
+      <tr><td>4</td><td>Design an IDMT scheme for a radial feeder; CT ratios, PSM, TMS; clearing time vs location</td><td>10</td><td>below (worked in full); §7.4, §7.6</td></tr>
+      <tr><td>5</td><td>Two phase relays + one ground relay against all 11 faults: which operate</td><td>3</td><td>below; Ch 6</td></tr>
+      <tr><td>6</td><td>Forward/reverse fault phasors (single phase); induction directional relay torque derivation</td><td>2+5</td><td>Ch 7</td></tr>
+      <tr><td>7</td><td>90° connection with $I_b$, $V_{ca}$: phasors for UPF, forward and backward faults; 30° connection summary</td><td>5+2+3</td><td>Ch 7</td></tr>
+      <tr><td>8</td><td>Justify dual slope by derivation; prove the 200% internal-fault slope</td><td>5+2</td><td>below; §9.8</td></tr>
+      <tr><td>9</td><td>4 × 555 MVA station: critical clearing angle by Euler, check by EAC</td><td>5+5</td><td>below (worked in full); Ch 2</td></tr>
+      <tr><td>10</td><td>Percentage-bias differential: $I_d$, $I_r$, through fault vs internal fault</td><td>1+1+1</td><td>below; §9.6</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>Q1 — P follows the angle, Q follows the voltage difference</h4>
+  <p>Two buses joined by a reactance $X$: $P = \dfrac{V_1V_2}{X}\sin\delta$ and
+  $Q_1 = \dfrac{V_1^2 - V_1V_2\cos\delta}{X} \approx \dfrac{V_1(V_1 - V_2)}{X}$ for small
+  $\delta$. Case study with $X = 0.5$&nbsp;pu: at $V_1 = V_2 = 1$, raising $\delta$ from
+  10° to 20° raises $P$ from 0.347 to 0.684&nbsp;pu while $Q$ stays tiny (0.030 to
+  0.121). At $\delta = 0$, raising $V_1$ to 1.05 sends $Q = 1.05(0.05)/0.5 = 0.105$&nbsp;pu
+  with $P = 0$. So angle moves real power and magnitude moves reactive power, which is why
+  reactive power is managed locally by capacitors, reactors and STATCOMs that hold the
+  magnitude.</p>
+
+  <h4>Q2 — direct vs indirect methods</h4>
+  <div class="tw"><table>
+    <thead><tr><th></th><th>Direct (equal-area / energy function)</th><th>Indirect (time-domain integration)</th></tr></thead>
+    <tbody>
+      <tr><td>Merits</td><td>No integration; answers stable/unstable in one step; gives $\delta_{cr}$ and a stability margin directly</td><td>Any model detail (governors, AVR, many machines, damping); gives the whole trajectory</td></tr>
+      <tr><td>Demerits</td><td>Single machine or simplified models; first swing only; $t_{cr}$ needs a closed form or integration anyway</td><td>Heavy computation; stability is judged by inspecting curves; step size affects accuracy</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>Q4 — designing the IDMT scheme (worked in full)</h4>
+
+  <div class="box ex">
+    <div class="label">Worked example — the mid-term's 10-mark grading design
+      <span class="tag ref">25-mte Q4</span></div>
+    <p><em>Radial feeder A–B–C fed from one end. Loads A 115, B 80, C 100&nbsp;A; minimum
+    fault A 1500, B 1000, C 780&nbsp;A; maximum fault A 6000, B 5000, C 3000&nbsp;A. Relays
+    at A (protecting A–B) and B (protecting B–C). Find CT ratios, PSM and TMS, and sketch
+    clearing time against fault location.</em></p>
+    <p><strong>Assumptions, stated as the paper invites:</strong> normal-inverse IEC
+    relays (0.14, 0.02), 5&nbsp;A secondaries, PS in 25% steps, TMS in 0.05 steps with a
+    0.1 minimum, CTI 0.35&nbsp;s (revision sheet), plug ≥ 1.25 × maximum load, and each
+    relay carries the load beyond it: relay B carries C's 100&nbsp;A, relay A carries
+    B + C = 180&nbsp;A.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Relay</th><th>Load</th><th>CT</th><th>PS</th><th>Pickup (primary)</th><th>Check</th></tr></thead>
+      <tbody>
+        <tr><td>B</td><td>100 A</td><td>150/5</td><td>100%</td><td>150 A</td><td>≥ 125 A; below C's min fault 780 A (PSM 5.2)</td></tr>
+        <tr><td>A</td><td>180 A</td><td>200/5</td><td>125%</td><td>250 A</td><td>≥ 225 A; below B's min fault 1000 A (PSM 4.0) and C's 780 A for back-up (PSM 3.1)</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Grade from the far end.</strong> Relay B is the last relay, so it gets the
+    minimum TMS 0.10. Coordinate at the <em>maximum</em> fault just beyond B, 5000&nbsp;A,
+    where the two curves are closest:</p>
+    <p>$$\text{PSM}_B = \frac{5000}{150} = 33.3,\qquad
+      t_B = \frac{0.14(0.10)}{33.3^{0.02}-1} = 0.193\ \text{s}$$</p>
+    <p>$$t_A \ge 0.193 + 0.35 = 0.543\ \text{s},\qquad \text{PSM}_A = \frac{5000}{250} = 20,
+      \qquad \text{TMS}_A = \frac{0.543\,(20^{0.02}-1)}{0.14} = 0.239 \;\to\; \mathbf{0.25}$$</p>
+    <div class="tw"><table>
+      <thead><tr><th>Fault at</th><th>Current</th><th>$t_A$ (TMS 0.25)</th><th>$t_B$ (TMS 0.10)</th><th>Margin</th></tr></thead>
+      <tbody>
+        <tr><td>A, max</td><td>6000 A</td><td>0.533 s</td><td>—</td><td>—</td></tr>
+        <tr><td>B, max</td><td>5000 A</td><td>0.567 s</td><td>0.193 s</td><td>0.374 s ✓</td></tr>
+        <tr><td>C, max</td><td>3000 A</td><td>0.687 s</td><td>0.227 s</td><td>0.460 s ✓</td></tr>
+        <tr><td>B, min</td><td>1000 A</td><td>1.245 s</td><td>0.362 s</td><td>0.883 s ✓</td></tr>
+        <tr><td>C, min</td><td>780 A</td><td>1.521 s</td><td>0.418 s</td><td>1.103 s ✓</td></tr>
+      </tbody>
+    </table></div>
+    <p class="read">The margin is smallest at the maximum fault next to B, exactly where it
+    was set, and widens everywhere else, so coordinating there was right. The price of
+    selectivity is visible in the first row: relay A takes over half a second to clear a
+    6000&nbsp;A fault on its own doorstep, which is why a high-set instantaneous unit is
+    usually added to it. If the paper intends a third relay on the load feeder at C,
+    give it TMS 0.10 and push every TMS above it one stage up, by the same method.</p>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 640 270" role="img"
+         aria-label="Operating time against fault position along the feeder from bus A to bus C. Relay A's curve runs from 0.533 seconds at A to 0.567 seconds at B, then continues as dashed back-up to 0.687 seconds at C. Relay B's curve runs from 0.193 seconds at B to 0.227 seconds at C. At bus B the vertical gap between the two curves is the 0.374 second coordination margin.">
+      <g font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5">
+        <path d="M100 220H570" stroke="currentColor" stroke-width="1.4" fill="none"/>
+        <path d="M100 230V30" stroke="currentColor" stroke-width="1.4" fill="none"/>
+        <g stroke="currentColor" opacity=".13" stroke-width="1">
+          <path d="M100 157.5H570M100 95H570M100 32.5H570M320 30V220M540 30V220"/>
+        </g>
+        <g fill="var(--ink-faint)" font-size="9" text-anchor="end">
+          <text x="94" y="223">0</text><text x="94" y="160.5">0.25</text>
+          <text x="94" y="98">0.50</text><text x="94" y="35.5">0.75</text>
+        </g>
+        <g fill="currentColor" font-size="10" font-weight="650" text-anchor="middle">
+          <text x="100" y="240">A</text><text x="320" y="240">B</text><text x="540" y="240">C</text>
+        </g>
+        <text x="570" y="258" text-anchor="end" fill="var(--ink-faint)">fault position along the feeder (sketch at maximum fault current)</text>
+        <text x="28" y="128" fill="var(--ink-faint)" transform="rotate(-90 28 128)" text-anchor="middle">operating time, s</text>
+        <path d="M100 86.8L320 78.3" stroke="var(--accent)" stroke-width="2.8" fill="none"/>
+        <path d="M320 78.3L540 48.3" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="6 4" fill="none"/>
+        <path d="M320 171.8L540 163.3" stroke="var(--warn)" stroke-width="2.8" fill="none"/>
+        <circle cx="100" cy="86.8" r="3.5" fill="var(--accent)"/>
+        <circle cx="320" cy="78.3" r="3.5" fill="var(--accent)"/>
+        <circle cx="540" cy="48.3" r="3.5" fill="var(--accent)"/>
+        <circle cx="320" cy="171.8" r="3.5" fill="var(--warn)"/>
+        <circle cx="540" cy="163.3" r="3.5" fill="var(--warn)"/>
+        <path d="M330 81V168M326 87l4-6l4 6M326 162l4 6l4-6" stroke="var(--exam)" stroke-width="1.3" fill="none"/>
+        <text x="338" y="128" fill="var(--exam)" font-size="9.5" font-weight="650">CTI 0.374 s</text>
+        <text x="108" y="78" fill="var(--accent)" font-size="9.5" font-weight="650">relay A (TMS 0.25): 0.533 → 0.567 s</text>
+        <text x="420" y="50" fill="var(--accent)" font-size="9" text-anchor="end">back-up to C: 0.687 s</text>
+        <text x="430" y="192" fill="var(--warn)" font-size="9.5" font-weight="650" text-anchor="middle">relay B (TMS 0.10): 0.193 → 0.227 s</text>
+      </g>
+    </svg>
+    <figcaption><strong>Figure 12.3 — The clearing-time staircase that Q4 asks you to
+    sketch.</strong> Each relay's time rises slowly along its own section because the fault
+    current falls with distance. Relay A sits a CTI above relay B wherever both see the
+    fault, and its dashed continuation is the back-up for section B–C. Drawn from the
+    bus-fault values in the table; between buses the lines are a sketch.</figcaption>
+  </figure>
+
+  <h4>Q5 — two phase relays and one ground relay against the 11 faults</h4>
+  <p>The 11 shunt faults are three single-line-to-ground (AG, BG, CG), three line-to-line
+  (AB, BC, CA), three double-line-to-ground (ABG, BCG, CAG), and the two three-phase ones
+  (ABC, ABCG). Phase relays in A and B respond to those phases' currents; the ground
+  relay in the residual circuit responds to $3I_0$, which is zero for any fault without
+  ground and for a balanced three-phase fault.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Fault</th><th>AG</th><th>BG</th><th>CG</th><th>AB</th><th>BC</th><th>CA</th><th>ABG</th><th>BCG</th><th>CAG</th><th>ABC</th><th>ABCG</th></tr></thead>
+    <tbody>
+      <tr><td>Relays operating</td><td>A, E</td><td>B, E</td><td>E</td><td>A, B</td><td>B</td><td>A</td><td>A, B, E</td><td>B, E</td><td>A, E</td><td>A, B</td><td>A, B</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every fault trips at least one relay, which is the point of the scheme: phase C needs
+  no phase relay of its own, because a C fault either involves A or B (caught by their
+  relays) or involves ground (caught by E). The one fault the ground relay cannot see is
+  a fault on C that involves neither ground nor A nor B, and no such fault exists.</p>
+
+  <h4>Q8 — why two slopes, and why 200%</h4>
+  <p><strong>(a)</strong> Spill current on a through fault is the difference of two CT
+  errors. Below saturation each CT's ratio error is a roughly fixed fraction of the
+  current, so the spill grows in proportion to the through current: a straight line,
+  which the first, gentle slope covers. Above a certain through current one CT starts to
+  saturate before the other and its error grows much faster than in proportion, so the
+  spill curves upward; a single slope set for the low region would be crossed. A second,
+  steeper slope beyond a breakpoint follows that curve, keeping sensitivity at low current
+  and security at high current. <strong>(b)</strong> Fed from one end only, an internal
+  fault gives $I_1 = I_f$ and $I_2 = 0$. Then
+  $I_d = |I_1 - I_2| = I_f$ and $I_r = \tfrac12(I_1 + I_2) = I_f/2$, so
+  $I_d/I_r = 2$: the internal-fault characteristic is a line of slope
+  <strong>200%</strong>. (With the sum convention for restraint the slope is 100%; say
+  which convention you use.)</p>
+
+  <h4>Q9 — critical clearing angle by Euler, checked by the equal-area criterion</h4>
+
+  <div class="box ex">
+    <div class="label">Worked example — the 4 × 555 MVA station
+      <span class="tag ref">25-mte Q9 · the classic Kundur example</span></div>
+    <p><em>4 × 555&nbsp;MVA, 24&nbsp;kV, 60&nbsp;Hz station; on 2220&nbsp;MVA base,
+    $X_d' = 0.3$, $H = 3.5$; circuits $j0.5$ and $j0.93$; $E_t = 1\angle28.34°$,
+    $E_B = 0.90\angle0°$, $P = 0.9$. Three-phase fault on circuit 2 near the HT bus,
+    cleared by opening circuit 2.</em></p>
+    <p><strong>Missing value.</strong> The figure omits the step-up transformer's
+    reactance. Only $X_{tr} = 0.15$ reproduces the stated power:
+    $1.0 \times 0.90 \sin28.34° / (0.15 + 0.5\parallel0.93) = 0.90$. State it as an
+    assumption. (The stated $Q = 0.3$ is not quite consistent with $E_t$ and $E_B$, which
+    imply 0.44; work from $E_t$ and $E_B$, as the textbook does.)</p>
+    <p><strong>1. Pre-fault.</strong> $X_{\text{net}} = 0.15 + 0.3252 = 0.4752$;
+    $I_t = (E_t - E_B)/jX_{\text{net}} = 1.000\angle2.39°$;
+    $E' = E_t + jX_d'I_t = \mathbf{1.163\angle41.75°}$, so $\delta_0 = 41.75°$.</p>
+    <p><strong>2. The three power curves.</strong> Pre-fault
+    $P_{\max} = 1.163(0.90)/0.7752 = 1.350$. During the fault the HT bus is shorted, so
+    $P_e = 0$. Post-fault (circuit 2 open)
+    $P_{\max} = 1.163(0.90)/(0.3 + 0.15 + 0.5) = 1.102$.</p>
+    <p><strong>3. Euler time response</strong> ($\omega_s = 377$&nbsp;rad/s, $\Delta t =
+    0.01$&nbsp;s): $\Delta\omega_{n+1} = \Delta\omega_n + \Delta t\,(P_m - P_e)/2H$ and
+    $\delta_{n+1} = \delta_n + \Delta t\,\omega_s\Delta\omega_n$, with $P_e = 0$ until
+    clearing and $1.102\sin\delta$ after.</p>
+    <div class="tw"><table>
+      <thead><tr><th>$t$ (s)</th><th>0</th><th>0.02</th><th>0.04</th><th>0.06</th><th>0.08</th><th>0.09</th><th>0.10</th></tr></thead>
+      <tbody>
+        <tr><td>$\delta$ (deg), fault on</td><td>41.75</td><td>42.03</td><td>43.42</td><td>45.92</td><td>49.53</td><td>51.75</td><td>54.25</td></tr>
+      </tbody>
+    </table></div>
+    <p>Repeat with clearing at successive steps: clearing at 0.08&nbsp;s the rotor swings to
+    about 112° and returns (stable); clearing at 0.09&nbsp;s it passes the post-fault
+    unstable angle and runs away. So with this step, $t_{cr}$ lies between 0.08 and
+    0.09&nbsp;s and $\delta_{cr}$ between 49.5° and 51.8°. Refining the step to
+    1&nbsp;ms gives $t_{cr} = \mathbf{0.086\ s}$ at $\delta \approx 51.9°$.</p>
+    <p><strong>4. Equal-area check.</strong> $\delta_{\max} = 180° - \sin^{-1}(0.9/1.102)
+    = 125.23°$ (2.1857&nbsp;rad); $\delta_0 = 0.7287$&nbsp;rad. With $P_e = 0$ during the
+    fault:</p>
+    <p>$$\cos\delta_{cr} = \frac{P_m(\delta_{\max} - \delta_0)}{P_{\max,\text{post}}} +
+      \cos\delta_{\max} = \frac{0.9(1.4570)}{1.102} - 0.5766 = 0.6133
+      \;\Rightarrow\; \delta_{cr} = \mathbf{52.2°}$$</p>
+    <p>$$t_{cr} = \sqrt{\frac{4H(\delta_{cr}-\delta_0)}{\omega_s P_m}}
+      = \sqrt{\frac{4(3.5)(0.1819)}{377(0.9)}} = \mathbf{0.0866\ s}$$</p>
+    <p class="read">The two methods agree to within the Euler step: 52.2° and 0.087&nbsp;s by
+    areas, about 52° and 0.086&nbsp;s by integration. Note the 60&nbsp;Hz: $\omega_s = 377$,
+    not 314, and that inside both formulas the angles are in radians. A clearing time of
+    under 90&nbsp;ms is tight for a real breaker, which is the protection link of §12.9:
+    this station needs fast primary protection on its lines.</p>
+  </div>
+
+  <h4>Q10 — the bias numerical</h4>
+  <p>Relay side: $I_1 = 4.8$&nbsp;A, $I_2 = 5.2$&nbsp;A; pickup $0.2$&nbsp;pu of a 5&nbsp;A
+  relay $= 1.0$&nbsp;A; slope 20%. <strong>(a)</strong> Through fault: $I_d = |4.8 -
+  5.2| = \mathbf{0.4\ A}$, $I_r = (4.8 + 5.2)/2 = \mathbf{5.0\ A}$.
+  <strong>(b)</strong> Threshold $= \max(1.0,\;0.2 \times 5.0) = 1.0$&nbsp;A; $0.4 < 1.0$,
+  so it <strong>does not operate</strong>. <strong>(c)</strong> Internal fault, same
+  terminal currents now both flowing in: $I_d = 4.8 + 5.2 = 10$&nbsp;A $\gg 1.0$, so it
+  <strong>trips</strong>. The answers survive the other conventions: with the sum
+  restraint (10&nbsp;A, threshold 2.0&nbsp;A) or the additive form $1.0 + 0.2(5.0) =
+  2.0$&nbsp;A, (b) is still no-trip and (c) still trip.</p>
 </section>
 
 

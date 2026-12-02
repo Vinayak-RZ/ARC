@@ -2,23 +2,23 @@
 name: Learning
 description: A calm technical notebook for learning one idea at a time.
 colors:
-  canvas: "#FAFAF9"
+  canvas: "#F4F6F8"
   surface: "#FFFFFF"
-  surface-subtle: "#F5F5F4"
-  surface-sunken: "#EFEFED"
-  border: "#E4E4E2"
-  border-strong: "#D4D4D1"
-  text-primary: "#202020"
-  text-secondary: "#5F5F5C"
-  text-muted: "#8A8A86"
+  surface-subtle: "#EBEFF4"
+  surface-sunken: "#E1E7EE"
+  border: "#D5DDE6"
+  border-strong: "#BEC9D6"
+  text-primary: "#1B2430"
+  text-secondary: "#465568"
+  text-muted: "#59697C"
   text-inverse: "#FFFFFF"
-  cobalt: "#2F6FEB"
-  cobalt-50: "#EEF3FE"
-  cobalt-100: "#DCE6FD"
+  cobalt: "#285FC5"
+  cobalt-50: "#E8EFFF"
+  cobalt-100: "#D5E2FF"
   cobalt-700: "#1D47A3"
   cobalt-800: "#173879"
   copper: "#E07A3F"
-  success: "#2F9E6A"
+  success: "#1A6B45"
   warning: "#E0A526"
   critical: "#D0312D"
 typography:
@@ -67,7 +67,7 @@ components:
     padding: "0 12px"
     height: "32px"
   button-primary-hover:
-    backgroundColor: "#2459C9"
+    backgroundColor: "#1F4FA8"
     textColor: "{colors.text-inverse}"
   chip-selected:
     backgroundColor: "{colors.cobalt-50}"
@@ -89,13 +89,13 @@ components:
 
 **Creative North Star: "The shift notebook"**
 
-This is Cobalt UI used as a reading tool. The page is a warm-gray workspace with thin lines. Cobalt appears where you are, what is selected, and the one button that moves you on. Copper and the category tints label areas. They do not compete with the action.
+This is Cobalt UI used as a reading tool. Light mode is a cool-gray workspace with crisp white working surfaces; dark mode uses layered graphite with slate-blue edges. Cobalt marks where you are, what is selected, and the one button that moves you on. Copper and the category tints label areas. They do not compete with the action.
 
 The system rejects consumer course sites with hero metrics, identical card grids, and a lesson buried under marketing. It also rejects dark dashboards with purple gradients, glass panels, and glow. Desktop stays dense. A phone rearranges the same pieces so a thumb can hit them.
 
 **Key Characteristics:**
 
-- Quiet neutrals, one cobalt accent
+- Cool-neutral surfaces, one cobalt accent
 - Sections, not floating cards
 - One filled primary button in a region
 - Phone targets at 44px, desk controls stay compact
@@ -103,12 +103,12 @@ The system rejects consumer course sites with hero metrics, identical card grids
 
 ## 2. Colors
 
-Warm gray structure, cobalt for intent, status hues only for outcome.
+Cool-neutral structure, cobalt for intent, status hues only for outcome.
 
 ### Primary
 
-- **Cobalt** (`#2F6FEB`): filled primary button, brand mark, focus, the active mark in navigation and charts.
-- **Cobalt tint** (`#EEF3FE`): the core-idea block and a selected control.
+- **Cobalt** (`#285FC5`): filled primary button, brand mark, focus, the active mark in navigation and charts.
+- **Cobalt tint** (`#E8EFFF`): the core-idea block and a selected control.
 - **Cobalt ink** (`#1D47A3`): accent text and links at any size.
 
 ### Secondary
@@ -117,20 +117,31 @@ Warm gray structure, cobalt for intent, status hues only for outcome.
 
 ### Tertiary
 
-- **Success, warning, critical** (`#2F9E6A`, `#E0A526`, `#D0312D`): outcome tags only, each with its tint and a word.
+- **Success, warning, critical** (`#1A6B45`, `#E0A526`, `#D0312D`): outcome tags only, each with its tint and a word.
 
 ### Neutral
 
-- **Canvas** (`#FAFAF9`): the page behind the workspace.
+- **Canvas** (`#F4F6F8`): the page behind the workspace.
 - **Surface** (`#FFFFFF`): sections and inputs.
-- **Subtle surface** (`#F5F5F4`): rails, table headers, insets.
-- **Ink** (`#202020`): primary text.
-- **Secondary ink** (`#5F5F5C`) and **muted ink** (`#8A8A86`): support and metadata.
-- **Line** (`#E4E4E2`): structure.
+- **Subtle surface** (`#EBEFF4`): rails, table headers, insets.
+- **Ink** (`#1B2430`): primary text.
+- **Secondary ink** (`#465568`) and **muted ink** (`#59697C`): support and metadata.
+- **Line** (`#D5DDE6`): structure.
+
+### Dark mode
+
+- **Canvas** (`#111821`) with raised surfaces at `#1E2835` and `#293646`.
+- **Text** (`#F2F5F9` primary, `#B8C4D3` body, `#A9B7C9` muted): maintain readable contrast across panels.
+- **Cobalt** (`#8BB4FF`) for actions, selected controls, and links.
+- **Status** (`#75D9A4` success, `#FFC17D` warning, `#FF928B` error) on dark tinted surfaces.
 
 **The Trace Rule.** Cobalt is on every screen as a trace: current navigation, focus, a selected control. The solid fill is only the primary button, the brand mark, and a small badge.
 
 **The One Action Rule.** At most one filled primary button in a region.
+
+### Embedded Learn readers
+
+Course notes, question banks, and interactive documents embedded in Learn use the same light and dark surface and cobalt tokens as the Arc shell. The shell's Automatic / Light / Dark setting controls embedded readers; an embedded document must not show a second independent theme control.
 
 ## 3. Typography
 

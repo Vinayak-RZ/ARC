@@ -8,6 +8,13 @@ const CONTENT_TABS = [
   { id: "labs", label: "Labs" },
 ];
 
+function syncEmbeddedTheme(event) {
+  event.currentTarget.contentWindow?.postMessage(
+    { type: "arc-theme", theme: document.documentElement.dataset.theme || "light" },
+    "*",
+  );
+}
+
 export function SubjectPage({ subjectId, onBack, onNavigate }) {
   const { data, error, loading, reload } = useCurriculum();
   const { reload: reloadAchievements } = useAchievements();
@@ -16,6 +23,8 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState(false);
   const [labModal, setLabModal] = useState(null);
+  const [resourceModal, setResourceModal] = useState(null);
+  const [selectedNotesUrl, setSelectedNotesUrl] = useState("");
 
   const subject = useMemo(() => {
     if (!data) return null;
@@ -37,11 +46,19 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
   }, [subject, tab]);
 
   const topic = (subject?.topics || []).find((t) => t.id === topicId) || null;
-  const notesFile = (subject?.notes || []).find((n) => n.kind === "notes" && n.available);
+  const notesFiles = (subject?.notes || []).filter((n) => n.kind === "notes" && n.available);
+  const notesFile = notesFiles.find((n) => n.url === selectedNotesUrl) || notesFiles[0];
+  const practiceFiles = (subject?.notes || []).filter((n) => n.kind === "practice" && n.available);
   const originalLabs = (subject?.notes || []).filter((n) => n.kind === "lab" && n.available);
   const iframeSrc = notesFile
     ? notesFile.url + (topic?.anchor ? `#${topic.anchor}` : "")
     : null;
+
+  useEffect(() => {
+    if (!notesFiles.some((n) => n.url === selectedNotesUrl)) {
+      setSelectedNotesUrl(notesFiles[0]?.url || "");
+    }
+  }, [subjectId, notesFiles, selectedNotesUrl]);
 
   async function toggleDone(t, done) {
     const key = `${subject.id}/${t.id}`;
@@ -183,12 +200,28 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
 
           {tab === "notes" ? (
             notesFile ? (
-              <iframe
-                className="learn-notes-frame"
-                title={`${subject.code || subject.title} study notes`}
-                sandbox="allow-scripts"
-                src={iframeSrc}
-              />
+              <>
+                {notesFiles.length > 1 ? (
+                  <label className="learn-resource-picker">
+                    <span>Study material</span>
+                    <select
+                      value={notesFile.url}
+                      onChange={(event) => setSelectedNotesUrl(event.target.value)}
+                    >
+                      {notesFiles.map((file) => (
+                        <option key={file.url} value={file.url}>{file.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                <iframe
+                  className="learn-notes-frame"
+                  title={`${subject.code || subject.title}: ${notesFile.label}`}
+                  sandbox="allow-scripts"
+                  src={iframeSrc}
+                  onLoad={syncEmbeddedTheme}
+                />
+              </>
             ) : (
               <MascotState
                 kind="empty"
@@ -199,8 +232,23 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
 
           {tab === "practice" ? (
             <div className="learn-practice">
+              {practiceFiles.length ? (
+                <section className="learn-resource-list" aria-label="Course practice materials">
+                  <h2>Course materials</h2>
+                  {practiceFiles.map((file) => (
+                    <button
+                      key={file.url}
+                      type="button"
+                      className="button-secondary"
+                      onClick={() => setResourceModal(file)}
+                    >
+                      {file.label}
+                    </button>
+                  ))}
+                </section>
+              ) : null}
               {!topic?.recipes?.length ? (
-                <p className="hint">No Arc recipe for this topic yet.</p>
+                practiceFiles.length ? null : <p className="hint">No Arc recipe for this topic yet.</p>
               ) : (
                 <ul className="learn-recipe-list">
                   {topic.recipes.map((r) => (
@@ -276,7 +324,26 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
                 Close
               </button>
             </header>
-            <iframe title={labModal.label} sandbox="allow-scripts" src={labModal.url} className="learn-notes-frame" />
+            <iframe title={labModal.label} sandbox="allow-scripts" src={labModal.url} className="learn-notes-frame" onLoad={syncEmbeddedTheme} />
+          </div>
+        </div>
+      ) : null}
+      {resourceModal ? (
+        <div className="learn-modal" role="dialog" aria-modal="true" aria-label={resourceModal.label}>
+          <div className="learn-modal-panel">
+            <header>
+              <strong>{resourceModal.label}</strong>
+              <button type="button" className="button-secondary" onClick={() => setResourceModal(null)}>
+                Close
+              </button>
+            </header>
+            <iframe
+              title={resourceModal.label}
+              sandbox="allow-scripts"
+              src={resourceModal.url}
+              className="learn-notes-frame"
+              onLoad={syncEmbeddedTheme}
+            />
           </div>
         </div>
       ) : null}

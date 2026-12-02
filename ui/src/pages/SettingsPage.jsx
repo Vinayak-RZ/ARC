@@ -134,9 +134,9 @@ export function SettingsPage({ onRunsChange }) {
           {tab === "appearance" ? (
             <section className="settings-section card-surface">
               <h2>Appearance</h2>
-              <p className="hint">Light, dark, or follow the system preference.</p>
+              <p className="hint">Choose a theme or follow your device setting automatically.</p>
               <div className="settings-segmented" role="group" aria-label="Theme">
-                {["light", "dark", "system"].map((m) => (
+                {["automatic", "light", "dark"].map((m) => (
                   <button
                     key={m}
                     type="button"
@@ -144,7 +144,7 @@ export function SettingsPage({ onRunsChange }) {
                     aria-pressed={themeMode === m ? "true" : "false"}
                     onClick={() => setTheme(m)}
                   >
-                    {m.charAt(0).toUpperCase() + m.slice(1)}
+                    {m === "automatic" ? "Automatic" : m.charAt(0).toUpperCase() + m.slice(1)}
                   </button>
                 ))}
               </div>
