@@ -50,18 +50,23 @@ import "../control-studio/studio.css";
 import "./circuit/circuit-studio.css";
 
 const EDGE_STYLE = { stroke: "var(--ee-color-ink)", strokeWidth: 1.85 };
+/** offset:0 — RF defaults to 20px which leaves a visible stub/gap at every terminal. */
+const EDGE_PATH = { offset: 0, borderRadius: 0 };
+const EDGE_DEFAULTS = { type: "step", style: EDGE_STYLE, interactionWidth: 22, pathOptions: EDGE_PATH };
 const GRID = 16;
 const STORAGE_KEY = "arc-circuit-sandbox-v1";
 
+/* Shared bus lines with ≥16px spans between terminals.
+   Sizes: source_v@90 → 44×64; R/L@0 → 80×28; C@90 → 32×68; gnd → 36×36; junc → 10×10. */
 const SERIES_RLC = {
   schema: "arc.circuit.v1",
   nodes: [
-    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 80, y: 160, rot: 90 },
-    { id: "r1", type: "resistor", refdes: "R1", value: 10, unit: "ohm", x: 220, y: 60, rot: 0 },
-    { id: "l1", type: "inductor", refdes: "L1", value: 0.01, unit: "H", x: 380, y: 60, rot: 0 },
-    { id: "c1", type: "capacitor", refdes: "C1", value: 0.0001, unit: "F", x: 520, y: 160, rot: 90 },
-    { id: "j1", type: "junction", refdes: "", value: 0, unit: "", x: 300, y: 280, rot: 0 },
-    { id: "gnd", type: "ground", refdes: "Gnd", value: 0, unit: "", x: 300, y: 340, rot: 0 },
+    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 96, y: 112, rot: 90 },
+    { id: "r1", type: "resistor", refdes: "R1", value: 10, unit: "ohm", x: 160, y: 98, rot: 0 },
+    { id: "l1", type: "inductor", refdes: "L1", value: 0.01, unit: "H", x: 256, y: 98, rot: 0 },
+    { id: "c1", type: "capacitor", refdes: "C1", value: 0.0001, unit: "F", x: 320, y: 112, rot: 90 },
+    { id: "j1", type: "junction", refdes: "", value: 0, unit: "", x: 326, y: 175, rot: 0 },
+    { id: "gnd", type: "ground", refdes: "Gnd", value: 0, unit: "", x: 313, y: 185, rot: 0 },
   ],
   edges: [
     { id: "e1", from: "vin.n1", to: "r1.n1" },
@@ -113,19 +118,23 @@ const EXAMPLES = [
   ["prc", "Parallel RC", PARALLEL_RC],
 ];
 
+/* Colinear buses; bottom T uses a junction so ground only needs its top lead.
+   V1@180 → + right (64×44); R1@0 → 80×28; R2@90 → 28×80; junc → 10×10; Gnd → 36×36. */
 const DIVIDER_SEED = {
   schema: "arc.circuit.v1",
   nodes: [
-    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 40, y: 80, rot: 0 },
-    { id: "r1", type: "resistor", refdes: "R1", value: 1000, unit: "ohm", x: 200, y: 40, rot: 0 },
-    { id: "r2", type: "resistor", refdes: "R2", value: 1000, unit: "ohm", x: 200, y: 160, rot: 90 },
-    { id: "gnd", type: "ground", refdes: "Gnd1", value: 0, unit: "", x: 40, y: 200, rot: 0 },
+    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 48, y: 96, rot: 180 },
+    { id: "r1", type: "resistor", refdes: "R1", value: 1000, unit: "ohm", x: 128, y: 104, rot: 0 },
+    { id: "r2", type: "resistor", refdes: "R2", value: 1000, unit: "ohm", x: 194, y: 134, rot: 90 },
+    { id: "j1", type: "junction", refdes: "", value: 0, unit: "", x: 43, y: 209, rot: 0 },
+    { id: "gnd", type: "ground", refdes: "Gnd1", value: 0, unit: "", x: 30, y: 235, rot: 0 },
   ],
   edges: [
     { id: "e1", from: "vin.n1", to: "r1.n1" },
     { id: "e2", from: "r1.n2", to: "r2.n1" },
-    { id: "e3", from: "r2.n2", to: "gnd.n1" },
-    { id: "e4", from: "vin.n2", to: "gnd.n1" },
+    { id: "e3", from: "r2.n2", to: "j1.e" },
+    { id: "e4", from: "vin.n2", to: "j1.n" },
+    { id: "e5", from: "j1.s", to: "gnd.n1" },
   ],
 };
 
@@ -572,7 +581,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       userTouched.current = true;
       snapshot();
       setEdges((eds) =>
-        addEdge({ ...conn, id: nextEdgeId(eds), type: "step", style: EDGE_STYLE }, eds),
+        addEdge({ ...conn, id: nextEdgeId(eds), ...EDGE_DEFAULTS }, eds),
       );
       setMsg("");
     },
@@ -590,7 +599,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       }
       snapshot();
       setNodes(next.nodes);
-      setEdges(next.edges.map((e) => ({ ...e, style: EDGE_STYLE })));
+      setEdges(next.edges.map((e) => ({ ...e, ...EDGE_DEFAULTS })));
       setMsg("");
     },
     [edges, nodes, screenToFlowPosition, setEdges, setNodes, snapshot],
@@ -1199,7 +1208,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                 onConnect={onConnect}
                 onEdgeDoubleClick={onEdgeDoubleClick}
                 nodeTypes={nodeTypes}
-                defaultEdgeOptions={{ type: "step", style: EDGE_STYLE, interactionWidth: 22 }}
+                defaultEdgeOptions={EDGE_DEFAULTS}
                 connectionLineType={ConnectionLineType.Step}
                 connectionLineStyle={EDGE_STYLE}
                 connectionMode={ConnectionMode.Loose}
@@ -1291,11 +1300,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                   onEdgeDoubleClick={onEdgeDoubleClick}
                   nodeTypes={nodeTypes}
                   nodesDraggable={toolMode === "select"}
-                  defaultEdgeOptions={{ type: "step", style: EDGE_STYLE, interactionWidth: 22 }}
+                  defaultEdgeOptions={EDGE_DEFAULTS}
                   connectionLineType={ConnectionLineType.Step}
                   connectionLineStyle={EDGE_STYLE}
                   connectionMode={ConnectionMode.Loose}
-                  connectionRadius={toolMode === "wire" ? 32 : 28}
+                  connectionRadius={toolMode === "wire" ? 40 : 32}
                   snapToGrid
                   snapGrid={[GRID, GRID]}
                   deleteKeyCode={["Backspace", "Delete"]}

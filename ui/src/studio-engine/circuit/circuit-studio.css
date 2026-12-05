@@ -894,18 +894,26 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
-/* Textbook schematic part chrome */
+/* Textbook schematic part chrome — no padding: handles must sit on SVG lead tips. */
 .cs-studio-v2 .part-node.is-schematic {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
   background: transparent;
   border: none;
   box-shadow: none;
-  padding: 10px 12px;
+  padding: 0;
   min-width: 0;
   color: var(--ee-color-ink);
+  box-sizing: border-box;
 }
 .cs-studio-v2 .part-node.is-schematic.is-selected {
   background: rgba(40, 95, 197, 0.09);
-  border: 1px solid rgba(40, 95, 197, 0.35);
+  outline: 1px solid rgba(40, 95, 197, 0.35);
+  outline-offset: 6px;
+  border: none;
   border-radius: 4px;
 }
 .cs-studio-v2 .part-node.is-schematic .part-labels {
@@ -943,16 +951,20 @@
   color: var(--ee-color-body);
   line-height: 1.2;
 }
-/* Hollow rings so wires stay visible under the handle (tokens.css uses !important fill). */
+/* 1×1 attach handles — RF edges bind to handle corner; larger ports leave a visible gap. */
 .cs-studio-v2 .part-node.is-schematic .circuit-port,
-.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port {
-  width: 8px !important;
-  height: 8px !important;
-  min-width: 8px !important;
-  min-height: 8px !important;
-  border-radius: 50% !important;
+.cs-studio-v2 .part-node.is-schematic .circuit-port:hover,
+.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port,
+.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port:hover,
+.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port.connectingto,
+.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port.connectingfrom {
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 1px !important;
+  min-height: 1px !important;
+  border: none !important;
+  border-radius: 0 !important;
   background: transparent !important;
-  border: 1.75px solid var(--ee-color-primary) !important;
   box-shadow: none !important;
   opacity: 0;
   pointer-events: none;
@@ -963,13 +975,44 @@
 .cs-studio-v2 .part-node.is-schematic:hover .react-flow__handle.circuit-port,
 .cs-studio-v2 .part-node.is-schematic.is-selected .react-flow__handle.circuit-port,
 .cs-studio-v2.is-wire-mode .part-node.is-schematic .react-flow__handle.circuit-port {
-  opacity: 1;
   pointer-events: all;
 }
-.cs-studio-v2.is-wire-mode .part-node.is-schematic .circuit-port,
-.cs-studio-v2.is-wire-mode .part-node.is-schematic .react-flow__handle.circuit-port {
-  background: var(--ee-color-surface-card) !important;
-  opacity: 0.85;
+/* Visible terminal rings (decorative; edges ignore these). */
+.cs-studio-v2 .cs-port-mark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.75px solid var(--ee-color-primary);
+  background: transparent;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+}
+.cs-studio-v2 .cs-port-mark.is-left {
+  left: 0;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.cs-studio-v2 .cs-port-mark.is-right {
+  right: 0;
+  top: 50%;
+  transform: translate(50%, -50%);
+}
+.cs-studio-v2 .cs-port-mark.is-top {
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.cs-studio-v2 .cs-port-mark.is-bottom {
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 50%);
+}
+.cs-studio-v2 .part-node.is-schematic:hover .cs-port-mark,
+.cs-studio-v2 .part-node.is-schematic.is-selected .cs-port-mark,
+.cs-studio-v2.is-wire-mode .part-node.is-schematic .cs-port-mark {
+  opacity: 1;
 }
 .cs-studio-v2 .junction-node {
   width: 10px;
@@ -984,15 +1027,15 @@
   height: 6px !important;
   pointer-events: none;
 }
-/* Wires paint over port rings so terminals never punch holes in the net. */
+/* Symbols above wires so bodies aren't crossed by edge paths; hollow port marks show the tip. */
 .cs-studio-v2 .react-flow__edges {
-  z-index: 5 !important;
+  z-index: 3 !important;
 }
 .cs-studio-v2 .react-flow__nodes {
   z-index: 4 !important;
 }
 .cs-studio-v2.is-wire-mode .react-flow__edges {
-  z-index: 3 !important;
+  z-index: 4 !important;
 }
 .cs-studio-v2.is-wire-mode .react-flow__nodes {
   z-index: 5 !important;
