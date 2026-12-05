@@ -586,14 +586,153 @@
   border-color: var(--ee-color-primary);
 }
 
+.cs-doc-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cs-doc-icon {
+  color: var(--ee-color-muted);
+  flex-shrink: 0;
+}
+.cs-doc-title-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ee-color-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-doc-title-input {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ee-color-ink);
+  border: 1px solid var(--ee-color-primary);
+  border-radius: 4px;
+  padding: 2px 8px;
+  min-width: 180px;
+  background: var(--ee-color-surface-card);
+}
+.cs-doc-chevron {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ee-color-muted);
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cs-doc-chevron:hover {
+  background: var(--ee-color-surface-soft);
+}
+.cs-doc-menu-wrap,
+.cs-overflow-wrap,
+.cs-run-split {
+  position: relative;
+}
+.cs-save-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cs-save-pill.is-saved {
+  background: var(--ee-semantic-up-tint);
+  color: var(--ee-semantic-up-text);
+}
+.cs-save-pill.is-saving {
+  background: var(--ee-color-surface-soft);
+  color: var(--ee-color-muted);
+}
+.cs-save-pill.is-failed {
+  background: var(--ee-semantic-down-tint, #fde8e8);
+  color: var(--ee-semantic-down);
+}
+.cs-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
+}
+.cs-overflow-btn {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ee-color-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.cs-overflow-btn:hover {
+  background: var(--ee-color-surface-soft);
+  color: var(--ee-color-ink);
+}
+.cs-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 8px;
+  background: var(--ee-color-surface-card);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cs-menu-right {
+  left: auto;
+  right: 0;
+}
+.cs-menu button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ee-color-ink);
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cs-menu button:hover {
+  background: var(--ee-color-surface-soft);
+}
 .cs-run-split {
   display: inline-flex;
   align-items: stretch;
   height: 34px;
   border-radius: 6px;
-  overflow: hidden;
+  overflow: visible;
   background: var(--ee-color-primary);
   color: var(--ee-color-on-primary);
+}
+.cs-run-menu {
+  top: calc(100% + 6px);
 }
 .cs-run-split .cs-simulate-btn {
   appearance: none;

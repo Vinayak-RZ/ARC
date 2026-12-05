@@ -44,7 +44,7 @@ import { StudyFigures } from "./studyFigures.jsx";
 import { CircuitToolbar } from "./circuit/CircuitToolbar.jsx";
 import { CircuitInspector } from "./circuit/CircuitInspector.jsx";
 import { CircuitDock } from "./circuit/CircuitDock.jsx";
-import { CircuitRunPortal } from "./circuit/CircuitRunPortal.jsx";
+import { CircuitHeaderControls, defaultTitleForPreset } from "./circuit/CircuitHeaderControls.jsx";
 import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
 import "./circuit/circuit-studio.css";
@@ -203,6 +203,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [displayMeta, setDisplayMeta] = useState(() => readStoredMeta(storageKey).displayMeta || {});
+  const [docTitle, setDocTitle] = useState(
+    () => readStoredMeta(storageKey).docTitle || defaultTitleForPreset(presets?.[0]?.[0] || "rlc"),
+  );
+  const [saveState, setSaveState] = useState("saved");
+  const titleTouched = useRef(Boolean(readStoredMeta(storageKey).docTitle));
   const wrapRef = useRef(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const peMode = Boolean(studyKind);
@@ -358,7 +363,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     if (hydrated.current) return;
     const graph = readStoredGraph(storageKey) || initialGraph || SERIES_RLC;
     const { nodes: n, edges: e } = toFlow(graph);
-    setNodes(decorateCircuitNodes(n, "r1"));
+    setNodes(decorateCircuitNodes(n, "r1", displayMeta, e));
     setEdges(e);
     if (!presetId) setPresetId("rlc");
     hydrated.current = true;
@@ -446,20 +451,42 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       if (linkedRunId && !userTouched.current) return;
       const graph = fromFlow(ns, es);
       if (linkedRunId) {
+        setSaveState("saving");
         fetch(`/api/runs/${linkedRunId}/graph`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(graph),
-        }).catch(() => setMsg("Could not save shared circuit."));
+        })
+          .then((r) => {
+            if (!r.ok) throw new Error("save failed");
+            setSaveState("saved");
+          })
+          .catch(() => {
+            setSaveState("failed");
+            setMsg("Could not save shared circuit.");
+          });
         return;
       }
+      setSaveState("saving");
       try {
         localStorage.setItem(storageKey, JSON.stringify(graph));
+        setSaveState("saved");
       } catch {
-        /* ignore */
+        setSaveState("failed");
       }
     },
-    [linkedRunId],
+    [linkedRunId, storageKey],
+  );
+
+  const persistDocTitle = useCallback(
+    (next) => {
+      setDocTitle(next);
+      titleTouched.current = true;
+      const prev = readStoredMeta(storageKey);
+      writeStoredMeta(storageKey, { ...prev, docTitle: next, displayMeta: prev.displayMeta || displayMeta });
+      setSaveState("saved");
+    },
+    [displayMeta, storageKey],
   );
 
   const dragSnap = useRef(false);
@@ -495,6 +522,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     if (!hydrated.current) return;
     if (linkedRunId && (!graphReady.current || nodes.length === 0)) return;
     if (linkedRunId && !userTouched.current) return;
+    setSaveState("saving");
     const t = window.setTimeout(() => persist(nodes, edges), 400);
     return () => window.clearTimeout(t);
   }, [nodes, edges, persist, linkedRunId]);
@@ -563,7 +591,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setMsg("");
   }
 
-  function decorateCircuitNodes(flowNodes, selectId = "", meta = displayMeta) {
+  function decorateCircuitNodes(flowNodes, selectId = "", meta = displayMeta, flowEdges = edges) {
+    const transient = Boolean(seriesRlcParamsFromFlow(flowNodes, flowEdges));
     return flowNodes.map((node) => {
       const m = meta?.[node.id] || {};
       return {
@@ -571,7 +600,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         selected: selectId ? node.id === selectId : false,
         data: {
           ...node.data,
-          stepSource: node.data?.kind === "source_v",
+          stepSource: node.data?.kind === "source_v" && transient,
           displayLabel: m.label,
           showValue: m.showValue !== false,
           showUnits: m.showUnits !== false,
@@ -693,19 +722,48 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     snapshot();
     const { nodes: n, edges: e } = toFlow(seed);
     const prefer = id === "rlc" ? "r1" : n.find((x) => x.data?.kind === "resistor")?.id || "";
-    setNodes(decorateCircuitNodes(n, prefer));
+    setNodes(decorateCircuitNodes(n, prefer, displayMeta, e));
     setEdges(e);
     setPresetId(id);
     setSim(null);
     setStudy(null);
     setMsg("");
     setStudyErr("");
+    if (!titleTouched.current) {
+      const title = defaultTitleForPreset(id);
+      setDocTitle(title);
+      writeStoredMeta(storageKey, { ...readStoredMeta(storageKey), docTitle: title, displayMeta });
+    }
     if (studyKind === "dcdc" || studyKind === "rectifier") {
       setStudyParams((p) => ({ ...p, topology: id }));
     } else if (studyKind === "inverter") {
       setStudyParams((p) => ({ ...p, kind: id }));
     }
     setFitKey((k) => k + 1);
+  }
+
+  function copyNetlist() {
+    const text = sim?.cir || "";
+    if (!text) {
+      setMsg("Run simulation to compile the SPICE netlist");
+      return;
+    }
+    void navigator.clipboard?.writeText(text);
+  }
+
+  function downloadCir() {
+    const text = sim?.cir || "";
+    if (!text) {
+      setMsg("Run simulation to compile the SPICE netlist");
+      return;
+    }
+    const blob = new Blob([text], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(docTitle || "circuit").replace(/[^\w.-]+/g, "_")}.cir`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function buildStudyBody(graph) {
@@ -1137,7 +1195,17 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   return (
     <div className={`lab-surface lab-surface-circuit${linkedRunId ? " has-linked-run" : ""}`}>
       {collabChrome}
-      <CircuitRunPortal simBusy={simBusy} onRun={() => runSimulate(null, { silent: false })} />
+      <CircuitHeaderControls
+        docTitle={docTitle}
+        onTitleChange={persistDocTitle}
+        saveState={saveState}
+        simBusy={simBusy}
+        onRun={() => runSimulate(null, { silent: false })}
+        onCopyNetlist={copyNetlist}
+        onDownloadCir={downloadCir}
+        onResetPreset={() => loadExample(presetId || "rlc")}
+        onClearCanvas={clearCanvas}
+      />
       <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
         <div
           className={`cs-studio-v2 studio-circuit-app${dockCollapsed ? " is-dock-collapsed" : ""}${
