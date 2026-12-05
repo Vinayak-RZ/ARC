@@ -140,6 +140,25 @@ function readStoredGraph(key = STORAGE_KEY) {
   }
 }
 
+function readStoredMeta(key = STORAGE_KEY) {
+  try {
+    const raw = localStorage.getItem(`${key}:meta`);
+    if (!raw) return { displayMeta: {} };
+    const parsed = JSON.parse(raw);
+    return { docTitle: parsed.docTitle, displayMeta: parsed.displayMeta || {} };
+  } catch {
+    return { displayMeta: {} };
+  }
+}
+
+function writeStoredMeta(key, meta) {
+  try {
+    localStorage.setItem(`${key}:meta`, JSON.stringify(meta));
+  } catch {
+    /* ignore */
+  }
+}
+
 function FitViewOnChange({ signal }) {
   const { fitView } = useReactFlow();
   useEffect(() => {
@@ -192,6 +211,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [dockTab, setDockTab] = useState("waveforms");
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [displayMeta, setDisplayMeta] = useState(() => readStoredMeta(storageKey).displayMeta || {});
   const wrapRef = useRef(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const peMode = Boolean(studyKind);
@@ -552,16 +572,128 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setMsg("");
   }
 
-  function decorateCircuitNodes(flowNodes, selectId = "") {
-    return flowNodes.map((node) => ({
-      ...node,
-      selected: selectId ? node.id === selectId : false,
-      data: {
-        ...node.data,
-        stepSource: node.data?.kind === "source_v",
-      },
-    }));
+  function decorateCircuitNodes(flowNodes, selectId = "", meta = displayMeta) {
+    return flowNodes.map((node) => {
+      const m = meta?.[node.id] || {};
+      return {
+        ...node,
+        selected: selectId ? node.id === selectId : false,
+        data: {
+          ...node.data,
+          stepSource: node.data?.kind === "source_v",
+          displayLabel: m.label,
+          showValue: m.showValue !== false,
+          showUnits: m.showUnits !== false,
+        },
+      };
+    });
   }
+
+  const persistDisplayMeta = useCallback(
+    (next) => {
+      setDisplayMeta(next);
+      const prev = readStoredMeta(storageKey);
+      writeStoredMeta(storageKey, { ...prev, displayMeta: next });
+    },
+    [storageKey],
+  );
+
+  const patchPart = useCallback(
+    (nodeId, patch) => {
+      snapshot();
+      userTouched.current = true;
+      setNodes((ns) => {
+        const next = ns.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, ...patch } } : n));
+        persist(next, edges);
+        return next;
+      });
+      setMsg("");
+    },
+    [edges, persist, setNodes, snapshot],
+  );
+
+  const changePartType = useCallback(
+    (nodeId, nextType) => {
+      const spec = PARTS.find((p) => p.type === nextType);
+      if (!spec) return;
+      snapshot();
+      userTouched.current = true;
+      setNodes((ns) => {
+        const next = ns.map((n) => {
+          if (n.id !== nodeId) return n;
+          const value =
+            nextType === "ground"
+              ? 0
+              : nextType === "source_v"
+                ? 10
+                : nextType === "source_i"
+                  ? 0.001
+                  : nextType === "switch" || nextType === "diode"
+                    ? 1
+                    : Number(n.data?.value) || 1000;
+          return {
+            ...n,
+            data: {
+              ...n.data,
+              kind: nextType,
+              unit: spec.unit || "",
+              value,
+              stepSource: nextType === "source_v",
+            },
+          };
+        });
+        persist(next, edges);
+        return next;
+      });
+    },
+    [edges, persist, setNodes, snapshot],
+  );
+
+  const deletePart = useCallback(
+    (nodeId) => {
+      snapshot();
+      userTouched.current = true;
+      setNodes((ns) => {
+        const next = ns.filter((n) => n.id !== nodeId);
+        setEdges((es) => {
+          const nextEdges = es.filter((e) => e.source !== nodeId && e.target !== nodeId);
+          persist(next, nextEdges);
+          return nextEdges;
+        });
+        return next;
+      });
+      setDisplayMeta((m) => {
+        const next = { ...m };
+        delete next[nodeId];
+        writeStoredMeta(storageKey, { ...readStoredMeta(storageKey), displayMeta: next });
+        return next;
+      });
+    },
+    [persist, setEdges, setNodes, snapshot, storageKey],
+  );
+
+  const onDisplayMeta = useCallback(
+    (nodeId, patch) => {
+      const next = { ...displayMeta, [nodeId]: { ...(displayMeta[nodeId] || {}), ...patch } };
+      persistDisplayMeta(next);
+      setNodes((ns) =>
+        ns.map((n) =>
+          n.id === nodeId
+            ? {
+                ...n,
+                data: {
+                  ...n.data,
+                  displayLabel: next[nodeId].label,
+                  showValue: next[nodeId].showValue !== false,
+                  showUnits: next[nodeId].showUnits !== false,
+                },
+              }
+            : n,
+        ),
+      );
+    },
+    [displayMeta, persistDisplayMeta, setNodes],
+  );
 
   function loadExample(id) {
     const fromPreset = presets?.find((row) => row[0] === id);
@@ -1101,6 +1233,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
               selectedPart={selectedPart}
               parts={inspectableParts}
               onSelect={selectPart}
+              onPatch={patchPart}
+              onChangeType={changePartType}
+              onDelete={deletePart}
+              displayMeta={displayMeta}
+              onDisplayMeta={onDisplayMeta}
             />
           </div>
           <CircuitDock
