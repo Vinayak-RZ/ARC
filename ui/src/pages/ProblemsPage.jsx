@@ -153,7 +153,7 @@ export function ProblemsPage({
       <header className="page-header page-header-row">
         <div className="page-header-copy">
           <h1>Problems</h1>
-          <p className="home-lede">Checked runs from this lab. Open one to see the work.</p>
+          <p className="home-lede">Every saved run in this lab, checked and unchecked.</p>
         </div>
         {onNewProblem ? (
           <div className="page-header-actions">

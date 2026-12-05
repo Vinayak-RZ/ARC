@@ -1,27 +1,19 @@
 const KEY = "arc-theme";
-const THEME_MODES = new Set(["automatic", "system", "light", "dark"]);
 
 export function normalizeThemeMode(mode) {
-  if (!THEME_MODES.has(mode)) return "automatic";
-  return mode === "system" ? "automatic" : mode;
+  return mode === "dark" ? "dark" : "light";
 }
 
 export function getStoredTheme() {
   try {
     return normalizeThemeMode(localStorage.getItem(KEY));
   } catch {
-    return "automatic";
+    return "light";
   }
 }
 
 export function resolveTheme(mode) {
-  const normalized = normalizeThemeMode(mode);
-  if (normalized === "dark") return "dark";
-  if (normalized === "light") return "light";
-  if (typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches) {
-    return "dark";
-  }
-  return "light";
+  return normalizeThemeMode(mode);
 }
 
 export function applyTheme(mode) {

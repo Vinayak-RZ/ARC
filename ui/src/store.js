@@ -63,7 +63,7 @@ export const useLayout = create((set) => ({
   sidebarCollapsed: readSidebarCollapsed(),
   sidebarLastToggledAt: 0,
   agentEditing: false,
-  themeMode: "automatic",
+  themeMode: "light",
   commandOpen: false,
   parametersOpen: false,
   parametersStale: false,

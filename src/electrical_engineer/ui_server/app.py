@@ -718,8 +718,7 @@ def create_app(root: Path | None = None) -> FastAPI:
                 for p in sorted(runs.iterdir())
                 if p.is_dir() and not _run_list_hidden(p)
             ]
-        items = _dedupe_run_items(items)
-        items = [item for item in items if not item.get("unchecked")]
+        items.sort(key=lambda row: -float(row.get("modified_at") or 0))
         return {"runs": items, "seeding": bool(seed_state["active"])}
 
     @app.delete("/api/runs/samples")

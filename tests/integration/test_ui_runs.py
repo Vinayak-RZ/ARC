@@ -22,6 +22,16 @@ def test_run_list_and_detail(tmp_path, monkeypatch) -> None:
     assert item["unchecked"] is False
     assert item["recipe_id"] == "x"
     assert item.get("sample") is False
+    hidden = tmp_path / "runs" / "abcd-unchecked"
+    hidden.mkdir()
+    (hidden / "summary.json").write_text(
+        '{"recipe_id":"x","unchecked":true,"title":"Voltage divider · Vout"}',
+        encoding="utf-8",
+    )
+    again = client.get("/api/runs").json()["runs"]
+    ids = {row["id"] for row in again}
+    assert "abcd-1" in ids
+    assert "abcd-unchecked" in ids
     detail = client.get("/api/runs/abcd-1")
     assert detail.status_code == 200
     body = detail.json()

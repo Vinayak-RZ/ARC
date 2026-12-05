@@ -284,46 +284,35 @@ Every shortcut is also reachable by a visible control. Hints appear in tooltips 
 
 ### 3.2 Home
 
-Job: orient and start. Nothing else.
+Job: open the engineering workspace. Reference: `docs/design/refs/home-dashboard-mockup.jpg`.
 
 ```
-┌ top bar: Home ─────────────────────────────────────────────────────────────┐
-│                                                                            │
-│              EE COURSEWORK                         (label)                │
-│              Good afternoon, Vinayak.              (display 28)            │
-│                                                                            │
-│   ┌──────────────────────────────────────────────────────────────────┐   │
-│   │ Paste or type a problem                                          │   │
-│   │                                                                  │   │
-│   │ [Circuits ▾ auto]  [attach]                      [ Solve ▸ ]     │   │  composer: 120px min
-│   └──────────────────────────────────────────────────────────────────┘   │
-│                                                                            │
-│   TRY AN EXAMPLE                                                           │
-│   ┌────────┐ ┌────────┐ ┌────────┐       2 rows x 3, equal height          │
-│   │ thumb  │ │ thumb  │ │ thumb  │       thumbnail 96px tall, same crop    │
-│   │ title  │ │ title  │ │ title  │       same aspect ratio, same style     │
-│   │ subject│ │ subject│ │ subject│                                          │
-│   └────────┘ └────────┘ └────────┘                                          │
-│                                                                            │
-│   CONTINUE                                                  View all ▸     │
-│   [problem row]  [problem row]  [problem row]   (compact rows, not cards)   │
-│                                                                            │
-│   Agent: "Cursor agent connected" (one line)  |  or the 3-step setup card   │
+┌ sidebar: Arc / EE Workspace, New Workspace, nav, recent, Settings, Help ──┐
+│ Your engineering workspace.                                                │
+│ Learn, solve, simulate and build — for Electrical Engineering.             │
+│ ┌ composer: prompt, Attach, Mode, Auto detect, Send ─────────────────────┐ │
+│ └────────────────────────────────────────────────────────────────────────┘ │
+│ [Learn] [Solve] [Build] [Agents]                                           │
+│ Continue working                          │ Studios preview (real figure)  │
+│ Explore by subject (pack tiles)                                            │
+│ Try an example (collapsed)                                                 │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | Level | Content |
 |---|---|
-| Primary | The composer and its single filled **Solve** button |
-| Secondary | Example tiles (6), then Continue (3 rows) |
-| Tertiary | Agent status line, eyebrow label |
+| Primary | Heading, composer, four actions |
+| Secondary | Continue working and the Studios preview |
+| Tertiary | Subject tiles, then examples behind a disclosure |
 
 Rules:
-- Composer: 960px max, `--surface`, 1px border, 6px radius, focus ring on the whole box. Solve is filled only when there is text (otherwise disabled, 40% opacity). Cmd/Ctrl+Enter submits.
-- Example tiles: all six thumbnails render from the same engine pipeline at the **same pixel size and aspect ratio (160 x 96)**, same line weight, same palette, same padding, on `--surface-subtle`. A tile where the figure is a different size or style from its neighbours fails the screen. Tiles are 6px radius, hover `--border-strong`, whole tile is the link, title 14/22 600 on one line, subject tag 22px under it.
-- Continue: reuse the Problems row component (title, subject, status, relative time). Not a second card style.
-- First-run (no agent): replace the status line with a setup section: three numbered steps, each with a copy button (`copy` 16px) for Cursor, Claude Code and Codex MCP config. Not on Home: the full gallery, scorecard, CLI docs, diagnostics, long explanations.
-- Greeting is plain: no emoji, no "Welcome back!". Name only if known.
+- Home is a workspace, not an “ask a problem” page. No greeting, no agent-online count.
+- Composer: 12px radius, 1px border, light shadow. Send submits Ask/Solve to `/api/problems`. Build opens Studios. Agents opens Settings → Agents. Attach does not pretend a problem file was ingested.
+- Verified means the run is checked (`unchecked` false). Unchecked stays Unchecked.
+- Continue rows use real runs. Studios preview uses a catalog image (`/studio-previews/…`).
+- Subject tiles open a real Studio tab or Learn. They do not invent a course page for a pack id.
+- Workspaces in the sidebar opens an empty page. Projects are not implemented.
+- Examples stay available under “Try an example”, not as the hero.
 
 ### 3.3 Problems (list)
 

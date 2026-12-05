@@ -1,24 +1,23 @@
 import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
-import { useLayout } from "../store.js";
-import { applyTheme } from "../shell/theme.js";
 import { ArcMascot } from "../mascot/index.js";
 
 const TABS = [
   { id: "agents", label: "Agents" },
   { id: "engines", label: "Engines" },
-  { id: "appearance", label: "Appearance" },
   { id: "data", label: "Data" },
   { id: "about", label: "About" },
 ];
 
-export function SettingsPage({ onRunsChange }) {
-  const themeMode = useLayout((s) => s.themeMode);
-  const setThemeMode = useLayout((s) => s.setThemeMode);
-  const [tab, setTab] = useState("agents");
+export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
+  const [tab, setTab] = useState(initialTab === "appearance" ? "agents" : initialTab);
   const [engines, setEngines] = useState([]);
   const [version, setVersion] = useState("");
   const [dataMsg, setDataMsg] = useState("");
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
 
   useEffect(() => {
     fetch("/api/engines")
@@ -29,11 +28,6 @@ export function SettingsPage({ onRunsChange }) {
       })
       .catch(() => setEngines([]));
   }, []);
-
-  function setTheme(mode) {
-    setThemeMode(mode);
-    applyTheme(mode);
-  }
 
   async function clearSamples() {
     setDataMsg("");
@@ -131,25 +125,6 @@ export function SettingsPage({ onRunsChange }) {
               </table>
             </section>
           ) : null}
-          {tab === "appearance" ? (
-            <section className="settings-section card-surface">
-              <h2>Appearance</h2>
-              <p className="hint">Choose a theme or follow your device setting automatically.</p>
-              <div className="settings-segmented" role="group" aria-label="Theme">
-                {["automatic", "light", "dark"].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className="settings-segmented-btn"
-                    aria-pressed={themeMode === m ? "true" : "false"}
-                    onClick={() => setTheme(m)}
-                  >
-                    {m === "automatic" ? "Automatic" : m.charAt(0).toUpperCase() + m.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ) : null}
           {tab === "data" ? (
             <section className="settings-section card-surface">
               <h2>Data</h2>
@@ -169,7 +144,7 @@ export function SettingsPage({ onRunsChange }) {
             <section className="settings-section card-surface">
               <h2>About</h2>
               <p className="hint">
-                Arc co-solver · <strong>electrical-engineer {version || "…"}</strong>
+                Your Electrical Engineering Workspace · <strong>electrical-engineer {version || "…"}</strong>
               </p>
               <p className="hint">
                 <a href="https://github.com/Vinayak-RZ/Electrical-Engineer" target="_blank" rel="noreferrer">

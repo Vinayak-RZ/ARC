@@ -1,8 +1,8 @@
 import {
   BookOpen,
+  FolderKanban,
   GraduationCap,
   Home,
-  Images,
   ListChecks,
   Workflow,
 } from "lucide-react";
@@ -11,9 +11,9 @@ import { useLayout } from "../store.js";
 const ITEMS = [
   { id: "home", label: "Home", icon: Home },
   { id: "learn", label: "Learn", icon: GraduationCap },
+  { id: "workspaces", label: "Workspaces", icon: FolderKanban },
   { id: "problems", label: "Problems", icon: ListChecks },
-  { id: "studio", label: "Studio", icon: Workflow },
-  { id: "gallery", label: "Gallery", icon: Images },
+  { id: "studio", label: "Studios", icon: Workflow },
   { id: "library", label: "Library", icon: BookOpen },
 ];
 

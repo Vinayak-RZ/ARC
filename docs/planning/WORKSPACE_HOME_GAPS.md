@@ -1,0 +1,10 @@
+# Workspace home — gaps vs the dashboard mockup
+
+The homepage and sidebar follow `docs/design/refs/home-dashboard-mockup.jpg`. These mockup pieces are not product features yet.
+
+| Mockup | What shipped |
+|--------|----------------|
+| Workspaces as a project container | Sidebar opens an empty Workspaces page. No project model. |
+| Attach an assignment to a problem | Attach picks a file and explains it was not attached. Library ingest is separate and still requires rights confirmation. |
+| Agents online (N) | Not shown. This window cannot see a connected coding agent. Agents opens Settings with the MCP and host install commands. |
+| New Workspace creating a project | Focuses the home composer. It starts a problem, not a project. |

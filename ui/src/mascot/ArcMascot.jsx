@@ -186,8 +186,9 @@ export function ArcMascot({
       ? `color-mix(in srgb, var(--arc-mascot-body, var(--ee-color-primary, #2f6feb)) ${Math.round((1 - f.desat) * 100)}%, #8C8A86)`
       : "var(--arc-mascot-body, var(--ee-color-primary, #2f6feb))";
   const body = "var(--arc-mascot-body, var(--ee-color-primary, #2f6feb))";
-  // Brand mark: stub antenna fused to the pointy hex tip (full circle tip, no clip).
+  // Brand mark: stub antenna on the hex tip, plus the README lightning slash clipped to the body.
   // Apex ≈ R * 1.02 with R=100; stem digs into the fill; ball sits just above the tip.
+  // Bolt path matches assets/brand/arc-mascot-readme.svg (lower body, clear of the eyes).
   const hexApexY = -100;
   const tipR = small ? 13 : 17;
   const stemW = small ? 12 : 15;
@@ -211,6 +212,9 @@ export function ArcMascot({
       data-mode={mode}
     >
       <defs>
+        <clipPath id={`bolt${id}`}>
+          <path d={f.body} />
+        </clipPath>
         <mask id={`m${id}`} maskUnits="userSpaceOnUse" x="-160" y="-160" width="320" height="320">
           <path d={f.body} fill="#fff" />
           <g opacity={f.spoke}>{f.spokes.map((d, i) => <path key={i} d={d} fill="#000" />)}</g>
@@ -245,6 +249,11 @@ export function ArcMascot({
             <circle cx="0" cy={tipCy} r={tipR} fill={fill} />
           </g>
         ) : null}
+        <path
+          d="M -16.27 78.84 L 50.45 37.17 L 51.71 47.01 L 78.42 29.92 L 55.29 62.06 L 54.03 52.22 L -15.11 81.44 Z"
+          fill="#fff"
+          clipPath={`url(#bolt${id})`}
+        />
       </g>
       {f.arcs.map((a) => (
         <path key={`f${a.id}`} d={a.front} fill="none" stroke={`url(#g${id}${a.id})`} strokeWidth={a.width} strokeLinecap="round" opacity={a.o} />

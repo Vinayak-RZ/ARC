@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
 import {
   BookOpen,
+  Bot,
   FlaskConical,
+  FolderKanban,
   FolderOpen,
   GraduationCap,
   Home,
@@ -24,9 +26,11 @@ const SIDEBAR_TRANSITION_MS = 180;
 const NAV = [
   { id: "home", label: "Home", keys: "G H", Icon: Home },
   { id: "learn", label: "Learn", keys: "G E", Icon: GraduationCap },
+  { id: "workspaces", label: "Workspaces", keys: "G W", Icon: FolderKanban },
   { id: "problems", label: "Problems", keys: "G P", Icon: FolderOpen },
-  { id: "studio", label: "Studio", keys: "G S", Icon: SlidersHorizontal },
-  { id: "gallery", label: "Gallery", keys: "G A", Icon: Image },
+  { id: "studio", label: "Studios", keys: "G S", Icon: SlidersHorizontal },
+  { id: "agents", label: "Agents", keys: "G A", Icon: Bot },
+  { id: "gallery", label: "Gallery", keys: "G G", Icon: Image },
   { id: "library", label: "Library", keys: "G L", Icon: BookOpen },
   { id: "settings", label: "Settings", keys: "G ,", Icon: Settings },
 ];
@@ -99,7 +103,8 @@ export function CommandPalette({ runs, onNavigate }) {
                   key={item.id}
                   value={`${item.label} ${item.id}`}
                   onSelect={() => {
-                    onNavigate({ view: item.id });
+                    if (item.id === "agents") onNavigate({ view: "settings", tab: "agents" });
+                    else onNavigate({ view: item.id });
                     setOpen(false);
                   }}
                 >
