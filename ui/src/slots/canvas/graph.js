@@ -48,6 +48,8 @@ export function toFlow(graph) {
       sourceHandle: sourceHandle || "n1",
       targetHandle: targetHandle || "n1",
       type: "step",
+      // Match schematic SVG stroke (1.85); CSS alone is overridden when edges are selected.
+      style: { stroke: "var(--ee-color-ink)", strokeWidth: 1.85 },
     };
   });
   return { nodes, edges };

@@ -9,10 +9,12 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr) var(--cs-dock-h);
   grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: none;
+  flex: 1;
   height: 100%;
   min-height: 0;
   background: var(--ee-color-surface-card);
-  border: 1px solid var(--ee-color-hairline);
+  border: none;
   border-radius: 0;
   overflow: hidden;
 }
@@ -21,6 +23,7 @@
 }
 
 .cs-studio-v2 .cs-upper {
+  grid-row: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--cs-inspector-w);
   min-height: 0;
@@ -29,13 +32,17 @@
 
 .cs-studio-v2 .cs-left-work {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--cs-toolbar-h) minmax(0, 1fr);
+  grid-template-areas: none;
   min-width: 0;
   min-height: 0;
   border-right: 1px solid var(--ee-color-hairline);
 }
 
 .cs-studio-v2 .cs-toolbar {
+  grid-row: 1;
+  grid-column: 1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -46,33 +53,72 @@
   overflow-x: auto;
 }
 
-.cs-studio-v2 .cs-canvas {
+.cs-studio-v2 .cs-canvas,
+.cs-studio-v2 .cs-canvas.flow-wrap,
+.cs-studio-v2 .flow-wrap {
   position: relative;
+  grid-area: auto;
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
   min-height: 0;
-  background: var(--ee-color-surface-card);
-}
-.cs-studio-v2 .cs-canvas .react-flow {
   width: 100%;
-  height: 100%;
+  height: auto;
+  flex: unset;
+  background: var(--ee-color-surface-card);
+  overflow: hidden;
+}
+.cs-studio-v2 .cs-canvas .react-flow,
+.cs-studio-v2 .flow-wrap .react-flow {
+  width: 100%;
+  height: 100% !important;
+  min-height: 0;
 }
 .cs-studio-v2 .cs-canvas .react-flow__background {
   background: var(--ee-color-surface-card);
 }
 
-.cs-studio-v2 .cs-inspector {
+.cs-studio-v2 .cs-inspector,
+.cs-studio-v2 .studio-circuit-inspector {
+  position: static;
+  top: auto;
+  left: auto;
+  z-index: auto;
+  display: block;
+  align-items: stretch;
+  gap: 0;
+  width: var(--cs-inspector-w);
+  min-width: var(--cs-inspector-w);
+  max-width: var(--cs-inspector-w);
   min-height: 0;
+  height: 100%;
   overflow: auto;
-  background: var(--ee-color-surface-card);
+  padding: 0;
+  border: none;
   border-left: 1px solid var(--ee-color-hairline);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--ee-color-surface-card);
+  font-size: inherit;
 }
 
-.cs-studio-v2 .cs-dock {
+.cs-studio-v2 .cs-dock,
+.cs-studio-v2 .cs-dock.studio-results,
+.cs-studio-v2 .studio-results {
+  grid-area: auto !important;
   grid-column: 1 / -1;
+  grid-row: 2;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  height: var(--cs-dock-h);
+  overflow: hidden;
+  resize: none;
   border-top: 1px solid var(--ee-color-hairline);
   background: var(--ee-color-surface-card);
+}
+.cs-studio-v2.is-dock-collapsed .cs-dock {
+  height: var(--cs-dock-collapsed-h);
 }
 .cs-studio-v2.is-dock-collapsed .cs-dock-body {
   display: none;
@@ -195,12 +241,13 @@
   height: 3px;
   border-radius: 2px;
 }
-.cs-studio-v2 .cs-wave-plot {
+.cs-studio-v2 .cs-wave-plot,
+.cs-studio-v2 .studio-circuit-results .se-waveform {
   min-width: 0;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  height: 100%;
 }
 .cs-studio-v2 .cs-wave-plot-title {
   display: flex;
@@ -882,18 +929,33 @@
   color: var(--ee-color-body);
   line-height: 1.2;
 }
-.cs-studio-v2 .part-node.is-schematic .circuit-port {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ee-color-surface-card);
-  border: 1.75px solid var(--ee-color-primary);
+/* Hollow rings so wires stay visible under the handle (tokens.css uses !important fill). */
+.cs-studio-v2 .part-node.is-schematic .circuit-port,
+.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port {
+  width: 8px !important;
+  height: 8px !important;
+  min-width: 8px !important;
+  min-height: 8px !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  border: 1.75px solid var(--ee-color-primary) !important;
+  box-shadow: none !important;
   opacity: 0;
+  pointer-events: none;
 }
 .cs-studio-v2 .part-node.is-schematic:hover .circuit-port,
 .cs-studio-v2 .part-node.is-schematic.is-selected .circuit-port,
-.cs-studio-v2.is-wire-mode .part-node.is-schematic .circuit-port {
-  opacity: 0.95;
+.cs-studio-v2.is-wire-mode .part-node.is-schematic .circuit-port,
+.cs-studio-v2 .part-node.is-schematic:hover .react-flow__handle.circuit-port,
+.cs-studio-v2 .part-node.is-schematic.is-selected .react-flow__handle.circuit-port,
+.cs-studio-v2.is-wire-mode .part-node.is-schematic .react-flow__handle.circuit-port {
+  opacity: 1;
+  pointer-events: all;
+}
+.cs-studio-v2.is-wire-mode .part-node.is-schematic .circuit-port,
+.cs-studio-v2.is-wire-mode .part-node.is-schematic .react-flow__handle.circuit-port {
+  background: var(--ee-color-surface-card) !important;
+  opacity: 0.85;
 }
 .cs-studio-v2 .junction-node {
   width: 10px;
@@ -903,9 +965,40 @@
   border: none;
 }
 .cs-studio-v2 .junction-node .circuit-port {
-  opacity: 0;
-  width: 6px;
-  height: 6px;
+  opacity: 0 !important;
+  width: 6px !important;
+  height: 6px !important;
+  pointer-events: none;
+}
+/* Wires paint over port rings so terminals never punch holes in the net. */
+.cs-studio-v2 .react-flow__edges {
+  z-index: 5 !important;
+}
+.cs-studio-v2 .react-flow__nodes {
+  z-index: 4 !important;
+}
+.cs-studio-v2.is-wire-mode .react-flow__edges {
+  z-index: 3 !important;
+}
+.cs-studio-v2.is-wire-mode .react-flow__nodes {
+  z-index: 5 !important;
+}
+/* One wire weight everywhere — including selected / focus (tokens bump to 2.5). */
+.cs-studio-v2 .react-flow__edge-path,
+.cs-studio-v2 .react-flow__connection-path,
+.cs-studio-v2 .react-flow__edge.selected .react-flow__edge-path,
+.cs-studio-v2 .react-flow__edge:focus .react-flow__edge-path,
+.cs-studio-v2 .react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke: var(--ee-color-ink);
+  stroke-width: 1.85px !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cs-studio-v2 .react-flow__edge.selected .react-flow__edge-path,
+.cs-studio-v2 .react-flow__edge:focus .react-flow__edge-path,
+.cs-studio-v2 .react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke: var(--ee-color-primary) !important;
+  stroke-width: 1.85px !important;
 }
 .cs-studio-v2.is-wire-mode .react-flow__pane {
   cursor: crosshair;

@@ -301,13 +301,16 @@ body { margin: 0; background: var(--ee-color-canvas); height: 100dvh; overflow: 
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--ee-space-s);
+  gap: 0;
   width: 100%;
   height: 100%;
 }
 .lab-surface-circuit .studio-circuit-lab-shell {
   flex: 1;
   min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 .lab-surface-circuit .cs-studio-v2 {
   flex: 1;
@@ -3586,8 +3589,8 @@ a { color: var(--ee-color-primary); }
   min-height: min(720px, calc(100vh - 7rem));
 }
 
-/* Selected-part value editor in the circuit lab */
-.studio-circuit-inspector {
+/* Legacy floating value chip — PE / pre-v2 only. Circuit Studio v2 owns `.cs-inspector`. */
+.studio-circuit-app:not(.cs-studio-v2) .studio-circuit-inspector {
   position: absolute;
   top: 8px;
   left: 8px;
@@ -3602,8 +3605,8 @@ a { color: var(--ee-color-primary); }
   box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
   font-size: 13px;
 }
-.studio-circuit-inspector label { font-weight: 600; color: var(--ee-color-ink); }
-.studio-circuit-inspector input {
+.studio-circuit-app:not(.cs-studio-v2) .studio-circuit-inspector label { font-weight: 600; color: var(--ee-color-ink); }
+.studio-circuit-app:not(.cs-studio-v2) .studio-circuit-inspector input {
   width: 96px;
   padding: 4px 8px;
   border: 1px solid var(--ee-border-input);

@@ -49,7 +49,7 @@ import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
 import "./circuit/circuit-studio.css";
 
-const EDGE_STYLE = { stroke: "var(--ee-color-ink)", strokeWidth: 1.5 };
+const EDGE_STYLE = { stroke: "var(--ee-color-ink)", strokeWidth: 1.85 };
 const GRID = 16;
 const STORAGE_KEY = "arc-circuit-sandbox-v1";
 
