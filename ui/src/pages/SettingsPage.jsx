@@ -1,21 +1,16 @@
 import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
-import { useLayout } from "../store.js";
-import { applyTheme } from "../shell/theme.js";
 import { ArcMascot } from "../mascot/index.js";
 
 const TABS = [
   { id: "agents", label: "Agents" },
   { id: "engines", label: "Engines" },
-  { id: "appearance", label: "Appearance" },
   { id: "data", label: "Data" },
   { id: "about", label: "About" },
 ];
 
 export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
-  const themeMode = useLayout((s) => s.themeMode);
-  const setThemeMode = useLayout((s) => s.setThemeMode);
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useState(initialTab === "appearance" ? "agents" : initialTab);
   const [engines, setEngines] = useState([]);
   const [version, setVersion] = useState("");
   const [dataMsg, setDataMsg] = useState("");
@@ -33,11 +28,6 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
       })
       .catch(() => setEngines([]));
   }, []);
-
-  function setTheme(mode) {
-    setThemeMode(mode);
-    applyTheme(mode);
-  }
 
   async function clearSamples() {
     setDataMsg("");
@@ -133,25 +123,6 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
                   ))}
                 </tbody>
               </table>
-            </section>
-          ) : null}
-          {tab === "appearance" ? (
-            <section className="settings-section card-surface">
-              <h2>Appearance</h2>
-              <p className="hint">Choose a theme or follow your device setting automatically.</p>
-              <div className="settings-segmented" role="group" aria-label="Theme">
-                {["automatic", "light", "dark"].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className="settings-segmented-btn"
-                    aria-pressed={themeMode === m ? "true" : "false"}
-                    onClick={() => setTheme(m)}
-                  >
-                    {m === "automatic" ? "Automatic" : m.charAt(0).toUpperCase() + m.slice(1)}
-                  </button>
-                ))}
-              </div>
             </section>
           ) : null}
           {tab === "data" ? (

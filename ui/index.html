@@ -8,9 +8,7 @@
     <link rel="icon" href="/arc-icon.png" type="image/png" />
     <script>
       try {
-        const mode = localStorage.getItem("arc-theme");
-        const followsSystem = mode !== "light" && mode !== "dark";
-        const dark = mode === "dark" || (followsSystem && matchMedia("(prefers-color-scheme: dark)").matches);
+        const dark = localStorage.getItem("arc-theme") === "dark";
         document.documentElement.dataset.theme = dark ? "dark" : "light";
         document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#111821" : "#F4F6F8");
       } catch {}
