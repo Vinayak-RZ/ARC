@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/arc-mascot.gif" width="140" alt="Arc">
+  <img src="assets/brand/arc-mascot-readme.png" width="140" alt="Arc">
 </p>
 
 <p align="center">

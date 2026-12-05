@@ -1,0 +1,17 @@
+<svg width="512" height="512" viewBox="-112 -148 224 260" role="img" aria-label="Arc" xmlns="http://www.w3.org/2000/svg">
+  <title>Arc</title>
+  <!-- Pointy-top rounded hexagon: circumradius 102, corner radius 16. Same silhouette as the live mascot, clean arcs instead of a sampled trace. -->
+  <g fill="#2f6feb">
+    <path d="M -8.000 -99.856 A 16 16 0 0 1 8.000 -99.856 L 82.478 -56.856 A 16 16 0 0 1 90.478 -43.000 L 90.478 43.000 A 16 16 0 0 1 82.478 56.856 L 8.000 99.856 A 16 16 0 0 1 -8.000 99.856 L -82.478 56.856 A 16 16 0 0 1 -90.478 43.000 L -90.478 -43.000 A 16 16 0 0 1 -82.478 -56.856 Z"/>
+    <path d="M-6.0 -78 L-6.0 -123 L6.0 -123 L6.0 -78 Z"/>
+    <circle cx="0" cy="-123" r="13"/>
+  </g>
+  <!-- Idle eye capsules, same size, tilt and pose as the original mark. -->
+  <g fill="#fff">
+    <path d="M-21.54 -13.96 A21.54 21.54 0 0 1 21.54 -13.96 L21.54 13.96 A21.54 21.54 0 0 1 -21.54 13.96 Z" transform="translate(-18.83 -5.60) matrix(0.954 -0.231 0.214 0.971 0 0)"/>
+    <path d="M-21.54 -13.96 A21.54 21.54 0 0 1 21.54 -13.96 L21.54 13.96 A21.54 21.54 0 0 1 -21.54 13.96 Z" transform="translate(27.82 -15.47) matrix(0.926 -0.166 0.214 0.971 0 0)"/>
+  </g>
+<defs><clipPath id="body"><path d="M -8.000 -99.856 A 16 16 0 0 1 8.000 -99.856 L 82.478 -56.856 A 16 16 0 0 1 90.478 -43.000 L 90.478 43.000 A 16 16 0 0 1 82.478 56.856 L 8.000 99.856 A 16 16 0 0 1 -8.000 99.856 L -82.478 56.856 A 16 16 0 0 1 -90.478 43.000 L -90.478 -43.000 A 16 16 0 0 1 -82.478 -56.856 Z"/></clipPath></defs>
+  <!-- Lightning slash: thin speed tail rising to a sideways bolt head, clipped to the body. -->
+  <path d="M -16.27 78.84 L 50.45 37.17 L 51.71 47.01 L 78.42 29.92 L 55.29 62.06 L 54.03 52.22 L -15.11 81.44 Z" fill="#fff" clip-path="url(#body)"/>
+</svg>
