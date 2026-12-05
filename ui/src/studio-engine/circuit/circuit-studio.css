@@ -63,7 +63,7 @@
   min-height: 0;
   overflow: auto;
   background: var(--ee-color-surface-card);
-  border-left: none;
+  border-left: 1px solid var(--ee-color-hairline);
 }
 
 .cs-studio-v2 .cs-dock {
@@ -818,6 +818,19 @@
 
 [data-theme="dark"] .cs-studio-v2 {
   --cs-grid-line: rgba(148, 163, 184, 0.08);
+}
+[data-theme="dark"] .cs-studio-v2 .cs-canvas {
+  background: var(--ee-color-surface-card);
+}
+[data-theme="dark"] .cs-studio-v2 .part-node.is-schematic.is-selected {
+  background: rgba(40, 95, 197, 0.22);
+  border-color: rgba(96, 140, 220, 0.55);
+}
+[data-theme="dark"] .cs-studio-v2 .cs-measured {
+  background: var(--ee-color-surface-soft);
+}
+[data-theme="dark"] .cs-menu {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 /* Textbook schematic part chrome */
