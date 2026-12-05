@@ -47,7 +47,7 @@ Do not open these as a batch. File one when its dependency is actually in the co
 | ID | Title | Priority | Depends on | File when |
 |----|-------|----------|------------|-----------|
 | ARC-010 | Engineering exploration catalogue | P1 | A real reference demo | Demonstrations that are not a university lab. The product owner’s shared visualization is the first reference once the file is in the repo. Do not invent it. |
-| ARC-011 | Reusable visualization parts | P1 | Studio work in #72 and #73 | Plots, sliders, diagrams, and readouts that Learn, labs, and studios can share. Numbers come from the computation. |
+| ARC-011 | Reusable visualization parts | P1 | #74, #75, #76 | Plots, sliders, diagrams, and readouts that Learn, labs, and studios can share. Numbers come from the computation. |
 | ARC-013 | Subject, chapter, and topic navigation | P1 | — | Replace the semester-only catalogue. Keep existing notes. The model is not IIT Roorkee. |
 | ARC-014 | Curated chapter explanations | P1 | ARC-013 | Equations, diagrams, references, and links to studios. No generated textbook and no quiz factory. |
 | ARC-015 | Concept to interactive demo | P1 | ARC-013, studios | A topic opens a demonstration. Parameters change the picture. It works with no agent. |
