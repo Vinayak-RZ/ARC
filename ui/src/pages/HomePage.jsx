@@ -23,7 +23,6 @@ import { ExampleThumb } from "../components/ExampleThumb.jsx";
 import { MascotState } from "../components/MascotState.jsx";
 import { relativeTime } from "../units/format.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
-import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 
 const SUBJECT_META = [
   { id: "circuits", label: "Circuits", Icon: Zap },
@@ -54,8 +53,6 @@ function detectSubject(text) {
   return "circuits";
 }
 
-const FEATURED = STUDIO_WORKSPACES.find((w) => w.id === "dcdc") || STUDIO_WORKSPACES[0];
-
 /** Pack id → a real screen. Learn courses use course codes, not these pack ids. */
 const SUBJECT_ROUTE = {
   circuits: { view: "studio", tab: "circuits" },
@@ -83,9 +80,19 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
   const [showExamples, setShowExamples] = useState(false);
   const areaRef = useRef(null);
   const fileRef = useRef(null);
-  const recent = [...runs]
-    .sort((a, b) => Number(b.modified_at || 0) - Number(a.modified_at || 0))
-    .slice(0, 4);
+  const recent = useMemo(() => {
+    const sorted = [...runs].sort((a, b) => Number(b.modified_at || 0) - Number(a.modified_at || 0));
+    const seen = new Set();
+    const out = [];
+    for (const run of sorted) {
+      const key = displayTitle(run).trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(run);
+      if (out.length === 4) break;
+    }
+    return out;
+  }, [runs]);
 
   const subjects = useMemo(() => {
     if (!packs.length) return SUBJECT_META;
@@ -346,9 +353,12 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         <button
           type="button"
           className="home-studio"
-          onClick={() => onNavigate?.({ view: "studio", tab: FEATURED?.tab || "dcdc" })}
+          onClick={() => onNavigate?.({ view: "studio" })}
         >
-          <img src={FEATURED?.preview || "/studio-previews/dcdc.png"} alt="" />
+          <span className="home-studio-shots">
+            <img src="/studio-previews/home-dcdc-light.png" alt="Buck converter studio, light theme" />
+            <img src="/studio-previews/home-control-light.png" alt="Control studio with a DC motor step response" />
+          </span>
           <span className="home-studio-copy">
             <strong>Studios: Interactive engineering environments</strong>
             <span className="hint">Design circuits, run simulations and analyze results.</span>
