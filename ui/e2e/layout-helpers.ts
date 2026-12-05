@@ -2,37 +2,36 @@ import { readFileSync } from "node:fs";
 import { PNG } from "pngjs";
 import type { Page } from "@playwright/test";
 
+/** Circuit Studio v2 layout: toolbar above canvas, inspector right, dock below, no overlaps. */
 export async function circuitLayoutProblem(page: Page): Promise<string | null> {
   return page.evaluate(() => {
-    const canvasEl = document.querySelector(".studio-circuit-app .studio-circuit-canvas");
-    const resultsEl = document.querySelector(".studio-circuit-results");
-    const presetsEl = document.querySelector(".studio-circuit-presets");
-    if (!canvasEl || !resultsEl || !presetsEl) return "missing regions";
+    const app = document.querySelector(".cs-studio-v2.studio-circuit-app");
+    const toolbar = document.querySelector(".cs-studio-v2 .cs-toolbar");
+    const canvasEl = document.querySelector(".cs-studio-v2 .studio-circuit-canvas");
+    const inspector = document.querySelector(".cs-studio-v2 .studio-circuit-inspector");
+    const resultsEl = document.querySelector(".cs-studio-v2 .studio-circuit-results");
+    if (!app || !toolbar || !canvasEl || !inspector || !resultsEl) return "missing regions";
+
+    const t = toolbar.getBoundingClientRect();
     const c = canvasEl.getBoundingClientRect();
-    if (c.height < 360) return `canvas height ${c.height} < 360`;
+    const i = inspector.getBoundingClientRect();
     const r = resultsEl.getBoundingClientRect();
-    const p = presetsEl.getBoundingClientRect();
-    if (r.top < c.bottom - 12) return "results overlaps canvas";
-    if (p.top < r.bottom - 4) return "presets overlap results";
+
+    if (c.height < 160) return `canvas height ${c.height} < 160`;
+    if (r.height < 380) return `dock height ${r.height} < 380`;
+    if (t.bottom > c.top + 4) return "toolbar not above canvas";
+    if (Math.abs(i.width - 296) > 24) return `inspector width ${i.width} != 296`;
+    if (i.left < c.right - 8) return "inspector not right of canvas";
+    if (i.top > t.top + 8) return "inspector top not aligned with toolbar";
+    if (r.top < Math.max(c.bottom, i.bottom) - 12) return "dock overlaps upper band";
+    if (r.left > c.left + 40) return "dock not full width under canvas";
+
     const wrap = canvasEl.getBoundingClientRect();
-    const nodes = [...document.querySelectorAll(".studio-circuit-app .react-flow__node")];
+    const nodes = [...document.querySelectorAll(".cs-studio-v2 .react-flow__node")];
     for (const node of nodes) {
       const b = node.getBoundingClientRect();
       if (b.top < wrap.top - 2 || b.bottom > wrap.bottom + 2 || b.left < wrap.left - 2 || b.right > wrap.right + 2) {
         return "node outside canvas";
-      }
-    }
-    const hint = document.querySelector(".studio-circuit-hint");
-    if (hint) {
-      const style = getComputedStyle(hint);
-      if (style.display !== "none" && style.visibility !== "hidden") {
-        const h = hint.getBoundingClientRect();
-        for (const node of nodes) {
-          const b = node.getBoundingClientRect();
-          const overlap =
-            h.left < b.right - 2 && h.right > b.left + 2 && h.top < b.bottom - 2 && h.bottom > b.top + 2;
-          if (overlap) return "hint overlaps node";
-        }
       }
     }
     return null;

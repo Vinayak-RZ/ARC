@@ -69,7 +69,9 @@ def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str
         if kind == "source_v":
             if step_sources:
                 v = float(val)
-                lines.append(f"{ref} {n1} {n2} PULSE(0 {v} 0 1p 1p)")
+                # PULSE(V1 V2 TD TR TF PW) — PW must outlast the tran window or the
+                # step collapses to ~0 and waveforms look empty.
+                lines.append(f"{ref} {n1} {n2} PULSE(0 {v} 0 1n 1n 1)")
             else:
                 lines.append(f"{ref} {n1} {n2} DC {val}")
         elif kind == "source_i":

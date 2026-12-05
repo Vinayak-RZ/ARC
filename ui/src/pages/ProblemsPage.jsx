@@ -94,7 +94,6 @@ export function ProblemsPage({
   if (loading) {
     return (
       <div className="problems-page problems-loading" aria-busy="true">
-        <h1>Problems</h1>
         <div className="problems-toolbar problems-toolbar-skeleton" aria-hidden="true">
           <div className="problems-skeleton-row problems-skeleton-search" />
           <div className="problems-skeleton-row problems-skeleton-chip" />
@@ -152,7 +151,6 @@ export function ProblemsPage({
     <div className="page-column problems-page">
       <header className="page-header page-header-row">
         <div className="page-header-copy">
-          <h1>Problems</h1>
           <p className="home-lede">Every saved run in this lab, checked and unchecked.</p>
         </div>
         {onNewProblem ? (

@@ -87,8 +87,8 @@ Three composition canvases, then syllabus studies that plot as you change a numb
 |---|---|
 | ![Control Studio: PID around a DC motor, phase margin 94.6 degrees, step settles in 0.43 s](docs/assets/readme/showcase-control-light.png) | ![Digital Studio: state machine S0 to S3 with the transition table underneath](docs/assets/readme/showcase-digital-light.png) |
 | **Control Studio.** Wire the loop, read the margins, watch the step. | **Digital Studio.** Draw the state machine. The table follows the drawing. |
-| ![Circuit Studio: series RLC, 10 V source, 10 ohm, 10 mH, 100 µF](docs/assets/readme/showcase-circuit-light.png) | ![DC-DC buck: duty 0.4, Vo 4.80 V, switch, inductor voltage, and inductor current](docs/assets/readme/showcase-dcdc-light.png) |
-| **Circuit Studio.** Place the parts. Series RLC is one preset. | **DC–DC.** Duty, L, and C sit on the rail. Vo and the waveforms update together. |
+| ![Circuit Studio: RC low-pass on the canvas, ngspice capacitor voltage charging to 5 V over 20 ms in the waveform dock](docs/assets/readme/showcase-circuit-light.png) | ![DC-DC buck: duty 0.4, Vo 4.80 V, switch, inductor voltage, and inductor current](docs/assets/readme/showcase-dcdc-light.png) |
+| **Circuit Studio.** Place the parts, run ngspice, read Vc(t) in the dock. | **DC–DC.** Duty, L, and C sit on the rail. Vo and the waveforms update together. |
 | ![Induction machine: torque versus slip, T 83.28 N·m at slip 0.04, peak 166.2 N·m](docs/assets/readme/showcase-machines-light.png) | ![Smith chart: ZL 100 + j50 on 50 ohm, magnitude of gamma 0.45, VSWR 2.62](docs/assets/readme/showcase-smith-light.png) |
 | **Machines.** Torque–slip for an induction motor, or efficiency, a phasor, a shunt speed line. | **Smith chart.** Move ZL. The point, \|Γ\|, and VSWR move with it. |
 

@@ -48,6 +48,10 @@ export function toFlow(graph) {
       sourceHandle: sourceHandle || "n1",
       targetHandle: targetHandle || "n1",
       type: "step",
+      // Match schematic SVG stroke (1.85); CSS alone is overridden when edges are selected.
+      style: { stroke: "var(--ee-color-ink)", strokeWidth: 1.85 },
+      // RF defaults offset:20 which leaves a stub/gap at every terminal.
+      pathOptions: { offset: 0, borderRadius: 0 },
     };
   });
   return { nodes, edges };
@@ -129,6 +133,7 @@ export function splitEdgeAt(nodes, edges, edgeId, point) {
     data: { kind: "junction", refdes: "", value: 0, unit: "", rot: 0 },
   };
   const rest = edges.filter((e) => e.id !== edgeId);
+  const pathOptions = { offset: 0, borderRadius: 0 };
   const left = {
     id: nextEdgeId(rest),
     source: edge.source,
@@ -136,6 +141,7 @@ export function splitEdgeAt(nodes, edges, edgeId, point) {
     sourceHandle: edge.sourceHandle || "n1",
     targetHandle: "w",
     type: "step",
+    pathOptions,
   };
   const right = {
     id: nextEdgeId([...rest, left]),
@@ -144,6 +150,7 @@ export function splitEdgeAt(nodes, edges, edgeId, point) {
     sourceHandle: "e",
     targetHandle: edge.targetHandle || "n1",
     type: "step",
+    pathOptions,
   };
   return { nodes: [...(nodes || []), junction], edges: [...rest, left, right] };
 }

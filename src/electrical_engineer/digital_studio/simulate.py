@@ -88,7 +88,7 @@ def simulate_sequence(diagram: dict[str, Any], input_string: str) -> dict[str, A
             {"t": t, "state": state, "input": inp, "next": nxt, "output": out, "transition_id": edge["id"]}
         )
         outputs.append(out)
-        in_series.append(inp if n_bits == 1 else inp)
+        in_series.append(inp)
         out_series.append(out)
         state = nxt
         state_series.append(state)
@@ -115,7 +115,7 @@ def evaluate_combinational(diagram: dict[str, Any], *, sop: str | None = None) -
 
     d = parse_diagram(diagram)
     n = int(d["combinational"]["n_vars"])
-    mt = set(int(x) for x in d["combinational"]["minterms"])
+    mt = {int(x) for x in d["combinational"]["minterms"]}
     if sop is None:
         minimized = minimize_diagram(d)
         if not minimized.get("ok"):

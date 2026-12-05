@@ -18,12 +18,25 @@ def _pyspice_installed() -> bool:
     return True
 
 
+def _ngspice_executable() -> str | None:
+    """Prefer the console binary.
+
+    Windows packages ship ``ngspice.exe`` (GUI) and ``ngspice_con.exe``.
+    Batch mode on the GUI binary does not write ``print`` to stdout, so a
+    finished run looks like it has no probe voltage.
+    """
+    console = shutil.which("ngspice_con")
+    if console:
+        return console
+    return shutil.which("ngspice")
+
+
 def spice_available() -> bool:
-    return shutil.which("ngspice") is not None
+    return _ngspice_executable() is not None
 
 
 def simulator_status() -> dict[str, Any]:
-    ng = shutil.which("ngspice")
+    ng = _ngspice_executable()
     py = _pyspice_installed()
     if ng:
         return {
@@ -113,6 +126,59 @@ def _probe_node(problem: dict[str, Any], cir: str) -> str:
     return "v(1)"
 
 
+def _parse_tran_all_vectors(stdout: str) -> dict[str, list[tuple[float, float]]]:
+    """Parse every non-time column from ngspice ``print all`` tables.
+
+    Keys are lowercased header names (``v(1)``, ``l1#branch``, …). Duplicate
+    timestamps keep the first sample.
+    """
+    vectors: dict[str, list[tuple[float, float]]] = {}
+    seen: dict[str, set[float]] = {}
+    t_col: int | None = None
+    value_cols: dict[str, int] = {}
+    for line in stdout.splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        lowered = [p.lower() for p in parts]
+        if "time" in lowered and any(
+            p.startswith(("v(", "i(")) or "#branch" in p for p in lowered
+        ):
+            # Header row: Index time V(1) …
+            t_col = lowered.index("time")
+            value_cols = {
+                name: i
+                for i, name in enumerate(lowered)
+                if i != t_col and name not in {"index", "time"} and not name.startswith("---")
+            }
+            for name in value_cols:
+                vectors.setdefault(name, [])
+                seen.setdefault(name, set())
+            continue
+        if t_col is None or not value_cols:
+            continue
+        if line.strip().startswith(("Note:", "---")):
+            continue
+        if lowered[0] != "index" and not parts[0].lstrip("-").isdigit() and t_col > 0:
+            continue
+        try:
+            t = float(parts[t_col])
+        except (ValueError, IndexError):
+            continue
+        for name, col in value_cols.items():
+            if col >= len(parts):
+                continue
+            if t in seen[name]:
+                continue
+            try:
+                v = float(parts[col])
+            except ValueError:
+                continue
+            seen[name].add(t)
+            vectors[name].append((t, v))
+    return vectors
+
+
 def _parse_tran_series(stdout: str, probe: str) -> list[tuple[float, float]]:
     """Parse ngspice `print` tran tables as (time_s, probe_value) rows.
 
@@ -121,6 +187,10 @@ def _parse_tran_series(stdout: str, probe: str) -> list[tuple[float, float]]:
     probe is not assumed to be the last column, nor time the second to last.
     """
     needle = probe.replace(" ", "").lower()
+    all_vecs = _parse_tran_all_vectors(stdout)
+    if needle in all_vecs:
+        return all_vecs[needle]
+    # Fallback when print did not include a multi-column header.
     rows: list[tuple[float, float]] = []
     t_col: int | None = None
     v_col: int | None = None
@@ -132,7 +202,6 @@ def _parse_tran_series(stdout: str, probe: str) -> list[tuple[float, float]]:
         if "time" in lowered and needle in lowered:
             t_col = lowered.index("time")
             v_col = lowered.index(needle)
-            # Header with an Index column has data rows with one leading integer too.
             continue
         if t_col is None or v_col is None:
             continue
@@ -154,6 +223,23 @@ def _parse_tran_series(stdout: str, probe: str) -> list[tuple[float, float]]:
         seen.add(t)
         unique.append((t, v))
     return unique
+
+
+def _downsample_series(
+    series: list[tuple[float, float]],
+    *,
+    max_points: int = 800,
+) -> list[tuple[float, float]]:
+    """Stride downsample while keeping the peak sample."""
+    if len(series) <= max_points:
+        return series
+    peak_i = max(range(len(series)), key=lambda i: series[i][1])
+    step = max(1, len(series) // max_points)
+    kept = {i for i in range(0, len(series), step)}
+    kept.add(peak_i)
+    kept.add(0)
+    kept.add(len(series) - 1)
+    return [series[i] for i in sorted(kept)]
 
 
 def _refine_peak_time(series: list[tuple[float, float]], idx: int) -> float:
@@ -342,7 +428,7 @@ def run_spice_netlist(
         tmp_path.write_text(body, encoding="utf-8")
         try:
             proc = subprocess.run(
-                ["ngspice", "-b", str(tmp_path)],
+                [_ngspice_executable() or "ngspice", "-b", str(tmp_path)],
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -358,11 +444,13 @@ def run_spice_netlist(
     combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
     derive_metric = str(problem.get("derive_metric") or "").lower()
     series: list[tuple[float, float]] = []
+    all_vectors: dict[str, list[tuple[float, float]]] = {}
     t_peak_s: float | None = None
     settling_s: float | None = None
     if analysis == "tran" and derive_metric in {"vc_peak", "peak", "max", "vc_final", "final"}:
         value = _parse_print_voltage(combined, "_arc_out")
-        series = _parse_tran_series(combined, probe)
+        all_vectors = _parse_tran_all_vectors(combined)
+        series = all_vectors.get(probe.replace(" ", "").lower()) or _parse_tran_series(combined, probe)
         if value is None:
             if series:
                 peak_idx = max(range(len(series)), key=lambda i: series[i][1])
@@ -419,4 +507,9 @@ def run_spice_netlist(
         if settling_s is not None:
             trace["settling_2pct_entry_s"] = float(settling_s)
         out["trace"] = trace
+    if all_vectors:
+        out["vectors"] = {
+            name: [[t * 1000.0, v] for t, v in _downsample_series(rows)]
+            for name, rows in all_vectors.items()
+        }
     return out

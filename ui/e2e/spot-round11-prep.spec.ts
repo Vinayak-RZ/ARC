@@ -56,13 +56,18 @@ test("studio-circuit-series-rlc-after-simulate-light", async ({ page }) => {
   await prepareTheme(page, "light");
   await page.goto(`${BASE}/?view=studio&tab=circuits`);
   await reinforceTheme(page, "light");
-  await page.evaluate(() => localStorage.removeItem("arc-circuit-sandbox-v1"));
-  await page.getByRole("button", { name: "Series RLC" }).click();
+  await page.evaluate(() => {
+    localStorage.removeItem("arc-circuit-sandbox-v1");
+    localStorage.removeItem("arc-circuit-sandbox-v1:meta");
+  });
+  await page.reload();
+  await reinforceTheme(page, "light");
+  await page.locator("#cs-preset").selectOption("rlc");
   expect(await circuitLayoutProblem(page)).toBeNull();
   await page.locator(".part-ref", { hasText: "V1" }).waitFor();
   await Promise.all([
     page.waitForResponse((r) => r.url().includes("/api/circuit-sandbox/simulate") && r.status() === 200),
-    page.locator(".studio-circuit-app .cs-simulate-btn").click(),
+    page.getByTestId("run-simulation").click(),
   ]);
   await page.locator(".studio-circuit-results .se-waveform").waitFor({ timeout: 60000 });
   expect(await circuitLayoutProblem(page)).toBeNull();
@@ -77,12 +82,17 @@ test("studio-circuit-series-rlc-after-simulate-dark", async ({ page }) => {
   await prepareTheme(page, "dark");
   await page.goto(`${BASE}/?view=studio&tab=circuits`);
   await reinforceTheme(page, "dark");
-  await page.evaluate(() => localStorage.removeItem("arc-circuit-sandbox-v1"));
-  await page.getByRole("button", { name: "Series RLC" }).click();
+  await page.evaluate(() => {
+    localStorage.removeItem("arc-circuit-sandbox-v1");
+    localStorage.removeItem("arc-circuit-sandbox-v1:meta");
+  });
+  await page.reload();
+  await reinforceTheme(page, "dark");
+  await page.locator("#cs-preset").selectOption("rlc");
   await page.locator(".part-ref", { hasText: "V1" }).waitFor();
   await Promise.all([
     page.waitForResponse((r) => r.url().includes("/api/circuit-sandbox/simulate") && r.status() === 200),
-    page.locator(".studio-circuit-app .cs-simulate-btn").click(),
+    page.getByTestId("run-simulation").click(),
   ]);
   await page.locator(".studio-circuit-results .se-waveform").waitFor({ timeout: 60000 });
   const lum = await circuitCanvasLuminance(page);

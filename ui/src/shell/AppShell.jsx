@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { CommandPalette } from "./CommandPalette.jsx";
 import { MobileNav } from "./MobileNav.jsx";
 import { Sidebar } from "./Sidebar.jsx";
+import { AppTopBar } from "./AppTopBar.jsx";
 import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
 import { useLayout } from "../store.js";
@@ -46,7 +47,6 @@ export function AppShell() {
   const setStudio = useLayout((s) => s.setStudio);
   const setStudioRunId = useLayout((s) => s.setStudioRunId);
   const setThemeMode = useLayout((s) => s.setThemeMode);
-  const collapsed = useLayout((s) => s.sidebarCollapsed);
   const { runs, loading: runsLoading, error: runsError, reload, seeding } = useRunsList();
   const { data } = useRun(id);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
@@ -243,22 +243,13 @@ export function AppShell() {
   else if (view === "library") workspace = renderSlot("rag.inventory");
   else if (view === "settings") workspace = <SettingsPage onRunsChange={reload} initialTab={settingsTab} />;
   return (
-    <div className={collapsed ? "product-shell is-sidebar-collapsed" : "product-shell"}>
+    <div className="product-shell">
       <a className="skip" href="#workspace">
         Skip to workspace
       </a>
-      <Sidebar
-        runs={runs}
-        onNavigate={navigate}
-        onNewProblem={() => {
-          navigate({ view: "home" });
-          window.setTimeout(() => document.getElementById("home-prompt")?.focus(), 0);
-        }}
-        seeding={seeding}
-        loading={runsLoading}
-        settingsTab={settingsTab}
-      />
+      <Sidebar onNavigate={navigate} settingsTab={settingsTab} />
       <div className="product-main">
+        <AppTopBar onNavigate={navigate} runMeta={runMeta} />
         <main id="workspace" className="workspace product-workspace">
           <Suspense fallback={<WorkspaceFallback />}>{workspace}</Suspense>
         </main>

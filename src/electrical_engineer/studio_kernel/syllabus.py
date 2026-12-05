@@ -863,8 +863,9 @@ def power_study(body: dict[str, Any]) -> dict[str, Any]:
         vm_pu = float(net.res_bus.vm_pu.iloc[1])
         vr_kv = vm_pu * vsend
         tool = "pandapower"
-    except Exception:
-        pass
+    except (ImportError, OSError, ValueError, RuntimeError, AttributeError, TypeError, KeyError, IndexError):
+        # Optional pandapower path; short-line analytic already set above.
+        tool = "short-line"
     return {
         "ok": True,
         "unchecked": False,

@@ -43,13 +43,13 @@ test.describe("Full collab loop (independent TE)", () => {
 
       await page.goto(`${BASE}/?view=studio&tab=circuits&run=${runId}`);
       await reinforceTheme(page, vp.theme);
-      await page.locator(".studio-circuit-app .cs-simulate-btn").click();
-      await expect(page.locator(".studio-circuit-results .answer-line").first()).toBeVisible({ timeout: 45000 });
+      await page.getByTestId("run-simulation").click();
+      await expect(page.getByTestId("measured-vc-peak")).toBeVisible({ timeout: 45000 });
 
       const r1 = page.locator(".studio-circuit-inspector input").first();
       if (await r1.isVisible()) {
         await r1.fill("20");
-        await page.locator(".studio-circuit-app .cs-simulate-btn").click();
+        await page.getByTestId("run-simulation").click();
         await page.waitForTimeout(800);
       }
 

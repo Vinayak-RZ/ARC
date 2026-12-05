@@ -26,7 +26,7 @@ Do not open these as a batch. File one when its dependency is actually in the co
 
 | ID | Title | Priority | Depends on | File when |
 |----|-------|----------|------------|-----------|
-| ARC-001 | Desktop application for Windows and Linux | P0 later | Local app feels finished | The studios are worth packaging. Launch without a manual browser. Shut local services down cleanly. |
+| ARC-001 | Desktop application for Windows and Linux | P0 later | Local app feels finished | The studios are worth packaging. Launch without a manual browser. Shut local services down cleanly. Ship ngspice with the app (BSD). Do not require a separate install or a manual PATH edit. |
 | ARC-002 | Filesystem-backed workspaces | P0 later | ARC-001 | A workspace is a real directory the student picks, reopens, and can show in the file manager. External edits must not silently overwrite newer work. |
 | ARC-003 | Workspace list, pin, rename, delete | P0 later | ARC-002, ARC-004 | Replaces the empty Workspaces page. Delete asks before removing the student’s files. |
 | ARC-004 | Shared artifact schema | P0 later | — | Stable ids for problem, circuit, control diagram, digital system, simulation, note, and reference. Agents can read the metadata. |

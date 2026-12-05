@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
+from electrical_engineer.digital_studio import session as session_mod
 from electrical_engineer.digital_studio.goldens import sequence_detector_101
 from electrical_engineer.digital_studio.minimize import minimize_diagram
 from electrical_engineer.digital_studio.schema import MAX_STATES, StudioError, parse_diagram
-from electrical_engineer.digital_studio import session as session_mod
 from electrical_engineer.digital_studio.simulate import simulate_sequence
 from electrical_engineer.digital_studio.sync import table_from_fsm
 from electrical_engineer.digital_studio.validate import validate

@@ -3,6 +3,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
+  BackgroundVariant,
   ConnectionLineType,
   ConnectionMode,
   addEdge,
@@ -11,8 +12,6 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Palette } from "../slots/canvas/Palette.jsx";
-import { Waveform } from "./renderers/Waveform.jsx";
 import {
   fromFlow,
   MAX_EDGES,
@@ -42,27 +41,40 @@ import {
   formatReadout,
 } from "./syllabusFields.js";
 import { StudyFigures } from "./studyFigures.jsx";
+import { CircuitToolbar } from "./circuit/CircuitToolbar.jsx";
+import { CircuitInspector } from "./circuit/CircuitInspector.jsx";
+import { CircuitDock } from "./circuit/CircuitDock.jsx";
+import { CircuitHeaderControls, defaultTitleForPreset } from "./circuit/CircuitHeaderControls.jsx";
+import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
+import "./circuit/circuit-studio.css";
 
-const EDGE_STYLE = { stroke: "var(--ee-color-ink)", strokeWidth: 1.5 };
+const EDGE_STYLE = { stroke: "var(--ee-color-ink)", strokeWidth: 1.85 };
+/** offset:0 — RF defaults to 20px which leaves a visible stub/gap at every terminal. */
+const EDGE_PATH = { offset: 0, borderRadius: 0 };
+const EDGE_DEFAULTS = { type: "step", style: EDGE_STYLE, interactionWidth: 22, pathOptions: EDGE_PATH };
 const GRID = 16;
 const STORAGE_KEY = "arc-circuit-sandbox-v1";
 
+/* Shared bus lines with ≥16px spans between terminals.
+   Sizes: source_v@90 → 44×64; R/L@0 → 80×28; C@90 → 32×68; gnd → 36×36; junc → 10×10. */
 const SERIES_RLC = {
   schema: "arc.circuit.v1",
   nodes: [
-    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 56, y: 104, rot: 0 },
-    { id: "r1", type: "resistor", refdes: "R1", value: 10, unit: "ohm", x: 176, y: 56, rot: 0 },
-    { id: "l1", type: "inductor", refdes: "L1", value: 0.01, unit: "H", x: 296, y: 56, rot: 0 },
-    { id: "c1", type: "capacitor", refdes: "C1", value: 0.0001, unit: "F", x: 416, y: 56, rot: 0 },
-    { id: "gnd", type: "ground", refdes: "GND", value: 0, unit: "", x: 56, y: 220, rot: 0 },
+    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 96, y: 112, rot: 90 },
+    { id: "r1", type: "resistor", refdes: "R1", value: 10, unit: "ohm", x: 160, y: 98, rot: 0 },
+    { id: "l1", type: "inductor", refdes: "L1", value: 0.01, unit: "H", x: 256, y: 98, rot: 0 },
+    { id: "c1", type: "capacitor", refdes: "C1", value: 0.0001, unit: "F", x: 320, y: 112, rot: 90 },
+    { id: "j1", type: "junction", refdes: "", value: 0, unit: "", x: 326, y: 175, rot: 0 },
+    { id: "gnd", type: "ground", refdes: "Gnd", value: 0, unit: "", x: 313, y: 185, rot: 0 },
   ],
   edges: [
     { id: "e1", from: "vin.n1", to: "r1.n1" },
     { id: "e2", from: "r1.n2", to: "l1.n1" },
     { id: "e3", from: "l1.n2", to: "c1.n1" },
-    { id: "e4", from: "c1.n2", to: "gnd.n1" },
-    { id: "e5", from: "vin.n2", to: "gnd.n1" },
+    { id: "e4", from: "c1.n2", to: "j1.e" },
+    { id: "e5", from: "vin.n2", to: "j1.w" },
+    { id: "e6", from: "j1.s", to: "gnd.n1" },
   ],
 };
 
@@ -106,19 +118,23 @@ const EXAMPLES = [
   ["prc", "Parallel RC", PARALLEL_RC],
 ];
 
+/* Colinear buses; bottom T uses a junction so ground only needs its top lead.
+   V1@180 → + right (64×44); R1@0 → 80×28; R2@90 → 28×80; junc → 10×10; Gnd → 36×36. */
 const DIVIDER_SEED = {
   schema: "arc.circuit.v1",
   nodes: [
-    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 40, y: 80, rot: 0 },
-    { id: "r1", type: "resistor", refdes: "R1", value: 1000, unit: "ohm", x: 200, y: 40, rot: 0 },
-    { id: "r2", type: "resistor", refdes: "R2", value: 1000, unit: "ohm", x: 200, y: 160, rot: 90 },
-    { id: "gnd", type: "ground", refdes: "Gnd1", value: 0, unit: "", x: 40, y: 200, rot: 0 },
+    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 48, y: 96, rot: 180 },
+    { id: "r1", type: "resistor", refdes: "R1", value: 1000, unit: "ohm", x: 128, y: 104, rot: 0 },
+    { id: "r2", type: "resistor", refdes: "R2", value: 1000, unit: "ohm", x: 194, y: 134, rot: 90 },
+    { id: "j1", type: "junction", refdes: "", value: 0, unit: "", x: 43, y: 209, rot: 0 },
+    { id: "gnd", type: "ground", refdes: "Gnd1", value: 0, unit: "", x: 30, y: 235, rot: 0 },
   ],
   edges: [
     { id: "e1", from: "vin.n1", to: "r1.n1" },
     { id: "e2", from: "r1.n2", to: "r2.n1" },
-    { id: "e3", from: "r2.n2", to: "gnd.n1" },
-    { id: "e4", from: "vin.n2", to: "gnd.n1" },
+    { id: "e3", from: "r2.n2", to: "j1.e" },
+    { id: "e4", from: "vin.n2", to: "j1.n" },
+    { id: "e5", from: "j1.s", to: "gnd.n1" },
   ],
 };
 
@@ -132,6 +148,25 @@ function readStoredGraph(key = STORAGE_KEY) {
   }
 }
 
+function readStoredMeta(key = STORAGE_KEY) {
+  try {
+    const raw = localStorage.getItem(`${key}:meta`);
+    if (!raw) return { displayMeta: {} };
+    const parsed = JSON.parse(raw);
+    return { docTitle: parsed.docTitle, displayMeta: parsed.displayMeta || {} };
+  } catch {
+    return { displayMeta: {} };
+  }
+}
+
+function writeStoredMeta(key, meta) {
+  try {
+    localStorage.setItem(`${key}:meta`, JSON.stringify(meta));
+  } catch {
+    /* ignore */
+  }
+}
+
 function FitViewOnChange({ signal }) {
   const { fitView } = useReactFlow();
   useEffect(() => {
@@ -139,44 +174,6 @@ function FitViewOnChange({ signal }) {
     return () => cancelAnimationFrame(id);
   }, [signal, fitView]);
   return null;
-}
-
-const UNIT_LABEL = { ohm: "Ω", H: "H", F: "F", V: "V", A: "A" };
-
-/** Inline value editor for the selected part (the human side of the shared lab). */
-function PartValueStrip({ part, onCommit }) {
-  const [text, setText] = useState(String(part.data?.value ?? ""));
-  const unit = UNIT_LABEL[part.data?.unit] ?? part.data?.unit ?? "";
-  const id = `part-value-${part.id}`;
-  return (
-    <form
-      className="studio-circuit-inspector"
-      aria-label={`Edit ${part.data?.refdes || part.id}`}
-      onSubmit={(e) => {
-        e.preventDefault();
-        onCommit(part.id, text);
-      }}
-    >
-      <label htmlFor={id}>{part.data?.refdes || part.id}</label>
-      <input
-        id={id}
-        inputMode="decimal"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => onCommit(part.id, text)}
-      />
-      <span className="studio-circuit-inspector-unit">{unit}</span>
-      <button type="submit" className="button-secondary">Apply</button>
-    </form>
-  );
-}
-
-/** Human label for the simulator that produced a result (never a raw engine id). */
-function engineLabel(engine) {
-  const id = String(engine || "").toLowerCase();
-  if (id === "ngspice" || id === "circuit_graph_sim") return "Simulated with ngspice";
-  if (id.includes("rk4") || id.includes("analytic") || id.includes("rlc")) return "Analytic step response";
-  return "Simulated";
 }
 
 function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = null, storageKey = STORAGE_KEY, studyKind = "" }) {
@@ -195,24 +192,41 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [showAuthorship, setShowAuthorship] = useState(false);
   const past = useRef([]);
   const future = useRef([]);
+  const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
+  const presetIdRef = useRef(null);
   const hydrated = useRef(false);
   const graphReady = useRef(false);
   const revision = useRef(0);
   const autoSimForRun = useRef("");
   const simToken = useRef(0);
   const userTouched = useRef(false);
-  const [wireHintOpen, setWireHintOpen] = useState(!studyKind);
   const [presetId, setPresetId] = useState(() => {
     if (studyKind === "rectifier") return "full1";
     if (studyKind === "inverter") return "six-step";
     if (studyKind === "dcdc") return "buck";
-    return presets?.[0]?.[0] || "";
+    return presets?.[0]?.[0] || "rlc";
   });
   const [studyParams, setStudyParams] = useState(() => (studyKind ? defaultsFor(studyKind) : {}));
   const [studyErr, setStudyErr] = useState("");
+  const [toolMode, setToolMode] = useState("select");
+  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [dockTab, setDockTab] = useState("waveforms");
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const [displayMeta, setDisplayMeta] = useState(() => readStoredMeta(storageKey).displayMeta || {});
+  const [docTitle, setDocTitle] = useState(
+    () => readStoredMeta(storageKey).docTitle || defaultTitleForPreset(presets?.[0]?.[0] || "rlc"),
+  );
+  const [saveState, setSaveState] = useState("saved");
+  const titleTouched = useRef(Boolean(readStoredMeta(storageKey).docTitle));
   const wrapRef = useRef(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const peMode = Boolean(studyKind);
+
+  nodesRef.current = nodes;
+  edgesRef.current = edges;
+  presetIdRef.current = presetId;
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -245,7 +259,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     return `Vc,peak = ${peakV.toFixed(3)} V at ${tFmt} ms`;
   }
 
-  function applyLabSimulate(labSimulate, labVerify) {
+  function applyLabSimulate(labSimulate, labVerify, keep = null) {
     if (!labSimulate?.ok && !labSimulate?.simulated) return;
     const trace = labSimulate.trace || labSimulate.spice || labSimulate;
     const peakV = Number(labSimulate.simulated ?? trace?.Vc_peak_V ?? labVerify?.simulated);
@@ -262,22 +276,39 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       settling_time_2pct_s: trace?.settling_time_2pct_s,
     };
     const problem = labSimulate.problem || labVerify?.derive || {};
-    if (vcMs?.length) {
-      setSim({
-        ok: true,
-        engine: labSimulate.engine || labSimulate.simulator?.backend || "ngspice",
-        result,
-        problem,
-        headline: labSimulate.headline || rlcResultHeadline(result, problem),
-      });
-      return;
-    }
+    // Keep sandbox traces when lab verify overwrites; else synthesize V(c) from vc_trace_ms.
+    const traces =
+      (Array.isArray(keep?.traces) && keep.traces.length && keep.traces) ||
+      (vcMs?.length
+        ? [
+            {
+              id: "vc",
+              label: "V(c)",
+              kind: "voltage",
+              unit: "V",
+              defaultVisible: true,
+              points: vcMs,
+            },
+          ]
+        : []);
     setSim({
       ok: true,
-      engine: labSimulate.engine || "circuit_graph_sim",
+      engine: labSimulate.engine || labSimulate.simulator?.backend || keep?.engine || "ngspice",
       result,
       problem,
-      headline: rlcResultHeadline(result, problem),
+      headline: labSimulate.headline || rlcResultHeadline(result, problem),
+      traces,
+      measurements: keep?.measurements || {
+        vc_peak_v: peakV,
+        t_peak_ms: tPeak * 1000,
+        final_v: Number(problem.v_step || 10),
+        overshoot_pct: Number(result.overshoot_pct || 0),
+        settling_2pct_ms: Number(result.settling_2pct_entry_s || result.settling_time_2pct_s || 0) * 1000,
+        zeta: result.zeta,
+        omega_n_rad_s: result.omega_n_rad_s,
+      },
+      cir: keep?.cir || labSimulate.cir || "",
+      t_end_ms: keep?.t_end_ms || 20,
     });
   }
 
@@ -363,27 +394,51 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       return () => es.close();
     }
     if (hydrated.current) return;
-    const graph = readStoredGraph(storageKey) || initialGraph || DIVIDER_SEED;
+    const graph = readStoredGraph(storageKey) || initialGraph || SERIES_RLC;
     const { nodes: n, edges: e } = toFlow(graph);
-    setNodes(n);
+    setNodes(decorateCircuitNodes(n, "r1", displayMeta, e));
     setEdges(e);
+    if (!presetId) setPresetId("rlc");
     hydrated.current = true;
     graphReady.current = Boolean(n.length);
     setFitKey((k) => k + 1);
     return undefined;
   }, [linkedRunId, loadLinkedRun, setEdges, setNodes]);
 
+  const cloneGraph = useCallback((ns, es, pid) => {
+    // Deep-ish clone so RF mutations / later edits cannot rewrite history entries.
+    return {
+      nodes: (ns || []).map((n) => ({
+        ...n,
+        position: n.position ? { ...n.position } : { x: 0, y: 0 },
+        data: n.data ? { ...n.data } : {},
+        selected: false,
+      })),
+      edges: (es || []).map((e) => ({
+        ...e,
+        style: e.style ? { ...e.style } : undefined,
+      })),
+      presetId: pid,
+    };
+  }, []);
+
   const snapshot = useCallback(() => {
-    past.current = [...past.current, { nodes, edges, presetId }].slice(-40);
+    past.current = [...past.current, cloneGraph(nodesRef.current, edgesRef.current, presetIdRef.current)].slice(-40);
     future.current = [];
-  }, [nodes, edges, presetId]);
+    setCanUndo(true);
+    setCanRedo(false);
+  }, [cloneGraph]);
 
   const restoreHistory = useCallback(
     (entry) => {
-      setNodes(entry.nodes);
-      setEdges(entry.edges);
+      const restored = cloneGraph(entry.nodes, entry.edges, entry.presetId);
+      setNodes(restored.nodes);
+      setEdges(restored.edges);
+      nodesRef.current = restored.nodes;
+      edgesRef.current = restored.edges;
       if (entry.presetId != null) {
         setPresetId(entry.presetId);
+        presetIdRef.current = entry.presetId;
         if (studyKind === "dcdc" || studyKind === "rectifier") {
           setStudyParams((p) => ({ ...p, topology: entry.presetId }));
         } else if (studyKind === "inverter") {
@@ -392,31 +447,45 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       }
       setFitKey((k) => k + 1);
     },
-    [setEdges, setNodes, studyKind],
+    [cloneGraph, setEdges, setNodes, studyKind],
   );
 
   const undo = useCallback(() => {
     const prev = past.current.at(-1);
     if (!prev) return;
-    future.current = [{ nodes, edges, presetId }, ...future.current];
+    future.current = [cloneGraph(nodesRef.current, edgesRef.current, presetIdRef.current), ...future.current];
     past.current = past.current.slice(0, -1);
     restoreHistory(prev);
-  }, [edges, nodes, presetId, restoreHistory]);
+    setCanUndo(past.current.length > 0);
+    setCanRedo(true);
+  }, [cloneGraph, restoreHistory]);
 
   const redo = useCallback(() => {
     const next = future.current[0];
     if (!next) return;
-    past.current = [...past.current, { nodes, edges, presetId }];
+    past.current = [...past.current, cloneGraph(nodesRef.current, edgesRef.current, presetIdRef.current)];
     future.current = future.current.slice(1);
     restoreHistory(next);
-  }, [edges, nodes, presetId, restoreHistory]);
+    setCanUndo(true);
+    setCanRedo(future.current.length > 0);
+  }, [cloneGraph, restoreHistory]);
 
   useEffect(() => {
     function onKey(ev) {
       const tag = ev.target && ev.target.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const mod = ev.ctrlKey || ev.metaKey;
-      if (!mod) return;
+      if (!mod) {
+        if (!peMode && (ev.key === "v" || ev.key === "V")) {
+          setToolMode("select");
+          return;
+        }
+        if (!peMode && (ev.key === "w" || ev.key === "W")) {
+          setToolMode("wire");
+          return;
+        }
+        return;
+      }
       const key = ev.key.toLowerCase();
       if (key === "z") {
         ev.preventDefault();
@@ -429,27 +498,49 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [redo, undo]);
+  }, [peMode, redo, undo]);
 
   const persist = useCallback(
     (ns, es) => {
       if (linkedRunId && !userTouched.current) return;
       const graph = fromFlow(ns, es);
       if (linkedRunId) {
+        setSaveState("saving");
         fetch(`/api/runs/${linkedRunId}/graph`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(graph),
-        }).catch(() => setMsg("Could not save shared circuit."));
+        })
+          .then((r) => {
+            if (!r.ok) throw new Error("save failed");
+            setSaveState("saved");
+          })
+          .catch(() => {
+            setSaveState("failed");
+            setMsg("Could not save shared circuit.");
+          });
         return;
       }
+      setSaveState("saving");
       try {
         localStorage.setItem(storageKey, JSON.stringify(graph));
+        setSaveState("saved");
       } catch {
-        /* ignore */
+        setSaveState("failed");
       }
     },
-    [linkedRunId],
+    [linkedRunId, storageKey],
+  );
+
+  const persistDocTitle = useCallback(
+    (next) => {
+      setDocTitle(next);
+      titleTouched.current = true;
+      const prev = readStoredMeta(storageKey);
+      writeStoredMeta(storageKey, { ...prev, docTitle: next, displayMeta: prev.displayMeta || displayMeta });
+      setSaveState("saved");
+    },
+    [displayMeta, storageKey],
   );
 
   const dragSnap = useRef(false);
@@ -485,6 +576,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     if (!hydrated.current) return;
     if (linkedRunId && (!graphReady.current || nodes.length === 0)) return;
     if (linkedRunId && !userTouched.current) return;
+    setSaveState("saving");
     const t = window.setTimeout(() => persist(nodes, edges), 400);
     return () => window.clearTimeout(t);
   }, [nodes, edges, persist, linkedRunId]);
@@ -506,7 +598,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       userTouched.current = true;
       snapshot();
       setEdges((eds) =>
-        addEdge({ ...conn, id: nextEdgeId(eds), type: "step", style: EDGE_STYLE }, eds),
+        addEdge({ ...conn, id: nextEdgeId(eds), ...EDGE_DEFAULTS }, eds),
       );
       setMsg("");
     },
@@ -524,34 +616,182 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       }
       snapshot();
       setNodes(next.nodes);
-      setEdges(next.edges.map((e) => ({ ...e, style: EDGE_STYLE })));
+      setEdges(next.edges.map((e) => ({ ...e, ...EDGE_DEFAULTS })));
       setMsg("");
     },
     [edges, nodes, screenToFlowPosition, setEdges, setNodes, snapshot],
   );
 
   function addPart(type) {
-    if (partCount(nodes) >= MAX_NODES) {
+    const live = nodesRef.current;
+    if (partCount(live) >= MAX_NODES) {
       setMsg("16 parts or 24 wires is the cap for this lab.");
       return;
     }
     const spec = PARTS.find((p) => p.type === type);
+    if (!spec && type !== "ground") {
+      setMsg(`Unknown part type: ${type}`);
+      return;
+    }
     snapshot();
+    userTouched.current = true;
+    const id = nextPartId(live, type);
     const node = {
-      id: nextPartId(nodes, type),
+      id,
       type: "part",
-      position: { x: 80 + (nodes.length % 6) * 72, y: 48 + Math.floor(nodes.length / 6) * 72 },
+      position: { x: 80 + (live.length % 6) * 72, y: 48 + Math.floor(live.length / 6) * 72 },
       data: {
         kind: type,
-        refdes: nextRefdes(nodes, type),
-        value: type === "ground" ? 0 : type === "source_v" ? 10 : type === "source_i" ? 0.001 : type === "switch" || type === "diode" ? 1 : 1000,
+        refdes: nextRefdes(live, type),
+        value:
+          type === "ground"
+            ? 0
+            : type === "source_v"
+              ? 10
+              : type === "source_i"
+                ? 0.001
+                : type === "switch" || type === "diode"
+                  ? 1
+                  : type === "capacitor"
+                    ? 0.000001
+                    : type === "inductor"
+                      ? 0.001
+                      : 1000,
         unit: spec?.unit || "",
         rot: 0,
       },
     };
-    setNodes((ns) => [...ns, node]);
+    setNodes((ns) => {
+      const next = decorateCircuitNodes([...ns, node], id, displayMeta, edgesRef.current);
+      nodesRef.current = next;
+      return next;
+    });
     setMsg("");
   }
+
+  function decorateCircuitNodes(flowNodes, selectId = "", meta = displayMeta, flowEdges = edges) {
+    const transient = Boolean(seriesRlcParamsFromFlow(flowNodes, flowEdges));
+    return flowNodes.map((node) => {
+      const m = meta?.[node.id] || {};
+      return {
+        ...node,
+        selected: selectId ? node.id === selectId : false,
+        data: {
+          ...node.data,
+          stepSource: node.data?.kind === "source_v" && transient,
+          displayLabel: m.label,
+          showValue: m.showValue !== false,
+          showUnits: m.showUnits !== false,
+        },
+      };
+    });
+  }
+
+  const persistDisplayMeta = useCallback(
+    (next) => {
+      setDisplayMeta(next);
+      const prev = readStoredMeta(storageKey);
+      writeStoredMeta(storageKey, { ...prev, displayMeta: next });
+    },
+    [storageKey],
+  );
+
+  const patchPart = useCallback(
+    (nodeId, patch) => {
+      snapshot();
+      userTouched.current = true;
+      setNodes((ns) => {
+        const next = ns.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, ...patch } } : n));
+        persist(next, edges);
+        return next;
+      });
+      setMsg("");
+    },
+    [edges, persist, setNodes, snapshot],
+  );
+
+  const changePartType = useCallback(
+    (nodeId, nextType) => {
+      const spec = PARTS.find((p) => p.type === nextType);
+      if (!spec) return;
+      snapshot();
+      userTouched.current = true;
+      setNodes((ns) => {
+        const next = ns.map((n) => {
+          if (n.id !== nodeId) return n;
+          const value =
+            nextType === "ground"
+              ? 0
+              : nextType === "source_v"
+                ? 10
+                : nextType === "source_i"
+                  ? 0.001
+                  : nextType === "switch" || nextType === "diode"
+                    ? 1
+                    : Number(n.data?.value) || 1000;
+          return {
+            ...n,
+            data: {
+              ...n.data,
+              kind: nextType,
+              unit: spec.unit || "",
+              value,
+              stepSource: nextType === "source_v",
+            },
+          };
+        });
+        persist(next, edges);
+        return next;
+      });
+    },
+    [edges, persist, setNodes, snapshot],
+  );
+
+  const deletePart = useCallback(
+    (nodeId) => {
+      snapshot();
+      userTouched.current = true;
+      setNodes((ns) => {
+        const next = ns.filter((n) => n.id !== nodeId);
+        setEdges((es) => {
+          const nextEdges = es.filter((e) => e.source !== nodeId && e.target !== nodeId);
+          persist(next, nextEdges);
+          return nextEdges;
+        });
+        return next;
+      });
+      setDisplayMeta((m) => {
+        const next = { ...m };
+        delete next[nodeId];
+        writeStoredMeta(storageKey, { ...readStoredMeta(storageKey), displayMeta: next });
+        return next;
+      });
+    },
+    [persist, setEdges, setNodes, snapshot, storageKey],
+  );
+
+  const onDisplayMeta = useCallback(
+    (nodeId, patch) => {
+      const next = { ...displayMeta, [nodeId]: { ...(displayMeta[nodeId] || {}), ...patch } };
+      persistDisplayMeta(next);
+      setNodes((ns) =>
+        ns.map((n) =>
+          n.id === nodeId
+            ? {
+                ...n,
+                data: {
+                  ...n.data,
+                  displayLabel: next[nodeId].label,
+                  showValue: next[nodeId].showValue !== false,
+                  showUnits: next[nodeId].showUnits !== false,
+                },
+              }
+            : n,
+        ),
+      );
+    },
+    [displayMeta, persistDisplayMeta, setNodes],
+  );
 
   function loadExample(id) {
     const fromPreset = presets?.find((row) => row[0] === id);
@@ -559,19 +799,49 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     if (!seed) return;
     snapshot();
     const { nodes: n, edges: e } = toFlow(seed);
-    setNodes(n);
+    const prefer = id === "rlc" ? "r1" : n.find((x) => x.data?.kind === "resistor")?.id || "";
+    setNodes(decorateCircuitNodes(n, prefer, displayMeta, e));
     setEdges(e);
     setPresetId(id);
     setSim(null);
     setStudy(null);
     setMsg("");
     setStudyErr("");
+    if (!titleTouched.current) {
+      const title = defaultTitleForPreset(id);
+      setDocTitle(title);
+      writeStoredMeta(storageKey, { ...readStoredMeta(storageKey), docTitle: title, displayMeta });
+    }
     if (studyKind === "dcdc" || studyKind === "rectifier") {
       setStudyParams((p) => ({ ...p, topology: id }));
     } else if (studyKind === "inverter") {
       setStudyParams((p) => ({ ...p, kind: id }));
     }
     setFitKey((k) => k + 1);
+  }
+
+  function copyNetlist() {
+    const text = sim?.cir || "";
+    if (!text) {
+      setMsg("Run simulation to compile the SPICE netlist");
+      return;
+    }
+    void navigator.clipboard?.writeText(text);
+  }
+
+  function downloadCir() {
+    const text = sim?.cir || "";
+    if (!text) {
+      setMsg("Run simulation to compile the SPICE netlist");
+      return;
+    }
+    const blob = new Blob([text], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(docTitle || "circuit").replace(/[^\w.-]+/g, "_")}.cir`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function buildStudyBody(graph) {
@@ -673,7 +943,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             const labSim = payload.lab_verify?.simulate;
             const labTrace = labSim?.trace || labSim;
             if (labTrace?.vc_trace_ms?.length) {
-              applyLabSimulate(labSim, payload.lab_verify);
+              applyLabSimulate(labSim, payload.lab_verify, body);
             }
           }
         }
@@ -718,35 +988,6 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     const diff = diffCircuitGraphs(agentVersion, fromFlow(nodes, edges));
     return (diff.changed || []).map(formatValueChip);
   }, [viewMode, labMeta, nodes, edges]);
-
-  const probeParams = useMemo(() => {
-    const fromGraph = seriesRlcParamsFromFlow(nodes, edges);
-    if (fromGraph) return fromGraph;
-    return sim?.problem || {};
-  }, [nodes, edges, sim?.problem]);
-
-  const vcPanel = useMemo(() => {
-    if (!sim?.result?.vc_trace_ms?.length) return null;
-    const peakV = Number(sim.result.Vc_peak_V);
-    const vStep = Number(probeParams.v_step ?? probeParams.vin ?? 10);
-    const noOvershoot = Number(sim.result?.overshoot_pct ?? (peakV <= vStep * 1.005 ? 0 : 99)) < 0.5;
-    const peakMs = 1000 * Number(sim.result.t_Vc_peak_s);
-    const settleMs =
-      1000 *
-      Number(sim.result.settling_2pct_entry_s ?? sim.result.settling_time_2pct_s ?? sim.result.t_Vc_peak_s ?? 0);
-    const tMax = Math.min(Math.max(5 * settleMs, peakMs * 1.2, 8), 80);
-    const raw = sim.result.vc_trace_ms.filter(([t]) => t <= tMax);
-    const step = Math.max(1, Math.ceil(raw.length / 3500));
-    const points = step > 1 ? raw.filter((_, i) => i % step === 0) : raw;
-    return {
-      title: "Capacitor voltage",
-      x: { label: "t", unit: "ms", scale: "linear" },
-      y: { label: "Vc", unit: "V", scale: "linear" },
-      series: [{ id: "vc", label: "Vc", points, style: "primary" }],
-      markers: noOvershoot ? [] : [{ x: peakMs, label: "peak" }],
-      hlines: [{ y: noOvershoot ? vStep : peakV, label: noOvershoot ? "Vc,final" : "Vc,peak" }],
-    };
-  }, [sim, probeParams]);
 
   const humanEdits = useMemo(() => {
     const seed = labMeta?.agent_seed_graph;
@@ -832,9 +1073,49 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   }, [study, studyKind]);
 
   const railFields = peMode ? PE_RAIL_FIELDS[studyKind] || [] : [];
+  const inspectableParts = nodes.filter(
+    (n) => n.data?.kind && n.data.kind !== "junction",
+  );
 
-  return (
-    <div className={`lab-surface lab-surface-circuit${linkedRunId ? " has-linked-run" : ""}${peMode ? " is-pe-study" : ""}`}>
+  function selectPart(id) {
+    setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })));
+  }
+
+  function onPresetChange(id) {
+    if (id === "__clear__") {
+      clearCanvas();
+      setPresetId("");
+      return;
+    }
+    loadExample(id);
+  }
+
+  const collabDrawer = linkedRunId ? (
+    <aside className="studio-lab-drawer card-surface" aria-label="Lab collaboration">
+      <LabVerifyPanel
+        runId={linkedRunId}
+        runData={linkedRunData}
+        labVerify={labVerify}
+        labMeta={labMeta}
+        compact
+        onAskAgent={linkedRunId ? () => void askAgentReDerive() : undefined}
+        onReRun={linkedRunId ? () => void runSimulate(null, { silent: false }) : undefined}
+        onAcceptSimulated={
+          linkedRunId
+            ? async () => {
+                await fetch(`/api/runs/${linkedRunId}/lab/accept-simulated`, { method: "POST" });
+                loadLinkedRun(true);
+              }
+            : undefined
+        }
+      />
+      <h3>Activity</h3>
+      <LabActivity labMeta={labMeta} onRestore={() => restoreAgent()} />
+    </aside>
+  ) : null;
+
+  const collabChrome = (
+    <>
       {linkedRunId ? (
         <LabProvenanceBar
           runTitle={runTitle}
@@ -864,132 +1145,105 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
           ))}
         </div>
       ) : null}
-      <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
-      <div className={`cs-app control-studio studio studio-circuit-app${peMode ? " is-pe-study" : ""}`}>
-        <header className="studio-bar" aria-label="Circuit toolbar">
-          <div className="studio-bar-title">
-            {!peMode ? <strong className="studio-bar-heading">Circuit sandbox</strong> : (
-              <span className="pe-engine-label">Averaged model</span>
-            )}
-          </div>
-          <div className="studio-bar-actions">
-            {linkedRunId ? (
-              <button
-                type="button"
-                className={showAuthorship ? "button-primary button-compact" : "button-secondary button-compact"}
-                onClick={() => setShowAuthorship((v) => !v)}
+    </>
+  );
+
+  if (peMode) {
+    return (
+      <div className={`lab-surface lab-surface-circuit${linkedRunId ? " has-linked-run" : ""} is-pe-study`}>
+        {collabChrome}
+        <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
+          <div className="cs-app control-studio studio studio-circuit-app is-pe-study">
+            <header className="studio-bar" aria-label="Circuit toolbar">
+              <div className="studio-bar-title">
+                <span className="pe-engine-label">Averaged model</span>
+              </div>
+              <div className="studio-bar-actions">
+                <button
+                  type="button"
+                  className="cs-btn cs-btn-primary cs-simulate-btn studio-circuit-simulate-btn"
+                  disabled={simBusy}
+                  onClick={() => runSimulate(null, { silent: false })}
+                >
+                  {simBusy ? "Simulating…" : "Simulate"}
+                </button>
+              </div>
+            </header>
+            <div className="studio-circuit-presets" role="group" aria-label="Topology">
+              {(presets || EXAMPLES).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={presetId === id ? "chip is-pressed" : "chip"}
+                  aria-pressed={presetId === id}
+                  onClick={() => loadExample(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="pe-study-rail" role="group" aria-label="Study parameters">
+              {railFields.map((key) => {
+                const label = LABELS[key] || key;
+                const options = SELECTS[studyKind]?.[key];
+                const value = studyParams[key] ?? "";
+                return (
+                  <label key={key} className="pe-study-field">
+                    <span>{label}</span>
+                    {options ? (
+                      <select
+                        aria-label={label}
+                        value={value}
+                        disabled={simBusy}
+                        onChange={(e) => setStudyParams((p) => ({ ...p, [key]: e.target.value }))}
+                      >
+                        {options.map(([id, text]) => (
+                          <option key={id} value={id}>
+                            {text}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        aria-label={label}
+                        inputMode="decimal"
+                        value={value}
+                        disabled={simBusy}
+                        onChange={(e) => setStudyParams((p) => ({ ...p, [key]: e.target.value }))}
+                      />
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+            <div className="studio-circuit-canvas flow-wrap" ref={wrapRef}>
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                onNodesChange={onNodesChangeWrapped}
+                onEdgesChange={onEdgesChangeWrapped}
+                onConnect={onConnect}
+                onEdgeDoubleClick={onEdgeDoubleClick}
+                nodeTypes={nodeTypes}
+                defaultEdgeOptions={EDGE_DEFAULTS}
+                connectionLineType={ConnectionLineType.Step}
+                connectionLineStyle={EDGE_STYLE}
+                connectionMode={ConnectionMode.Loose}
+                connectionRadius={28}
+                snapToGrid
+                snapGrid={[GRID, GRID]}
+                deleteKeyCode={["Backspace", "Delete"]}
+                edgesFocusable
+                elementsSelectable
+                minZoom={0.15}
+                maxZoom={1.6}
+                proOptions={{ hideAttribution: true }}
               >
-                {showAuthorship ? "Hide authorship" : "Show authorship"}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="cs-btn cs-btn-primary cs-simulate-btn studio-circuit-simulate-btn"
-              disabled={simBusy}
-              onClick={() => runSimulate(null, { silent: false })}
-            >
-              {simBusy ? "Simulating…" : "Simulate"}
-            </button>
-          </div>
-        </header>
-        <div className="studio-circuit-presets" role="group" aria-label={peMode ? "Topology" : "Presets"}>
-          {(presets || EXAMPLES).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={presetId === id ? "chip is-pressed" : "chip"}
-              aria-pressed={presetId === id}
-              onClick={() => loadExample(id)}
-            >
-              {label}
-            </button>
-          ))}
-          {!peMode ? (
-            <button type="button" className="chip" onClick={clearCanvas}>
-              Clear
-            </button>
-          ) : null}
-        </div>
-        {peMode ? (
-          <div className="pe-study-rail" role="group" aria-label="Study parameters">
-            {railFields.map((key) => {
-              const label = LABELS[key] || key;
-              const options = SELECTS[studyKind]?.[key];
-              const value = studyParams[key] ?? "";
-              return (
-                <label key={key} className="pe-study-field">
-                  <span>{label}</span>
-                  {options ? (
-                    <select
-                      aria-label={label}
-                      value={value}
-                      disabled={simBusy}
-                      onChange={(e) => setStudyParams((p) => ({ ...p, [key]: e.target.value }))}
-                    >
-                      {options.map(([id, text]) => (
-                        <option key={id} value={id}>
-                          {text}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      aria-label={label}
-                      inputMode="decimal"
-                      value={value}
-                      disabled={simBusy}
-                      onChange={(e) => setStudyParams((p) => ({ ...p, [key]: e.target.value }))}
-                    />
-                  )}
-                </label>
-              );
-            })}
-          </div>
-        ) : (
-          <Palette onAdd={addPart} disabled={simBusy} />
-        )}
-        <div className="studio-circuit-canvas flow-wrap" ref={wrapRef}>
-          {selectedPart ? (
-            <PartValueStrip key={`${selectedPart.id}:${selectedPart.data?.value}`} part={selectedPart} onCommit={commitPartValue} />
-          ) : null}
-          {wireHintOpen && !sim && !peMode ? (
-            <p className="hint studio-circuit-hint studio-canvas-hint">
-              Drag ports to wire. Double-click a wire for a junction.
-              <button type="button" className="text-link" onClick={() => setWireHintOpen(false)}>
-                Dismiss
-              </button>
-            </p>
-          ) : null}
-          {msg && !studyKind ? <p className="hint studio-circuit-msg">{msg}</p> : null}
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={onNodesChangeWrapped}
-            onEdgesChange={onEdgesChangeWrapped}
-            onConnect={onConnect}
-            onEdgeDoubleClick={onEdgeDoubleClick}
-            nodeTypes={nodeTypes}
-            defaultEdgeOptions={{ type: "step", style: EDGE_STYLE, interactionWidth: 22 }}
-            connectionLineType={ConnectionLineType.Step}
-            connectionLineStyle={EDGE_STYLE}
-            connectionMode={ConnectionMode.Loose}
-            connectionRadius={28}
-            snapToGrid
-            snapGrid={[GRID, GRID]}
-            deleteKeyCode={["Backspace", "Delete"]}
-            edgesFocusable
-            elementsSelectable
-            minZoom={0.15}
-            maxZoom={1.6}
-            proOptions={{ hideAttribution: true }}
-          >
-            <FitViewOnChange signal={fitKey} />
-            <Background gap={16} color="var(--ee-color-hairline)" />
-          </ReactFlow>
-        </div>
-        <section className="studio-results studio-circuit-results" aria-live="polite">
-          {peMode ? (
-            <>
+                <FitViewOnChange signal={fitKey} />
+                <Background gap={16} color="var(--ee-color-hairline)" />
+              </ReactFlow>
+            </div>
+            <section className="studio-results studio-circuit-results" aria-live="polite">
               {studyErr ? (
                 <p className="syllabus-error" role="alert">
                   {studyErr}
@@ -1008,55 +1262,104 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                 <p className="hint">Adjust parameters or press Simulate.</p>
               ) : null}
               <StudyFigures figures={study?.figures} />
-            </>
-          ) : !sim ? (
-            <p className="hint">Press Simulate to plot capacitor voltage Vc(t).</p>
-          ) : (
-            <>
-              {sim?.param_strip ? (
-                <div className="studio-circuit-probes studio-circuit-param-strip" aria-label="Probe readouts">
-                  {sim.param_strip}
-                </div>
-              ) : null}
-              <p className="hint">
-                {engineLabel(sim.engine)}
-                {Number.isFinite(sim.result?.zeta) && Number.isFinite(sim.result?.omega_n_rad_s) ? (
-                  <>
-                    {" "}· ζ = {sim.result.zeta.toFixed(2)}, ω<sub>n</sub> = {sim.result.omega_n_rad_s.toFixed(0)} rad/s
-                  </>
-                ) : null}
-              </p>
-              <p className="answer-line tabular-nums">
-                {sim.headline || rlcResultHeadline(sim.result, sim.problem)}
-              </p>
-              {vcPanel ? <Waveform panel={vcPanel} /> : null}
-            </>
-          )}
-        </section>
+            </section>
+          </div>
+          {collabDrawer}
+        </div>
       </div>
-      {linkedRunId ? (
-        <aside className="studio-lab-drawer card-surface" aria-label="Lab collaboration">
-          <LabVerifyPanel
-            runId={linkedRunId}
-            runData={linkedRunData}
+    );
+  }
+
+  return (
+    <div className={`lab-surface lab-surface-circuit${linkedRunId ? " has-linked-run" : ""}`}>
+      {collabChrome}
+      <CircuitHeaderControls
+        docTitle={docTitle}
+        onTitleChange={persistDocTitle}
+        saveState={saveState}
+        simBusy={simBusy}
+        onRun={() => runSimulate(null, { silent: false })}
+        onCopyNetlist={copyNetlist}
+        onDownloadCir={downloadCir}
+        onResetPreset={() => loadExample(presetId || "rlc")}
+        onClearCanvas={clearCanvas}
+      />
+      <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
+        <div
+          className={`cs-studio-v2 studio-circuit-app${dockCollapsed ? " is-dock-collapsed" : ""}${
+            toolMode === "wire" ? " is-wire-mode" : ""
+          }`}
+        >
+          <div className="cs-upper">
+            <div className="cs-left-work">
+              <CircuitToolbar
+                toolMode={toolMode}
+                onToolMode={setToolMode}
+                onAdd={addPart}
+                onUndo={undo}
+                onRedo={redo}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onFit={() => fitView({ padding: 0.22, duration: 150 })}
+                presets={presets || EXAMPLES}
+                presetId={presetId}
+                onPreset={onPresetChange}
+                disabled={simBusy}
+              />
+              <div className="cs-canvas studio-circuit-canvas flow-wrap" ref={wrapRef}>
+                {msg ? <p className="hint studio-circuit-msg">{msg}</p> : null}
+                <ReactFlow
+                  nodes={nodes}
+                  edges={edges}
+                  onNodesChange={onNodesChangeWrapped}
+                  onEdgesChange={onEdgesChangeWrapped}
+                  onConnect={onConnect}
+                  onEdgeDoubleClick={onEdgeDoubleClick}
+                  nodeTypes={nodeTypes}
+                  nodesDraggable={toolMode === "select"}
+                  defaultEdgeOptions={EDGE_DEFAULTS}
+                  connectionLineType={ConnectionLineType.Step}
+                  connectionLineStyle={EDGE_STYLE}
+                  connectionMode={ConnectionMode.Loose}
+                  connectionRadius={toolMode === "wire" ? 40 : 32}
+                  snapToGrid
+                  snapGrid={[GRID, GRID]}
+                  deleteKeyCode={["Backspace", "Delete"]}
+                  edgesFocusable
+                  elementsSelectable
+                  minZoom={0.15}
+                  maxZoom={1.6}
+                  proOptions={{ hideAttribution: true }}
+                >
+                  <FitViewOnChange signal={fitKey} />
+                  <Background variant={BackgroundVariant.Lines} gap={20} lineWidth={0.75} color="var(--cs-grid-line)" />
+                  <CircuitZoomCluster />
+                </ReactFlow>
+              </div>
+            </div>
+            <CircuitInspector
+              selectedPart={selectedPart}
+              parts={inspectableParts}
+              onSelect={selectPart}
+              onPatch={patchPart}
+              onChangeType={changePartType}
+              onDelete={deletePart}
+              displayMeta={displayMeta}
+              onDisplayMeta={onDisplayMeta}
+            />
+          </div>
+          <CircuitDock
+            collapsed={dockCollapsed}
+            onToggle={() => setDockCollapsed((v) => !v)}
+            tab={dockTab}
+            onTab={setDockTab}
+            simBusy={simBusy}
+            sim={sim}
             labVerify={labVerify}
-            labMeta={labMeta}
-            compact
-            onAskAgent={linkedRunId ? () => void askAgentReDerive() : undefined}
-            onReRun={linkedRunId ? () => void runSimulate(null, { silent: false }) : undefined}
-            onAcceptSimulated={
-              linkedRunId
-                ? async () => {
-                    await fetch(`/api/runs/${linkedRunId}/lab/accept-simulated`, { method: "POST" });
-                    loadLinkedRun(true);
-                  }
-                : undefined
-            }
+            simError={sim && !sim.ok ? sim.error || msg : null}
           />
-          <h3>Activity</h3>
-          <LabActivity labMeta={labMeta} onRestore={() => restoreAgent()} />
-        </aside>
-      ) : null}
+        </div>
+        {collabDrawer}
       </div>
     </div>
   );

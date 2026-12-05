@@ -92,10 +92,10 @@ test.describe("Collab RLC revision loop", () => {
     await page.waitForSelector(".react-flow", { timeout: 45000 });
     await expect(page.locator(".lab-changes-chip-row")).toHaveCount(0);
     await expect(page.locator(".lab-provenance-rev")).toContainText(`r${rev3}`);
-    await expect(page.locator(".studio-circuit-results .answer-line")).toContainText("11.630", {
+    await expect(page.getByTestId("measured-vc-peak")).toContainText("11.630", {
       timeout: 60000,
     });
-    await expect(page.locator(".studio-circuit-results .answer-line")).toContainText("3.628");
+    await expect(page.getByTestId("measured-t-peak")).toContainText("3.628");
     await expect(page.locator(".lab-verify-badge.is-agrees").first()).toBeVisible();
 
     await page.goto(`${BASE}/?problem=${runId}`);

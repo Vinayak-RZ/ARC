@@ -1,97 +1,121 @@
-import { Handle, Position } from "@xyflow/react";
+import { useEffect } from "react";
+import { Handle, Position, useUpdateNodeInternals } from "@xyflow/react";
 import { normRot } from "./graph.js";
+import { formatSchematicValue } from "../../studio-engine/circuit/circuitUnits.js";
+
+const STROKE = { fill: "none", stroke: "currentColor", strokeWidth: 1.85, strokeLinecap: "round", strokeLinejoin: "round" };
+
+/** Intrinsic SVG size [w, h] before rotation. */
+const GLYPH_SIZE = {
+  resistor: [80, 28],
+  capacitor: [68, 32],
+  inductor: [80, 28],
+  diode: [56, 28],
+  switch: [64, 28],
+  source_v: [44, 64],
+  source_i: [44, 64],
+  ground: [36, 36],
+};
+
+/** Layout box after CSS rotation so handles sit on visual terminals. */
+export function schematicLayoutSize(kind, rot) {
+  const [bw, bh] = GLYPH_SIZE[kind] || [80, 28];
+  const r = normRot(rot);
+  if (kind === "source_v" || kind === "source_i") {
+    // Drawn vertical; rot=0 applies -90° so the visual is horizontal.
+    return r === 0 || r === 180 ? { w: bh, h: bw } : { w: bw, h: bh };
+  }
+  if (kind === "ground") return { w: bw, h: bh };
+  return r === 90 || r === 270 ? { w: bh, h: bw } : { w: bw, h: bh };
+}
 
 function Glyph({ kind }) {
   if (kind === "capacitor") {
     return (
-      <svg width="26" height="14" aria-hidden="true">
-        <path d="M1 7 H10 M16 7 H25 M10 1 V13 M16 1 V13" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <svg width="68" height="32" viewBox="0 0 68 32" aria-hidden="true">
+        <path d="M0 16 H29 M39 16 H68 M29 4 V28 M39 4 V28" {...STROKE} />
       </svg>
     );
   }
   if (kind === "inductor") {
     return (
-      <svg width="26" height="14" aria-hidden="true">
-        <path d="M1 7 H5 a3.5 3.5 0 0 1 7 0 a3.5 3.5 0 0 1 7 0 H25" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <svg width="80" height="28" viewBox="0 0 80 28" aria-hidden="true">
+        {/* Lead on mid-line (y=14) so Left/Right handles meet the tips. */}
+        <path
+          d="M0 14 H14 A6.5 6.5 0 0 1 27 14 A6.5 6.5 0 0 1 40 14 A6.5 6.5 0 0 1 53 14 A6.5 6.5 0 0 1 66 14 H80"
+          {...STROKE}
+        />
       </svg>
     );
   }
   if (kind === "source_v") {
     return (
-      <svg width="24" height="20" aria-hidden="true">
-        <circle cx="12" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <text x="7.5" y="11" textAnchor="middle" fontSize="10" fontWeight="600" fill="currentColor">
-          +
-        </text>
-        <text x="16.5" y="11" textAnchor="middle" fontSize="10" fontWeight="600" fill="currentColor">
-          −
-        </text>
+      <svg width="44" height="64" viewBox="0 0 44 64" aria-hidden="true">
+        <path d="M22 0 V12" {...STROKE} />
+        <circle cx="22" cy="32" r="17" {...STROKE} />
+        <path d="M22 22 V28 M19 25 H25" {...STROKE} />
+        <path d="M19 39 H25" {...STROKE} />
+        <path d="M22 52 V64" {...STROKE} />
       </svg>
     );
   }
   if (kind === "source_i") {
     return (
-      <svg width="20" height="20" aria-hidden="true">
-        <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <path d="M10 4 V15 M7 12 L10 15 L13 12" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <svg width="44" height="64" viewBox="0 0 44 64" aria-hidden="true">
+        <path d="M22 0 V12" {...STROKE} />
+        <circle cx="22" cy="32" r="17" {...STROKE} />
+        <path d="M22 20 V42 M18 36 L22 42 L26 36" {...STROKE} />
+        <path d="M22 52 V64" {...STROKE} />
       </svg>
     );
   }
   if (kind === "diode") {
     return (
-      <svg width="22" height="16" aria-hidden="true">
-        <path d="M2 8 H7 L15 2 V14 L7 8 H2 M15 8 H20 M15 2 V14" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <svg width="56" height="28" viewBox="0 0 56 28" aria-hidden="true">
+        <path d="M0 14 H16 L36 4 V24 L16 14 H0 M36 4 V24 M36 14 H56" {...STROKE} />
       </svg>
     );
   }
   if (kind === "switch") {
     return (
-      <svg width="26" height="16" aria-hidden="true">
-        <path d="M2 12 H8 L20 4 M20 4 H24 M2 12 H2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <circle cx="8" cy="12" r="1.6" fill="currentColor" />
-        <circle cx="20" cy="12" r="1.6" fill="currentColor" />
+      <svg width="64" height="28" viewBox="0 0 64 28" aria-hidden="true">
+        {/* Open switch still terminates on the mid-line for handle alignment. */}
+        <path d="M0 14 H16 M48 14 H64" {...STROKE} />
+        <circle cx="16" cy="14" r="2.2" fill="currentColor" />
+        <circle cx="48" cy="14" r="2.2" fill="currentColor" />
+        <path d="M16 14 L46 6" {...STROKE} />
       </svg>
     );
   }
   if (kind === "ground") {
     return (
-      <svg width="20" height="14" aria-hidden="true">
-        <path d="M10 1 V6 M3 6 H17 M5 9 H15 M7 12 H13" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M18 0 V16 M5 16 H31 M8 22 H28 M12 28 H24" {...STROKE} />
       </svg>
     );
   }
   return (
-    <svg width="28" height="12" aria-hidden="true">
-      <path d="M1 6 H5 L8 1 L14 11 L17 1 L20 11 L23 6 H27" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    <svg width="80" height="28" viewBox="0 0 80 28" aria-hidden="true">
+      <path d="M0 14 H14 L20 6 L32 22 L44 6 L56 22 L62 14 H80" {...STROKE} />
     </svg>
   );
 }
 
-function formatPartValue(kind, value, unit) {
-  if (value == null || kind === "ground") return "";
-  const v = Number(value);
-  if (Number.isNaN(v)) return "";
-  if (kind === "resistor") {
-    if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)} MΩ`;
-    if (v >= 1000) return `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)} kΩ`;
-    return `${v} Ω`;
-  }
-  if (kind === "capacitor") {
-    if (v < 1e-6) return `${(v * 1e9).toFixed(0)} nF`;
-    if (v < 1e-3) return `${(v * 1e6).toFixed(v * 1e6 >= 10 ? 0 : 1)} µF`;
-    if (v < 1) return `${(v * 1e3).toFixed(1)} mF`;
-    return `${v} F`;
-  }
-  if (kind === "inductor") {
-    if (v <= 1e-3) return `${(v * 1e3).toFixed(1)} mH`;
-    return `${v} H`;
-  }
-  if (kind === "source_v") return `${v} V`;
-  if (kind === "source_i") return `${v} A`;
-  if (kind === "switch") return v >= 0.5 ? "closed" : "open";
-  if (kind === "diode") return "diode";
-  return unit ? `${v} ${unit}` : String(v);
+function labelSide(kind, rot) {
+  if (kind === "ground" || kind === "source_v" || kind === "source_i") return "right";
+  if (kind === "capacitor" && (rot === 90 || rot === 270)) return "right";
+  return "above";
 }
+
+function portSideClass(pos) {
+  if (pos === Position.Left) return "is-left";
+  if (pos === Position.Right) return "is-right";
+  if (pos === Position.Top) return "is-top";
+  return "is-bottom";
+}
+
+/** 1×1 attach point — RF edges bind to handle bounds; larger handles leave a gap. */
+const ATTACH = { width: 1, height: 1, minWidth: 1, minHeight: 1 };
 
 export function JunctionNode({ selected }) {
   const ports = [
@@ -103,38 +127,90 @@ export function JunctionNode({ selected }) {
   return (
     <div className={selected ? "junction-node is-selected" : "junction-node"}>
       {ports.map(([id, pos]) => (
-        <Handle key={id} type="source" position={pos} id={id} className="circuit-port" />
+        <Handle key={id} type="source" position={pos} id={id} className="circuit-port" style={ATTACH} />
       ))}
     </div>
   );
 }
 
-export function PartNode({ data, selected }) {
+function SchematicPartNode({ id, data, selected }) {
   const kind = data?.kind;
-  if (kind === "junction") return <JunctionNode selected={selected} />;
+  const updateNodeInternals = useUpdateNodeInternals();
   const rot = normRot(data?.rot);
   const twoPort = kind !== "ground";
   const vertical = rot === 90 || rot === 270;
+  // source_v / source_i SVG is drawn vertical (n1 top); keep glyph upright when rot=90
+  const glyphRot = kind === "source_v" || kind === "source_i" ? (rot === 0 ? -90 : rot === 180 ? 90 : rot === 270 ? 180 : 0) : rot;
   const [n1Pos, n2Pos] = {
     0: [Position.Left, Position.Right],
     90: [Position.Top, Position.Bottom],
     180: [Position.Right, Position.Left],
     270: [Position.Bottom, Position.Top],
   }[rot];
-  const valueLabel = formatPartValue(kind, data?.value, data?.unit);
+  const box = schematicLayoutSize(kind, rot);
+  const showValue = data?.showValue !== false;
+  const showUnits = data?.showUnits !== false;
+  const valueLabel = formatSchematicValue(kind, data?.value, {
+    showValue,
+    showUnits,
+    stepSource: Boolean(data?.stepSource),
+  });
+  const refLabel = data?.displayLabel || data?.refdes;
+  const side = labelSide(kind, rot);
+
+  useEffect(() => {
+    if (id) updateNodeInternals(id);
+  }, [id, rot, kind, box.w, box.h, updateNodeInternals]);
+
   return (
-    <div className={["part-node", selected ? "is-selected" : "", vertical ? "is-vertical" : ""].filter(Boolean).join(" ")}>
-      {twoPort ? <Handle type="source" position={n1Pos} id="n1" className="circuit-port" /> : <Handle type="source" position={Position.Top} id="n1" className="circuit-port" />}
-      <span style={{ display: "inline-flex", transform: `rotate(${rot}deg)` }}>
-        <Glyph kind={kind} />
+    <div
+      className={[
+        "part-node",
+        "is-schematic",
+        selected ? "is-selected" : "",
+        vertical ? "is-vertical" : "",
+        side === "right" ? "label-right" : "label-above",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={{ width: box.w, height: box.h }}
+    >
+      {twoPort ? (
+        <Handle type="source" position={n1Pos} id="n1" className="circuit-port" style={ATTACH} />
+      ) : (
+        <Handle type="source" position={Position.Top} id="n1" className="circuit-port" style={ATTACH} />
+      )}
+      {/* Decorative rings — edges attach to 1px handles, not these. */}
+      <span className={`cs-port-mark ${portSideClass(twoPort ? n1Pos : Position.Top)}`} aria-hidden />
+      {twoPort ? <span className={`cs-port-mark ${portSideClass(n2Pos)}`} aria-hidden /> : null}
+      <span
+        className="part-glyph"
+        style={{
+          display: "flex",
+          width: box.w,
+          height: box.h,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <span style={{ display: "inline-flex", transform: `rotate(${glyphRot}deg)` }}>
+          <Glyph kind={kind} />
+        </span>
       </span>
-      <span className="part-ref">{data?.refdes}</span>
-      {valueLabel ? <span className="part-value">{valueLabel}</span> : null}
+      <span className="part-labels">
+        {refLabel ? <span className="part-ref">{refLabel}</span> : null}
+        {valueLabel ? <span className="part-value">{valueLabel}</span> : null}
+      </span>
       {data?.diffChip ? <span className="lab-changes-chip part-diff-chip">{data.diffChip}</span> : null}
       {data?.ghost ? <span className="part-diff-ghost-tag">−</span> : null}
-      {twoPort ? <Handle type="source" position={n2Pos} id="n2" className="circuit-port" /> : null}
+      {twoPort ? <Handle type="source" position={n2Pos} id="n2" className="circuit-port" style={ATTACH} /> : null}
     </div>
   );
+}
+
+export function PartNode(props) {
+  if (props.data?.kind === "junction") return <JunctionNode selected={props.selected} />;
+  return <SchematicPartNode {...props} />;
 }
 
 export const nodeTypes = { part: PartNode };
