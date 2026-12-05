@@ -1,0 +1,433 @@
+/* Circuit Studio v2 — scoped so Control / Digital / PE studyKind stay untouched. */
+
+.cs-studio-v2 {
+  --cs-inspector-w: 296px;
+  --cs-toolbar-h: 46px;
+  --cs-dock-h: 276px;
+  --cs-dock-collapsed-h: 40px;
+  --cs-grid-line: #eef2f6;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--cs-dock-h);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background: var(--ee-color-surface-card);
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 0;
+  overflow: hidden;
+}
+.cs-studio-v2.is-dock-collapsed {
+  grid-template-rows: minmax(0, 1fr) var(--cs-dock-collapsed-h);
+}
+
+.cs-studio-v2 .cs-upper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--cs-inspector-w);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cs-studio-v2 .cs-left-work {
+  display: grid;
+  grid-template-rows: var(--cs-toolbar-h) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--ee-color-hairline);
+}
+
+.cs-studio-v2 .cs-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--cs-toolbar-h);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ee-color-hairline);
+  background: var(--ee-color-surface-card);
+  overflow-x: auto;
+}
+
+.cs-studio-v2 .cs-canvas {
+  position: relative;
+  min-height: 0;
+  background: var(--ee-color-surface-card);
+}
+.cs-studio-v2 .cs-canvas .react-flow {
+  width: 100%;
+  height: 100%;
+}
+.cs-studio-v2 .cs-canvas .react-flow__background {
+  background: var(--ee-color-surface-card);
+}
+
+.cs-studio-v2 .cs-inspector {
+  min-height: 0;
+  overflow: auto;
+  background: var(--ee-color-surface-card);
+  border-left: none;
+}
+
+.cs-studio-v2 .cs-dock {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--ee-color-hairline);
+  background: var(--ee-color-surface-card);
+}
+.cs-studio-v2.is-dock-collapsed .cs-dock-body {
+  display: none;
+}
+
+.cs-studio-v2 .cs-dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--cs-dock-collapsed-h);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ee-color-hairline);
+  flex-shrink: 0;
+}
+.cs-studio-v2 .cs-dock-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  height: 100%;
+}
+.cs-studio-v2 .cs-dock-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ee-color-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0 2px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.cs-studio-v2 .cs-dock-tab[aria-selected="true"] {
+  color: var(--ee-color-primary-ink);
+  font-weight: 600;
+  border-bottom-color: var(--ee-color-primary);
+}
+.cs-studio-v2 .cs-dock-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--ee-color-body);
+}
+.cs-studio-v2 .cs-dock-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px 16px;
+}
+.cs-studio-v2 .cs-dock-empty {
+  margin: 0;
+  color: var(--ee-color-muted);
+  font-size: 13px;
+}
+.cs-studio-v2 .cs-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ee-color-hairline-strong);
+  display: inline-block;
+}
+.cs-studio-v2 .cs-status-dot.is-ok {
+  background: var(--ee-semantic-up);
+}
+.cs-studio-v2 .cs-unverified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ee-color-hairline);
+  background: var(--ee-color-surface-soft);
+  font-size: 12px;
+  color: var(--ee-color-body);
+}
+
+.cs-studio-v2 .cs-btn-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ee-color-hairline-strong);
+  border-radius: 6px;
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cs-studio-v2 .cs-btn-tool:hover {
+  background: var(--ee-color-surface-soft);
+}
+.cs-studio-v2 .cs-btn-tool:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.cs-studio-v2 .cs-btn-tool.is-active {
+  background: var(--ee-color-primary-tint);
+  color: var(--ee-color-primary-ink);
+  border-color: var(--ee-color-primary);
+}
+
+.cs-studio-v2 .cs-seg {
+  display: inline-flex;
+  height: 30px;
+  border: 1px solid var(--ee-color-hairline-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.cs-studio-v2 .cs-seg button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ee-color-body);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.cs-studio-v2 .cs-seg button + button {
+  border-left: 1px solid var(--ee-color-hairline-strong);
+}
+.cs-studio-v2 .cs-seg button.is-active {
+  background: var(--ee-color-primary-tint);
+  color: var(--ee-color-primary-ink);
+}
+.cs-studio-v2 .cs-seg button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cs-studio-v2 .cs-preset-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.cs-studio-v2 .cs-preset-wrap label {
+  font-size: 12.5px;
+  color: var(--ee-color-muted);
+}
+.cs-studio-v2 .cs-preset-wrap select {
+  height: 30px;
+  min-width: 148px;
+  border-radius: 6px;
+  border: 1px solid var(--ee-color-hairline-strong);
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 0 8px;
+}
+
+.cs-studio-v2 .cs-add-wrap {
+  position: relative;
+}
+.cs-studio-v2 .cs-add-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 180px;
+  padding: 8px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 8px;
+  background: var(--ee-color-surface-card);
+  box-shadow: 0 8px 24px rgba(27, 36, 48, 0.12);
+  display: grid;
+  gap: 8px;
+}
+.cs-studio-v2 .cs-add-label {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ee-color-muted);
+}
+.cs-studio-v2 .cs-add-group button {
+  display: block;
+  width: 100%;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ee-color-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cs-studio-v2 .cs-add-group button:hover {
+  background: var(--ee-color-primary-tint);
+  color: var(--ee-color-primary-ink);
+}
+
+.cs-studio-v2 .cs-inspector-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 16px;
+  color: var(--ee-color-muted);
+  font-size: 13px;
+}
+.cs-studio-v2 .cs-inspector-empty ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cs-studio-v2 .cs-inspector-empty button {
+  appearance: none;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 6px;
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.cs-studio-v2 .cs-inspector-empty button:hover {
+  background: var(--ee-color-primary-tint);
+  border-color: var(--ee-color-primary);
+}
+
+.cs-run-split {
+  display: inline-flex;
+  align-items: stretch;
+  height: 34px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--ee-color-primary);
+  color: var(--ee-color-on-primary);
+}
+.cs-run-split .cs-simulate-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.cs-run-split .cs-simulate-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.cs-run-split .cs-run-chevron {
+  appearance: none;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: inherit;
+  width: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.cs-run-split:hover {
+  background: var(--ee-color-primary-active);
+}
+
+.cs-zoom-cluster {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cs-zoom-cluster .cs-zoom-fit,
+.cs-zoom-cluster .cs-zoom-group {
+  height: 32px;
+  border: 1px solid var(--ee-color-hairline-strong);
+  border-radius: 6px;
+  background: var(--ee-color-surface-card);
+  box-shadow: 0 1px 2px rgba(27, 36, 48, 0.06);
+}
+.cs-zoom-cluster .cs-zoom-fit {
+  width: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  color: var(--ee-color-body);
+  cursor: pointer;
+}
+.cs-zoom-cluster .cs-zoom-group {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+.cs-zoom-cluster .cs-zoom-group button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ee-color-body);
+  font: inherit;
+  font-size: 12.5px;
+  min-width: 32px;
+  cursor: pointer;
+}
+.cs-zoom-cluster .cs-zoom-group .cs-zoom-pct {
+  min-width: 48px;
+  border-left: 1px solid var(--ee-color-hairline);
+  border-right: 1px solid var(--ee-color-hairline);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .cs-studio-v2 {
+  --cs-grid-line: rgba(148, 163, 184, 0.08);
+}
+
+@media (max-width: 900px) {
+  .cs-studio-v2 {
+    grid-template-rows: auto minmax(360px, 1fr) auto auto;
+    height: auto;
+    min-height: 100%;
+  }
+  .cs-studio-v2 .cs-upper {
+    display: contents;
+  }
+  .cs-studio-v2 .cs-left-work {
+    display: contents;
+    border-right: none;
+  }
+  .cs-studio-v2 .cs-toolbar { grid-row: 1; }
+  .cs-studio-v2 .cs-canvas {
+    grid-row: 2;
+    min-height: 360px;
+    border-bottom: 1px solid var(--ee-color-hairline);
+  }
+  .cs-studio-v2 .cs-inspector {
+    grid-row: 3;
+    max-height: 280px;
+    border-top: 1px solid var(--ee-color-hairline);
+  }
+  .cs-studio-v2 .cs-dock { grid-row: 4; }
+}
