@@ -19,7 +19,7 @@ def test_extensive_paths_exist() -> None:
     readme = Path("README.md").read_text(encoding="utf-8")
     assert readme.count("docs/EXTENSIVE.md") >= 1
     assert "unchecked" in readme
-    assert "assets/brand/arc-lockup.png" in readme
+    assert "assets/brand/arc-mascot-readme.png" in readme
     assert "uvx electrical-engineer" in readme
     assert "PyPI" in text  # consumer install / publish track
     assert "uvx" in text or "build_release_wheel" in text

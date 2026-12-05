@@ -3,7 +3,11 @@
 </p>
 
 <p align="center">
-  <strong>The first open-source, agentic electrical engineer.</strong>
+  <strong>Your Electrical Engineering Workspace.</strong>
+</p>
+
+<p align="center">
+  Learn, solve, simulate and build — all in one place.
 </p>
 
 <p align="center">
@@ -14,25 +18,23 @@
 <p align="center">
   <img src="docs/assets/readme/hero-rlc.gif" width="960" alt="An agent places and wires a series RLC circuit, ngspice plots an 11.630 V overshoot that agrees with the agent's derivation, a human changes R1 from 10 to 20 ohm, the overshoot disappears, and the agent re-derives until every row agrees again">
 </p>
-<p align="center"><sub>Real screen recording, not a mockup. The agent builds the circuit over MCP, ngspice simulates it, you edit R1 from 10 to 20 Ω, the overshoot vanishes, and the agent re-derives until the checks agree again.</sub></p>
+<p align="center"><sub>Work alongside an AI agent on a real circuit. Build it, run the simulation, change a part, and check the new behaviour in the same workspace. Real screen recording: the agent builds the circuit over MCP, ngspice simulates it, you edit R1 from 10 to 20 Ω, the overshoot vanishes, and the agent re-derives until the checks agree again.</sub></p>
 
 <p align="center">
   <a href="#see-it-work"><b>See it work</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a> ·
-  <a href="#domain-kernel"><b>Domain kernel</b></a> ·
-  <a href="docs/DOMAIN_KERNEL_CAPABILITIES.md"><b>What Arc unlocks</b></a> ·
-  <a href="docs/ON_THE_HARNESS.md"><b>On the harness</b></a> ·
+  <a href="#what-you-can-do"><b>What you can do</b></a> ·
+  <a href="#verification"><b>Verification</b></a> ·
+  <a href="docs/ON_THE_HARNESS.md"><b>With a coding agent</b></a> ·
   <a href="#try-these-prompts"><b>Try these prompts</b></a> ·
   <a href="docs/CANNOT_DO.md"><b>Cannot-do</b></a> ·
   <a href="LICENSE"><b>License</b></a>
 </p>
 
-Turn your AI coding assistant into an undergraduate electrical engineer. 10 undergraduate packs, 12 host-spawned specialists, 80 named lab recipes.
+Arc is an open-source electrical engineering workspace. It brings learning, problem-solving, interactive studios, simulation, and AI agent collaboration into one local lab. You can use it without an agent. With Cursor, Claude Code, Codex, or ChatGPT desktop connected over MCP, the agent works on the same problems and circuits. If a number was not verified, Arc labels it `unchecked`.
 
-**Arc is built for agents.** Clone the repo, install, run `electrical-engineer hosts install`, then paste a job brief into Cursor, Claude Code, Codex, or ChatGPT desktop. The assistant picks named recipes, runs simulators when they exist, and labels anything it did not verify as `unchecked` in the saved run.
-
-> **Arc is a local lab you clone and run.** It is not a general coding agent that also does circuits.
-> Primary interface: an agent (or you) pasting a prompt after install.
+> **Arc is a local lab you clone and run.** It is not a chatbot, and it is not a general coding agent that also does circuits.
+> Open the workspace with `electrical-engineer ui`, or paste a job into a coding assistant after `electrical-engineer hosts install`.
 > Rule: **if a number was not verified, Arc labels it unverified.**
 
 ```text
@@ -90,6 +92,10 @@ Three composition canvases, then syllabus studies that plot as you change a numb
 | ![Induction machine: torque versus slip, T 83.28 N·m at slip 0.04, peak 166.2 N·m](docs/assets/readme/showcase-machines-light.png) | ![Smith chart: ZL 100 + j50 on 50 ohm, magnitude of gamma 0.45, VSWR 2.62](docs/assets/readme/showcase-smith-light.png) |
 | **Machines.** Torque–slip for an induction motor, or efficiency, a phasor, a shunt speed line. | **Smith chart.** Move ZL. The point, \|Γ\|, and VSWR move with it. |
 
+### What you can do
+
+**Learn** concepts and worked examples. **Solve** a problem and keep the engine number next to the derivation. **Build** in Studios — circuits, control, digital logic, converters, machines, Smith chart. **Work with agents** over MCP: the assistant picks a named recipe, the simulator runs when it exists, and anything it did not check stays `unchecked`.
+
 ### Ask a problem
 
 <p align="center">
@@ -107,17 +113,13 @@ EE_NO_BROWSER=1 electrical-engineer ui    # then open http://127.0.0.1:8765
 
 The clips are reproducible: `scripts/readme_clips/` records them with Playwright against a running UI and `make_gifs.sh` turns the recordings into the GIFs above.
 
-## Domain kernel
+## Verification
 
-A **domain kernel** is what enables a general agentic harness to have expertise in a specific domain.
-
-Arc is that kernel for undergraduate electrical engineering. Cursor, Claude Code, Codex, and ChatGPT desktop stay general assistants. This kernel holds what they load: named lab recipes, simulators when they exist, gates, saved runs, and an unverified label when a number was not checked. The assistant still writes the viva. The ohms come from a deterministic check, or they are labeled unverified.
-
-Arc is a working example of a domain kernel. It is what enables a general assistant to have expertise in electrical engineering, including the determinism a chat loop does not have on its own.
+Cursor, Claude Code, Codex, and ChatGPT desktop stay general assistants. Arc holds what they load: named lab recipes, simulators when they exist, gates, and saved runs. The assistant can still write the explanation. The ohms come from a deterministic check, or they are labeled unverified.
 
 Plain-language walkthrough (what Arc adds, why numbers stay deterministic, how Arc mediates MATLAB): [`docs/ON_THE_HARNESS.md`](docs/ON_THE_HARNESS.md).
 
-### What the domain kernel unlocks
+### What the checks catch
 
 A coding agent can derive formulas from a PDF and still hand in the **wrong stage**
 of a power-angle curve, the **wrong sign** on a tie flow, or an economic dispatch
@@ -179,7 +181,7 @@ Host adapters: [`docs/hosts/README.md`](docs/hosts/README.md). **12 EE specialis
 
 ## Quick start
 
-You need **Python 3.11+**. An AI coding assistant is the primary interface; the CLI is complete without one.
+You need **Python 3.11+**. The workspace runs without an agent. A coding assistant is optional.
 
 ### Consumer install (wheel / PyPI)
 
@@ -342,7 +344,7 @@ sequenceDiagram
 Apache-2.0. See [`LICENSE`](LICENSE).
 
 
-## Kernel harden
+## Further reading
 
 - [`docs/CASE_STUDY_DOMAIN_KERNEL.md`](docs/CASE_STUDY_DOMAIN_KERNEL.md)
 - [`docs/planning/AUDIT_KERNEL_HARDEN.md`](docs/planning/AUDIT_KERNEL_HARDEN.md)
