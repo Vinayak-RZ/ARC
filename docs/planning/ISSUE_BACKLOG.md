@@ -8,12 +8,15 @@ GitHub issues are opened only when the local app is the thing being improved. De
 
 ## Open now
 
+One studio per issue. Grouped studio issues [#72](https://github.com/Vinayak-RZ/ARC/issues/72) and [#73](https://github.com/Vinayak-RZ/ARC/issues/73) are closed.
+
 | Issue | What |
 |-------|------|
-| [#72](https://github.com/Vinayak-RZ/ARC/issues/72) | Bring the weak studios up to a usable bar: Machines, Power one-line, Signals, Smith chart, Measurements, Circuit studies, Gate timing, Meter extension. |
-| [#73](https://github.com/Vinayak-RZ/ARC/issues/73) | Push the decent studios further: Control, Digital, Circuit, DC–DC, Rectifiers, Inverters. |
+| [#74](https://github.com/Vinayak-RZ/ARC/issues/74) | Signals. Build the studio from scratch. The current page is the shared syllabus shell. |
+| [#75](https://github.com/Vinayak-RZ/ARC/issues/75) | Control Studio. UI, presentation, and how the screen is used. Keep the control behaviour. |
+| [#76](https://github.com/Vinayak-RZ/ARC/issues/76) | Circuit Studio. UI, presentation, and how the screen is used. Keep place-and-wire. |
 
-Both leave layout and interaction open. Unverified numbers stay `unchecked`.
+Other studios get their own issue when that studio is next. Do not group them. Unverified numbers stay `unchecked`.
 
 ## File later
 
@@ -65,6 +68,6 @@ Do not open these as a batch. File one when its dependency is actually in the co
 
 ## Order when these get filed
 
-Studios first (#72, #73). Then artifacts (ARC-004) and the shared agent operations (ARC-018). Then workspace directories (ARC-002, ARC-003) and studio save (ARC-008). Desktop packaging (ARC-001) is after the local app is satisfying. The in-app assistant (ARC-020) is after ARC-018.
+Studios first, one at a time (#74 Signals, #75 Control, #76 Circuit). Then artifacts (ARC-004) and the shared agent operations (ARC-018). Then workspace directories (ARC-002, ARC-003) and studio save (ARC-008). Desktop packaging (ARC-001) is after the local app is satisfying. The in-app assistant (ARC-020) is after ARC-018.
 
 Do not file an issue only because another education product has the feature.
