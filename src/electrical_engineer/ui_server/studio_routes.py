@@ -269,12 +269,16 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             "probe": probe_for_capacitor(parsed) or "v(3)",
             "tol": 0.02,
         }
+        meta: dict = {}
+        try:
+            meta = solve_from_problem({**problem, "v_step": problem["v_step"]})
+        except (TypeError, ValueError):
+            meta = {}
         if not problem.get("t_s"):
-            try:
-                meta = solve_from_problem({**problem, "v_step": problem["v_step"]})
-                problem["t_s"] = float(meta.get("t_Vc_peak_s") or 0.003628)
-            except (TypeError, ValueError):
-                problem["t_s"] = 0.003628
+            problem["t_s"] = float(meta.get("t_Vc_peak_s") or 0.003628)
+        settling_est = float(meta.get("settling_time_2pct_s") or meta.get("settling_2pct_entry_s") or 0.008)
+        # Match the Circuit Studio 0–20 ms chart window with real ngspice samples.
+        problem["t_stop"] = min(0.1, max(settling_est * 2.5, float(problem["t_s"]) * 5.0, 0.02))
         with tempfile.TemporaryDirectory() as tmp:
             sim = simulate_graph(parsed, problem, run_dir=Path(tmp))
         if not sim.get("ok") and sim.get("skipped"):
@@ -288,30 +292,63 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             trace = solve_from_problem({**problem, "v_step": problem["v_step"]})
         except ValueError:
             trace = {"Vc_peak_V": sim.get("simulated"), "t_Vc_peak_s": problem.get("t_s")}
+        sim_trace = sim.get("trace") or {}
+        if sim_trace.get("t_Vc_peak_s") is not None:
+            trace = {**trace, "t_Vc_peak_s": sim_trace["t_Vc_peak_s"]}
+        if sim_trace.get("settling_2pct_entry_s") is not None:
+            trace = {**trace, "settling_2pct_entry_s": sim_trace["settling_2pct_entry_s"]}
+        if sim_trace.get("vc_trace_ms"):
+            trace = {**trace, "vc_trace_ms": sim_trace["vc_trace_ms"]}
         peak = float(sim.get("simulated") if sim.get("simulated") is not None else trace.get("Vc_peak_V"))
         trace = {**trace, "Vc_peak_V": peak}
         backend = (sim.get("simulator") or {}).get("backend") or sim.get("engine") or "ngspice"
         param_strip = format_series_rlc_param_strip(parsed)
-        final_v = float(
-            sim.get("simulated")
-            if sim.get("simulated") is not None
-            else (trace.get("Vc_peak_V") or peak)
-        )
-        trace = {**trace, "Vc_peak_V": final_v}
         overshoot_pct = float(trace.get("overshoot_pct") or 0.0)
+        step_v = float(problem.get("v_step") or 10.0)
+        final_v = step_v
+        if overshoot_pct < 0.5 and sim_trace.get("vc_trace_ms"):
+            final_v = float(sim_trace["vc_trace_ms"][-1][1])
         headline = None
         if overshoot_pct < 0.5:
             t_set_ms = float(trace.get("settling_2pct_entry_s") or trace.get("settling_time_2pct_s") or 0) * 1000
             headline = f"No overshoot · Final value {final_v:.2f} V · Settling (2%) {t_set_ms:.2f} ms"
         else:
             t_pk_ms = float(trace.get("t_Vc_peak_s") or 0) * 1000
-            headline = f"Vc,peak = {final_v:.3f} V at {t_pk_ms:.2f} ms"
+            headline = f"Vc,peak = {peak:.3f} V at {t_pk_ms:.2f} ms"
+        from electrical_engineer.circuit.sandbox_traces import extract_sandbox_traces
+
+        named = extract_sandbox_traces(
+            parsed,
+            sim.get("vectors") or {},
+            cap_probe=str(problem.get("probe") or ""),
+        )
+        measurements = {
+            "vc_peak_v": float(peak),
+            "t_peak_ms": float(trace.get("t_Vc_peak_s") or 0) * 1000,
+            "final_v": float(final_v),
+            "settling_2pct_ms": float(
+                trace.get("settling_2pct_entry_s") or trace.get("settling_time_2pct_s") or 0
+            )
+            * 1000,
+            "overshoot_pct": overshoot_pct,
+            "zeta": trace.get("zeta"),
+            "omega_n_rad_s": trace.get("omega_n_rad_s"),
+        }
         return {
             "ok": True,
             "engine": backend,
             "problem": problem,
-            "result": {**trace, "Vc_peak_V": final_v, "simulated_Vc_peak_V": final_v},
+            "result": {
+                **trace,
+                "Vc_peak_V": peak,
+                "simulated_Vc_peak_V": peak,
+                "vc_trace_ms": trace.get("vc_trace_ms") or sim_trace.get("vc_trace_ms"),
+            },
             "sim": sim,
             "param_strip": param_strip,
             "headline": headline,
+            "cir": sim.get("cir") or "",
+            "traces": named,
+            "measurements": measurements,
+            "t_end_ms": float(problem["t_stop"]) * 1000.0,
         }
