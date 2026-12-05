@@ -101,54 +101,14 @@ export function StudioPage({ onNavigate }) {
   }
 
   const inWorkspace = tab !== "home" && tab !== "diagrams";
-  const workspaceTitle =
-    tab === "labs"
-      ? LAB_REGISTRY.find((l) => l.id === lab)?.title || lab || "Lab"
-      : STUDIO_WORKSPACES.find((w) => w.tab === tab)?.title || tab;
 
   return (
     <div className={`studio-page page-column${inWorkspace ? " studio-page-workspace" : " studio-home"}`}>
-      {inWorkspace ? (
-        <header className="studio-workspace-bar">
-          <nav className="page-crumb" aria-label="Breadcrumb">
-            <button type="button" className="breadcrumb-link" onClick={() => openWorkspace("home")}>
-              Studio
-            </button>
-            <span className="breadcrumb-sep" aria-hidden>
-              /
-            </span>
-            <span className="breadcrumb-current">{workspaceTitle}</span>
-          </nav>
-          <label className="studio-workspace-switch">
-            <span className="visually-hidden">Switch workspace</span>
-            <select
-              value={PRIMARY_TABS.has(tab) || SECONDARY.some((w) => w.tab === tab) ? tab : "home"}
-              onChange={(e) => openWorkspace(e.target.value)}
-            >
-              <option value="home">All studios</option>
-              <optgroup label="Composition">
-                {PRIMARY.map((w) => (
-                  <option key={w.id} value={w.tab}>
-                    {w.title}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Syllabus">
-                {SECONDARY.map((w) => (
-                  <option key={w.id} value={w.tab}>
-                    {w.title}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </label>
-        </header>
-      ) : (
+      {!inWorkspace ? (
         <header className="page-header studio-home-header">
-          <h1>Studio</h1>
           <p className="home-lede">Pick a canvas or a focused syllabus sim.</p>
         </header>
-      )}
+      ) : null}
 
       {tab === "home" || tab === "diagrams" ? (
         <div className="studio-home-stack">

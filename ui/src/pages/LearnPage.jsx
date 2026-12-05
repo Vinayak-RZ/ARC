@@ -77,7 +77,6 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
     <div className="page-column learn-page">
       <header className="page-header page-header-row learn-header">
         <div className="page-header-copy">
-          <h1>Learn</h1>
           <p className="home-lede">Your degree, semester by semester</p>
         </div>
         <ArcMascot className="page-mascot" size={48} mode="ambient" live label="" />

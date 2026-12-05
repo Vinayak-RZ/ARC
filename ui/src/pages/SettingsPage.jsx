@@ -57,7 +57,6 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
     <div className="page-column settings-page settings-page-rail">
       <header className="page-header page-header-row settings-hero">
         <div className="page-header-copy">
-          <h1>Settings</h1>
           <p className="home-lede">Local lab preferences. Nothing leaves this machine unless you copy it.</p>
         </div>
         <ArcMascot mode="ambient" size={48} label="Arc" />
