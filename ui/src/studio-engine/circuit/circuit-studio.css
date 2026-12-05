@@ -3,7 +3,7 @@
 .cs-studio-v2 {
   --cs-inspector-w: 296px;
   --cs-toolbar-h: 46px;
-  --cs-dock-h: 276px;
+  --cs-dock-h: 420px;
   --cs-dock-collapsed-h: 40px;
   --cs-grid-line: #eef2f6;
   display: grid;
@@ -43,6 +43,8 @@
 .cs-studio-v2 .cs-toolbar {
   grid-row: 1;
   grid-column: 1;
+  position: relative;
+  z-index: 40;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -50,7 +52,8 @@
   padding: 0 12px;
   border-bottom: 1px solid var(--ee-color-hairline);
   background: var(--ee-color-surface-card);
-  overflow-x: auto;
+  /* overflow-x:auto forces overflow-y:auto and clips the Add menu */
+  overflow: visible;
 }
 
 .cs-studio-v2 .cs-canvas,
@@ -448,12 +451,15 @@
 .cs-studio-v2 .cs-add-wrap {
   position: relative;
 }
-.cs-studio-v2 .cs-add-menu {
+.cs-studio-v2 .cs-add-menu,
+.cs-add-menu.cs-add-menu-portal {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 30;
-  min-width: 180px;
+  z-index: 50;
+  min-width: 200px;
+  max-height: min(420px, 70vh);
+  overflow: auto;
   padding: 8px;
   border: 1px solid var(--ee-color-hairline);
   border-radius: 8px;
@@ -462,7 +468,13 @@
   display: grid;
   gap: 8px;
 }
-.cs-studio-v2 .cs-add-label {
+/* Portal escapes overflow clipping from studio grid / toolbar */
+.cs-add-menu.cs-add-menu-portal {
+  position: fixed;
+  z-index: 10000;
+}
+.cs-studio-v2 .cs-add-label,
+.cs-add-menu-portal .cs-add-label {
   margin: 0 0 4px;
   font-size: 11px;
   font-weight: 600;
@@ -470,7 +482,8 @@
   text-transform: uppercase;
   color: var(--ee-color-muted);
 }
-.cs-studio-v2 .cs-add-group button {
+.cs-studio-v2 .cs-add-group button,
+.cs-add-menu-portal .cs-add-group button {
   display: block;
   width: 100%;
   appearance: none;
@@ -484,7 +497,8 @@
   border-radius: 4px;
   cursor: pointer;
 }
-.cs-studio-v2 .cs-add-group button:hover {
+.cs-studio-v2 .cs-add-group button:hover,
+.cs-add-menu-portal .cs-add-group button:hover {
   background: var(--ee-color-primary-tint);
   color: var(--ee-color-primary-ink);
 }

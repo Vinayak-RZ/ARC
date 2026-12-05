@@ -37,4 +37,36 @@ test.describe("Circuit sandbox", () => {
     expect(await circuitLayoutProblem(page)).toBeNull();
     expect(await svgAxisOverlapProblem(page, ".studio-circuit-results .se-waveform")).toBeNull();
   });
+
+  test("Add component then undo/redo restores graph", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await prepareTheme(page, "light");
+    await page.goto(`${BASE}/?view=studio&tab=circuits`);
+    await reinforceTheme(page, "light");
+    await page.evaluate(() => {
+      localStorage.removeItem("arc-circuit-sandbox-v1");
+      localStorage.removeItem("arc-circuit-sandbox-v1:meta");
+    });
+    await page.reload();
+    await reinforceTheme(page, "light");
+    await page.locator("#cs-preset").selectOption("rlc");
+    await page.locator(".part-ref", { hasText: "R1" }).waitFor();
+    const before = await page.locator(".react-flow__node").count();
+
+    await page.getByRole("button", { name: "Add component" }).click();
+    await page.getByRole("menuitem", { name: "Resistor" }).click();
+    await expect(page.locator(".react-flow__node")).toHaveCount(before + 1);
+    await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator(".react-flow__node")).toHaveCount(before);
+    await expect(page.getByRole("button", { name: "Redo" })).toBeEnabled();
+
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(page.locator(".react-flow__node")).toHaveCount(before + 1);
+
+    const dockH = await page.locator(".cs-studio-v2 .studio-circuit-results").evaluate((el) => el.getBoundingClientRect().height);
+    expect(dockH).toBeGreaterThanOrEqual(380);
+  });
 });

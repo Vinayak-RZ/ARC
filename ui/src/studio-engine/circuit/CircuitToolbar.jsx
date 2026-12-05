@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Maximize2, MousePointer2, Plus, Redo2, Spline, Undo2 } from "lucide-react";
 import { PARTS } from "../../slots/canvas/graph.js";
 
@@ -24,21 +25,49 @@ export function CircuitToolbar({
   disabled,
 }) {
   const [addOpen, setAddOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
   const addRef = useRef(null);
+  const menuRef = useRef(null);
+  const btnRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!addOpen || !btnRef.current) return undefined;
+    function place() {
+      const r = btnRef.current.getBoundingClientRect();
+      setMenuPos({ top: r.bottom + 4, left: r.left });
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [addOpen]);
 
   useEffect(() => {
     if (!addOpen) return undefined;
     function onDoc(e) {
-      if (addRef.current && !addRef.current.contains(e.target)) setAddOpen(false);
+      const t = e.target;
+      if (addRef.current?.contains(t) || menuRef.current?.contains(t)) return;
+      setAddOpen(false);
+    }
+    function onKey(e) {
+      if (e.key === "Escape") setAddOpen(false);
     }
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [addOpen]);
 
   return (
     <div className="cs-toolbar" aria-label="Circuit toolbar">
       <div className="cs-add-wrap" ref={addRef}>
         <button
+          ref={btnRef}
           type="button"
           className="cs-btn-tool"
           disabled={disabled}
@@ -49,33 +78,41 @@ export function CircuitToolbar({
           <Plus size={14} strokeWidth={1.75} aria-hidden />
           Add component
         </button>
-        {addOpen ? (
-          <div className="cs-add-menu" role="menu">
-            {ADD_GROUPS.map((group) => (
-              <div key={group.name} className="cs-add-group">
-                <p className="cs-add-label">{group.name}</p>
-                {group.types.map((type) => {
-                  const part = PARTS.find((p) => p.type === type);
-                  if (!part) return null;
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      role="menuitem"
-                      disabled={disabled}
-                      onClick={() => {
-                        onAdd(type);
-                        setAddOpen(false);
-                      }}
-                    >
-                      {part.label}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        ) : null}
+        {addOpen
+          ? createPortal(
+              <div
+                ref={menuRef}
+                className="cs-add-menu cs-add-menu-portal"
+                role="menu"
+                style={{ top: menuPos.top, left: menuPos.left }}
+              >
+                {ADD_GROUPS.map((group) => (
+                  <div key={group.name} className="cs-add-group">
+                    <p className="cs-add-label">{group.name}</p>
+                    {group.types.map((type) => {
+                      const part = PARTS.find((p) => p.type === type);
+                      if (!part) return null;
+                      return (
+                        <button
+                          key={type}
+                          type="button"
+                          role="menuitem"
+                          disabled={disabled}
+                          onClick={() => {
+                            onAdd(type);
+                            setAddOpen(false);
+                          }}
+                        >
+                          {part.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>,
+              document.body,
+            )
+          : null}
       </div>
 
       <div className="cs-seg" role="group" aria-label="Edit mode">

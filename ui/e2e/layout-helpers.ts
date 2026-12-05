@@ -17,7 +17,8 @@ export async function circuitLayoutProblem(page: Page): Promise<string | null> {
     const i = inspector.getBoundingClientRect();
     const r = resultsEl.getBoundingClientRect();
 
-    if (c.height < 200) return `canvas height ${c.height} < 200`;
+    if (c.height < 160) return `canvas height ${c.height} < 160`;
+    if (r.height < 380) return `dock height ${r.height} < 380`;
     if (t.bottom > c.top + 4) return "toolbar not above canvas";
     if (Math.abs(i.width - 296) > 24) return `inspector width ${i.width} != 296`;
     if (i.left < c.right - 8) return "inspector not right of canvas";

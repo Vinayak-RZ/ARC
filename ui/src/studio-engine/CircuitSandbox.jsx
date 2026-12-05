@@ -183,6 +183,9 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [showAuthorship, setShowAuthorship] = useState(false);
   const past = useRef([]);
   const future = useRef([]);
+  const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
+  const presetIdRef = useRef(null);
   const hydrated = useRef(false);
   const graphReady = useRef(false);
   const revision = useRef(0);
@@ -211,6 +214,10 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const wrapRef = useRef(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const peMode = Boolean(studyKind);
+
+  nodesRef.current = nodes;
+  edgesRef.current = edges;
+  presetIdRef.current = presetId;
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -372,19 +379,40 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     return undefined;
   }, [linkedRunId, loadLinkedRun, setEdges, setNodes]);
 
+  const cloneGraph = useCallback((ns, es, pid) => {
+    // Deep-ish clone so RF mutations / later edits cannot rewrite history entries.
+    return {
+      nodes: (ns || []).map((n) => ({
+        ...n,
+        position: n.position ? { ...n.position } : { x: 0, y: 0 },
+        data: n.data ? { ...n.data } : {},
+        selected: false,
+      })),
+      edges: (es || []).map((e) => ({
+        ...e,
+        style: e.style ? { ...e.style } : undefined,
+      })),
+      presetId: pid,
+    };
+  }, []);
+
   const snapshot = useCallback(() => {
-    past.current = [...past.current, { nodes, edges, presetId }].slice(-40);
+    past.current = [...past.current, cloneGraph(nodesRef.current, edgesRef.current, presetIdRef.current)].slice(-40);
     future.current = [];
     setCanUndo(true);
     setCanRedo(false);
-  }, [nodes, edges, presetId]);
+  }, [cloneGraph]);
 
   const restoreHistory = useCallback(
     (entry) => {
-      setNodes(entry.nodes);
-      setEdges(entry.edges);
+      const restored = cloneGraph(entry.nodes, entry.edges, entry.presetId);
+      setNodes(restored.nodes);
+      setEdges(restored.edges);
+      nodesRef.current = restored.nodes;
+      edgesRef.current = restored.edges;
       if (entry.presetId != null) {
         setPresetId(entry.presetId);
+        presetIdRef.current = entry.presetId;
         if (studyKind === "dcdc" || studyKind === "rectifier") {
           setStudyParams((p) => ({ ...p, topology: entry.presetId }));
         } else if (studyKind === "inverter") {
@@ -393,28 +421,28 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       }
       setFitKey((k) => k + 1);
     },
-    [setEdges, setNodes, studyKind],
+    [cloneGraph, setEdges, setNodes, studyKind],
   );
 
   const undo = useCallback(() => {
     const prev = past.current.at(-1);
     if (!prev) return;
-    future.current = [{ nodes, edges, presetId }, ...future.current];
+    future.current = [cloneGraph(nodesRef.current, edgesRef.current, presetIdRef.current), ...future.current];
     past.current = past.current.slice(0, -1);
     restoreHistory(prev);
     setCanUndo(past.current.length > 0);
     setCanRedo(true);
-  }, [edges, nodes, presetId, restoreHistory]);
+  }, [cloneGraph, restoreHistory]);
 
   const redo = useCallback(() => {
     const next = future.current[0];
     if (!next) return;
-    past.current = [...past.current, { nodes, edges, presetId }];
+    past.current = [...past.current, cloneGraph(nodesRef.current, edgesRef.current, presetIdRef.current)];
     future.current = future.current.slice(1);
     restoreHistory(next);
     setCanUndo(true);
     setCanRedo(future.current.length > 0);
-  }, [edges, nodes, presetId, restoreHistory]);
+  }, [cloneGraph, restoreHistory]);
 
   useEffect(() => {
     function onKey(ev) {
@@ -569,25 +597,49 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   );
 
   function addPart(type) {
-    if (partCount(nodes) >= MAX_NODES) {
+    const live = nodesRef.current;
+    if (partCount(live) >= MAX_NODES) {
       setMsg("16 parts or 24 wires is the cap for this lab.");
       return;
     }
     const spec = PARTS.find((p) => p.type === type);
+    if (!spec && type !== "ground") {
+      setMsg(`Unknown part type: ${type}`);
+      return;
+    }
     snapshot();
+    userTouched.current = true;
+    const id = nextPartId(live, type);
     const node = {
-      id: nextPartId(nodes, type),
+      id,
       type: "part",
-      position: { x: 80 + (nodes.length % 6) * 72, y: 48 + Math.floor(nodes.length / 6) * 72 },
+      position: { x: 80 + (live.length % 6) * 72, y: 48 + Math.floor(live.length / 6) * 72 },
       data: {
         kind: type,
-        refdes: nextRefdes(nodes, type),
-        value: type === "ground" ? 0 : type === "source_v" ? 10 : type === "source_i" ? 0.001 : type === "switch" || type === "diode" ? 1 : 1000,
+        refdes: nextRefdes(live, type),
+        value:
+          type === "ground"
+            ? 0
+            : type === "source_v"
+              ? 10
+              : type === "source_i"
+                ? 0.001
+                : type === "switch" || type === "diode"
+                  ? 1
+                  : type === "capacitor"
+                    ? 0.000001
+                    : type === "inductor"
+                      ? 0.001
+                      : 1000,
         unit: spec?.unit || "",
         rot: 0,
       },
     };
-    setNodes((ns) => [...ns, node]);
+    setNodes((ns) => {
+      const next = decorateCircuitNodes([...ns, node], id, displayMeta, edgesRef.current);
+      nodesRef.current = next;
+      return next;
+    });
     setMsg("");
   }
 
