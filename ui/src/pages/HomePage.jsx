@@ -182,7 +182,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
     ev.target.value = "";
     if (!file) return;
     setAttachNote(
-      `${file.name} is not attached to this problem. Paste the question here, or open Library to ingest a file you have rights to.`,
+      `${file.name} was not attached. Paste the problem here, or open Library to ingest a PDF you have the right to use.`,
     );
   }
 

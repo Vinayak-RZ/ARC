@@ -11,6 +11,6 @@ test.describe("Home packs", () => {
     await expect(page.getByRole("heading", { name: "Continue working" })).toBeVisible();
     await page.getByRole("button", { name: "Workspaces", exact: true }).first().click();
     await expect(page.getByRole("heading", { name: "Workspaces" })).toBeVisible();
-    await expect(page.getByText(/Nothing here yet/)).toBeVisible();
+    await expect(page.getByText(/No workspaces yet/)).toBeVisible();
   });
 });
