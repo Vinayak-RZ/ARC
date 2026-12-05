@@ -223,4 +223,4 @@ Steps 1–5 are **Partial** today. Steps 6–8 are **Not built** as one path. St
 
 This is not a second specification. Build persistent artifacts and a real workspace directory before a project-management layer. Expose engineering operations before an in-app assistant. External agents and that assistant must call the same operations. Keep Learn as a subject catalogue with interactive visualizations, not as a tutoring product.
 
-The detailed phase order lives in the December 2026 roadmap, outside this file.
+The holding list of issues not yet filed is [`docs/planning/ISSUE_BACKLOG.md`](planning/ISSUE_BACKLOG.md).
