@@ -18,12 +18,25 @@ def _pyspice_installed() -> bool:
     return True
 
 
+def _ngspice_executable() -> str | None:
+    """Prefer the console binary.
+
+    Windows packages ship ``ngspice.exe`` (GUI) and ``ngspice_con.exe``.
+    Batch mode on the GUI binary does not write ``print`` to stdout, so a
+    finished run looks like it has no probe voltage.
+    """
+    console = shutil.which("ngspice_con")
+    if console:
+        return console
+    return shutil.which("ngspice")
+
+
 def spice_available() -> bool:
-    return shutil.which("ngspice") is not None
+    return _ngspice_executable() is not None
 
 
 def simulator_status() -> dict[str, Any]:
-    ng = shutil.which("ngspice")
+    ng = _ngspice_executable()
     py = _pyspice_installed()
     if ng:
         return {
@@ -342,7 +355,7 @@ def run_spice_netlist(
         tmp_path.write_text(body, encoding="utf-8")
         try:
             proc = subprocess.run(
-                ["ngspice", "-b", str(tmp_path)],
+                [_ngspice_executable() or "ngspice", "-b", str(tmp_path)],
                 capture_output=True,
                 text=True,
                 timeout=30,
