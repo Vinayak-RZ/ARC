@@ -405,6 +405,84 @@
   --cs-grid-line: rgba(148, 163, 184, 0.08);
 }
 
+/* Textbook schematic part chrome */
+.cs-studio-v2 .part-node.is-schematic {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 10px 12px;
+  min-width: 0;
+  color: var(--ee-color-ink);
+}
+.cs-studio-v2 .part-node.is-schematic.is-selected {
+  background: rgba(40, 95, 197, 0.09);
+  border: 1px solid rgba(40, 95, 197, 0.35);
+  border-radius: 4px;
+}
+.cs-studio-v2 .part-node.is-schematic .part-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  pointer-events: none;
+}
+.cs-studio-v2 .part-node.is-schematic.label-above .part-labels {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 4px);
+  transform: translateX(-50%);
+  align-items: center;
+  text-align: center;
+}
+.cs-studio-v2 .part-node.is-schematic.label-right .part-labels {
+  position: absolute;
+  left: calc(100% - 2px);
+  top: 50%;
+  transform: translateY(-50%);
+  align-items: flex-start;
+  text-align: left;
+  padding-left: 8px;
+}
+.cs-studio-v2 .part-node.is-schematic .part-ref {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ee-color-ink);
+  line-height: 1.2;
+}
+.cs-studio-v2 .part-node.is-schematic .part-value {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ee-color-body);
+  line-height: 1.2;
+}
+.cs-studio-v2 .part-node.is-schematic .circuit-port {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ee-color-surface-card);
+  border: 1.75px solid var(--ee-color-primary);
+  opacity: 0;
+}
+.cs-studio-v2 .part-node.is-schematic:hover .circuit-port,
+.cs-studio-v2 .part-node.is-schematic.is-selected .circuit-port,
+.cs-studio-v2.is-wire-mode .part-node.is-schematic .circuit-port {
+  opacity: 0.95;
+}
+.cs-studio-v2 .junction-node {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ee-color-ink);
+  border: none;
+}
+.cs-studio-v2 .junction-node .circuit-port {
+  opacity: 0;
+  width: 6px;
+  height: 6px;
+}
+.cs-studio-v2.is-wire-mode .react-flow__pane {
+  cursor: crosshair;
+}
+
 @media (max-width: 900px) {
   .cs-studio-v2 {
     grid-template-rows: auto minmax(360px, 1fr) auto auto;

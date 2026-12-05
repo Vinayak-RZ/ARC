@@ -3,6 +3,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
+  BackgroundVariant,
   ConnectionLineType,
   ConnectionMode,
   addEdge,
@@ -45,6 +46,7 @@ import { CircuitToolbar } from "./circuit/CircuitToolbar.jsx";
 import { CircuitInspector } from "./circuit/CircuitInspector.jsx";
 import { CircuitDock } from "./circuit/CircuitDock.jsx";
 import { CircuitRunPortal } from "./circuit/CircuitRunPortal.jsx";
+import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
 import "./circuit/circuit-studio.css";
 
@@ -55,18 +57,20 @@ const STORAGE_KEY = "arc-circuit-sandbox-v1";
 const SERIES_RLC = {
   schema: "arc.circuit.v1",
   nodes: [
-    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 56, y: 104, rot: 0 },
-    { id: "r1", type: "resistor", refdes: "R1", value: 10, unit: "ohm", x: 176, y: 56, rot: 0 },
-    { id: "l1", type: "inductor", refdes: "L1", value: 0.01, unit: "H", x: 296, y: 56, rot: 0 },
-    { id: "c1", type: "capacitor", refdes: "C1", value: 0.0001, unit: "F", x: 416, y: 56, rot: 0 },
-    { id: "gnd", type: "ground", refdes: "GND", value: 0, unit: "", x: 56, y: 220, rot: 0 },
+    { id: "vin", type: "source_v", refdes: "V1", value: 10, unit: "V", x: 80, y: 160, rot: 90 },
+    { id: "r1", type: "resistor", refdes: "R1", value: 10, unit: "ohm", x: 220, y: 60, rot: 0 },
+    { id: "l1", type: "inductor", refdes: "L1", value: 0.01, unit: "H", x: 380, y: 60, rot: 0 },
+    { id: "c1", type: "capacitor", refdes: "C1", value: 0.0001, unit: "F", x: 520, y: 160, rot: 90 },
+    { id: "j1", type: "junction", refdes: "", value: 0, unit: "", x: 300, y: 280, rot: 0 },
+    { id: "gnd", type: "ground", refdes: "Gnd", value: 0, unit: "", x: 300, y: 340, rot: 0 },
   ],
   edges: [
     { id: "e1", from: "vin.n1", to: "r1.n1" },
     { id: "e2", from: "r1.n2", to: "l1.n1" },
     { id: "e3", from: "l1.n2", to: "c1.n1" },
-    { id: "e4", from: "c1.n2", to: "gnd.n1" },
-    { id: "e5", from: "vin.n2", to: "gnd.n1" },
+    { id: "e4", from: "c1.n2", to: "j1.e" },
+    { id: "e5", from: "vin.n2", to: "j1.w" },
+    { id: "e6", from: "j1.s", to: "gnd.n1" },
   ],
 };
 
@@ -343,8 +347,9 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     if (hydrated.current) return;
     const graph = readStoredGraph(storageKey) || initialGraph || SERIES_RLC;
     const { nodes: n, edges: e } = toFlow(graph);
-    setNodes(n);
+    setNodes(decorateCircuitNodes(n, "r1"));
     setEdges(e);
+    if (!presetId) setPresetId("rlc");
     hydrated.current = true;
     graphReady.current = Boolean(n.length);
     setFitKey((k) => k + 1);
@@ -547,13 +552,25 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setMsg("");
   }
 
+  function decorateCircuitNodes(flowNodes, selectId = "") {
+    return flowNodes.map((node) => ({
+      ...node,
+      selected: selectId ? node.id === selectId : false,
+      data: {
+        ...node.data,
+        stepSource: node.data?.kind === "source_v",
+      },
+    }));
+  }
+
   function loadExample(id) {
     const fromPreset = presets?.find((row) => row[0] === id);
     const seed = fromPreset ? fromPreset[2] : id === "divider" ? DIVIDER_SEED : EXAMPLES.find((row) => row[0] === id)?.[2];
     if (!seed) return;
     snapshot();
     const { nodes: n, edges: e } = toFlow(seed);
-    setNodes(n);
+    const prefer = id === "rlc" ? "r1" : n.find((x) => x.data?.kind === "resistor")?.id || "";
+    setNodes(decorateCircuitNodes(n, prefer));
     setEdges(e);
     setPresetId(id);
     setSim(null);
@@ -1075,7 +1092,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                   proOptions={{ hideAttribution: true }}
                 >
                   <FitViewOnChange signal={fitKey} />
-                  <Background gap={20} color="var(--cs-grid-line)" />
+                  <Background variant={BackgroundVariant.Lines} gap={20} lineWidth={0.75} color="var(--cs-grid-line)" />
+                  <CircuitZoomCluster />
                 </ReactFlow>
               </div>
             </div>
