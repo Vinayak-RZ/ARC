@@ -317,9 +317,27 @@
   flex-direction: column;
   gap: 8px;
 }
-.cs-studio-v2 .cs-meas-table-toolbar {
+.cs-studio-v2 .cs-meas-table-toolbar,
+.cs-studio-v2 .cs-netlist-toolbar {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cs-studio-v2 .cs-netlist-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cs-studio-v2 .cs-netlist-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+.cs-studio-v2 .cs-netlist-hint {
+  font-size: 11px;
+  color: var(--ee-color-muted);
 }
 .cs-studio-v2 .cs-btn-quiet {
   appearance: none;
@@ -345,21 +363,54 @@
 }
 .cs-studio-v2 .cs-netlist {
   margin: 0;
+  flex: 1;
+  min-height: 0;
+  padding: 10px 0;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 8px;
+  background: var(--ee-color-surface-soft);
   font-family: ui-monospace, "Geist Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.65;
   color: var(--ee-color-ink);
   overflow: auto;
 }
 .cs-studio-v2 .cs-netlist-line {
   display: grid;
-  grid-template-columns: 36px 1fr;
-  gap: 10px;
+  grid-template-columns: 44px 1fr;
+  gap: 12px;
+  padding: 0 12px 0 0;
+  min-height: 1.65em;
+}
+.cs-studio-v2 .cs-netlist-line:hover {
+  background: color-mix(in srgb, var(--ee-color-primary) 6%, transparent);
 }
 .cs-studio-v2 .cs-netlist-n {
   color: var(--ee-color-muted);
   text-align: right;
   user-select: none;
+  padding: 0 10px;
+  border-right: 1px solid var(--ee-color-hairline);
+  background: color-mix(in srgb, var(--ee-color-surface-sunken, var(--ee-color-surface-soft)) 70%, transparent);
+}
+.cs-studio-v2 .cs-nl-comment {
+  color: var(--ee-color-muted);
+  font-style: italic;
+}
+.cs-studio-v2 .cs-nl-dir {
+  color: var(--ee-color-primary);
+  font-weight: 600;
+}
+.cs-studio-v2 .cs-nl-ref {
+  color: var(--ee-color-primary-ink, var(--ee-color-primary));
+  font-weight: 600;
+}
+.cs-studio-v2 .cs-nl-num {
+  color: var(--ee-color-copper, #e07a3f);
+  font-variant-numeric: tabular-nums;
+}
+.cs-studio-v2 .cs-nl-fn {
+  color: var(--ee-semantic-up-text, #1a6b45);
 }
 .cs-studio-v2 .cs-dock-empty {
   padding: 12px 16px;

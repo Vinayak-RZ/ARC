@@ -62,6 +62,13 @@ def test_default_graph_for_divider() -> None:
     assert "run-spice" not in cir
 
 
+def test_compile_step_sources_pulse_keeps_width() -> None:
+    """Tran step must include PW; bare PULSE(... TR TF) collapses and yields flat VC."""
+    cir = compile_netlist(parse_graph(DIVIDER), step_sources=True)
+    assert "PULSE(0 10.0 0 1n 1n 1)" in cir or "PULSE(0 10 0 1n 1n 1)" in cir
+    assert "DC 10" not in cir
+
+
 def test_compile_current_source() -> None:
     graph = {
         "schema": SCHEMA,

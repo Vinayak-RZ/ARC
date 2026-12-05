@@ -28,6 +28,34 @@ function CopyButton({ label, getText }) {
   );
 }
 
+/** Light SPICE line highlight for the netlist dock (comment / ref / number / rest). */
+function NetlistLine({ text }) {
+  const line = text || " ";
+  if (line.trimStart().startsWith("*")) {
+    return <span className="cs-nl-comment">{line}</span>;
+  }
+  if (/^\s*\./.test(line)) {
+    return <span className="cs-nl-dir">{line}</span>;
+  }
+  const m = line.match(/^(\s*)([A-Za-z][\w]*)(\s+)(.*)$/);
+  if (!m) return <span>{line}</span>;
+  const [, lead, ref, gap, rest] = m;
+  const parts = rest.split(/(\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|[A-Za-z]\w*\([^)]*\))/g);
+  return (
+    <span>
+      {lead}
+      <span className="cs-nl-ref">{ref}</span>
+      {gap}
+      {parts.map((p, i) => {
+        if (!p) return null;
+        if (/^\d/.test(p)) return <span key={i} className="cs-nl-num">{p}</span>;
+        if (/^[A-Za-z]\w*\(/.test(p)) return <span key={i} className="cs-nl-fn">{p}</span>;
+        return <span key={i}>{p}</span>;
+      })}
+    </span>
+  );
+}
+
 /** Full-width Circuit Studio results dock: Waveforms / Measurements / Netlist. */
 export function CircuitDock({
   collapsed,
@@ -263,15 +291,19 @@ export function CircuitDock({
 
           {tab === "netlist" ? (
             <div className="cs-netlist-wrap">
-              <div className="cs-meas-table-toolbar">
+              <div className="cs-netlist-toolbar">
+                <div className="cs-netlist-meta">
+                  <span className="cs-netlist-title">SPICE netlist</span>
+                  <span className="cs-netlist-hint">arc.circuit.v1 → ngspice</span>
+                </div>
                 <CopyButton label="Copy netlist" getText={() => cir || ""} />
               </div>
               {cir ? (
                 <pre className="cs-netlist" aria-label="SPICE netlist">
-                  {cir.split("\n").map((line, i) => (
+                  {cir.replace(/\n$/, "").split("\n").map((line, i) => (
                     <div key={i} className="cs-netlist-line">
                       <span className="cs-netlist-n">{i + 1}</span>
-                      <span>{line || " "}</span>
+                      <NetlistLine text={line} />
                     </div>
                   ))}
                 </pre>
