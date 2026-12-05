@@ -11,6 +11,7 @@
     <path d="M-21.54 -13.96 A21.54 21.54 0 0 1 21.54 -13.96 L21.54 13.96 A21.54 21.54 0 0 1 -21.54 13.96 Z" transform="translate(-18.83 -5.60) matrix(0.954 -0.231 0.214 0.971 0 0)"/>
     <path d="M-21.54 -13.96 A21.54 21.54 0 0 1 21.54 -13.96 L21.54 13.96 A21.54 21.54 0 0 1 -21.54 13.96 Z" transform="translate(27.82 -15.47) matrix(0.926 -0.166 0.214 0.971 0 0)"/>
   </g>
-  <!-- Electric swoosh: thin tail below the left eye, rising to a sideways lightning head that breaks the lower-right edge. -->
-  <path d="M -27.34 60.14 L -12.57 56.28 L 7.19 51.69 L 28.14 46.72 L 50.21 41.36 L 57.73 48.18 L 63.77 34.06 L 96.81 34.27 L 71.58 43.52 L 61.47 74.52 L 46.72 50.53 L 29.64 53.76 L 8.35 57.52 L -11.75 60.64 L -26.95 62.26 Z" fill="#fff"/>
+<defs><clipPath id="body"><path d="M -8.000 -99.856 A 16 16 0 0 1 8.000 -99.856 L 82.478 -56.856 A 16 16 0 0 1 90.478 -43.000 L 90.478 43.000 A 16 16 0 0 1 82.478 56.856 L 8.000 99.856 A 16 16 0 0 1 -8.000 99.856 L -82.478 56.856 A 16 16 0 0 1 -90.478 43.000 L -90.478 -43.000 A 16 16 0 0 1 -82.478 -56.856 Z"/></clipPath></defs>
+  <!-- Lightning slash: thin speed tail rising to a sideways bolt head, clipped to the body. -->
+  <path d="M -16.27 78.84 L 50.45 37.17 L 51.71 47.01 L 78.42 29.92 L 55.29 62.06 L 54.03 52.22 L -15.11 81.44 Z" fill="#fff" clip-path="url(#body)"/>
 </svg>
