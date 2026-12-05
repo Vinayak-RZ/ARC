@@ -5,8 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from electrical_engineer.digital_studio import session as session_mod
 from electrical_engineer.digital_studio.goldens import GOLDEN_TEMPLATES

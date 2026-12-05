@@ -142,7 +142,7 @@ def _parse_tran_all_vectors(stdout: str) -> dict[str, list[tuple[float, float]]]
             continue
         lowered = [p.lower() for p in parts]
         if "time" in lowered and any(
-            p.startswith("v(") or p.startswith("i(") or "#branch" in p for p in lowered
+            p.startswith(("v(", "i(")) or "#branch" in p for p in lowered
         ):
             # Header row: Index time V(1) …
             t_col = lowered.index("time")
