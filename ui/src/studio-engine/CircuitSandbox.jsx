@@ -259,7 +259,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     return `Vc,peak = ${peakV.toFixed(3)} V at ${tFmt} ms`;
   }
 
-  function applyLabSimulate(labSimulate, labVerify) {
+  function applyLabSimulate(labSimulate, labVerify, keep = null) {
     if (!labSimulate?.ok && !labSimulate?.simulated) return;
     const trace = labSimulate.trace || labSimulate.spice || labSimulate;
     const peakV = Number(labSimulate.simulated ?? trace?.Vc_peak_V ?? labVerify?.simulated);
@@ -276,22 +276,39 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       settling_time_2pct_s: trace?.settling_time_2pct_s,
     };
     const problem = labSimulate.problem || labVerify?.derive || {};
-    if (vcMs?.length) {
-      setSim({
-        ok: true,
-        engine: labSimulate.engine || labSimulate.simulator?.backend || "ngspice",
-        result,
-        problem,
-        headline: labSimulate.headline || rlcResultHeadline(result, problem),
-      });
-      return;
-    }
+    // Keep sandbox traces when lab verify overwrites; else synthesize V(c) from vc_trace_ms.
+    const traces =
+      (Array.isArray(keep?.traces) && keep.traces.length && keep.traces) ||
+      (vcMs?.length
+        ? [
+            {
+              id: "vc",
+              label: "V(c)",
+              kind: "voltage",
+              unit: "V",
+              defaultVisible: true,
+              points: vcMs,
+            },
+          ]
+        : []);
     setSim({
       ok: true,
-      engine: labSimulate.engine || "circuit_graph_sim",
+      engine: labSimulate.engine || labSimulate.simulator?.backend || keep?.engine || "ngspice",
       result,
       problem,
-      headline: rlcResultHeadline(result, problem),
+      headline: labSimulate.headline || rlcResultHeadline(result, problem),
+      traces,
+      measurements: keep?.measurements || {
+        vc_peak_v: peakV,
+        t_peak_ms: tPeak * 1000,
+        final_v: Number(problem.v_step || 10),
+        overshoot_pct: Number(result.overshoot_pct || 0),
+        settling_2pct_ms: Number(result.settling_2pct_entry_s || result.settling_time_2pct_s || 0) * 1000,
+        zeta: result.zeta,
+        omega_n_rad_s: result.omega_n_rad_s,
+      },
+      cir: keep?.cir || labSimulate.cir || "",
+      t_end_ms: keep?.t_end_ms || 20,
     });
   }
 
@@ -926,7 +943,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             const labSim = payload.lab_verify?.simulate;
             const labTrace = labSim?.trace || labSim;
             if (labTrace?.vc_trace_ms?.length) {
-              applyLabSimulate(labSim, payload.lab_verify);
+              applyLabSimulate(labSim, payload.lab_verify, body);
             }
           }
         }

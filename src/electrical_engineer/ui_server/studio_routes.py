@@ -247,20 +247,80 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             return JSONResponse({"ok": False, "error": "; ".join(port_errs[:3])}, status_code=400)
         problem = _graph_series_rlc(parsed)
         if problem is None:
-            analysis = str(body.get("analysis") or "dc") if isinstance(body, dict) else "dc"
+            # Circuit Studio dock always expects named traces — not a DC stub.
+            from electrical_engineer.circuit.sandbox_traces import extract_sandbox_traces
+
+            analysis = str((body.get("analysis") if isinstance(body, dict) else None) or "tran").lower()
+            probe = str(
+                (body.get("probe") if isinstance(body, dict) else None)
+                or probe_for_capacitor(parsed)
+                or "v(1)"
+            )
+            t_stop = float((body.get("t_stop") if isinstance(body, dict) else None) or 0.02)
+            gen_problem = {
+                "analysis": analysis,
+                "probe": probe,
+                "t_stop": t_stop,
+                "t_s": t_stop,
+                "v_step": next(
+                    (
+                        float(n.get("value") or 10)
+                        for n in parsed.get("nodes") or []
+                        if n.get("type") == "source_v"
+                    ),
+                    10.0,
+                ),
+            }
+            if analysis == "tran":
+                gen_problem["derive_metric"] = "Vc_peak" if probe_for_capacitor(parsed) else "peak"
             with tempfile.TemporaryDirectory() as tmp:
-                sim = simulate_graph(parsed, {"analysis": analysis, "probe": body.get("probe") or "v(1)"}, run_dir=Path(tmp))
+                sim = simulate_graph(parsed, gen_problem, run_dir=Path(tmp))
+            if not sim.get("ok") and sim.get("skipped"):
+                return JSONResponse(
+                    {"ok": False, "error": sim.get("reason") or "ngspice not available", "skipped": True},
+                    status_code=503,
+                )
             if not sim.get("ok"):
                 return JSONResponse(
-                    {"ok": False, "error": sim.get("error") or sim.get("reason") or "simulate failed", "unchecked": True, "cir": sim.get("cir")},
+                    {
+                        "ok": False,
+                        "error": sim.get("error") or sim.get("reason") or "simulate failed",
+                        "unchecked": True,
+                        "cir": sim.get("cir"),
+                    },
                     status_code=200,
                 )
+            named = extract_sandbox_traces(parsed, sim.get("vectors") or {}, cap_probe=probe)
+            vc = next((t for t in named if t.get("id") == "vc"), None)
+            peak = float(sim["simulated"]) if sim.get("simulated") is not None else None
+            t_peak_s = sim.get("t_peak_s")
+            if peak is None and vc and vc.get("points"):
+                peak_idx = max(range(len(vc["points"])), key=lambda i: vc["points"][i][1])
+                peak = float(vc["points"][peak_idx][1])
+                t_peak_s = float(vc["points"][peak_idx][0]) / 1000.0
+            final_v = float(vc["points"][-1][1]) if vc and vc.get("points") else float(gen_problem["v_step"])
+            backend = (sim.get("simulator") or {}).get("backend") or sim.get("engine") or "ngspice"
             return {
                 "ok": True,
-                "simulated": sim.get("simulated"),
-                "engine": sim.get("engine"),
-                "cir": sim.get("cir"),
-                "figures": [{"title": "Netlist", "text": sim.get("cir") or ""}],
+                "engine": backend,
+                "problem": gen_problem,
+                "result": {
+                    "Vc_peak_V": peak,
+                    "simulated_Vc_peak_V": peak,
+                    "t_Vc_peak_s": t_peak_s,
+                    "vc_trace_ms": (sim.get("trace") or {}).get("vc_trace_ms"),
+                },
+                "sim": sim,
+                "cir": sim.get("cir") or "",
+                "traces": named,
+                "measurements": {
+                    "vc_peak_v": peak,
+                    "t_peak_ms": float(t_peak_s or 0) * 1000.0 if t_peak_s is not None else None,
+                    "final_v": final_v,
+                    "settling_2pct_ms": None,
+                    "overshoot_pct": None,
+                },
+                "t_end_ms": t_stop * 1000.0,
             }
         problem |= {
             "analysis": "tran",

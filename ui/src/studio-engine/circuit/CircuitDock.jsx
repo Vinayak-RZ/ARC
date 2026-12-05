@@ -221,7 +221,11 @@ export function CircuitDock({
                       </label>
                     ))
                   ) : (
-                    <p className="cs-dock-empty">Waiting for traces…</p>
+                    <p className="cs-dock-empty">
+                      {simBusy
+                        ? "Waiting for traces…"
+                        : "No probe traces for this circuit — check wiring, ground, and that a voltage source is present."}
+                    </p>
                   )}
                 </div>
                 <CircuitWaveformPlot
