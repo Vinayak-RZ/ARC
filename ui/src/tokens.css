@@ -3841,8 +3841,9 @@ a { color: var(--ee-color-primary); }
 }
 
 .product-workspace .home-dash {
-  max-width: 1120px;
-  margin: 0 auto;
+  max-width: none;
+  width: 100%;
+  margin: 0;
   gap: 22px;
 }
 .home-dash-hero h1 {
