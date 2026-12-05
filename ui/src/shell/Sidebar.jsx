@@ -1,15 +1,15 @@
 import {
   AlertTriangle,
   BookOpen,
+  Bot,
   CircleCheck,
+  FolderKanban,
   GraduationCap,
   Home,
-  Images,
   LifeBuoy,
   ListChecks,
   PanelLeftClose,
   PanelLeftOpen,
-  Plug,
   Plus,
   Settings,
   Workflow,
@@ -21,9 +21,10 @@ import { ArcMascot } from "../mascot/index.js";
 const PRIMARY = [
   { id: "home", label: "Home", icon: Home },
   { id: "learn", label: "Learn", icon: GraduationCap },
+  { id: "workspaces", label: "Workspaces", icon: FolderKanban },
   { id: "problems", label: "Problems", icon: ListChecks },
-  { id: "studio", label: "Studio", icon: Workflow },
-  { id: "gallery", label: "Gallery", icon: Images },
+  { id: "studio", label: "Studios", icon: Workflow },
+  { id: "agents", label: "Agents", icon: Bot },
   { id: "library", label: "Library", icon: BookOpen },
 ];
 
@@ -32,7 +33,7 @@ function statusDot(run) {
   return "checked";
 }
 
-export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loading = false }) {
+export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loading = false, settingsTab = "agents" }) {
   const collapsed = useLayout((s) => s.sidebarCollapsed);
   const view = useLayout((s) => s.view);
   const current = useLayout((s) => s.currentRunId);
@@ -51,7 +52,7 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loadi
           <>
             <div className="sidebar-brand-text">
               <strong>Arc</strong>
-              <span className="hint">EE coursework</span>
+              <span className="hint">EE Workspace</span>
             </div>
           </>
         ) : null}
@@ -68,11 +69,11 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loadi
       <button
         type="button"
         className="sidebar-new-problem"
-        title="New problem"
+        title="New Workspace"
         onClick={onNewProblem}
       >
         <Plus size={18} strokeWidth={1.5} />
-        {!collapsed ? <span>New problem</span> : null}
+        {!collapsed ? <span>New Workspace</span> : null}
       </button>
       <nav className="sidebar-primary">
         {PRIMARY.map(({ id, label, icon: Icon }) => (
@@ -82,8 +83,18 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loadi
             title={collapsed ? label : undefined}
             className="sidebar-nav-item"
             aria-label={collapsed ? label : undefined}
-            aria-current={view === id ? "page" : undefined}
-            onClick={() => onNavigate({ view: id })}
+            aria-current={
+              id === "agents"
+                ? view === "settings" && settingsTab === "agents"
+                  ? "page"
+                  : undefined
+                : view === id
+                  ? "page"
+                  : undefined
+            }
+            onClick={() =>
+              id === "agents" ? onNavigate({ view: "settings", tab: "agents" }) : onNavigate({ view: id })
+            }
           >
             <Icon size={18} strokeWidth={1.5} aria-hidden />
             {!collapsed ? <span>{label}</span> : null}
@@ -122,15 +133,6 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loadi
         </div>
       ) : null}
       <footer className="sidebar-foot">
-        <button
-          type="button"
-          className="sidebar-nav-item"
-          title="This window cannot see your coding agent. Open Settings to connect one."
-          onClick={() => onNavigate({ view: "settings" })}
-        >
-          <Plug size={18} strokeWidth={1.5} />
-          {!collapsed ? <span>Connect an agent</span> : null}
-        </button>
         <button
           type="button"
           className="sidebar-nav-item"

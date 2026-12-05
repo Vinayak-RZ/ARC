@@ -12,13 +12,17 @@ const TABS = [
   { id: "about", label: "About" },
 ];
 
-export function SettingsPage({ onRunsChange }) {
+export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
   const themeMode = useLayout((s) => s.themeMode);
   const setThemeMode = useLayout((s) => s.setThemeMode);
-  const [tab, setTab] = useState("agents");
+  const [tab, setTab] = useState(initialTab);
   const [engines, setEngines] = useState([]);
   const [version, setVersion] = useState("");
   const [dataMsg, setDataMsg] = useState("");
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
 
   useEffect(() => {
     fetch("/api/engines")
@@ -169,7 +173,7 @@ export function SettingsPage({ onRunsChange }) {
             <section className="settings-section card-surface">
               <h2>About</h2>
               <p className="hint">
-                Arc co-solver · <strong>electrical-engineer {version || "…"}</strong>
+                Your Electrical Engineering Workspace · <strong>electrical-engineer {version || "…"}</strong>
               </p>
               <p className="hint">
                 <a href="https://github.com/Vinayak-RZ/Electrical-Engineer" target="_blank" rel="noreferrer">

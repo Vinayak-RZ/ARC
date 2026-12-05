@@ -15,6 +15,7 @@ const ProblemsPage = lazy(() => import("../pages/ProblemsPage.jsx").then((m) => 
 const ProblemDetailPage = lazy(() => import("../pages/ProblemDetailPage.jsx").then((m) => ({ default: m.ProblemDetailPage })));
 const SettingsPage = lazy(() => import("../pages/SettingsPage.jsx").then((m) => ({ default: m.SettingsPage })));
 const StudioPage = lazy(() => import("../pages/StudioPage.jsx").then((m) => ({ default: m.StudioPage })));
+const WorkspacesPage = lazy(() => import("../pages/WorkspacesPage.jsx").then((m) => ({ default: m.WorkspacesPage })));
 import { AchievementsPanel } from "../components/AchievementsPanel.jsx";
 import { UnlockToast } from "../components/UnlockToast.jsx";
 import { renderSlot } from "../slots/registry.js";
@@ -50,6 +51,10 @@ export function AppShell() {
   const { runs, loading: runsLoading, error: runsError, reload, seeding } = useRunsList();
   const { data } = useRun(id);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return q.get("view") === "settings" ? q.get("tab") || "agents" : "agents";
+  });
 
   const applyRoute = useCallback(
     ({ view: nextView, runId, subject, tab, lab }, { push = true } = {}) => {
@@ -97,6 +102,12 @@ export function AppShell() {
           }
           if (nextLab) url.searchParams.set("lab", nextLab);
           else url.searchParams.delete("lab");
+        } else if (v === "settings") {
+          url.searchParams.delete("session");
+          url.searchParams.delete("lab");
+          const next = tab || "agents";
+          setSettingsTab(next);
+          url.searchParams.set("tab", next);
         } else {
           url.searchParams.delete("session");
           url.searchParams.delete("tab");
@@ -125,6 +136,7 @@ export function AppShell() {
         setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });
         setStudioRunId(studioRun);
       }
+      if (v === "settings") setSettingsTab(tab || "agents");
     }
     // ponytail: warm Learn before first click so SPA nav does not blank on lazy/network
     const warm = () => {
@@ -176,6 +188,7 @@ export function AppShell() {
         } else {
           setStudioRunId(null);
         }
+        if ((v || "home") === "settings") setSettingsTab(tab || "agents");
       }
     }
     window.addEventListener("popstate", onPop);
@@ -191,6 +204,7 @@ export function AppShell() {
         runs={runs}
         onRunsChange={reload}
         onOpenProblem={openProblem}
+        onNavigate={navigate}
         seeding={seeding}
       />
     );
@@ -224,10 +238,11 @@ export function AppShell() {
     );
   } else if (view === "problems" && id) {
     workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} onNavigate={navigate} />;
-  } else if (view === "studio") workspace = <StudioPage onNavigate={navigate} />;
+  } else if (view === "workspaces") workspace = <WorkspacesPage />;
+  else if (view === "studio") workspace = <StudioPage onNavigate={navigate} />;
   else if (view === "gallery") workspace = renderSlot("visual.gallery");
   else if (view === "library") workspace = renderSlot("rag.inventory");
-  else if (view === "settings") workspace = <SettingsPage onRunsChange={reload} />;
+  else if (view === "settings") workspace = <SettingsPage onRunsChange={reload} initialTab={settingsTab} />;
   return (
     <div className={collapsed ? "product-shell is-sidebar-collapsed" : "product-shell"}>
       <a className="skip" href="#workspace">
@@ -236,11 +251,15 @@ export function AppShell() {
       <Sidebar
         runs={runs}
         onNavigate={navigate}
-        onNewProblem={() => navigate({ view: "home" })}
+        onNewProblem={() => {
+          navigate({ view: "home" });
+          window.setTimeout(() => document.getElementById("home-prompt")?.focus(), 0);
+        }}
         seeding={seeding}
         loading={runsLoading}
+        settingsTab={settingsTab}
       />
-      <div className="product-main">
+      <div className={view === "home" ? "product-main is-home" : "product-main"}>
         <div className="workspace-tools">
           <ThemeSwitcher />
         </div>
