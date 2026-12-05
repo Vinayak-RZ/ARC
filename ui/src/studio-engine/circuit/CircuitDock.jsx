@@ -1,6 +1,34 @@
-import { ChevronDown, ChevronUp, Info } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, ChevronDown, ChevronUp, Info } from "lucide-react";
+import { CircuitWaveformPlot, TRACE_COLORS, traceColor } from "./CircuitWaveformPlot.jsx";
 
-/** Stub dock for the Circuit Studio frame. Commit 6 fills waveforms. */
+function fmt(n, digits = 3) {
+  if (!Number.isFinite(n)) return "—";
+  return n.toFixed(digits);
+}
+
+function CopyButton({ label, getText }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="cs-btn-quiet"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(getText());
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1200);
+        } catch {
+          /* ignore */
+        }
+      }}
+    >
+      {copied ? "Copied" : label}
+    </button>
+  );
+}
+
+/** Full-width Circuit Studio results dock: Waveforms / Measurements / Netlist. */
 export function CircuitDock({
   collapsed,
   onToggle,
@@ -8,13 +36,89 @@ export function CircuitDock({
   onTab,
   simBusy,
   sim,
-  children,
+  labVerify = null,
+  simError = null,
 }) {
-  const status = simBusy
-    ? "Simulating…"
-    : sim?.ok
-      ? `Simulation complete (${sim.engine || "ngspice"})`
-      : "Not simulated";
+  const traces = sim?.traces || [];
+  const measurements = sim?.measurements || null;
+  const cir = sim?.cir || "";
+  const verified = Boolean(labVerify?.matched);
+
+  const [visible, setVisible] = useState({});
+
+  useEffect(() => {
+    if (!traces.length) {
+      setVisible({});
+      return;
+    }
+    setVisible((prev) => {
+      const next = { ...prev };
+      for (const t of traces) {
+        if (next[t.id] === undefined) next[t.id] = Boolean(t.defaultVisible);
+      }
+      return next;
+    });
+  }, [traces]);
+
+  const selected = useMemo(
+    () => traces.filter((t) => visible[t.id]),
+    [traces, visible],
+  );
+
+  const peakV = Number(measurements?.vc_peak_v ?? sim?.result?.Vc_peak_V);
+  const peakMs = Number(measurements?.t_peak_ms ?? (Number(sim?.result?.t_Vc_peak_s) * 1000));
+  const finalV = Number(measurements?.final_v ?? sim?.problem?.v_step ?? 10);
+  const settleMs = Number(
+    measurements?.settling_2pct_ms ??
+      Number(sim?.result?.settling_2pct_entry_s ?? sim?.result?.settling_time_2pct_s) * 1000,
+  );
+  const overshoot = Number(measurements?.overshoot_pct ?? sim?.result?.overshoot_pct ?? 0);
+  const showPeakPill = overshoot >= 0.5;
+  const tEndMs = Number(sim?.t_end_ms || 20);
+
+  let status = "Not simulated";
+  let statusClass = "";
+  if (simBusy) {
+    status = "Simulating…";
+    statusClass = "is-busy";
+  } else if (simError) {
+    status = simError;
+    statusClass = "is-err";
+  } else if (sim?.ok) {
+    status = `Simulation complete (${sim.engine || "ngspice"})`;
+    statusClass = "is-ok";
+  }
+
+  const measureRows = [
+    { key: "vc_peak", label: "V(c), peak", value: `${fmt(peakV)} V`, testId: "measured-vc-peak" },
+    { key: "t_peak", label: "Time at peak", value: `${fmt(peakMs)} ms`, testId: "measured-t-peak" },
+    { key: "final", label: "Final value", value: `${fmt(finalV)} V` },
+    Number.isFinite(settleMs) && settleMs > 0
+      ? { key: "settle", label: "Settling time (2%)", value: `≈ ${fmt(settleMs, 2)} ms` }
+      : null,
+    Number.isFinite(overshoot)
+      ? { key: "os", label: "Overshoot", value: `${fmt(overshoot, 2)} %` }
+      : null,
+  ].filter(Boolean);
+
+  const tableRows = [
+    ...measureRows.map((r) => ({ metric: r.label, value: r.value, basis: "ngspice transient" })),
+    Number.isFinite(Number(measurements?.zeta ?? sim?.result?.zeta))
+      ? {
+          metric: "ζ",
+          value: fmt(Number(measurements?.zeta ?? sim?.result?.zeta), 3),
+          basis: "circuit constants",
+        }
+      : null,
+    Number.isFinite(Number(measurements?.omega_n_rad_s ?? sim?.result?.omega_n_rad_s))
+      ? {
+          metric: "ωn",
+          value: `${fmt(Number(measurements?.omega_n_rad_s ?? sim?.result?.omega_n_rad_s), 1)} rad/s`,
+          basis: "circuit constants",
+        }
+      : null,
+  ].filter(Boolean);
+
   return (
     <section className="cs-dock studio-results studio-circuit-results" aria-live="polite">
       <div className="cs-dock-header">
@@ -36,12 +140,19 @@ export function CircuitDock({
           })}
         </div>
         <div className="cs-dock-status">
-          <span className={`cs-status-dot${sim?.ok && !simBusy ? " is-ok" : ""}`} aria-hidden />
+          <span className={`cs-status-dot ${statusClass}`} aria-hidden />
           <span>{status}</span>
-          <span className="cs-unverified-pill">
-            <Info size={13} strokeWidth={1.75} aria-hidden />
-            Unverified
-          </span>
+          {verified ? (
+            <span className="cs-verified-pill">
+              <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden />
+              Verified
+            </span>
+          ) : (
+            <span className="cs-unverified-pill">
+              <Info size={13} strokeWidth={1.75} aria-hidden />
+              Unverified
+            </span>
+          )}
           <button
             type="button"
             className="cs-btn-tool"
@@ -53,7 +164,124 @@ export function CircuitDock({
           </button>
         </div>
       </div>
-      {!collapsed ? <div className="cs-dock-body">{children}</div> : null}
+      {!collapsed ? (
+        <div className="cs-dock-body">
+          {tab === "waveforms" ? (
+            !sim?.ok && !simBusy ? (
+              <p className="cs-dock-empty">
+                Run simulation to plot waveforms and measure peak, settling, and overshoot.
+              </p>
+            ) : (
+              <div className="cs-wave-layout">
+                <div className="cs-trace-list" role="group" aria-label="Traces">
+                  {traces.length ? (
+                    traces.map((tr) => (
+                      <label key={tr.id} className="cs-trace-row">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(visible[tr.id])}
+                          onChange={() =>
+                            setVisible((v) => ({ ...v, [tr.id]: !v[tr.id] }))
+                          }
+                        />
+                        <span className="cs-trace-name">{tr.label}</span>
+                        <span
+                          className="cs-trace-swatch"
+                          style={{ background: TRACE_COLORS[tr.id] || traceColor(tr) }}
+                          aria-hidden
+                        />
+                      </label>
+                    ))
+                  ) : (
+                    <p className="cs-dock-empty">Waiting for traces…</p>
+                  )}
+                </div>
+                <CircuitWaveformPlot
+                  traces={selected}
+                  tEndMs={tEndMs}
+                  peak={{ v: peakV, tMs: peakMs }}
+                  finalV={finalV}
+                  showPeakPill={showPeakPill}
+                />
+                <aside className="cs-measured answer-line" aria-label="Measured values">
+                  <h3 className="cs-measured-title">Measured values</h3>
+                  {sim?.ok ? (
+                    <dl className="cs-measured-list tabular-nums">
+                      {measureRows.map((row) => (
+                        <div key={row.key} className="cs-measured-row">
+                          <dt>{row.label}</dt>
+                          <dd data-testid={row.testId}>{row.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <p className="cs-dock-empty">
+                      Run simulation to plot waveforms and measure peak, settling, and overshoot.
+                    </p>
+                  )}
+                </aside>
+              </div>
+            )
+          ) : null}
+
+          {tab === "measurements" ? (
+            <div className="cs-meas-table-wrap">
+              <div className="cs-meas-table-toolbar">
+                <CopyButton
+                  label="Copy table"
+                  getText={() =>
+                    ["Metric\tValue\tBasis", ...tableRows.map((r) => `${r.metric}\t${r.value}\t${r.basis}`)].join(
+                      "\n",
+                    )
+                  }
+                />
+              </div>
+              {tableRows.length ? (
+                <table className="cs-meas-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Metric</th>
+                      <th scope="col">Value</th>
+                      <th scope="col">Basis</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tableRows.map((r) => (
+                      <tr key={r.metric}>
+                        <td>{r.metric}</td>
+                        <td className="tabular-nums">{r.value}</td>
+                        <td>{r.basis}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="cs-dock-empty">Run simulation to populate measurements.</p>
+              )}
+            </div>
+          ) : null}
+
+          {tab === "netlist" ? (
+            <div className="cs-netlist-wrap">
+              <div className="cs-meas-table-toolbar">
+                <CopyButton label="Copy netlist" getText={() => cir || ""} />
+              </div>
+              {cir ? (
+                <pre className="cs-netlist" aria-label="SPICE netlist">
+                  {cir.split("\n").map((line, i) => (
+                    <div key={i} className="cs-netlist-line">
+                      <span className="cs-netlist-n">{i + 1}</span>
+                      <span>{line || " "}</span>
+                    </div>
+                  ))}
+                </pre>
+              ) : (
+                <p className="cs-dock-empty">Run simulation to compile the SPICE netlist</p>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

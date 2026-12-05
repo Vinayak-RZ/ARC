@@ -12,7 +12,6 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Waveform } from "./renderers/Waveform.jsx";
 import {
   fromFlow,
   MAX_EDGES,
@@ -166,14 +165,6 @@ function FitViewOnChange({ signal }) {
     return () => cancelAnimationFrame(id);
   }, [signal, fitView]);
   return null;
-}
-
-/** Human label for the simulator that produced a result (never a raw engine id). */
-function engineLabel(engine) {
-  const id = String(engine || "").toLowerCase();
-  if (id === "ngspice" || id === "circuit_graph_sim") return "Simulated with ngspice";
-  if (id.includes("rk4") || id.includes("analytic") || id.includes("rlc")) return "Analytic step response";
-  return "Simulated";
 }
 
 function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = null, storageKey = STORAGE_KEY, studyKind = "" }) {
@@ -862,35 +853,6 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     return (diff.changed || []).map(formatValueChip);
   }, [viewMode, labMeta, nodes, edges]);
 
-  const probeParams = useMemo(() => {
-    const fromGraph = seriesRlcParamsFromFlow(nodes, edges);
-    if (fromGraph) return fromGraph;
-    return sim?.problem || {};
-  }, [nodes, edges, sim?.problem]);
-
-  const vcPanel = useMemo(() => {
-    if (!sim?.result?.vc_trace_ms?.length) return null;
-    const peakV = Number(sim.result.Vc_peak_V);
-    const vStep = Number(probeParams.v_step ?? probeParams.vin ?? 10);
-    const noOvershoot = Number(sim.result?.overshoot_pct ?? (peakV <= vStep * 1.005 ? 0 : 99)) < 0.5;
-    const peakMs = 1000 * Number(sim.result.t_Vc_peak_s);
-    const settleMs =
-      1000 *
-      Number(sim.result.settling_2pct_entry_s ?? sim.result.settling_time_2pct_s ?? sim.result.t_Vc_peak_s ?? 0);
-    const tMax = Math.min(Math.max(5 * settleMs, peakMs * 1.2, 8), 80);
-    const raw = sim.result.vc_trace_ms.filter(([t]) => t <= tMax);
-    const step = Math.max(1, Math.ceil(raw.length / 3500));
-    const points = step > 1 ? raw.filter((_, i) => i % step === 0) : raw;
-    return {
-      title: "Capacitor voltage",
-      x: { label: "t", unit: "ms", scale: "linear" },
-      y: { label: "Vc", unit: "V", scale: "linear" },
-      series: [{ id: "vc", label: "Vc", points, style: "primary" }],
-      markers: noOvershoot ? [] : [{ x: peakMs, label: "peak" }],
-      hlines: [{ y: noOvershoot ? vStep : peakV, label: noOvershoot ? "Vc,final" : "Vc,peak" }],
-    };
-  }, [sim, probeParams]);
-
   const humanEdits = useMemo(() => {
     const seed = labMeta?.agent_seed_graph;
     if (seed?.nodes?.length) {
@@ -1247,32 +1209,9 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             onTab={setDockTab}
             simBusy={simBusy}
             sim={sim}
-          >
-            {!sim ? (
-              <p className="cs-dock-empty">Run simulation to plot the step response.</p>
-            ) : (
-              <>
-                {sim?.param_strip ? (
-                  <div className="studio-circuit-probes studio-circuit-param-strip" aria-label="Probe readouts">
-                    {sim.param_strip}
-                  </div>
-                ) : null}
-                <p className="hint">
-                  {engineLabel(sim.engine)}
-                  {Number.isFinite(sim.result?.zeta) && Number.isFinite(sim.result?.omega_n_rad_s) ? (
-                    <>
-                      {" "}
-                      · ζ = {sim.result.zeta.toFixed(2)}, ω<sub>n</sub> = {sim.result.omega_n_rad_s.toFixed(0)} rad/s
-                    </>
-                  ) : null}
-                </p>
-                <p className="answer-line tabular-nums">
-                  {sim.headline || rlcResultHeadline(sim.result, sim.problem)}
-                </p>
-                {vcPanel ? <Waveform panel={vcPanel} /> : null}
-              </>
-            )}
-          </CircuitDock>
+            labVerify={labVerify}
+            simError={sim && !sim.ok ? sim.error || msg : null}
+          />
         </div>
         {collabDrawer}
       </div>

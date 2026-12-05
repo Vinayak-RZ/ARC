@@ -138,7 +138,8 @@
 .cs-studio-v2 .cs-status-dot.is-ok {
   background: var(--ee-semantic-up);
 }
-.cs-studio-v2 .cs-unverified-pill {
+.cs-studio-v2 .cs-unverified-pill,
+.cs-studio-v2 .cs-verified-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -148,6 +149,170 @@
   background: var(--ee-color-surface-soft);
   font-size: 12px;
   color: var(--ee-color-body);
+}
+.cs-studio-v2 .cs-verified-pill {
+  background: var(--ee-semantic-up-tint);
+  color: var(--ee-semantic-up-text);
+  border-color: transparent;
+}
+.cs-studio-v2 .cs-status-dot.is-busy {
+  background: var(--ee-color-primary);
+}
+.cs-studio-v2 .cs-status-dot.is-err {
+  background: var(--ee-semantic-down);
+}
+.cs-studio-v2 .cs-dock-body {
+  padding: 0;
+}
+.cs-studio-v2 .cs-wave-layout {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 296px;
+  gap: 16px;
+  padding: 12px 16px;
+  height: 100%;
+  min-height: 0;
+}
+.cs-studio-v2 .cs-trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+}
+.cs-studio-v2 .cs-trace-row {
+  display: grid;
+  grid-template-columns: auto 1fr 18px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ee-color-ink);
+  cursor: pointer;
+}
+.cs-studio-v2 .cs-trace-row input {
+  accent-color: var(--ee-color-primary);
+}
+.cs-studio-v2 .cs-trace-swatch {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+}
+.cs-studio-v2 .cs-wave-plot {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.cs-studio-v2 .cs-wave-plot-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.cs-studio-v2 .cs-wave-plot-main {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+.cs-studio-v2 .cs-wave-plot-sub {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--ee-color-muted);
+}
+.cs-studio-v2 .cs-wave-plot svg {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+.cs-studio-v2 .cs-measured {
+  background: var(--ee-color-canvas);
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 6px;
+  padding: 10px 14px;
+  min-height: 0;
+  overflow: auto;
+}
+.cs-studio-v2 .cs-measured-title {
+  margin: 0 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ee-color-hairline);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+.cs-studio-v2 .cs-measured-list {
+  margin: 0;
+}
+.cs-studio-v2 .cs-measured-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 12.5px;
+}
+.cs-studio-v2 .cs-measured-row dt {
+  color: var(--ee-color-body);
+}
+.cs-studio-v2 .cs-measured-row dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ee-color-ink);
+  text-align: right;
+}
+.cs-studio-v2 .cs-meas-table-wrap,
+.cs-studio-v2 .cs-netlist-wrap {
+  padding: 12px 16px;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cs-studio-v2 .cs-meas-table-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+.cs-studio-v2 .cs-btn-quiet {
+  appearance: none;
+  border: 1px solid var(--ee-color-hairline-strong);
+  border-radius: 6px;
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.cs-studio-v2 .cs-meas-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.cs-studio-v2 .cs-meas-table th,
+.cs-studio-v2 .cs-meas-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ee-color-hairline);
+}
+.cs-studio-v2 .cs-netlist {
+  margin: 0;
+  font-family: ui-monospace, "Geist Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ee-color-ink);
+  overflow: auto;
+}
+.cs-studio-v2 .cs-netlist-line {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 10px;
+}
+.cs-studio-v2 .cs-netlist-n {
+  color: var(--ee-color-muted);
+  text-align: right;
+  user-select: none;
+}
+.cs-studio-v2 .cs-dock-empty {
+  padding: 12px 16px;
 }
 
 .cs-studio-v2 .cs-btn-tool {
