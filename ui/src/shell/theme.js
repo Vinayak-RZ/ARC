@@ -2,7 +2,7 @@ const KEY = "arc-theme";
 const THEME_MODES = new Set(["automatic", "system", "light", "dark"]);
 
 export function normalizeThemeMode(mode) {
-  if (!THEME_MODES.has(mode)) return "automatic";
+  if (!mode || !THEME_MODES.has(mode)) return "light";
   return mode === "system" ? "automatic" : mode;
 }
 
@@ -10,7 +10,7 @@ export function getStoredTheme() {
   try {
     return normalizeThemeMode(localStorage.getItem(KEY));
   } catch {
-    return "automatic";
+    return "light";
   }
 }
 

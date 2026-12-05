@@ -8,6 +8,8 @@ import {
   Home,
   LifeBuoy,
   ListChecks,
+  Moon,
+  Sun,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -15,6 +17,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { useLayout } from "../store.js";
+import { applyTheme, resolveTheme } from "./theme.js";
 import { displayTitle } from "../runDisplay.js";
 import { ArcMascot } from "../mascot/index.js";
 
@@ -38,6 +41,9 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loadi
   const view = useLayout((s) => s.view);
   const current = useLayout((s) => s.currentRunId);
   const toggle = useLayout((s) => s.toggleSidebar);
+  const themeMode = useLayout((s) => s.themeMode);
+  const setThemeMode = useLayout((s) => s.setThemeMode);
+  const dark = resolveTheme(themeMode) === "dark";
   const recent = [...runs]
     .sort((a, b) => Number(b.modified_at || 0) - Number(a.modified_at || 0))
     .slice(0, 5);
@@ -133,6 +139,20 @@ export function Sidebar({ runs, onNavigate, onNewProblem, seeding = false, loadi
         </div>
       ) : null}
       <footer className="sidebar-foot">
+        <button
+          type="button"
+          className="sidebar-nav-item"
+          title={dark ? "Switch to light" : "Switch to dark"}
+          aria-label={dark ? "Switch to light" : "Switch to dark"}
+          onClick={() => {
+            const next = dark ? "light" : "dark";
+            setThemeMode(next);
+            applyTheme(next);
+          }}
+        >
+          {dark ? <Moon size={18} strokeWidth={1.5} /> : <Sun size={18} strokeWidth={1.5} />}
+          {!collapsed ? <span>{dark ? "Dark" : "Light"}</span> : null}
+        </button>
         <button
           type="button"
           className="sidebar-nav-item"

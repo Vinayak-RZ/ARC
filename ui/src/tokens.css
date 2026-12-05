@@ -1453,56 +1453,6 @@ a { color: var(--ee-color-primary); }
   flex-direction: column;
   overflow: hidden;
 }
-.workspace-tools {
-  flex: 0 0 48px;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 var(--ee-space-l);
-  border-bottom: 1px solid var(--ee-color-hairline);
-  background: var(--ee-color-canvas);
-}
-.theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--ee-color-hairline-strong);
-  border-radius: 7px;
-  background: var(--ee-color-surface-soft);
-}
-.theme-switcher-option {
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ee-color-muted);
-  font: inherit;
-  font-size: var(--ee-type-caption);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.theme-switcher-option:hover {
-  color: var(--ee-color-ink);
-  background: var(--ee-color-surface-card);
-}
-.theme-switcher-option[aria-pressed="true"] {
-  border-color: var(--ee-color-hairline);
-  background: var(--ee-color-surface-card);
-  color: var(--ee-color-primary-ink);
-  box-shadow: 0 1px 2px rgba(16, 24, 36, 0.08);
-}
-.theme-switcher-option:focus-visible {
-  outline: 2px solid var(--ee-color-primary);
-  outline-offset: 2px;
-  z-index: 1;
-}
 .product-workspace {
   flex: 1;
   overflow-y: auto;
@@ -2628,8 +2578,6 @@ a { color: var(--ee-color-primary); }
 [data-theme="dark"] .status-badge.failed { background: #3a2023; }
 
 @media (max-width: 640px) {
-  .workspace-tools { padding: 0 12px; }
-  .theme-switcher-option { gap: 5px; padding: 0 8px; }
   .layout { flex-direction: column; }
   .nav-toggle { display: inline-flex; align-items: center; }
   .sidebar {
@@ -3944,7 +3892,6 @@ a { color: var(--ee-color-primary); }
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
-.product-main.is-home .workspace-tools { display: none; }
 .home-composer-spacer { flex: 1; }
 .home-chip {
   display: inline-flex;

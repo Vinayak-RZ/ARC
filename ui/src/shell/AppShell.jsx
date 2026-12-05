@@ -6,7 +6,6 @@ import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
 import { useLayout } from "../store.js";
 import { applyTheme, getStoredTheme } from "./theme.js";
-import { ThemeSwitcher } from "./ThemeSwitcher.jsx";
 import { LearnPage, LearnSkeleton } from "../pages/LearnPage.jsx";
 import { SubjectPage } from "../pages/SubjectPage.jsx";
 import { warmLearnData } from "../hooks/useLearn.js";
@@ -259,10 +258,7 @@ export function AppShell() {
         loading={runsLoading}
         settingsTab={settingsTab}
       />
-      <div className={view === "home" ? "product-main is-home" : "product-main"}>
-        <div className="workspace-tools">
-          <ThemeSwitcher />
-        </div>
+      <div className="product-main">
         <main id="workspace" className="workspace product-workspace">
           <Suspense fallback={<WorkspaceFallback />}>{workspace}</Suspense>
         </main>
