@@ -15,10 +15,10 @@ const PRESETS = {
   oscillator: { label: "Oscillator: poles ±j", gain: 1, roots: [{ kind: "pole", re: 0, im: 1 }] },
   unstable: { label: "Unstable: pole +0.5", gain: 1, roots: [{ kind: "pole", re: 0.5, im: 0 }] },
   // Transform pairs worked in Module 5.1 (Laplace transform), as H(s) = X(s).
-  m5exp: { label: "Module 5: e^(−2t)u(t) ↔ 1/(s+2)", gain: 1, roots: [{ kind: "pole", re: -2, im: 0 }] },
-  m5cos: { label: "Module 5: cos(2t)u(t) ↔ s/(s²+4)", gain: 1, roots: [{ kind: "zero", re: 0, im: 0 }, { kind: "pole", re: 0, im: 2 }] },
+  m5exp: { label: "e^(−2t)u(t) ↔ 1/(s+2)", gain: 1, roots: [{ kind: "pole", re: -2, im: 0 }] },
+  m5cos: { label: "cos(2t)u(t) ↔ s/(s²+4)", gain: 1, roots: [{ kind: "zero", re: 0, im: 0 }, { kind: "pole", re: 0, im: 2 }] },
   m5damped: {
-    label: "Module 5: e^(−t)cos(2t)u(t) ↔ (s+1)/((s+1)²+4)",
+    label: "e^(−t)cos(2t)u(t) ↔ (s+1)/((s+1)²+4)",
     gain: 1,
     roots: [{ kind: "zero", re: -1, im: 0 }, { kind: "pole", re: -1, im: 2 }],
   },

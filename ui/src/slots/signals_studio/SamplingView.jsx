@@ -8,9 +8,9 @@ const KS = [-3, -2, -1, 0, 1, 2, 3];
 
 // The Module 4 example: x(t) = sinc²(5t) has bandwidth 5 Hz, so the Nyquist rate is 10 Hz.
 const EXAMPLES = {
-  m4nyq: { label: "Module 4: sinc²(5t) at the Nyquist rate, 10 Hz", mode: "pulse", B: 5, fs: 10 },
-  m4under: { label: "Module 4: sinc²(5t) undersampled at 5 Hz", mode: "pulse", B: 5, fs: 5 },
-  m4over: { label: "Module 4: sinc²(5t) oversampled at 20 Hz", mode: "pulse", B: 5, fs: 20 },
+  m4nyq: { label: "sinc²(5t) at the Nyquist rate, 10 Hz", mode: "pulse", B: 5, fs: 10 },
+  m4under: { label: "sinc²(5t) undersampled at 5 Hz", mode: "pulse", B: 5, fs: 5 },
+  m4over: { label: "sinc²(5t) oversampled at 20 Hz", mode: "pulse", B: 5, fs: 20 },
 };
 
 export function SamplingView() {

@@ -16,9 +16,9 @@ const PAIR_TEX = {
 
 // Worked examples from the course modules, in the studio's terms (a = 1/w, f_c = ω/2π).
 const EXAMPLES = {
-  m3rect: { label: "Module 3: rect(t/τ) with τ = 2", sig: { shape: "rect", width: 2 }, modulate: false },
-  m3exp: { label: "Module 3: e^(−at)u(t) with a = 2", sig: { shape: "exp", width: 0.5 }, modulate: false },
-  m4mod: { label: "Module 4: rect(t/4)·cos 10t", sig: { shape: "rect", width: 4 }, modulate: true, fc: 10 / (2 * Math.PI) },
+  m3rect: { label: "rect(t/τ) with τ = 2", sig: { shape: "rect", width: 2 }, modulate: false },
+  m3exp: { label: "e^(−at)u(t) with a = 2", sig: { shape: "exp", width: 0.5 }, modulate: false },
+  m4mod: { label: "rect(t/4)·cos 10t", sig: { shape: "rect", width: 4 }, modulate: true, fc: 10 / (2 * Math.PI) },
 };
 
 /** Round up to 1, 2 or 5 × 10ᵏ, so the window doesn't twitch while the shift animates. */

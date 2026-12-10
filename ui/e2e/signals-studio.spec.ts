@@ -104,11 +104,11 @@ test("students can type any value, including course-style values beyond the slid
 
 test("course examples load with their values and the results card shows the check", async ({ page }) => {
   const errors = await open(page, "transform");
-  await page.getByLabel("Course example").selectOption({ label: "Module 4: rect(t/4)·cos 10t" });
+  await page.getByLabel("Course example").selectOption({ label: "rect(t/4)·cos 10t" });
   await expect(page.getByLabel("Width w value")).toHaveValue("4");
   await expect(page.getByLabel("Carrier f_c value")).toHaveValue("1.59");
   await page.getByRole("tab", { name: "Sampling" }).click();
-  await page.getByLabel("Course example").selectOption({ label: "Module 4: sinc²(5t) undersampled at 5 Hz" });
+  await page.getByLabel("Course example").selectOption({ label: "sinc²(5t) undersampled at 5 Hz" });
   const results = page.getByRole("region", { name: "Results" });
   await expect(results).toBeVisible();
   await expect(readout(page, "Meets Nyquist").locator("dd")).toHaveText("no");
