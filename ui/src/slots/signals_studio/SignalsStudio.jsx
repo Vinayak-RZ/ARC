@@ -3,6 +3,7 @@ import { ConvolutionView } from "./ConvolutionView.jsx";
 import { FourierSeriesView } from "./FourierSeriesView.jsx";
 import { FourierTransformView } from "./FourierTransformView.jsx";
 import { LaplaceView } from "./LaplaceView.jsx";
+import { SamplingView } from "./SamplingView.jsx";
 import "./signals-studio.css";
 
 /** Views in tab order. */
@@ -11,6 +12,7 @@ export const VIEWS = [
   { id: "series", label: "Fourier series", hint: "Build a periodic wave from harmonics", Component: FourierSeriesView },
   { id: "transform", label: "Fourier transform", hint: "Time and frequency, side by side", Component: FourierTransformView },
   { id: "laplace", label: "Laplace / s-plane", hint: "Drag poles and zeros", Component: LaplaceView },
+  { id: "sampling", label: "Sampling", hint: "Nyquist, spectral copies and aliasing", Component: SamplingView },
 ];
 
 function initialView() {
