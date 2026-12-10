@@ -67,29 +67,28 @@ The checked solvers already cover what the studio needs to verify. What's missin
 ## §2 Architecture
 
 ```text
-ui/src/slots/signals_studio/            new slot, registered like control_studio
-  SignalsStudio.jsx                     3-zone frame (as in Circuit Studio)
-    left rail   : view tabs (Convolution · Fourier series · Fourier transform · Laplace · Sampling)
-                  + signal library
-    centre stage: linked plots, time on top, frequency or s-plane below
-    right       : inspector (parameters with units; sliders + typed values)
-    bottom dock : readouts with Verified / unchecked chips
-  views/ConvolutionView.jsx  FourierSeriesView.jsx  FourierTransformView.jsx
-        LaplaceView.jsx      SamplingView.jsx
-  PoleZeroPlane.jsx                     draggable SVG s-plane
-ui/src/studio-engine/signals/           pure JS math, unit-tested with node --test
+ui/src/slots/signals_studio/            slot `signals.studio`, registered like control_studio
+  SignalsStudio.jsx                     toolbar with view tabs (Convolution · Fourier series ·
+                                        Fourier transform · Laplace / s-plane · Sampling), ?sv= in the URL
+  parts.jsx                             ViewLayout (formula band + plots | inspector, readout dock),
+                                        KaTeX <Tex>, Readouts + useChecks, sliders, signal picker
+  Plot.jsx                              SVG line / stem / area / dots, drag to move the cursor
+  ConvolutionView.jsx  FourierSeriesView.jsx  FourierTransformView.jsx
+  LaplaceView.jsx (includes the draggable s-plane)  SamplingView.jsx
+ui/src/studio-engine/signals/           pure JS maths, unit-tested with node --test
   library.js     signal definitions + closed-form transforms where known
   convolve.js    numeric CT (trapezoid) + exact DT
-  fourier.js     series coefficients, FFT, closed-form pairs
+  fourier.js     series coefficients, DFT/FFT, alias + sampling
   laplace.js     rational H(s): poles/zeros ↔ coeffs, residues, impulse/step, H(jω)
-  sampling.js    replicas, alias
-src/electrical_engineer/ui_server/signals_routes.py
+src/electrical_engineer/ui_server/syllabus_routes.py
   POST /api/signals/check  → engines/solvers/signals.py  (verify, never draw)
 ```
 
+Formulas are typeset with **KaTeX**, which is the only new dependency.
+
 **Why the maths is split this way.** The plots must follow a drag at 60 fps, so they're computed in the browser. Those numbers are *illustrations*. The few numbers we claim as answers go to `POST /api/signals/check` (debounced) and come back with the solver's value. The JS value and the solver value are compared within a tolerance. When they agree, the readout shows **Verified**. When they disagree, or the backend is unreachable, it shows `unchecked`. This keeps the rule "if a number was not verified, Arc labels it unchecked" without slowing the interaction.
 
-**Plotting.** Reuse `studio-engine/renderers/Waveform.jsx` for static traces. The drag-heavy views (convolution slide, s-plane) get custom SVG, which is what Circuit Studio does. No new chart dependency for P0; revisit only if performance fails.
+**Plotting.** One small SVG `Plot` covers every view, because each one needs a draggable cursor and `Waveform.jsx` has none. There's no chart dependency. Reach for uPlot only if a view stops keeping up with a drag.
 
 **Design.** Follow `docs/design/DESIGN.md` tokens (`ui/src/tokens.css`). Cobalt is the primary trace and copper the secondary or alias trace. Read the `product-thinking` skill before layout work.
 
@@ -97,16 +96,20 @@ src/electrical_engineer/ui_server/signals_routes.py
 
 ## §9 Commit matrix
 
+As landed on `feat/signals-studio` (PR Vinayak-RZ/ARC#80). The frame and the convolution view shipped together, so the frame was never empty, and a solver fix was found along the way.
+
 | # | Commit | Contents | Gate |
 |---|--------|----------|------|
-| 1 | `feat(signals): signal library and transform maths` | `studio-engine/signals/*.js` + tests; add the glob to `test:unit` | `npm run test:unit` |
-| 2 | `feat(signals): checked endpoint for studio readouts` | `signals_routes.py`, register in `app.py`, pytest against solver goldens | `uv run pytest tests -k signals` |
-| 3 | `feat(signals): standalone studio frame and slot` | `SignalsStudio.jsx`, slot registration, `StudioPage` routes `signals` to it, drop it from the syllabus list | `npm run build` |
-| 4 | `feat(signals): convolution flip-and-slide view` | CT + DT, τ drag, play | e2e: dragging τ changes y readout |
-| 5 | `feat(signals): Fourier series and transform views` | partial sums + Gibbs, line spectrum, FT pairs + property toggles | e2e: N changes partial sum |
-| 6 | `feat(signals): s-plane pole-zero editor` | drag poles/zeros, ROC, impulse/step, \|H(jω)\| | e2e: RHP pole flags unstable |
-| 7 | `feat(signals): sampling and aliasing view` | replicas, alias marker | e2e: fₛ < 2B shows alias |
-| 8 | `chore(signals): remove syllabus signals path, update README card` | delete `signals` from `FIELDS`/`SELECTS`, new preview image | `ruff`, `npm run build`, full e2e |
+| 1 | `feat(signals): signal library and transform maths` | `studio-engine/signals/*.js` + tests (already covered by the `test:unit` glob) | `npm run test:unit` |
+| 1a | `fix(signals): correct rectified-sine Fourier coefficients` | `fourier_series_std` harmonics + explicit `a0`; numeric-integration test | `pytest tests/unit/test_solvers_signals.py` |
+| 2 | `feat(signals): checked endpoint for studio readouts` | `/api/signals/check` in `syllabus_routes.py` + pytest | `pytest tests/unit/test_signals_check.py` |
+| 3–4 | `feat(signals): standalone studio frame with convolution view` | frame, slot, routing, KaTeX, Plot, CT + DT convolution | build + browser check |
+| 5 | `feat(signals): Fourier series and Fourier transform views` | partial sums + Gibbs, spectra, FT pairs + properties + modulation | build + browser check |
+| 6 | `feat(signals): Laplace s-plane view with draggable poles and zeros` | s-plane, ROC, stability, impulse/step, \|H(jω)\| | build + browser check |
+| 7 | `feat(signals): sampling and aliasing view` | tone + band-limited pulse, copies, alias | build + browser check |
+| 8 | `chore(signals): retire syllabus signals UI, add e2e` | drop `signals` from `syllabusFields.js`, `signals-studio.spec.ts`, preview image | `npm run test:e2e` |
+
+The backend `studio_kernel.syllabus.signals` stays, because `electrical-engineer syllabus signals` and the studio MCP tool still use it.
 
 ---
 
