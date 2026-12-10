@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ConvolutionView } from "./ConvolutionView.jsx";
 import { FourierSeriesView } from "./FourierSeriesView.jsx";
 import { FourierTransformView } from "./FourierTransformView.jsx";
+import { LaplaceView } from "./LaplaceView.jsx";
 import "./signals-studio.css";
 
 /** Views in tab order. */
@@ -9,6 +10,7 @@ export const VIEWS = [
   { id: "convolution", label: "Convolution", hint: "Flip, slide, multiply, integrate", Component: ConvolutionView },
   { id: "series", label: "Fourier series", hint: "Build a periodic wave from harmonics", Component: FourierSeriesView },
   { id: "transform", label: "Fourier transform", hint: "Time and frequency, side by side", Component: FourierTransformView },
+  { id: "laplace", label: "Laplace / s-plane", hint: "Drag poles and zeros", Component: LaplaceView },
 ];
 
 function initialView() {

@@ -202,6 +202,33 @@
   opacity: 0.08;
 }
 
+.ss-splane {
+  display: block;
+  max-height: 320px;
+  touch-action: none;
+  user-select: none;
+}
+.ss-root {
+  cursor: grab;
+  outline: none;
+}
+.ss-root-hit {
+  fill: transparent;
+}
+.ss-root-mark {
+  stroke: var(--ee-color-copper);
+  stroke-width: 2.5;
+}
+.ss-root.is-active .ss-root-mark {
+  stroke: var(--ee-color-primary);
+  stroke-width: 3;
+}
+.ss-root:focus-visible .ss-root-hit {
+  stroke: var(--ee-color-primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}
+
 .ss-group {
   border: 1px solid var(--ee-color-hairline);
   border-radius: var(--ee-radius-xl);
