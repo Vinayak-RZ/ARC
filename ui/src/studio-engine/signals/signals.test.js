@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { SHAPES, makeSignal, transformOf, linspace } from "./library.js";
-import { convDT, convCT, overlapAt, trapz } from "./convolve.js";
+import { SHAPES, makeSignal, transformOf, linspace, support } from "./library.js";
+import { convDT, convCT, convGrids, overlapAt, trapz } from "./convolve.js";
 import { seriesCoeffs, partialSum, dftMagnitude, aliasOf, sample } from "./fourier.js";
 import { polyFromRoots, toCoeffs, freqResp, residues, impulseAt, stepAt, stability, roc } from "./laplace.js";
 
@@ -48,6 +48,21 @@ describe("library", () => {
   });
 });
 
+describe("support", () => {
+  it("covers each shape where it is non-negligible, for any width and shift", () => {
+    assert.deepEqual(support("rect", { width: 4 }), [-2, 2]);
+    assert.deepEqual(support("exp", { width: 0.2, shift: 2 }), [2, 2 + 7 * 0.2]);
+    assert.deepEqual(support("exp", { width: 1, reverse: true }), [-7, 0]);
+    for (const shape of ["rect", "tri", "gaussian", "exp", "sinc"]) {
+      const v = { amp: 1, width: 37, shift: -120, reverse: false };
+      const x = makeSignal(shape, v);
+      const [a, b] = support(shape, v);
+      // Outside the support the shape is small next to its peak.
+      for (const t of [a - 5, b + 5]) assert.ok(Math.abs(x(t)) < 0.06, `${shape} at ${t}: ${x(t)}`);
+    }
+  });
+});
+
 describe("convolution", () => {
   it("discrete matches the hand result and solver default", () => {
     assert.deepEqual(convDT([1, 2, 3], [1, 1], -1, 2), { y: [1, 3, 5, 3], start: 1 });
@@ -68,6 +83,27 @@ describe("convolution", () => {
     // y(t) = 1 − e^(−t) for 0 ≤ t ≤ 1
     near(overlapAt(x, h, 0.7, taus).area, 1 - Math.exp(-0.7), 1e-4);
     near(convCT(x, h, [0.7], taus)[0], 1 - Math.exp(-0.7), 1e-4);
+  });
+});
+
+describe("convolution grids", () => {
+  it("follows the signals for course-style values: rect(t/4) * e^(−5t)u(t−2)", () => {
+    const xs = { shape: "rect", amp: 1, width: 4, shift: 0, reverse: false };
+    const hs = { shape: "exp", amp: 1, width: 0.2, shift: 2, reverse: false };
+    const { view, taus, ts, coarse } = convGrids(xs, hs);
+    assert.ok(view[0] < -2 && view[1] > 2 + 2 + 1.4, `view ${view}`);
+    assert.equal(coarse, false);
+    // y peaks where the whole rect has been swept by the exponential: at t = 2 + 2 = 4,
+    // y = ∫₀² e^(−5u) du = (1 − e^(−10))/5.
+    const y = convCT(makeSignal("rect", xs), makeSignal("exp", hs), ts, taus);
+    const peak = Math.max(...y);
+    near(peak, (1 - Math.exp(-10)) / 5, 2e-3);
+  });
+
+  it("flags a grid too coarse for a very narrow signal over a long span", () => {
+    const xs = { shape: "rect", amp: 1, width: 0.001, shift: 0, reverse: false };
+    const hs = { shape: "rect", amp: 1, width: 500, shift: 0, reverse: false };
+    assert.equal(convGrids(xs, hs).coarse, true);
   });
 });
 

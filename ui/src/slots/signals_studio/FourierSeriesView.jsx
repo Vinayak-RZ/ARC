@@ -60,9 +60,9 @@ export function FourierSeriesView() {
       inspector={
         <>
           <Select label="Waveform" value={wave} options={WAVES.map((id) => [id, SHAPES[id].label])} onChange={setWave} />
-          <Slider label="Harmonics N" value={N} min={1} max={99} step={1} onChange={setN} />
+          <Slider label="Harmonics N" value={N} min={1} max={99} step={1} integer lo={1} hi={300} onChange={setN} />
           <Slider label="Amplitude A" value={amp} min={0.1} max={3} step={0.1} onChange={setAmp} />
-          <Slider label="Period T" value={T} min={0.1} max={4} step={0.05} unit="s" onChange={setT} />
+          <Slider label="Period T" value={T} min={0.1} max={4} step={0.05} unit="s" positive onChange={setT} />
           <Toggle label="Show phase spectrum" checked={showPhase} onChange={setShowPhase} />
           {delay ? (
             <p className="ss-hint">

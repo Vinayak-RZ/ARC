@@ -14,6 +14,14 @@ const PRESETS = {
   lead: { label: "Lead: zero −1, pole −4", gain: 4, roots: [{ kind: "zero", re: -1, im: 0 }, { kind: "pole", re: -4, im: 0 }] },
   oscillator: { label: "Oscillator: poles ±j", gain: 1, roots: [{ kind: "pole", re: 0, im: 1 }] },
   unstable: { label: "Unstable: pole +0.5", gain: 1, roots: [{ kind: "pole", re: 0.5, im: 0 }] },
+  // Transform pairs worked in Module 5.1 (Laplace transform), as H(s) = X(s).
+  m5exp: { label: "Module 5: e^(−2t)u(t) ↔ 1/(s+2)", gain: 1, roots: [{ kind: "pole", re: -2, im: 0 }] },
+  m5cos: { label: "Module 5: cos(2t)u(t) ↔ s/(s²+4)", gain: 1, roots: [{ kind: "zero", re: 0, im: 0 }, { kind: "pole", re: 0, im: 2 }] },
+  m5damped: {
+    label: "Module 5: e^(−t)cos(2t)u(t) ↔ (s+1)/((s+1)²+4)",
+    gain: 1,
+    roots: [{ kind: "zero", re: -1, im: 0 }, { kind: "pole", re: -1, im: 2 }],
+  },
 };
 const SCALES = [
   ["2", "±2"],
@@ -21,6 +29,12 @@ const SCALES = [
   ["10", "±10"],
   ["50", "±50"],
 ];
+
+/** Round up to 1, 2 or 5 × 10ᵏ. */
+function niceUp(v) {
+  const e = 10 ** Math.floor(Math.log10(v));
+  return [1, 2, 5, 10].map((m) => m * e).find((c) => c >= v);
+}
 
 const expand = (roots, kind) =>
   roots.filter((r) => r.kind === kind).flatMap((r) => (r.im > 0 ? [[r.re, r.im], [r.re, -r.im]] : [[r.re, 0]]));
@@ -36,7 +50,14 @@ export function LaplaceView() {
   const [side, setSide] = useState("causal");
   const [selected, setSelected] = useState(0);
   const [t0, setT0] = useState(1);
-  const R = Number(scale);
+  // Typed values and presets grow the plane to fit; dragging doesn't, or a pole at the edge
+  // would keep pushing the edge outward.
+  const [fitR, setFitR] = useState(0);
+  const R = Math.max(Number(scale), fitR);
+  const fit = (rs) => {
+    const reach = Math.max(0, ...rs.map((r) => Math.max(Math.abs(r.re), Math.abs(r.im))));
+    setFitR(reach > Number(scale) ? niceUp(reach * 1.15) : 0);
+  };
 
   const sys = useMemo(() => ({ poles: expand(roots, "pole"), zeros: expand(roots, "zero"), gain }), [roots, gain]);
   const stab = stability(sys.poles);
@@ -87,6 +108,7 @@ export function LaplaceView() {
   }
   function preset(id) {
     setRoots(PRESETS[id].roots);
+    fit(PRESETS[id].roots);
     setGain(PRESETS[id].gain);
     setSelected(0);
   }
@@ -129,8 +151,14 @@ export function LaplaceView() {
           {sel ? (
             <fieldset className="ss-group">
               <legend>Selected {sel.kind}{sel.im > 0 ? " pair" : ""}</legend>
-              <Slider label="Real part σ" value={sel.re} min={-R} max={R} step={R / 200} onChange={(re) => update(selected, { re })} />
-              <Slider label="Imag part ω" value={sel.im} min={0} max={R} step={R / 200} onChange={(im) => update(selected, { im })} />
+              <Slider label="Real part σ" value={sel.re} min={-R} max={R} step={R / 200} onChange={(re) => {
+                  update(selected, { re });
+                  fit(roots.map((r, i) => (i === selected ? { ...r, re } : r)));
+                }} />
+              <Slider label="Imag part ω" value={sel.im} min={0} max={R} lo={0} step={R / 200} onChange={(im) => {
+                  update(selected, { im });
+                  fit(roots.map((r, i) => (i === selected ? { ...r, im } : r)));
+                }} />
               <button type="button" className="ss-button" onClick={remove}>Remove</button>
             </fieldset>
           ) : null}

@@ -77,3 +77,41 @@ test("Start animates the convolution slide and Stop freezes it", async ({ page }
   expect(await at()).toBe(frozen);
   expect(errors).toEqual([]);
 });
+
+test("students can type any value, including course-style values beyond the slider", async ({ page }) => {
+  const errors = await open(page, "convolution");
+  // x(t) = rect(t/4): wider than the slider's 0.2…4 s default range.
+  const width = page.getByLabel("Width w value");
+  await width.fill("7.5");
+  await width.press("Enter");
+  await expect(width).toHaveValue("7.5");
+  await expect(page.getByRole("slider", { name: "Width w" })).toHaveValue("7.5");
+  // h(t) = e^(−5t)u(t − 2), typed as arithmetic.
+  const rate = page.getByLabel("Decay rate a value");
+  await rate.fill("10/2");
+  await rate.press("Enter");
+  await expect(rate).toHaveValue("5");
+  await page.getByLabel("Shift t₀ value").nth(1).fill("2");
+  await page.getByLabel("Shift t₀ value").nth(1).press("Enter");
+  await expect(page.locator(".ss-formula")).toContainText("e−5(t−2)");
+  // A width of zero is refused with a reason, and the value doesn't change.
+  await width.fill("0");
+  await expect(page.locator(".ss-field-error")).toContainText("above 0");
+  await width.press("Enter");
+  await expect(width).toHaveValue("7.5");
+  expect(errors).toEqual([]);
+});
+
+test("course examples load with their values and the results card shows the check", async ({ page }) => {
+  const errors = await open(page, "transform");
+  await page.getByLabel("Course example").selectOption({ label: "Module 4: rect(t/4)·cos 10t" });
+  await expect(page.getByLabel("Width w value")).toHaveValue("4");
+  await expect(page.getByLabel("Carrier f_c value")).toHaveValue("1.59");
+  await page.getByRole("tab", { name: "Sampling" }).click();
+  await page.getByLabel("Course example").selectOption({ label: "Module 4: sinc²(5t) undersampled at 5 Hz" });
+  const results = page.getByRole("region", { name: "Results" });
+  await expect(results).toBeVisible();
+  await expect(readout(page, "Meets Nyquist").locator("dd")).toHaveText("no");
+  await expect(readout(page, "Meets Nyquist").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});

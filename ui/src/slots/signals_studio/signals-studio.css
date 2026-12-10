@@ -1,7 +1,7 @@
 /* Signals Studio — scoped under .ss-studio; colours come from tokens.css only. */
 
 .ss-studio {
-  --ss-inspector-w: 300px;
+  --ss-inspector-w: 340px;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -64,10 +64,8 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--ss-inspector-w);
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "stage inspector"
-    "dock dock";
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "stage side";
 }
 .ss-stage {
   grid-area: stage;
@@ -78,20 +76,52 @@
   flex-direction: column;
   gap: var(--ee-space-s);
 }
+/* Right column: results card pinned on top, parameters scroll beneath it. */
+.ss-side {
+  grid-area: side;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--ee-color-hairline);
+}
+.ss-results {
+  flex: none;
+  max-height: 45%;
+  overflow-y: auto;
+  margin: var(--ee-space-m) var(--ee-space-m) 0;
+  padding: var(--ee-space-s) var(--ee-space-m) var(--ee-space-m);
+  border: 1px solid var(--ee-color-primary);
+  border-radius: var(--ee-radius-xl);
+  background: var(--ee-color-primary-tint);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.ss-results-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ee-color-primary-ink);
+}
+.ss-results-key {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ee-color-muted);
+}
 .ss-inspector {
-  grid-area: inspector;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: var(--ee-space-m);
-  border-left: 1px solid var(--ee-color-hairline);
   display: flex;
   flex-direction: column;
   gap: var(--ee-space-m);
-}
-.ss-dock {
-  grid-area: dock;
-  border-top: 1px solid var(--ee-color-hairline);
-  background: var(--ee-color-surface-soft);
-  padding: var(--ee-space-s) var(--ee-space-m);
 }
 
 .ss-formula {
@@ -324,31 +354,43 @@
 
 .ss-readouts {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--ee-space-s) var(--ee-space-l);
+  flex-direction: column;
   margin: 0;
 }
+/* One row per number: label on the left, value and its check on the right. */
 .ss-readout {
   display: grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto;
-  column-gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label value"
+    "label chip";
+  column-gap: 10px;
+  row-gap: 2px;
   align-items: baseline;
-  min-width: 120px;
-  max-width: 420px;
+  padding: 7px 0;
+  border-top: 1px solid color-mix(in srgb, var(--ee-color-primary) 18%, transparent);
+}
+.ss-readout:first-child {
+  border-top: none;
 }
 .ss-readout dt {
-  grid-column: 1 / -1;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--ee-color-muted);
+  grid-area: label;
+  font-size: 13px;
+  color: var(--ee-color-body);
 }
 .ss-readout dd {
+  grid-area: value;
+  justify-self: end;
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ee-color-ink);
+  text-align: right;
   overflow-wrap: anywhere;
+}
+.ss-readout .ss-chip {
+  grid-area: chip;
+  justify-self: end;
 }
 .ss-unit {
   font-weight: 400;
@@ -396,16 +438,18 @@
 @media (max-width: 900px) {
   .ss-body {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto auto;
     grid-template-areas:
       "stage"
-      "inspector"
-      "dock";
+      "side";
     overflow-y: auto;
   }
-  .ss-inspector {
+  .ss-side {
     border-left: none;
     border-top: 1px solid var(--ee-color-hairline);
+  }
+  .ss-results {
+    max-height: none;
   }
 }
 
@@ -435,4 +479,40 @@
   font-size: 12px;
   line-height: 1.45;
   color: var(--ee-color-muted);
+}
+
+/* Number box beside each slider: type any allowed value. */
+.ss-field-head {
+  align-items: center;
+}
+.ss-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.ss-field .ss-num input[type="text"] {
+  width: 76px;
+  padding: 2px 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ee-color-ink);
+  border-radius: var(--ee-radius-m, 6px);
+}
+.ss-field .ss-num input[type="text"]:focus-visible {
+  outline: 2px solid var(--ee-color-primary);
+  outline-offset: 0;
+  border-color: var(--ee-color-primary);
+}
+.ss-num.is-invalid input[type="text"] {
+  border-color: var(--ee-semantic-down);
+}
+.ss-unit {
+  min-width: 2ch;
+  font-size: 12px;
+  color: var(--ee-color-muted);
+}
+.ss-field-error {
+  font-size: 12px;
+  color: var(--ee-semantic-down-text, var(--ee-semantic-down));
 }

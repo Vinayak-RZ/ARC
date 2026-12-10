@@ -2,9 +2,16 @@ import { useMemo, useRef, useState } from "react";
 import { linspace, sinc } from "../../studio-engine/signals/library.js";
 import { aliasOf, sample } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { Slider, Tex, ViewLayout, texNum, useAnimate } from "./parts.jsx";
+import { Select, Slider, Tex, ViewLayout, texNum, useAnimate } from "./parts.jsx";
 
 const KS = [-3, -2, -1, 0, 1, 2, 3];
+
+// The Module 4 example: x(t) = sinc²(5t) has bandwidth 5 Hz, so the Nyquist rate is 10 Hz.
+const EXAMPLES = {
+  m4nyq: { label: "Module 4: sinc²(5t) at the Nyquist rate, 10 Hz", mode: "pulse", B: 5, fs: 10 },
+  m4under: { label: "Module 4: sinc²(5t) undersampled at 5 Hz", mode: "pulse", B: 5, fs: 5 },
+  m4over: { label: "Module 4: sinc²(5t) oversampled at 20 Hz", mode: "pulse", B: 5, fs: 20 },
+};
 
 export function SamplingView() {
   const [mode, setMode] = useState("tone");
@@ -45,6 +52,18 @@ export function SamplingView() {
       }
       inspector={
         <>
+          <Select
+            label="Course example"
+            value=""
+            options={[["", "Choose an example…"], ...Object.entries(EXAMPLES).map(([id, e]) => [id, e.label])]}
+            onChange={(id) => {
+              const e = EXAMPLES[id];
+              if (!e) return;
+              setMode(e.mode);
+              setB(e.B);
+              setFs(e.fs);
+            }}
+          />
           <div className="ss-segment" role="radiogroup" aria-label="Signal">
             {[
               ["tone", "Tone"],
@@ -56,11 +75,11 @@ export function SamplingView() {
             ))}
           </div>
           {mode === "tone" ? (
-            <Slider label="Tone frequency f" value={f} min={0.2} max={20} step={0.1} unit="Hz" onChange={setF} />
+            <Slider label="Tone frequency f" value={f} min={0.2} max={20} step={0.1} unit="Hz" positive onChange={setF} />
           ) : (
-            <Slider label="Bandwidth B" value={B} min={0.2} max={10} step={0.1} unit="Hz" onChange={setB} />
+            <Slider label="Bandwidth B" value={B} min={0.2} max={10} step={0.1} unit="Hz" positive onChange={setB} />
           )}
-          <Slider label="Sampling rate fₛ" value={fs} min={0.5} max={40} step={0.1} unit="Hz" onChange={setFs} />
+          <Slider label="Sampling rate fₛ" value={fs} min={0.5} max={40} step={0.1} unit="Hz" positive onChange={setFs} />
           <div className="ss-row">
             <button type="button" className="ss-button" onClick={() => setFs(Number((2 * band).toFixed(2)))}>
               Set fₛ = 2·{mode === "tone" ? "f" : "B"}

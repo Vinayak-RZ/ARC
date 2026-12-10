@@ -215,7 +215,46 @@ export function Plot({
   );
 }
 
-function Series({ s, X, Y, y0 }) {
+/**
+ * Keep the first, lowest, highest and last point in each pixel column, so a 20 000-point
+ * trace draws like a 2 000-point one without losing peaks. Gaps (non-finite y) survive.
+ */
+function decimate(points, X) {
+  if (points.length < 3000) return points;
+  const out = [];
+  let col = null;
+  let bucket = [];
+  const flush = () => {
+    if (!bucket.length) return;
+    let lo = bucket[0];
+    let hi = bucket[0];
+    for (const p of bucket) {
+      if (p[1] < lo[1]) lo = p;
+      if (p[1] > hi[1]) hi = p;
+    }
+    const keep = [bucket[0], lo, hi, bucket[bucket.length - 1]].sort((a, b) => a[0] - b[0]);
+    for (const p of keep) if (out[out.length - 1] !== p) out.push(p);
+    bucket = [];
+  };
+  for (const p of points) {
+    if (!Number.isFinite(p[1])) {
+      flush();
+      out.push(p);
+      continue;
+    }
+    const c = Math.round(X(p[0]));
+    if (c !== col) {
+      flush();
+      col = c;
+    }
+    bucket.push(p);
+  }
+  flush();
+  return out;
+}
+
+function Series({ s: raw, X, Y, y0 }) {
+  const s = raw.kind === "stem" || raw.kind === "dots" ? raw : { ...raw, points: decimate(raw.points, X) };
   const color = COLOR[s.style || "primary"];
   const pts = s.points.filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
   if (!pts.length) return null;

@@ -109,6 +109,18 @@ export function transformOf(shape, params = {}) {
   };
 }
 
+// Where each aperiodic unit shape g(u) is worth drawing, in u. Step and ramp never end, so they get a
+// few units after the edge; the exponential is below 1e-3 after u = 7.
+const EXTENT = { rect: [-0.5, 0.5], tri: [-1, 1], gaussian: [-1.5, 1.5], exp: [0, 7], sinc: [-6, 6], step: [0, 4], ramp: [0, 4] };
+
+/** [t_lo, t_hi] where x(t) is worth drawing, for { shape, width, shift, reverse }. */
+export function support(shape, params = {}) {
+  const [u0, u1] = EXTENT[shape] || [-1, 1];
+  const { width, shift, reverse } = { ...DEFAULT_PARAMS, ...params };
+  const ends = [u0, u1].map((u) => shift + (reverse ? -u : u) * width);
+  return [Math.min(...ends), Math.max(...ends)];
+}
+
 /** Sample f on n points over [a, b]. */
 export function linspace(a, b, n) {
   if (n < 2) return [a];

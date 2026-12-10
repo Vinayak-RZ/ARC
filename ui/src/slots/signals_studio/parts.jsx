@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { SHAPES } from "../../studio-engine/signals/library.js";
+import { parseNumber } from "../../studio-engine/signals/parseNumber.js";
 import { fmt } from "./Plot.jsx";
 
 /** True while the studio's Start/Stop clock runs. */
@@ -122,7 +123,10 @@ export function Readouts({ readouts }) {
   );
 }
 
-/** Frame of every view: formula band and plots in the middle, controls on the right, numbers in the dock. */
+/**
+ * Frame of every view: formula band and plots in the middle; on the right, the results card
+ * (pinned, so the numbers stay in sight beside the controls that change them) over the parameters.
+ */
 export function ViewLayout({ formula, children, inspector, readouts, note }) {
   return (
     <div className="ss-body">
@@ -131,39 +135,98 @@ export function ViewLayout({ formula, children, inspector, readouts, note }) {
         {note ? <p className="ss-note">{note}</p> : null}
         <div className="ss-plots">{children}</div>
       </section>
-      <aside className="ss-inspector" aria-label="Parameters">
-        {inspector}
+      <aside className="ss-side">
+        <section className="ss-results" aria-label="Results">
+          <h3 className="ss-results-title">
+            Results
+            <span className="ss-results-key">
+              <span className="ss-chip is-verified">Verified</span> = a solver agrees
+            </span>
+          </h3>
+          <Readouts readouts={readouts} />
+        </section>
+        <div className="ss-inspector" aria-label="Parameters">
+          {inspector}
+        </div>
       </aside>
-      <footer className="ss-dock">
-        <Readouts readouts={readouts} />
-      </footer>
     </div>
   );
 }
 
-/** Labelled range slider with the value beside it. */
-export function Slider({ label, value, min, max, step = 0.01, unit, onChange, disabled }) {
+/**
+ * Slider plus a number box. Type any value the parameter allows (plain numbers or arithmetic
+ * such as 10/(2*pi)) and press Enter; the slider's range stretches to include it.
+ * min/max only set the slider's default range. lo/hi, positive and integer are the hard limits.
+ */
+export function Slider({ label, value, min, max, step = 0.01, unit, onChange, disabled, lo = -Infinity, hi = Infinity, positive = false, integer = false }) {
+  const [text, setText] = useState(null); // null while not editing
+  const startText = useRef("");
+  const cancelled = useRef(false);
+  const typed = text === null ? value : parseNumber(text);
+  const valid =
+    text === null || (Number.isFinite(typed) && typed >= lo && typed <= hi && (!positive || typed > 0) && (!integer || Number.isInteger(typed)));
+  const problem = valid ? "" : limitText({ lo, hi, positive, integer });
+
+  function commit() {
+    if (!cancelled.current && text !== null && text !== startText.current && valid) onChange(typed);
+    cancelled.current = false;
+    setText(null);
+  }
+
   return (
-    <label className="ss-field">
+    <div className="ss-field">
       <span className="ss-field-head">
         <span>{label}</span>
-        <output className="tabular-nums">
-          {fmt(value)}
-          {unit ? ` ${unit}` : ""}
-        </output>
+        <span className={`ss-num${valid ? "" : " is-invalid"}`}>
+          <input
+            type="text"
+            inputMode="decimal"
+            spellCheck={false}
+            aria-label={`${label} value`}
+            aria-invalid={!valid}
+            title={problem || "Type any value and press Enter, e.g. 4, 1e-3 or 10/(2*pi)"}
+            disabled={disabled}
+            value={text ?? fmt(value)}
+            onFocus={(e) => {
+              startText.current = String(Number(value.toPrecision(10)));
+              setText(startText.current);
+              requestAnimationFrame(() => e.target.select());
+            }}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") {
+                cancelled.current = true;
+                e.currentTarget.blur();
+              }
+            }}
+          />
+          {unit ? <span className="ss-unit">{unit}</span> : null}
+        </span>
       </span>
+      {problem ? <span className="ss-field-error">{problem}</span> : null}
       <input
         type="range"
-        min={min}
-        max={max}
+        min={Math.min(min, value)}
+        max={Math.max(max, value)}
         step={step}
         value={value}
         disabled={disabled}
         aria-label={label}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-    </label>
+    </div>
   );
+}
+
+function limitText({ lo, hi, positive, integer }) {
+  const kind = integer ? "a whole number" : "a number";
+  if (positive && Number.isFinite(hi)) return `Enter ${kind} above 0 and up to ${fmt(hi)}.`;
+  if (positive) return `Enter ${kind} above 0.`;
+  if (Number.isFinite(lo) && Number.isFinite(hi)) return `Enter ${kind} from ${fmt(lo)} to ${fmt(hi)}.`;
+  if (Number.isFinite(lo)) return `Enter ${kind} of at least ${fmt(lo)}.`;
+  return `Enter ${kind}.`;
 }
 
 export function Select({ label, value, options, onChange }) {
@@ -201,7 +264,12 @@ export function SignalPicker({ title, value, onChange, shapes }) {
       <legend>{title}</legend>
       <Select label="Shape" value={value.shape} options={ids.map((id) => [id, SHAPES[id].label])} onChange={(shape) => set({ shape })} />
       <Slider label="Amplitude A" value={value.amp} min={-3} max={3} step={0.1} onChange={(amp) => set({ amp })} />
-      <Slider label="Width w" value={value.width} min={0.2} max={4} step={0.05} unit="s" onChange={(width) => set({ width })} />
+      {value.shape === "exp" ? (
+        // The course writes e^(−at)u(t), so the exponential is set by its decay rate a = 1/w.
+        <Slider label="Decay rate a" value={1 / value.width} min={0.25} max={5} step={0.05} unit="1/s" positive onChange={(a) => set({ width: 1 / a })} />
+      ) : (
+        <Slider label="Width w" value={value.width} min={0.2} max={4} step={0.05} unit="s" positive onChange={(width) => set({ width })} />
+      )}
       <Slider label="Shift t₀" value={value.shift} min={-3} max={3} step={0.05} unit="s" onChange={(shift) => set({ shift })} />
       <Toggle label="Time-reverse x(−t)" checked={value.reverse} onChange={(reverse) => set({ reverse })} />
     </fieldset>
@@ -213,7 +281,14 @@ export function signalTex(v, name = "x(t)") {
   const arg = `${v.reverse ? "-" : ""}${v.shift ? `(t ${v.shift > 0 ? "-" : "+"} ${texNum(Math.abs(v.shift))})` : "t"}`;
   const inner = v.width === 1 ? arg : `\\frac{${arg}}{${texNum(v.width)}}`;
   const amp = v.amp === 1 ? "" : v.amp === -1 ? "-" : `${texNum(v.amp)}\\,`;
-  if (v.shape === "exp") return `${name} = ${amp}e^{-${v.width === 1 ? (arg === "t" ? "t" : `(${arg})`) : `\\left(${inner}\\right)`}}\\,u\\!\\left(${inner}\\right)`;
+  if (v.shape === "exp") {
+    // e^{−a(t − t₀)} u(t − t₀), with a = 1/w as the course writes it.
+    const a = 1 / v.width;
+    const rate = Math.abs(a - 1) < 1e-12 ? "" : texNum(a);
+    const core = v.shift ? `t ${v.shift > 0 ? "-" : "+"} ${texNum(Math.abs(v.shift))}` : "t";
+    const uArg = v.reverse ? (v.shift ? `-(${core})` : "-t") : core;
+    return `${name} = ${amp}e^{-${rate}${uArg === "t" ? "t" : `(${uArg})`}}\\,u\\!\\left(${uArg}\\right)`;
+  }
   const fn = {
     rect: "\\mathrm{rect}",
     tri: "\\Lambda",

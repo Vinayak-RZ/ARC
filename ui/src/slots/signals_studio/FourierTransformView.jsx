@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from "react";
-import { makeSignal, transformOf, linspace } from "../../studio-engine/signals/library.js";
+import { makeSignal, transformOf, linspace, support } from "../../studio-engine/signals/library.js";
 import { trapz } from "../../studio-engine/signals/convolve.js";
 import { dftMagnitude } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { SignalPicker, Slider, Tex, Toggle, ViewLayout, signalTex, texNum, useAnimate } from "./parts.jsx";
+import { Select, SignalPicker, Slider, Tex, Toggle, ViewLayout, signalTex, texNum, useAnimate } from "./parts.jsx";
 
 const SHAPES_WITH_FT = ["rect", "tri", "gaussian", "exp", "sinc"];
 const PAIR_TEX = {
@@ -13,7 +13,19 @@ const PAIR_TEX = {
   exp: "e^{-t}u(t) \\;\\Longleftrightarrow\\; \\frac{1}{1 + j2\\pi f}",
   sinc: "\\mathrm{sinc}(t) \\;\\Longleftrightarrow\\; \\mathrm{rect}(f)",
 };
-const TS = linspace(-6, 6, 1201);
+
+// Worked examples from the course modules, in the studio's terms (a = 1/w, f_c = ω/2π).
+const EXAMPLES = {
+  m3rect: { label: "Module 3: rect(t/τ) with τ = 2", sig: { shape: "rect", width: 2 }, modulate: false },
+  m3exp: { label: "Module 3: e^(−at)u(t) with a = 2", sig: { shape: "exp", width: 0.5 }, modulate: false },
+  m4mod: { label: "Module 4: rect(t/4)·cos 10t", sig: { shape: "rect", width: 4 }, modulate: true, fc: 10 / (2 * Math.PI) },
+};
+
+/** Round up to 1, 2 or 5 × 10ᵏ, so the window doesn't twitch while the shift animates. */
+function niceUp(v) {
+  const e = 10 ** Math.floor(Math.log10(v));
+  return [1, 2, 5, 10].map((m) => m * e).find((c) => c >= v);
+}
 // DFT check: 1024 samples at 64 Hz over [−8, 8) s.
 const FS = 64;
 const SAMPLE_T = Array.from({ length: 1024 }, (_, n) => -8 + n / FS);
@@ -42,8 +54,15 @@ export function FourierTransformView() {
     };
   }, [S, modulate, fc]);
 
-  const fMax = Math.min(24, Math.max(3, 4 / sig.width + (modulate ? fc : 0)));
-  const fs = useMemo(() => linspace(-fMax, fMax, 1201), [fMax]);
+  // Windows follow the signal, so any width, shift or carrier a student types stays in view.
+  const [sa, sb] = support(sig.shape, sig);
+  const half = niceUp(Math.max(Math.abs(sa), Math.abs(sb), 0.5 * sig.width) * 1.15);
+  const dtWant = Math.min(sig.width / 100, modulate ? 1 / (20 * Math.abs(fc)) : Infinity);
+  const nT = Math.round(Math.min(20001, Math.max(1201, (2 * half) / dtWant + 1)));
+  const TS = useMemo(() => linspace(-half, half, nT), [half, nT]);
+  const fMax = niceUp(4 / sig.width + (modulate ? Math.abs(fc) : 0));
+  const nF = Math.round(Math.min(20001, Math.max(1201, 20 * fMax * sig.width)));
+  const fs = useMemo(() => linspace(-fMax, fMax, nF), [fMax, nF]);
   const spec = useMemo(() => fs.map(X), [fs, X]);
   const mags = spec.map(([re, im]) => Math.hypot(re, im));
   const peakMag = Math.max(...mags);
@@ -76,17 +95,29 @@ export function FourierTransformView() {
       note={notes.join(" ") || "Change the width, shift or reversal, or turn on modulation, and watch the spectrum respond."}
       inspector={
         <>
+          <Select
+            label="Course example"
+            value=""
+            options={[["", "Choose an example…"], ...Object.entries(EXAMPLES).map(([id, e]) => [id, e.label])]}
+            onChange={(id) => {
+              const e = EXAMPLES[id];
+              if (!e) return;
+              setSig({ amp: 1, shift: 0, reverse: false, ...e.sig });
+              setModulate(e.modulate);
+              if (e.fc) setFc(e.fc);
+            }}
+          />
           <SignalPicker title="Signal" value={sig} onChange={setSig} shapes={SHAPES_WITH_FT} />
           <fieldset className="ss-group">
             <legend>Modulation</legend>
             <Toggle label="Multiply by cos(2π f_c t)" checked={modulate} onChange={setModulate} />
-            <Slider label="Carrier f_c" value={fc} min={0.5} max={10} step={0.1} unit="Hz" disabled={!modulate} onChange={setFc} />
+            <Slider label="Carrier f_c" value={fc} min={0.5} max={10} step={0.1} unit="Hz" positive disabled={!modulate} onChange={setFc} />
           </fieldset>
         </>
       }
       readouts={[
         { id: "x0", label: "X(0) = ∫x dt", value: X(0)[0], reason: "Closed-form pair. No solver covers continuous transforms." },
-        { id: "et", label: "Energy ∫|x|² dt", value: energyT, reason: "Trapezoid over −6…6 s." },
+        { id: "et", label: "Energy ∫|x|² dt", value: energyT, reason: `Trapezoid over ${fmt(-half)}…${fmt(half)} s.` },
         { id: "ef", label: "Energy ∫|X|² df", value: energyF, reason: "Parseval: should match ∫|x|² dt, up to the plotted band." },
         {
           id: "dft",

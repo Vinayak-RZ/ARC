@@ -1,14 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { makeSignal, linspace } from "../../studio-engine/signals/library.js";
-import { convCT, convDT, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
+import { linspace, makeSignal } from "../../studio-engine/signals/library.js";
+import { convCT, convDT, convGrids, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { SignalPicker, Slider, Tex, ViewLayout, signalTex, texNum, useAnimate, wrap } from "./parts.jsx";
 
-const VIEW = [-3, 6];
-// ponytail: integrate over a fixed window wider than the view; steps and ramps are cut at its edges.
-// 5 ms spacing keeps the trapezoid error at a jump near 1e-3.
-const TAUS = linspace(-6, 9, 3001);
-const TS = linspace(VIEW[0], VIEW[1], 241);
+// ponytail: steps and ramps never end, so their convolution is cut where support() stops drawing them.
 
 export function ConvolutionView() {
   const [mode, setMode] = useState("ct");
@@ -33,21 +29,25 @@ function ModeSwitch({ mode, setMode }) {
 function Continuous({ mode, setMode }) {
   const [xs, setX] = useState({ shape: "rect", amp: 1, width: 1, shift: 0, reverse: false });
   const [hs, setH] = useState({ shape: "exp", amp: 1, width: 1, shift: 0, reverse: false });
-  const [t0, setT0] = useState(0.5);
+  const [tRaw, setT0] = useState(0.5);
+  // The window follows the signals, so any width or shift a student types stays in view.
+  const { view: VIEW, taus: TAUS, ts: TS, coarse } = useMemo(() => convGrids(xs, hs), [xs, hs]);
+  const t0 = Math.min(VIEW[1], Math.max(VIEW[0], tRaw));
   // Start: h slides across the whole view every 6 s, then starts again.
-  useAnimate((dt) => setT0((t) => wrap(t + (dt * (VIEW[1] - VIEW[0])) / 6, VIEW[0], VIEW[1])));
+  useAnimate((dt) => setT0((t) => wrap(Math.min(VIEW[1], Math.max(VIEW[0], t)) + (dt * (VIEW[1] - VIEW[0])) / 6, VIEW[0], VIEW[1])));
 
   const x = useMemo(() => makeSignal(xs.shape, xs), [xs]);
   const h = useMemo(() => makeSignal(hs.shape, hs), [hs]);
-  const y = useMemo(() => convCT(x, h, TS, TAUS), [x, h]);
-  const { product, area } = useMemo(() => overlapAt(x, h, t0, TAUS), [x, h, t0]);
-  const areas = useMemo(() => [trapz(TAUS, TAUS.map(x)), trapz(TAUS, TAUS.map(h))], [x, h]);
+  const y = useMemo(() => convCT(x, h, TS, TAUS), [x, h, TS, TAUS]);
+  const { area } = useMemo(() => overlapAt(x, h, t0, TAUS), [x, h, t0, TAUS]);
+  // Plot on a light grid; the fine τ grid above is only for the integral.
+  const PT = useMemo(() => linspace(VIEW[0], VIEW[1], 1201), [VIEW]);
+  const areas = useMemo(() => [trapz(TAUS, TAUS.map(x)), trapz(TAUS, TAUS.map(h))], [x, h, TAUS]);
 
-  const inView = (pts) => pts.filter(([t]) => t >= VIEW[0] && t <= VIEW[1]);
   const top = [
-    { id: "x", label: "x(τ)", style: "primary", points: inView(TAUS.map((t) => [t, x(t)])) },
-    { id: "h", label: `h(${fmt(t0, 2)} − τ)`, style: "secondary", points: inView(TAUS.map((t) => [t, h(t0 - t)])) },
-    { id: "p", label: "x(τ)·h(t − τ)", style: "positive", kind: "area", points: inView(TAUS.map((t, i) => [t, product[i]])) },
+    { id: "x", label: "x(τ)", style: "primary", points: PT.map((t) => [t, x(t)]) },
+    { id: "h", label: `h(${fmt(t0, 2)} − τ)`, style: "secondary", points: PT.map((t) => [t, h(t0 - t)]) },
+    { id: "p", label: "x(τ)·h(t − τ)", style: "positive", kind: "area", points: PT.map((t) => [t, x(t) * h(t0 - t)]) },
   ];
   const done = TS.map((t, i) => [t, y[i]]).filter(([t]) => t <= t0);
   const bottom = [
@@ -68,11 +68,15 @@ function Continuous({ mode, setMode }) {
           </div>
         </>
       }
-      note="Press Start or drag either plot to slide h. The shaded area at each instant is y(t) at that instant."
+      note={
+        coarse
+          ? "One signal is much narrower than the span of the other, so the integration grid is coarse here and y(t) is approximate. Bring the widths closer together for an accurate curve."
+          : "Press Start or drag either plot to slide h. The shaded area at each instant is y(t) at that instant."
+      }
       inspector={
         <>
           <ModeSwitch mode={mode} setMode={setMode} />
-          <Slider label="Time t" value={t0} min={VIEW[0]} max={VIEW[1]} step={0.01} unit="s" onChange={setT0} />
+          <Slider label="Time t" value={t0} min={VIEW[0]} max={VIEW[1]} lo={VIEW[0]} hi={VIEW[1]} step={10 ** Math.floor(Math.log10((VIEW[1] - VIEW[0]) / 500))} unit="s" onChange={setT0} />
           <SignalPicker title="Input x(t)" value={xs} onChange={setX} />
           <SignalPicker title="Impulse response h(t)" value={hs} onChange={setH} />
         </>
