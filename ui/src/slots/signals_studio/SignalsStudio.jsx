@@ -1,0 +1,47 @@
+import { useState } from "react";
+import { ConvolutionView } from "./ConvolutionView.jsx";
+import "./signals-studio.css";
+
+/** Views in tab order. Later commits add Fourier, Laplace and sampling here. */
+export const VIEWS = [{ id: "convolution", label: "Convolution", hint: "Flip, slide, multiply, integrate", Component: ConvolutionView }];
+
+function initialView() {
+  const id = new URLSearchParams(window.location.search).get("sv");
+  return VIEWS.some((v) => v.id === id) ? id : VIEWS[0].id;
+}
+
+export function SignalsStudio() {
+  const [view, setView] = useState(initialView);
+  const current = VIEWS.find((v) => v.id === view) || VIEWS[0];
+
+  function pick(id) {
+    setView(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("sv", id);
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  return (
+    <div className="ss-studio" data-testid="signals-studio">
+      <header className="ss-toolbar">
+        <h2 className="ss-title">Signals Studio</h2>
+        <nav className="ss-tabs" role="tablist" aria-label="Signals views">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={v.id === current.id}
+              className={`ss-tab${v.id === current.id ? " is-active" : ""}`}
+              aria-description={v.hint}
+              onClick={() => pick(v.id)}
+            >
+              {v.label}
+            </button>
+          ))}
+        </nav>
+      </header>
+      <current.Component />
+    </div>
+  );
+}
