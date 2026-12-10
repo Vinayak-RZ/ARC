@@ -100,6 +100,10 @@
   border-radius: var(--ee-radius-xl);
   background: var(--ee-color-canvas);
   overflow-x: auto;
+  flex-shrink: 0;
+}
+.ss-stage > * {
+  flex-shrink: 0;
 }
 .ss-formula .katex-display {
   margin: 4px 0;

@@ -19,8 +19,9 @@ const COLOR = {
 
 export function fmt(v, digits = 3) {
   if (!Number.isFinite(v)) return "—";
-  if (v === 0) return "0";
   const a = Math.abs(v);
+  // ponytail: anything below 1e-12 is floating-point noise around zero for these O(1) signals.
+  if (a < 1e-12) return "0";
   if (a >= 1e4 || a < 1e-3) return v.toExponential(digits - 1);
   return String(Number(v.toPrecision(digits)));
 }
@@ -205,12 +206,25 @@ function Series({ s, X, Y, y0 }) {
       </g>
     );
   }
-  const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join("");
   if (s.kind === "area") {
+    const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join("");
     const first = X(pts[0][0]).toFixed(1);
     const last = X(pts[pts.length - 1][0]).toFixed(1);
     return <path d={`M${first},${y0}${d.replace(/^M/, "L")}L${last},${y0}Z`} fill={color} fillOpacity="0.22" stroke="none" />;
   }
+  // Lines break at non-finite points, so a phase plot can leave gaps where |X| ≈ 0.
+  let pen = "M";
+  const d = s.points
+    .map(([x, y]) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        pen = "M";
+        return "";
+      }
+      const seg = `${pen}${X(x).toFixed(1)},${Y(y).toFixed(1)}`;
+      pen = "L";
+      return seg;
+    })
+    .join("");
   return (
     <path
       d={d}
