@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { makeSignal, linspace } from "../../studio-engine/signals/library.js";
 import { convCT, convDT, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { SignalPicker, Slider, Tex, ViewLayout, signalTex, texNum } from "./parts.jsx";
+import { SignalPicker, Slider, Tex, ViewLayout, signalTex, texNum, useAnimate, wrap } from "./parts.jsx";
 
 const VIEW = [-3, 6];
 // ponytail: integrate over a fixed window wider than the view; steps and ramps are cut at its edges.
@@ -30,34 +30,12 @@ function ModeSwitch({ mode, setMode }) {
   );
 }
 
-function usePlayer(setValue, from, to, seconds = 6) {
-  const [playing, setPlaying] = useState(false);
-  const raf = useRef(0);
-  useEffect(() => {
-    if (!playing) return undefined;
-    let start;
-    const tick = (now) => {
-      start ??= now;
-      const k = (now - start) / (seconds * 1000);
-      if (k >= 1) {
-        setValue(to);
-        setPlaying(false);
-        return;
-      }
-      setValue(from + k * (to - from));
-      raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf.current);
-  }, [playing, from, to, seconds, setValue]);
-  return [playing, setPlaying];
-}
-
 function Continuous({ mode, setMode }) {
   const [xs, setX] = useState({ shape: "rect", amp: 1, width: 1, shift: 0, reverse: false });
   const [hs, setH] = useState({ shape: "exp", amp: 1, width: 1, shift: 0, reverse: false });
   const [t0, setT0] = useState(0.5);
-  const [playing, setPlaying] = usePlayer(setT0, VIEW[0], VIEW[1]);
+  // Start: h slides across the whole view every 6 s, then starts again.
+  useAnimate((dt) => setT0((t) => wrap(t + (dt * (VIEW[1] - VIEW[0])) / 6, VIEW[0], VIEW[1])));
 
   const x = useMemo(() => makeSignal(xs.shape, xs), [xs]);
   const h = useMemo(() => makeSignal(hs.shape, hs), [hs]);
@@ -90,15 +68,10 @@ function Continuous({ mode, setMode }) {
           </div>
         </>
       }
-      note="Drag either plot to slide h. The shaded area at each instant is y(t) at that instant."
+      note="Press Start or drag either plot to slide h. The shaded area at each instant is y(t) at that instant."
       inspector={
         <>
           <ModeSwitch mode={mode} setMode={setMode} />
-          <div className="ss-row">
-            <button type="button" className="ss-button" onClick={() => setPlaying((p) => !p)}>
-              {playing ? "Pause" : "Play slide"}
-            </button>
-          </div>
           <Slider label="Time t" value={t0} min={VIEW[0]} max={VIEW[1]} step={0.01} unit="s" onChange={setT0} />
           <SignalPicker title="Input x(t)" value={xs} onChange={setX} />
           <SignalPicker title="Impulse response h(t)" value={hs} onChange={setH} />
@@ -140,6 +113,14 @@ function Discrete({ mode, setMode }) {
   const [n0, setN0Raw] = useState(start + 1);
   const n = Math.min(hi, Math.max(lo, n0));
   const setN0 = (v) => setN0Raw(Math.round(v));
+  // Start: step n by one every 0.7 s, wrapping back to the left edge.
+  const held = useRef(0);
+  useAnimate((dt) => {
+    held.current += dt;
+    if (held.current < 0.7) return;
+    held.current = 0;
+    setN0Raw((v) => (Math.min(hi, Math.max(lo, v)) >= hi ? lo : Math.min(hi, Math.max(lo, v)) + 1));
+  });
 
   const xAt = (k) => (k >= x0 && k < x0 + x.length ? x[k - x0] : 0);
   const hAt = (k) => (k >= h0 && k < h0 + h.length ? h[k - h0] : 0);
@@ -170,7 +151,7 @@ function Discrete({ mode, setMode }) {
           </div>
         </>
       }
-      note="Drag either plot to move n. Each overlapping pair of stems adds its product to y[n]."
+      note="Press Start or drag either plot to move n. Each overlapping pair of stems adds its product to y[n]."
       inspector={
         <>
           <ModeSwitch mode={mode} setMode={setMode} />

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ClockContext } from "./parts.jsx";
 import { ConvolutionView } from "./ConvolutionView.jsx";
 import { FourierSeriesView } from "./FourierSeriesView.jsx";
 import { FourierTransformView } from "./FourierTransformView.jsx";
@@ -22,6 +23,7 @@ function initialView() {
 
 export function SignalsStudio() {
   const [view, setView] = useState(initialView);
+  const [running, setRunning] = useState(false);
   const current = VIEWS.find((v) => v.id === view) || VIEWS[0];
 
   function pick(id) {
@@ -50,8 +52,18 @@ export function SignalsStudio() {
             </button>
           ))}
         </nav>
+        <button
+          type="button"
+          className={`ss-button ss-run${running ? " is-running" : ""}`}
+          aria-pressed={running}
+          onClick={() => setRunning((r) => !r)}
+        >
+          {running ? "■ Stop" : "▶ Start"}
+        </button>
       </header>
-      <current.Component />
+      <ClockContext.Provider value={running}>
+        <current.Component />
+      </ClockContext.Provider>
     </div>
   );
 }

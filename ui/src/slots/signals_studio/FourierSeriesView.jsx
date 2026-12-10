@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { SHAPES, makeSignal, linspace } from "../../studio-engine/signals/library.js";
 import { seriesCoeffs, partialSum } from "../../studio-engine/signals/fourier.js";
-import { Plot } from "./Plot.jsx";
-import { Select, Slider, Tex, Toggle, ViewLayout, texNum } from "./parts.jsx";
+import { Plot, fmt } from "./Plot.jsx";
+import { Select, Slider, Tex, Toggle, ViewLayout, texNum, useAnimate, wrap } from "./parts.jsx";
 
 // The five waveforms solvers.signals.fourier_series_std also knows, so a0 and c1 can be checked.
 const WAVES = ["square", "triangle", "sawtooth", "half_rect_sine", "full_rect_sine"];
@@ -21,12 +21,15 @@ export function FourierSeriesView() {
   const [T, setT] = useState(1);
   const [N, setN] = useState(5);
   const [showPhase, setShowPhase] = useState(false);
+  // Start: the wave travels right at half a period per second; delay is how far it has moved.
+  const [delay, setDelay] = useState(0);
+  useAnimate((dt) => setDelay((d) => wrap(d + (dt * T) / 2, 0, T)));
 
   const x = useMemo(() => makeSignal(wave, { amp, width: T }), [wave, amp, T]);
   const c = useMemo(() => seriesCoeffs(x, T, N), [x, T, N]);
   const ts = useMemo(() => linspace(-T, T, 801), [T]);
-  const approx = useMemo(() => ts.map((t) => partialSum(c, t)), [ts, c]);
-  const target = ts.map(x);
+  const approx = useMemo(() => ts.map((t) => partialSum(c, t - delay)), [ts, c, delay]);
+  const target = ts.map((t) => x(t - delay));
 
   const lines = c.harmonics.filter((h) => h.amp > 1e-9);
   const spectrum = [
@@ -61,6 +64,11 @@ export function FourierSeriesView() {
           <Slider label="Amplitude A" value={amp} min={0.1} max={3} step={0.1} onChange={setAmp} />
           <Slider label="Period T" value={T} min={0.1} max={4} step={0.05} unit="s" onChange={setT} />
           <Toggle label="Show phase spectrum" checked={showPhase} onChange={setShowPhase} />
+          {delay ? (
+            <p className="ss-hint">
+              Delayed by {fmt(delay)} s: the amplitude spectrum doesn&apos;t move, and each phase φₙ turns by −nω₀·delay.
+            </p>
+          ) : null}
         </>
       }
       readouts={[
@@ -93,7 +101,7 @@ export function FourierSeriesView() {
           yLabel="phase (rad)"
           yDomain={[-Math.PI, Math.PI]}
           xDomain={[-0.5 * c.f0, (N + 0.5) * c.f0]}
-          series={[{ id: "ph", label: "phase φₙ", style: "secondary", kind: "stem", points: lines.map((h) => [h.n * c.f0, h.phase]) }]}
+          series={[{ id: "ph", label: "phase φₙ", style: "secondary", kind: "stem", points: lines.map((h) => [h.n * c.f0, wrap(h.phase - 2 * Math.PI * h.n * c.f0 * delay, -Math.PI, Math.PI)]) }]}
           ariaLabel="Phase spectrum"
         />
       ) : null}

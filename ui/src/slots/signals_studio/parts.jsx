@@ -1,8 +1,39 @@
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { SHAPES } from "../../studio-engine/signals/library.js";
 import { fmt } from "./Plot.jsx";
+
+/** True while the studio's Start/Stop clock runs. */
+export const ClockContext = createContext(false);
+
+/** While the studio clock runs, call step(dt) every animation frame, dt in seconds. */
+export function useAnimate(step) {
+  const running = useContext(ClockContext);
+  const ref = useRef(step);
+  ref.current = step;
+  useEffect(() => {
+    if (!running) return undefined;
+    let raf = 0;
+    let last;
+    const tick = (now) => {
+      // ponytail: cap dt so a backgrounded tab doesn't jump the animation when it comes back.
+      const dt = last === undefined ? 0 : Math.min(0.1, (now - last) / 1000);
+      last = now;
+      ref.current(dt);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [running]);
+  return running;
+}
+
+/** v wrapped into [lo, hi). */
+export function wrap(v, lo, hi) {
+  const span = hi - lo;
+  return lo + ((((v - lo) % span) + span) % span);
+}
 
 /** KaTeX formula. The TeX is built from our own numbers, and KaTeX escapes anything it can't parse. */
 export function Tex({ tex, block = false, className = "" }) {

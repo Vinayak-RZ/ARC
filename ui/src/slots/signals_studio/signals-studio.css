@@ -408,3 +408,31 @@
     border-top: 1px solid var(--ee-color-hairline);
   }
 }
+
+/* Start/Stop clock in the toolbar. */
+.ss-run {
+  margin-left: auto;
+  flex-shrink: 0;
+  min-width: 84px;
+  font-weight: 600;
+  background: var(--ee-color-primary);
+  border-color: var(--ee-color-primary);
+  color: var(--ee-color-on-primary);
+}
+.ss-run:hover {
+  background: var(--ee-color-primary);
+  filter: brightness(1.08);
+}
+.ss-run.is-running {
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-primary-ink);
+}
+.ss-run.is-running:hover {
+  background: var(--ee-color-primary-tint);
+}
+.ss-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ee-color-muted);
+}

@@ -7,6 +7,9 @@ import { niceTicks } from "../../studio-engine/math/ticks.js";
  * Drag anywhere on the plot to move `onDragX` (the τ / t₀ / n cursor).
  */
 const PAD = { l: 48, r: 14, t: 10, b: 30 };
+// The y-axis label sits in its own strip above the plot, so it never covers a trace.
+const Y_LABEL_STRIP = 16;
+const CHAR_PX = 6.5;
 
 const COLOR = {
   primary: "var(--ee-color-primary)",
@@ -52,6 +55,21 @@ function bounds(series, xDomain, yDomain) {
   return { xMin, xMax, yMin, yMax };
 }
 
+/**
+ * Ticks for an x axis that holds log₁₀ values: 1, 2, 5 × 10ᵏ when they fit, else decades only.
+ * Returns positions in log₁₀ units.
+ */
+export function logAxisTicks(lo, hi) {
+  const out = [];
+  for (let e = Math.floor(lo); e <= Math.ceil(hi); e += 1) {
+    for (const m of [1, 2, 5]) {
+      const v = e + Math.log10(m);
+      if (v >= lo - 1e-9 && v <= hi + 1e-9) out.push(v);
+    }
+  }
+  return out.length > 9 ? out.filter((v) => Math.abs(v - Math.round(v)) < 1e-9) : out;
+}
+
 export function Plot({
   series,
   height = 190,
@@ -63,6 +81,7 @@ export function Plot({
   bands = [],
   onDragX,
   ariaLabel,
+  xLog = false,
 }) {
   const ref = useRef(null);
   const clip = useId();
@@ -78,10 +97,16 @@ export function Plot({
   }, []);
 
   const b = useMemo(() => bounds(series, xDomain, yDomain), [series, xDomain, yDomain]);
+  const top = PAD.t + (yLabel ? Y_LABEL_STRIP : 0);
   const iw = w - PAD.l - PAD.r;
-  const ih = height - PAD.t - PAD.b;
+  const ih = height - top - PAD.b;
   const X = (x) => PAD.l + ((x - b.xMin) / (b.xMax - b.xMin)) * iw;
-  const Y = (y) => PAD.t + ih - ((y - b.yMin) / (b.yMax - b.yMin)) * ih;
+  const Y = (y) => top + ih - ((y - b.yMin) / (b.yMax - b.yMin)) * ih;
+  // The x-axis label shares the tick row at the right end; ticks that would run into it are dropped.
+  const xLabelLeft = xLabel ? PAD.l + iw - xLabel.length * CHAR_PX - 8 : Infinity;
+  const xTicks = (xLog ? logAxisTicks(b.xMin, b.xMax) : niceTicks(b.xMin, b.xMax, 6))
+    .map((t) => ({ t, text: fmt(xLog ? 10 ** t : t) }))
+    .filter(({ t, text }) => X(t) + (text.length * CHAR_PX) / 2 < xLabelLeft);
   const y0 = Y(Math.min(Math.max(0, b.yMin), b.yMax));
 
   function toX(evt) {
@@ -130,7 +155,7 @@ export function Plot({
       >
         <defs>
           <clipPath id={clip}>
-            <rect x={PAD.l} y={PAD.t} width={iw} height={ih} />
+            <rect x={PAD.l} y={top} width={iw} height={ih} />
           </clipPath>
         </defs>
         {niceTicks(b.yMin, b.yMax, 4).map((t) => (
@@ -141,11 +166,11 @@ export function Plot({
             </text>
           </g>
         ))}
-        {niceTicks(b.xMin, b.xMax, 6).map((t) => (
+        {xTicks.map(({ t, text }) => (
           <g key={`x${t}`}>
-            <line x1={X(t)} x2={X(t)} y1={PAD.t} y2={PAD.t + ih} className="ss-grid" />
+            <line x1={X(t)} x2={X(t)} y1={top} y2={top + ih} className="ss-grid" />
             <text x={X(t)} y={height - 10} textAnchor="middle" className="ss-tick">
-              {fmt(t)}
+              {text}
             </text>
           </g>
         ))}
@@ -155,7 +180,7 @@ export function Plot({
               key={`band${i}`}
               x={X(Math.max(band.from, b.xMin))}
               width={Math.max(0, X(Math.min(band.to, b.xMax)) - X(Math.max(band.from, b.xMin)))}
-              y={PAD.t}
+              y={top}
               height={ih}
               className={`ss-band is-${band.style || "primary"}`}
             />
@@ -166,9 +191,9 @@ export function Plot({
           ))}
           {markers.map((m, i) => (
             <g key={`m${i}`}>
-              <line x1={X(m.x)} x2={X(m.x)} y1={PAD.t} y2={PAD.t + ih} className={`ss-marker is-${m.style || "primary"}`} />
+              <line x1={X(m.x)} x2={X(m.x)} y1={top} y2={top + ih} className={`ss-marker is-${m.style || "primary"}`} />
               {m.label ? (
-                <text x={X(m.x) + 4} y={PAD.t + 12} className="ss-marker-label">
+                <text x={X(m.x) + 4} y={top + 12} className="ss-marker-label">
                   {m.label}
                 </text>
               ) : null}
@@ -176,12 +201,12 @@ export function Plot({
           ))}
         </g>
         {xLabel ? (
-          <text x={PAD.l + iw} y={height - 10} dy={-12} textAnchor="end" className="ss-axis-label">
+          <text x={PAD.l + iw} y={height - 10} textAnchor="end" className="ss-axis-label">
             {xLabel}
           </text>
         ) : null}
         {yLabel ? (
-          <text x={PAD.l + 4} y={PAD.t + 10} className="ss-axis-label">
+          <text x={4} y={PAD.t + 8} className="ss-axis-label">
             {yLabel}
           </text>
         ) : null}

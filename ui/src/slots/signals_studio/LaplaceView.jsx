@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { linspace } from "../../studio-engine/signals/library.js";
 import { evalH, freqResp, impulseAt, residues, roc, stability, stepAt, toCoeffs } from "../../studio-engine/signals/laplace.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { Select, Slider, Tex, Toggle, ViewLayout, texNum } from "./parts.jsx";
+import { Select, Slider, Tex, Toggle, ViewLayout, texNum, useAnimate, wrap } from "./parts.jsx";
 
 /**
  * Roots are stored once per conjugate pair: { kind, re, im ≥ 0 }; im > 0 means re ± j·im.
@@ -49,6 +49,8 @@ export function LaplaceView() {
   const ts = useMemo(() => linspace(0, tEnd, 501), [tEnd]);
   const hs = useMemo(() => ts.map((t) => impulseAt(sys, t)), [ts, sys]);
   const ys = useMemo(() => ts.map((t) => stepAt(sys, t)), [ts, sys]);
+  // Start: the cursor sweeps the response once every 5 s.
+  useAnimate((dt) => setT0((t) => wrap(Math.min(t, tEnd) + (dt * tEnd) / 5, 0, tEnd)));
   const tCur = Math.min(t0, tEnd);
   const hNow = impulseAt(sys, tCur);
 
@@ -170,14 +172,16 @@ export function LaplaceView() {
       />
       <Plot
         height={150}
-        xLabel="log₁₀ ω (rad/s)"
+        xLog
+        xLabel="ω (rad/s)"
         yLabel="|H(jω)| dB"
         series={[{ id: "m", label: "|H(jω)|, the Fourier transform", style: "primary", points: lw.map((l, i) => [l, 20 * Math.log10(Math.max(resp[i].mag, 1e-12))]) }]}
         ariaLabel="Magnitude on the j omega axis"
       />
       <Plot
         height={130}
-        xLabel="log₁₀ ω (rad/s)"
+        xLog
+        xLabel="ω (rad/s)"
         yLabel="∠H(jω) °"
         series={[{ id: "p", label: "phase", style: "secondary", points: lw.map((l, i) => [l, resp[i].phaseDeg]) }]}
         ariaLabel="Phase on the j omega axis"

@@ -63,3 +63,17 @@ test("sampling below Nyquist shows the alias, and oversampling clears it", async
   await expect(readout(page, "Meets Nyquist").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
   expect(errors).toEqual([]);
 });
+
+test("Start animates the convolution slide and Stop freezes it", async ({ page }) => {
+  const errors = await open(page, "convolution");
+  const time = page.getByRole("slider", { name: "Time t" });
+  const at = async () => Number(await time.inputValue());
+  const t0 = await at();
+  await page.getByRole("button", { name: /Start/ }).click();
+  await expect.poll(at).not.toBe(t0);
+  await page.getByRole("button", { name: /Stop/ }).click();
+  const frozen = await at();
+  await page.waitForTimeout(400);
+  expect(await at()).toBe(frozen);
+  expect(errors).toEqual([]);
+});

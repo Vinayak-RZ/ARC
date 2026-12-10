@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { makeSignal, transformOf, linspace } from "../../studio-engine/signals/library.js";
 import { trapz } from "../../studio-engine/signals/convolve.js";
 import { dftMagnitude } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { SignalPicker, Slider, Tex, Toggle, ViewLayout, signalTex, texNum } from "./parts.jsx";
+import { SignalPicker, Slider, Tex, Toggle, ViewLayout, signalTex, texNum, useAnimate } from "./parts.jsx";
 
 const SHAPES_WITH_FT = ["rect", "tri", "gaussian", "exp", "sinc"];
 const PAIR_TEX = {
@@ -22,6 +22,13 @@ export function FourierTransformView() {
   const [sig, setSig] = useState({ shape: "rect", amp: 1, width: 1, shift: 0, reverse: false });
   const [modulate, setModulate] = useState(false);
   const [fc, setFc] = useState(3);
+  // Start: swing the shift t₀ between −2 s and +2 s every 8 s. |X(f)| holds still; the phase slope tilts.
+  const swing = useRef(0);
+  useAnimate((dt) => {
+    swing.current += dt;
+    const shift = Math.round(200 * Math.sin((2 * Math.PI * swing.current) / 8)) / 100;
+    setSig((v) => (v.shift === shift ? v : { ...v, shift }));
+  });
 
   const base = useMemo(() => makeSignal(sig.shape, sig), [sig]);
   const S = useMemo(() => transformOf(sig.shape, sig), [sig]);

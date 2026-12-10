@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { linspace, sinc } from "../../studio-engine/signals/library.js";
 import { aliasOf, sample } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { Slider, Tex, ViewLayout, texNum } from "./parts.jsx";
+import { Slider, Tex, ViewLayout, texNum, useAnimate } from "./parts.jsx";
 
 const KS = [-3, -2, -1, 0, 1, 2, 3];
 
@@ -11,6 +11,15 @@ export function SamplingView() {
   const [f, setF] = useState(3);
   const [B, setB] = useState(2);
   const [fs, setFs] = useState(4);
+  // Start, tone: time flows at ¼ speed, so the samples march across and the alias runs at its own rate.
+  // Start, pulse: fₛ sweeps between B and 3B every 10 s, so the spectrum copies pull apart and overlap.
+  const [tau, setTau] = useState(0);
+  const clock = useRef(0);
+  const running = useAnimate((dt) => {
+    clock.current += dt;
+    if (mode === "tone") setTau((v) => v + dt / 4);
+    else setFs(Math.round(10 * B * (2 + Math.sin((2 * Math.PI * clock.current) / 10))) / 10);
+  });
   const band = mode === "tone" ? f : B;
   const { aliasHz, nyquistOk } = aliasOf(band, fs);
   const check = { f_signal_hz: band, fs_hz: fs };
@@ -76,23 +85,23 @@ export function SamplingView() {
         { id: "per", label: mode === "tone" ? "Samples per cycle" : "fₛ / B", value: fs / band, reason: "fₛ divided by the signal frequency." },
       ]}
     >
-      {mode === "tone" ? <Tone f={f} fs={fs} aliasHz={aliasHz} nyquistOk={nyquistOk} /> : <Pulse B={B} fs={fs} nyquistOk={nyquistOk} />}
+      {mode === "tone" ? <Tone f={f} fs={fs} aliasHz={aliasHz} nyquistOk={nyquistOk} t0={tau} slow={running} /> : <Pulse B={B} fs={fs} nyquistOk={nyquistOk} />}
     </ViewLayout>
   );
 }
 
-function Tone({ f, fs, aliasHz, nyquistOk }) {
+function Tone({ f, fs, aliasHz, nyquistOk, t0, slow }) {
   const T = Math.min(4, Math.max(0.5, 3 / Math.min(f, aliasHz > 1e-6 ? aliasHz : f)));
-  const ts = linspace(0, T, 1201);
+  const ts = linspace(t0, t0 + T, 1201);
   const x = (t) => Math.cos(2 * Math.PI * f * t);
-  const { ts: tn, xs } = sample(x, fs, 0, T);
+  const { ts: tn, xs } = sample(x, fs, t0, t0 + T);
   const fMax = Math.max(1.6 * f, 2.5 * fs);
   const lines = KS.flatMap((k) => [f + k * fs, -f + k * fs].map((c) => [c, k === 0 ? 0.5 : 0.5]));
   return (
     <>
       <Plot
-        xLabel="t (s)"
-        xDomain={[0, T]}
+        xLabel={slow ? "t (s), ¼ speed" : "t (s)"}
+        xDomain={[t0, t0 + T]}
         yDomain={[-1.2, 1.2]}
         series={[
           { id: "x", label: `x(t) = cos 2π·${fmt(f)}t`, style: "muted", points: ts.map((t) => [t, x(t)]) },
