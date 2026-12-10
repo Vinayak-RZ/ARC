@@ -13,11 +13,15 @@ export function useAnimate(step) {
   const running = useContext(ClockContext);
   const ref = useRef(step);
   ref.current = step;
+  // Set during render, so Stop takes effect on the next frame rather than when the effect cleans up.
+  const live = useRef(running);
+  live.current = running;
   useEffect(() => {
     if (!running) return undefined;
     let raf = 0;
     let last;
     const tick = (now) => {
+      if (!live.current) return;
       // ponytail: cap dt so a backgrounded tab doesn't jump the animation when it comes back.
       const dt = last === undefined ? 0 : Math.min(0.1, (now - last) / 1000);
       last = now;
