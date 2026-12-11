@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useShared } from "./shared.jsx";
 import { SHAPES, makeSignal, linspace } from "../../studio-engine/signals/library.js";
 import { seriesCoeffs, partialSum } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
@@ -16,11 +17,11 @@ const COEFF_TEX = {
 };
 
 export function FourierSeriesView() {
-  const [wave, setWave] = useState("square");
-  const [amp, setAmp] = useState(1);
-  const [T, setT] = useState(1);
-  const [N, setN] = useState(5);
-  const [showPhase, setShowPhase] = useState(false);
+  const [wave, setWave] = useShared("wave", "square");
+  const [amp, setAmp] = useShared("amp", 1);
+  const [T, setT] = useShared("T", 1);
+  const [N, setN] = useShared("N", 5);
+  const [showPhase, setShowPhase] = useShared("show_phase", false);
   // Start: the wave travels right at half a period per second; delay is how far it has moved.
   const [delay, setDelay] = useState(0);
   useAnimate((dt) => setDelay((d) => wrap(d + (dt * T) / 2, 0, T)));

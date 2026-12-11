@@ -141,6 +141,25 @@ The backend `studio_kernel.syllabus.signals` stays, because `electrical-engineer
 
 ---
 
+## Agents (MCP)
+
+An agent can read and change everything the student sees. The studio's values live in one shared
+document, `.electrical-engineer/signals_studio/state.json` (ignored by git), which both the web
+server and the separate `electrical-engineer mcp` process read and write.
+
+| Tool | What it does |
+|---|---|
+| `signals_studio_get_state` | Every view's values, which view is open, and the readouts the studio last computed, each `verified` or `unchecked`, flagged `stale` until the studio has recomputed them |
+| `signals_studio_set` | Change any fields of one view, in any valid range, and open it; bad values are refused with a reason and nothing changes |
+| `signals_studio_load_example` | Load a course example (the same ones as the studio's lists, plus RLC and unstable presets) |
+| `signals_studio_show` | Open a view and/or start or stop the animation |
+| `signals_studio_reset` | Put one view or all views back to defaults |
+
+The studio polls the state about once a second and shows "Agent set … in …" when an agent changed
+it; student edits are saved after a half-second pause (so animation frames aren't sent). It posts
+its readouts back with the revision they belong to, so an agent never presents old numbers as
+current. Field names and limits: `src/electrical_engineer/signals_studio/schema.py`.
+
 ## Using Google Stitch
 
 Use Stitch to **explore layouts**, not to produce shipped code. Generate two or three takes on the 3-zone frame and the linked plot stage, pick one, and rebuild it by hand in `ui/src` with the existing tokens. Why not paste its output in:

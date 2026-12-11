@@ -1,0 +1,139 @@
+"""Signals Studio shared state: MCP tools, validation, staleness and the studio's HTTP routes."""
+
+from __future__ import annotations
+
+import json
+import math
+
+import pytest
+from fastapi.testclient import TestClient
+
+from electrical_engineer.mcp.server import handle
+from electrical_engineer.signals_studio import state as state_mod
+from electrical_engineer.signals_studio.mcp_tools import TOOL_NAMES, handle_tool
+from electrical_engineer.signals_studio.schema import DEFAULTS
+from electrical_engineer.ui_server.app import create_app
+
+
+def call(root, name, **args):
+    return handle_tool(name, args, root=root)
+
+
+def test_get_state_starts_from_defaults(tmp_path):
+    out = call(tmp_path, "signals_studio_get_state")
+    assert out["revision"] == 0
+    assert out["open_view"] == "convolution"
+    assert out["views"]["series"] == DEFAULTS["series"]
+    assert out["results"]["convolution"]["stale"] is True
+    assert out["ui_url"].endswith("?view=studio&tab=signals&sv=convolution")
+
+
+def test_set_changes_any_value_in_any_valid_range(tmp_path):
+    # rect(t/7.5) * e^(−5t)u(t − 2): width beyond the slider, exponential given by its rate.
+    out = call(
+        tmp_path,
+        "signals_studio_set",
+        view="convolution",
+        params={"x": {"width": 7.5}, "h": {"rate": 5, "shift": 2}, "t": 3.25},
+    )
+    assert "error" not in out, out
+    conv = out["views"]["convolution"]
+    assert conv["x"] == {**DEFAULTS["convolution"]["x"], "width": 7.5}
+    assert conv["h"]["width"] == pytest.approx(0.2)
+    assert conv["h"]["shift"] == 2
+    assert conv["t"] == 3.25
+    assert out["revision"] == 1
+    assert set(out["changed"]) == {"x", "h", "t"}
+
+    out = call(tmp_path, "signals_studio_set", view="laplace", params={"roots": [{"kind": "pole", "re": -120, "im": 75}], "gain": 1e4})
+    assert out["open_view"] == "laplace"
+    assert out["views"]["laplace"]["roots"] == [{"kind": "pole", "re": -120.0, "im": 75.0}]
+
+    log = state_mod.load_state(tmp_path)["log"]
+    assert [e["author"] for e in log] == ["agent", "agent"]
+    assert log[-1]["opened"] == "laplace"
+
+
+@pytest.mark.parametrize(
+    ("view", "params", "message"),
+    [
+        ("convolution", {"x": {"width": 0}}, "above 0"),
+        ("convolution", {"x": {"shape": "square"}}, "must be one of"),
+        ("convolution", {"x_values": list(range(40))}, "at most 32"),
+        ("series", {"N": 2.5}, "whole number"),
+        ("series", {"N": 301}, "at most 300"),
+        ("series", {"T": -1}, "above 0"),
+        ("transform", {"fc": float("nan")}, "finite"),
+        ("laplace", {"roots": [{"kind": "zero", "re": 0, "im": 0}]}, "at least one pole"),
+        ("laplace", {"roots": [{"kind": "pole", "re": -1, "im": 0}, {"kind": "zero", "re": 0, "im": 1}]}, "no more zeros"),
+        ("laplace", {"roots": [{"kind": "pole", "re": -1, "im": -2}]}, "at least 0"),
+        ("sampling", {"fs": 0}, "above 0"),
+        ("sampling", {"bogus": 1}, "has no field"),
+        ("nowhere", {"f": 1}, "unknown view"),
+    ],
+)
+def test_bad_values_are_refused_and_nothing_changes(tmp_path, view, params, message):
+    out = call(tmp_path, "signals_studio_set", view=view, params=params)
+    assert message in out["error"]
+    assert state_mod.load_state(tmp_path)["revision"] == 0
+
+
+def test_examples_show_and_reset(tmp_path):
+    out = call(tmp_path, "signals_studio_load_example", view="transform", example="rect4_cos10t")
+    t = out["views"]["transform"]
+    assert t["signal"]["width"] == 4 and t["modulate"] is True
+    assert t["fc"] == pytest.approx(10 / (2 * math.pi))
+    assert out["open_view"] == "transform"
+
+    bad = call(tmp_path, "signals_studio_load_example", view="sampling", example="nope")
+    assert "sinc2_5t_under" in bad["examples"]["sampling"]
+
+    out = call(tmp_path, "signals_studio_show", view="sampling", running=True)
+    assert out["open_view"] == "sampling" and out["running"] is True
+
+    out = call(tmp_path, "signals_studio_reset", view="transform")
+    assert out["views"]["transform"] == DEFAULTS["transform"]
+    assert out["running"] is False
+
+
+def test_readouts_are_stale_until_the_studio_catches_up(tmp_path):
+    call(tmp_path, "signals_studio_set", view="sampling", params={"f": 3, "fs": 4})
+    state_mod.save_results("sampling", 1, [{"id": "alias", "label": "Apparent frequency", "value": 1, "status": "verified"}], tmp_path)
+    fresh = call(tmp_path, "signals_studio_get_state", view="sampling")["results"]["sampling"]
+    assert fresh["stale"] is False and fresh["readouts"][0]["status"] == "verified"
+
+    call(tmp_path, "signals_studio_set", view="sampling", params={"fs": 20})
+    stale = call(tmp_path, "signals_studio_get_state", view="sampling")["results"]["sampling"]
+    assert stale["stale"] is True and "Don't present them as current" in stale["note"]
+
+
+def test_mcp_server_lists_and_routes_the_tools(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    listed = {t["name"] for t in handle("tools/list", {})["tools"]}
+    assert TOOL_NAMES <= listed
+    ok = handle("tools/call", {"name": "signals_studio_set", "arguments": {"view": "series", "params": {"N": 40}}})
+    assert not ok.get("isError")
+    assert json.loads(ok["content"][0]["text"])["views"]["series"]["N"] == 40
+    bad = handle("tools/call", {"name": "signals_studio_set", "arguments": {"view": "series", "params": {"N": 0}}})
+    assert bad.get("isError") is True
+
+
+def test_studio_routes_share_the_same_state(tmp_path):
+    client = TestClient(create_app(tmp_path))
+    first = client.get("/api/signals/state").json()
+    assert first["revision"] == 0
+
+    # A student's edit, then an agent's: the studio sees both through the same document.
+    r = client.put("/api/signals/state", json={"view": "series", "params": {"wave": "triangle", "N": 12}})
+    assert r.status_code == 200 and r.json()["last_author"] == "human"
+    call(tmp_path, "signals_studio_set", view="series", params={"N": 99})
+    st = client.get("/api/signals/state", params={"since": 1}).json()
+    assert st["revision"] == 2 and st["last_author"] == "agent"
+    assert st["views"]["series"] == {**DEFAULTS["series"], "wave": "triangle", "N": 99}
+    assert client.get("/api/signals/state", params={"since": 2}).json() == {"revision": 2, "unchanged": True}
+
+    assert client.put("/api/signals/state", json={"view": "series", "params": {"N": -3}}).status_code == 400
+
+    r = client.post("/api/signals/results", json={"view": "series", "revision": 2, "readouts": [{"id": "a0", "value": 0, "status": "verified"}]})
+    assert r.status_code == 200
+    assert call(tmp_path, "signals_studio_get_state", view="series")["results"]["series"]["stale"] is False

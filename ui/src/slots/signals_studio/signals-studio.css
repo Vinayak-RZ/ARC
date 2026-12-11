@@ -516,3 +516,30 @@
   font-size: 12px;
   color: var(--ee-semantic-down-text, var(--ee-semantic-down));
 }
+
+/* "Agent set … in Convolution": shown for a few seconds after an MCP agent changes the studio. */
+.ss-agent-note {
+  margin: 0 0 0 auto;
+  max-width: 420px;
+  padding: 4px 10px;
+  border-radius: var(--ee-radius-pill);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ee-color-primary-ink);
+  background: var(--ee-color-primary-tint);
+  border: 1px solid var(--ee-color-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.ss-agent-note.is-visible {
+  opacity: 1;
+}
+.ss-agent-note:not(.is-visible) {
+  pointer-events: none;
+}
+.ss-agent-note + .ss-run {
+  margin-left: 0;
+}

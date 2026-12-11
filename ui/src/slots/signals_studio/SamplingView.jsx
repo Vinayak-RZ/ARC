@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { useShared } from "./shared.jsx";
 import { linspace, sinc } from "../../studio-engine/signals/library.js";
 import { aliasOf, sample } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
@@ -14,10 +15,10 @@ const EXAMPLES = {
 };
 
 export function SamplingView() {
-  const [mode, setMode] = useState("tone");
-  const [f, setF] = useState(3);
-  const [B, setB] = useState(2);
-  const [fs, setFs] = useState(4);
+  const [mode, setMode] = useShared("mode", "tone");
+  const [f, setF] = useShared("f", 3);
+  const [B, setB] = useShared("B", 2);
+  const [fs, setFs] = useShared("fs", 4);
   // Start, tone: time flows at ¼ speed, so the samples march across and the alias runs at its own rate.
   // Start, pulse: fₛ sweeps between B and 3B every 10 s, so the spectrum copies pull apart and overlap.
   const [tau, setTau] = useState(0);

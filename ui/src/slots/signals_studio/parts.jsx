@@ -3,6 +3,7 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import { SHAPES } from "../../studio-engine/signals/library.js";
 import { parseNumber } from "../../studio-engine/signals/parseNumber.js";
+import { useSharedMeta } from "./shared.jsx";
 import { fmt } from "./Plot.jsx";
 
 /** True while the studio's Start/Stop clock runs. */
@@ -38,6 +39,43 @@ export function useAnimate(step) {
 export function wrap(v, lo, hi) {
   const span = hi - lo;
   return lo + ((((v - lo) % span) + span) % span);
+}
+
+/**
+ * Send the readouts, with their Verified / unchecked status, to the shared state, so an MCP agent
+ * reads the same numbers the student sees. Waits until checks finish and edits are saved, so
+ * each report belongs to the revision it is filed under.
+ */
+function useReportResults(readouts, checks) {
+  const { revision, online, view, dirty } = useSharedMeta();
+  const report = readouts.map((r) => {
+    const c = r.solver ? checks[r.id] : { status: "unchecked", reason: r.reason };
+    const status = r.solver && !c ? "checking" : c?.status === "verified" ? "verified" : "unchecked";
+    return {
+      id: r.id,
+      label: r.label,
+      value: r.value,
+      text: r.text,
+      unit: r.unit,
+      status,
+      solver: r.solver,
+      reason: status === "verified" ? `Matches ${c.solver}` : c?.reason || r.reason,
+    };
+  });
+  const payload = JSON.stringify(report);
+  const settled = !report.some((r) => r.status === "checking");
+  useEffect(() => {
+    if (!online || !view || !settled) return undefined;
+    const id = setTimeout(() => {
+      if (dirty()) return;
+      fetch("/api/signals/results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ view, revision, readouts: JSON.parse(payload) }),
+      }).catch(() => {});
+    }, 700);
+    return () => clearTimeout(id);
+  }, [payload, revision, online, view, settled, dirty]);
 }
 
 /** KaTeX formula. The TeX is built from our own numbers, and KaTeX escapes anything it can't parse. */
@@ -101,6 +139,7 @@ export function useChecks(readouts) {
 /** Bottom dock: each number with a Verified or `unchecked` chip. */
 export function Readouts({ readouts }) {
   const checks = useChecks(readouts);
+  useReportResults(readouts, checks);
   return (
     <dl className="ss-readouts" aria-live="polite">
       {readouts.map((r) => {
@@ -170,6 +209,17 @@ export function Slider({ label, value, min, max, step = 0.01, unit, onChange, di
   const valid =
     text === null || (Number.isFinite(typed) && typed >= lo && typed <= hi && (!positive || typed > 0) && (!integer || Number.isInteger(typed)));
   const problem = valid ? "" : limitText({ lo, hi, positive, integer });
+  // Focused but untouched: follow the value if it changes elsewhere (an agent, the animation).
+  // Once the student types, their text stays until Enter, Escape or leaving the box.
+  useEffect(() => {
+    if (text === null || text !== startText.current) return;
+    const live = String(Number(value.toPrecision(10)));
+    if (live !== text) {
+      startText.current = live;
+      setText(live);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
 
   function commit() {
     if (!cancelled.current && text !== null && text !== startText.current && valid) onChange(typed);

@@ -10,6 +10,23 @@ async function open(page: Page, view = "") {
   return errors;
 }
 
+// The studio's values are shared with MCP agents and kept on disk, so start each test clean.
+test.beforeEach(async ({ request }) => {
+  await request.post(`${BASE}/api/signals/reset`, { data: {} });
+});
+
+/** Change values the way an MCP agent's signals_studio_set does (same state, author "agent"). */
+async function agentSet(view: string, params: object) {
+  const { execFileSync } = await import("node:child_process");
+  const code = [
+    "import json, sys",
+    "from electrical_engineer.signals_studio.mcp_tools import handle_tool",
+    "out = handle_tool('signals_studio_set', json.loads(sys.argv[1]))",
+    "assert 'error' not in out, out",
+  ].join("\n");
+  execFileSync("uv", ["run", "python", "-c", code, JSON.stringify({ view, params })], { cwd: "..", stdio: "pipe" });
+}
+
 const readout = (page: Page, label: string | RegExp) => page.locator(".ss-readout").filter({ has: page.locator("dt", { hasText: label }) });
 
 test("signals opens as its own studio with five views", async ({ page }) => {
@@ -113,5 +130,31 @@ test("course examples load with their values and the results card shows the chec
   await expect(results).toBeVisible();
   await expect(readout(page, "Meets Nyquist").locator("dd")).toHaveText("no");
   await expect(readout(page, "Meets Nyquist").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test("values an agent sets over MCP appear in the open studio", async ({ page, request }) => {
+  const errors = await open(page, "convolution");
+  await agentSet("series", { wave: "triangle", N: 40, T: 2 });
+  await expect(page.getByRole("tab", { name: "Fourier series" })).toHaveAttribute("aria-selected", "true", { timeout: 10_000 });
+  await expect(page.locator(".ss-agent-note")).toContainText("Agent set waveform, harmonics N, period in Fourier series");
+  await expect(page.getByLabel("Harmonics N value")).toHaveValue("40");
+  await expect(page.getByLabel("Period T value")).toHaveValue("2");
+
+  // The studio reports its numbers back for the agent, filed under the agent's revision.
+  await expect
+    .poll(async () => {
+      const st = await (await request.get(`${BASE}/api/signals/state`)).json();
+      return st.views.series.N;
+    })
+    .toBe(40);
+
+  // A student's edit goes the other way.
+  const box = page.getByLabel("Harmonics N value");
+  await box.fill("7");
+  await box.press("Enter");
+  await expect
+    .poll(async () => (await (await request.get(`${BASE}/api/signals/state`)).json()).views.series.N, { timeout: 10_000 })
+    .toBe(7);
   expect(errors).toEqual([]);
 });

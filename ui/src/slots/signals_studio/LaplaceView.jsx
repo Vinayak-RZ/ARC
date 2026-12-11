@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useShared, useSharedMeta } from "./shared.jsx";
 import { linspace } from "../../studio-engine/signals/library.js";
 import { evalH, freqResp, impulseAt, residues, roc, stability, stepAt, toCoeffs } from "../../studio-engine/signals/laplace.js";
 import { Plot, fmt } from "./Plot.jsx";
@@ -44,12 +45,14 @@ const valid = (roots) => {
 };
 
 export function LaplaceView() {
-  const [roots, setRoots] = useState(PRESETS.rlc.roots);
-  const [gain, setGain] = useState(PRESETS.rlc.gain);
-  const [scale, setScale] = useState("2");
-  const [side, setSide] = useState("causal");
-  const [selected, setSelected] = useState(0);
-  const [t0, setT0] = useState(1);
+  const [roots, setRoots] = useShared("roots", PRESETS.rlc.roots);
+  const [gain, setGain] = useShared("gain", PRESETS.rlc.gain);
+  const [scale, setScale] = useShared("scale", "2");
+  const [side, setSide] = useShared("side", "causal");
+  const [selectedRaw, setSelected] = useState(0);
+  const [t0, setT0] = useShared("t", 1);
+  // An agent may replace the roots with fewer of them; keep the selection in range.
+  const selected = Math.min(selectedRaw, roots.length - 1);
   // Typed values and presets grow the plane to fit; dragging doesn't, or a pole at the edge
   // would keep pushing the edge outward.
   const [fitR, setFitR] = useState(0);
@@ -58,6 +61,12 @@ export function LaplaceView() {
     const reach = Math.max(0, ...rs.map((r) => Math.max(Math.abs(r.re), Math.abs(r.im))));
     setFitR(reach > Number(scale) ? niceUp(reach * 1.15) : 0);
   };
+  // Roots set by an agent (or another tab) count as typed: grow the plane to show them.
+  const { remoteRev } = useSharedMeta();
+  useEffect(() => {
+    if (remoteRev) fit(roots);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteRev]);
 
   const sys = useMemo(() => ({ poles: expand(roots, "pole"), zeros: expand(roots, "zero"), gain }), [roots, gain]);
   const stab = stability(sys.poles);

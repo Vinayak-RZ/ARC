@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useShared } from "./shared.jsx";
 import { linspace, makeSignal } from "../../studio-engine/signals/library.js";
 import { convCT, convDT, convGrids, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
 import { Plot, fmt } from "./Plot.jsx";
@@ -7,7 +8,7 @@ import { SignalPicker, Slider, Tex, ViewLayout, signalTex, texNum, useAnimate, w
 // ponytail: steps and ramps never end, so their convolution is cut where support() stops drawing them.
 
 export function ConvolutionView() {
-  const [mode, setMode] = useState("ct");
+  const [mode, setMode] = useShared("mode", "ct");
   return mode === "ct" ? <Continuous mode={mode} setMode={setMode} /> : <Discrete mode={mode} setMode={setMode} />;
 }
 
@@ -27,9 +28,9 @@ function ModeSwitch({ mode, setMode }) {
 }
 
 function Continuous({ mode, setMode }) {
-  const [xs, setX] = useState({ shape: "rect", amp: 1, width: 1, shift: 0, reverse: false });
-  const [hs, setH] = useState({ shape: "exp", amp: 1, width: 1, shift: 0, reverse: false });
-  const [tRaw, setT0] = useState(0.5);
+  const [xs, setX] = useShared("x", X_INIT);
+  const [hs, setH] = useShared("h", H_INIT);
+  const [tRaw, setT0] = useShared("t", 0.5);
   // The window follows the signals, so any width or shift a student types stays in view.
   const { view: VIEW, taus: TAUS, ts: TS, coarse } = useMemo(() => convGrids(xs, hs), [xs, hs]);
   const t0 = Math.min(VIEW[1], Math.max(VIEW[0], tRaw));
@@ -94,6 +95,30 @@ function Continuous({ mode, setMode }) {
   );
 }
 
+// Initial values; they match DEFAULTS in src/electrical_engineer/signals_studio/schema.py.
+const X_INIT = { shape: "rect", amp: 1, width: 1, shift: 0, reverse: false };
+const H_INIT = { shape: "exp", amp: 1, width: 1, shift: 0, reverse: false };
+const X_VALUES_INIT = [1, 2, 3];
+const H_VALUES_INIT = [1, 1, 1];
+
+/**
+ * A text box for a shared number list: typing updates the list whenever the text parses, and a
+ * list changed elsewhere (by an agent) rewrites the text.
+ */
+function useSeqText(values, setValues) {
+  const [text, setText] = useState(values.join(", "));
+  useEffect(() => {
+    if (parseSeq(text).join() !== values.join()) setText(values.join(", "));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values]);
+  const onText = (t) => {
+    setText(t);
+    const seq = parseSeq(t);
+    if (seq.length) setValues(seq);
+  };
+  return [text, onText];
+}
+
 function parseSeq(text) {
   return text
     .split(/[\s,;]+/)
@@ -104,17 +129,17 @@ function parseSeq(text) {
 }
 
 function Discrete({ mode, setMode }) {
-  const [xText, setXText] = useState("1, 2, 3");
-  const [hText, setHText] = useState("1, 1, 1");
-  const [x0, setX0] = useState(0);
-  const [h0, setH0] = useState(0);
-  const x = parseSeq(xText);
-  const h = parseSeq(hText);
+  const [x, setXVals] = useShared("x_values", X_VALUES_INIT);
+  const [h, setHVals] = useShared("h_values", H_VALUES_INIT);
+  const [xText, setXText] = useSeqText(x, setXVals);
+  const [hText, setHText] = useSeqText(h, setHVals);
+  const [x0, setX0] = useShared("x_start", 0);
+  const [h0, setH0] = useShared("h_start", 0);
   const { y, start } = convDT(x, h, x0, h0);
   const yEnd = start + Math.max(0, y.length - 1);
   const lo = Math.min(x0, h0, start) - 2;
   const hi = Math.max(x0 + x.length, h0 + h.length, yEnd) + 2;
-  const [n0, setN0Raw] = useState(start + 1);
+  const [n0, setN0Raw] = useShared("n", 1);
   const n = Math.min(hi, Math.max(lo, n0));
   const setN0 = (v) => setN0Raw(Math.round(v));
   // Start: step n by one every 0.7 s, wrapping back to the left edge.

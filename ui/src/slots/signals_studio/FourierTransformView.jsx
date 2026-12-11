@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { useShared } from "./shared.jsx";
 import { makeSignal, transformOf, linspace, support } from "../../studio-engine/signals/library.js";
 import { trapz } from "../../studio-engine/signals/convolve.js";
 import { dftMagnitude } from "../../studio-engine/signals/fourier.js";
@@ -30,10 +31,12 @@ function niceUp(v) {
 const FS = 64;
 const SAMPLE_T = Array.from({ length: 1024 }, (_, n) => -8 + n / FS);
 
+const SIGNAL_INIT = { shape: "rect", amp: 1, width: 1, shift: 0, reverse: false };
+
 export function FourierTransformView() {
-  const [sig, setSig] = useState({ shape: "rect", amp: 1, width: 1, shift: 0, reverse: false });
-  const [modulate, setModulate] = useState(false);
-  const [fc, setFc] = useState(3);
+  const [sig, setSig] = useShared("signal", SIGNAL_INIT);
+  const [modulate, setModulate] = useShared("modulate", false);
+  const [fc, setFc] = useShared("fc", 3);
   // Start: swing the shift t₀ between −2 s and +2 s every 8 s. |X(f)| holds still; the phase slope tilts.
   const swing = useRef(0);
   useAnimate((dt) => {
