@@ -1,13 +1,65 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { SHAPES } from "../../studio-engine/signals/library.js";
+import { CUSTOM, DEFAULT_EXPR, SHAPES } from "../../studio-engine/signals/library.js";
+import { FUNCTION_NAMES, compileExpr } from "../../studio-engine/signals/expr.js";
 import { parseNumber } from "../../studio-engine/signals/parseNumber.js";
 import { useSharedMeta } from "./shared.jsx";
 import { fmt } from "./Plot.jsx";
 
 /** True while the studio's Start/Stop clock runs. */
 export const ClockContext = createContext(false);
+
+/**
+ * Frequency unit for axes, readouts and frequency boxes: "f" (Hz) or "w" (ω, rad/s), as the
+ * course notes write X(ω). Values are stored in Hz either way; this only changes what is shown.
+ */
+export const FreqContext = createContext("f");
+export function useFreq() {
+  const unit = useContext(FreqContext);
+  const w = unit === "w";
+  return { unit, k: w ? 2 * Math.PI : 1, sym: w ? "ω" : "f", u: w ? "rad/s" : "Hz", axis: w ? "ω (rad/s)" : "f (Hz)" };
+}
+
+/** A frequency slider that shows and takes ω (rad/s) when the studio is set to ω. */
+export function FreqSlider({ value, min, max, step = 0.1, lo = -Infinity, hi = Infinity, onChange, ...rest }) {
+  const { k, u } = useFreq();
+  return (
+    <Slider
+      {...rest}
+      value={value * k}
+      min={min * k}
+      max={max * k}
+      step={step * k}
+      lo={lo * k}
+      hi={hi * k}
+      unit={u}
+      onChange={(v) => onChange(v / k)}
+    />
+  );
+}
+
+// KaTeX draws its rules before its fonts arrive; wait for the fonts so a formula never flashes
+// as bare lines. ponytail: give up after 2 s and show whatever has loaded.
+const KATEX_FONTS = ["1em KaTeX_Main", "italic 1em KaTeX_Math", "1em KaTeX_Size1", "1em KaTeX_Size2", "1em KaTeX_Caligraphic", "1em KaTeX_AMS"];
+let fontsLoaded = typeof document === "undefined" || !document.fonts;
+const fontsPromise = fontsLoaded
+  ? Promise.resolve()
+  : Promise.race([Promise.all(KATEX_FONTS.map((f) => document.fonts.load(f))).catch(() => {}), new Promise((r) => setTimeout(r, 2000))]).then(() => {
+      fontsLoaded = true;
+    });
+function useFontsReady() {
+  const [ready, setReady] = useState(fontsLoaded);
+  useEffect(() => {
+    if (ready) return undefined;
+    let alive = true;
+    fontsPromise.then(() => alive && setReady(true));
+    return () => {
+      alive = false;
+    };
+  }, [ready]);
+  return ready;
+}
 
 /** While the studio clock runs, call step(dt) every animation frame, dt in seconds. */
 export function useAnimate(step) {
@@ -140,18 +192,22 @@ export function useChecks(readouts) {
 export function Readouts({ readouts }) {
   const checks = useChecks(readouts);
   useReportResults(readouts, checks);
+  const { k, u } = useFreq();
   return (
-    <dl className="ss-readouts" aria-live="polite">
+    <dl className={`ss-readouts${readouts.length > 4 ? " is-compact" : ""}`} aria-live="polite">
       {readouts.map((r) => {
         const c = r.solver ? checks[r.id] : { status: "unchecked", reason: r.reason };
         const pending = r.solver && !c;
         const verified = c?.status === "verified";
+        // Hz readouts follow the f / ω switch; the solver still checks the Hz value.
+        const inW = r.unit === "Hz" && k !== 1 && typeof r.value === "number";
+        const unit = inW ? u : r.unit;
         return (
           <div key={r.id} className="ss-readout">
             <dt>{r.label}</dt>
             <dd className="tabular-nums">
-              {typeof r.value === "boolean" ? (r.value ? "yes" : "no") : r.text ?? fmt(r.value, 4)}
-              {r.unit ? <span className="ss-unit"> {r.unit}</span> : null}
+              {r.text ?? (typeof r.value === "boolean" ? (r.value ? "yes" : "no") : fmt(inW ? r.value * k : r.value, 4))}
+              {unit ? <span className="ss-unit"> {unit}</span> : null}
             </dd>
             <span
               className={`ss-chip ${pending ? "is-pending" : verified ? "is-verified" : "is-unchecked"}`}
@@ -171,15 +227,16 @@ export function Readouts({ readouts }) {
  * (pinned, so the numbers stay in sight beside the controls that change them) over the parameters.
  */
 export function ViewLayout({ formula, children, inspector, readouts, note }) {
+  const fonts = useFontsReady();
   return (
     <div className="ss-body">
       <section className="ss-stage" aria-label="Plots">
-        {formula ? <div className="ss-formula">{formula}</div> : null}
+        {formula ? <div className={`ss-formula${fonts ? "" : " is-loading"}`}>{formula}</div> : null}
         {note ? <p className="ss-note">{note}</p> : null}
         <div className="ss-plots">{children}</div>
       </section>
       <aside className="ss-side">
-        <section className="ss-results" aria-label="Results">
+        <section className={`ss-results${readouts.length > 4 ? " is-roomy" : ""}`} aria-label="Results">
           <h3 className="ss-results-title">
             Results
             <span className="ss-results-key">
@@ -309,16 +366,81 @@ export function Toggle({ label, checked, onChange }) {
   );
 }
 
-/** One signal: shape + amplitude, width, shift, reversal. */
+/** Formulas to start from, one click each. */
+const STARTERS = ["exp(-2t)*u(t)", "rect(t/2)", "t*rect(t-0.5)", "sin(2*pi*t)*u(t)", "tri(t)+0.5*rect(t-1.5)", "exp(-abs(t))"];
+
+/**
+ * A box for a typed signal, e.g. exp(-2t)*u(t). Checks as you type; applies on Enter or when
+ * you leave the box, and only if it reads. The same language as the MCP tools take.
+ */
+export function ExprInput({ label, value, onChange, variable = "t", starters = STARTERS }) {
+  const [text, setText] = useState(null); // null while not editing
+  const cancelled = useRef(false);
+  const shown = text ?? value;
+  const error = text === null ? "" : compileExpr(text, variable).error || "";
+  function commit() {
+    if (!cancelled.current && text !== null && !error && text.trim() !== value) onChange(text.trim());
+    cancelled.current = false;
+    setText(null);
+  }
+  return (
+    <div className="ss-field ss-expr">
+      <span className="ss-field-head">
+        <span>{label}</span>
+      </span>
+      <input
+        type="text"
+        spellCheck={false}
+        aria-label={label}
+        aria-invalid={Boolean(error)}
+        value={shown}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            cancelled.current = true;
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      {error ? <span className="ss-field-error">{error}</span> : null}
+      <div className="ss-chips" aria-label="Formulas to try">
+        {starters.map((f) => (
+          <button key={f} type="button" onClick={() => onChange(f)}>
+            {f}
+          </button>
+        ))}
+      </div>
+      <details>
+        <summary>What can I type?</summary>
+        <p>
+          Use <code>{variable}</code>, numbers, <code>pi</code>, <code>e</code>, <code>+ − * / ^</code> and brackets; <code>2{variable}</code> means 2×
+          {variable}. Functions:{" "}
+          <code>{FUNCTION_NAMES.filter((n) => (variable === "n" ? true : n !== "delta" && n !== "d")).join(", ")}</code>.
+          {variable === "n" ? " For sequences u(0) = 1 and delta(n) is 1 at n = 0." : " u(0) = ½; for an impulse use a narrow rect."}
+        </p>
+      </details>
+    </div>
+  );
+}
+
+/** One signal: shape + amplitude, width, shift, reversal; or a formula the student types. */
 export function SignalPicker({ title, value, onChange, shapes }) {
-  const ids = shapes || Object.keys(SHAPES).filter((id) => !SHAPES[id].periodic);
+  const ids = shapes || [...Object.keys(SHAPES).filter((id) => !SHAPES[id].periodic), "custom"];
   const set = (patch) => onChange({ ...value, ...patch });
+  const label = (id) => (id === "custom" ? CUSTOM.label : SHAPES[id].label);
   return (
     <fieldset className="ss-group">
       <legend>{title}</legend>
-      <Select label="Shape" value={value.shape} options={ids.map((id) => [id, SHAPES[id].label])} onChange={(shape) => set({ shape })} />
+      <Select label="Shape" value={value.shape} options={ids.map((id) => [id, label(id)])} onChange={(shape) => set({ shape })} />
+      {value.shape === "custom" ? (
+        <ExprInput label={`Formula ${title.match(/[a-z]\(t\)/)?.[0]?.[0] || "g"}(t)`} value={value.expr || DEFAULT_EXPR} onChange={(expr) => set({ expr })} />
+      ) : null}
       <Slider label="Amplitude A" value={value.amp} min={-3} max={3} step={0.1} onChange={(amp) => set({ amp })} />
-      {value.shape === "exp" ? (
+      {value.shape === "custom" ? (
+        <Slider label="Time scale w" value={value.width} min={0.2} max={4} step={0.05} positive onChange={(width) => set({ width })} />
+      ) : value.shape === "exp" ? (
         // The course writes e^(−at)u(t), so the exponential is set by its decay rate a = 1/w.
         <Slider label="Decay rate a" value={1 / value.width} min={0.25} max={5} step={0.05} unit="1/s" positive onChange={(a) => set({ width: 1 / a })} />
       ) : (
@@ -332,6 +454,15 @@ export function SignalPicker({ title, value, onChange, shapes }) {
 
 /** TeX for one library signal with its parameters, e.g. 2\,\mathrm{rect}\!\left(\frac{t-1}{0.5}\right). */
 export function signalTex(v, name = "x(t)") {
+  if (v.shape === "custom") {
+    const g = `\\texttt{${texText(v.expr || DEFAULT_EXPR)}}`;
+    const plain = v.amp === 1 && v.width === 1 && !v.shift && !v.reverse;
+    if (plain) return `${name} = ${g}`;
+    const a = `${v.reverse ? "-" : ""}${v.shift ? `(t ${v.shift > 0 ? "-" : "+"} ${texNum(Math.abs(v.shift))})` : "t"}`;
+    const inner = v.width === 1 ? a : `\\frac{${a}}{${texNum(v.width)}}`;
+    const amp = v.amp === 1 ? "" : v.amp === -1 ? "-" : `${texNum(v.amp)}\\,`;
+    return `${name} = ${amp}g\\!\\left(${inner}\\right),\\quad g(t) = ${g}`;
+  }
   const arg = `${v.reverse ? "-" : ""}${v.shift ? `(t ${v.shift > 0 ? "-" : "+"} ${texNum(Math.abs(v.shift))})` : "t"}`;
   const inner = v.width === 1 ? arg : `\\frac{${arg}}{${texNum(v.width)}}`;
   const amp = v.amp === 1 ? "" : v.amp === -1 ? "-" : `${texNum(v.amp)}\\,`;
@@ -353,4 +484,11 @@ export function signalTex(v, name = "x(t)") {
     ramp: "r",
   }[v.shape] || `\\mathrm{${v.shape}}`;
   return `${name} = ${amp}${fn}\\!\\left(${inner}\\right)`;
+}
+
+/** Plain text for \\texttt{}: escape what TeX would read as commands. */
+export function texText(text) {
+  return String(text).replace(/[\\{}^_%#&$~]/g, (c) =>
+    ({ "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", "^": "\\textasciicircum{}", _: "\\_", "%": "\\%", "#": "\\#", "&": "\\&", $: "\\$", "~": "\\textasciitilde{}" })[c],
+  );
 }

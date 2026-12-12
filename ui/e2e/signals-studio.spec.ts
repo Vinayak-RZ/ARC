@@ -158,3 +158,78 @@ test("values an agent sets over MCP appear in the open studio", async ({ page, r
     .toBe(7);
   expect(errors).toEqual([]);
 });
+
+test("students type their own signal, and a formula that doesn't read is refused with a reason", async ({ page }) => {
+  const errors = await open(page, "convolution");
+  await page.getByLabel("Shape").first().selectOption({ label: "Type your own…" });
+  const formula = page.getByLabel("Formula x(t)");
+  await formula.fill("exp(-2x)");
+  await expect(page.locator(".ss-field-error")).toContainText('Unknown name "x"');
+  await formula.fill("exp(-t)*u(t)");
+  await formula.press("Enter");
+  await expect(page.locator(".ss-formula")).toContainText("exp(-t)*u(t)");
+  // e^(−t)u(t) * e^(−t)u(t) = t·e^(−t)u(t): at t = 1, 1/e ≈ 0.3679.
+  await page.getByLabel("Shape").nth(1).selectOption({ label: "Type your own…" });
+  const h = page.getByLabel("Formula h(t)");
+  await h.fill("exp(-t)*u(t)");
+  await h.press("Enter");
+  const t = page.getByLabel("Time t value");
+  await t.fill("1");
+  await t.press("Enter");
+  await expect(readout(page, /^y\(t\)$/).locator("dd")).toHaveText(/^0\.36[78]/);
+  expect(errors).toEqual([]);
+});
+
+test("an agent can type its own signal over MCP", async ({ page }) => {
+  const errors = await open(page, "transform");
+  await agentSet("transform", { signal: { expr: "exp(-2t)*u(t)" } });
+  await expect(page.getByLabel("Formula g(t)")).toHaveValue("exp(-2t)*u(t)", { timeout: 10_000 });
+  // X(0) = ∫ e^(−2t) dt = ½.
+  await expect(readout(page, "X(0)").locator("dd")).toHaveText(/^0\.50/);
+  expect(errors).toEqual([]);
+});
+
+test("Module 3: a typed periodic wave, symmetry, and a filter on the harmonics", async ({ page }) => {
+  const errors = await open(page, "series");
+  await page.getByLabel("Course example").selectOption({ label: "e^(−t/2) over 0 ≤ t < π, repeated" });
+  // Lathi's example: a₀ = 0.504.
+  await expect(readout(page, "a₀").locator("dd")).toHaveText(/^0\.504/);
+  await expect(page.getByLabel("Symmetry")).toHaveCount(0);
+  await page.getByLabel("Waveform", { exact: true }).selectOption({ label: "Square wave" });
+  await expect(page.getByLabel("Symmetry")).toContainText("Half-wave");
+  await page.getByLabel("Pass through").selectOption({ label: "Low-pass RC filter" });
+  await expect(page.locator(".ss-legend").first()).toContainText("output y(t) after low-pass");
+  await expect(readout(page, "|H| at the fundamental").locator("dd")).toHaveText("0.9876"); // T is still π: f₁ = 1/π, so 1/√(1 + (1/2π)²)
+  expect(errors).toEqual([]);
+});
+
+test("Module 4: hold reconstruction, filters and the DTFS", async ({ page }) => {
+  const errors = await open(page, "sampling");
+  await page.getByLabel("Course example").selectOption({ label: "sinc²(5t) at 20 Hz, zero-order hold" });
+  await expect(page.locator(".ss-legend").nth(1)).toContainText("ZOH gain");
+
+  await page.getByRole("tab", { name: "Filters" }).click();
+  await expect(readout(page, "Causal").locator("dd")).toHaveText("no");
+  await page.getByRole("button", { name: "Make causal: t_d = L/2" }).click();
+  await expect(readout(page, "Causal").locator("dd")).toHaveText("yes");
+
+  await page.getByRole("tab", { name: "Discrete-time" }).click();
+  await page.getByLabel("Course example").selectOption({ label: "cos(πn/4), period 8" });
+  const r = readout(page, "Strongest harmonic r");
+  await expect(r.locator("dd")).toHaveText("1");
+  await expect(r.locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await expect(readout(page, "periodic?").locator("dd")).toHaveText("yes, N₀ = 8");
+  expect(errors).toEqual([]);
+});
+
+test("frequency axes switch to ω and the plot reads values on hover", async ({ page }) => {
+  const errors = await open(page, "transform");
+  await page.getByRole("radio", { name: "ω rad/s" }).click();
+  await expect(page.locator(".ss-axis-label", { hasText: "ω (rad/s)" }).first()).toBeVisible();
+  const plot = page.locator(".ss-plot svg").nth(1);
+  const box = await plot.boundingBox();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page.locator(".ss-hover")).toContainText("|X(ω)|");
+  await page.getByRole("radio", { name: "f Hz" }).click();
+  expect(errors).toEqual([]);
+});

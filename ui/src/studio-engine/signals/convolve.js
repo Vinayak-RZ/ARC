@@ -1,5 +1,5 @@
 /** Convolution for the Signals Studio: exact for sequences, numeric for continuous time. */
-import { linspace, support } from "./library.js";
+import { featureScale, linspace, support } from "./library.js";
 
 /** y[n] = Σ x[k] h[n−k]. Starts are the index of the first sample. */
 export function convDT(x, h, xStart = 0, hStart = 0) {
@@ -59,7 +59,12 @@ export function convGrids(xs, hs) {
   const view = [lo - pad, hi + pad];
   const ta = Math.min(view[0], xa);
   const tb = Math.max(view[1], xb);
-  const want = Math.min(xs.width, hs.width) / 200;
-  const n = Math.round(Math.min(20001, Math.max(3001, (tb - ta) / want + 1)));
-  return { view, taus: linspace(ta, tb, n), ts: linspace(view[0], view[1], 401), coarse: (tb - ta) / (n - 1) > want * 10 };
+  const want = Math.min(featureScale(xs), featureScale(hs)) / 200;
+  // τ on k/m for a whole number m, so t = 0 and round values of t land exactly on grid points.
+  // Jumps (u(t), rect edges) usually sit there, and with u(0) = ½ the trapezoid rule is exact across them.
+  const m = Math.max(1, Math.ceil(Math.max(3000 / (tb - ta), Math.min(1 / want, 20000 / (tb - ta)))));
+  const k0 = Math.floor(ta * m);
+  const k1 = Math.ceil(tb * m);
+  const taus = Array.from({ length: k1 - k0 + 1 }, (_, i) => (k0 + i) / m);
+  return { view, taus, ts: linspace(view[0], view[1], 401), coarse: 1 / m > want * 10 };
 }

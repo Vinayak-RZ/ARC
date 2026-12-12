@@ -29,7 +29,7 @@ export function fmt(v, digits = 3) {
   return String(Number(v.toPrecision(digits)));
 }
 
-function bounds(series, xDomain, yDomain) {
+function bounds(series, xDomain, yDomain, onlyInside = false) {
   let xMin = Infinity;
   let xMax = -Infinity;
   let yMin = 0;
@@ -37,6 +37,7 @@ function bounds(series, xDomain, yDomain) {
   for (const s of series) {
     for (const [x, y] of s.points) {
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (onlyInside && (x < xDomain[0] || x > xDomain[1])) continue;
       xMin = Math.min(xMin, x);
       xMax = Math.max(xMax, x);
       yMin = Math.min(yMin, y);
@@ -87,6 +88,9 @@ export function Plot({
   const clip = useId();
   const [w, setW] = useState(520);
   const dragging = useRef(false);
+  // Hover: a crosshair with each trace's value. Zoom: the +/− buttons narrow the x range.
+  const [hover, setHover] = useState(null);
+  const [zoom, setZoom] = useState(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -96,7 +100,7 @@ export function Plot({
     return () => ro.disconnect();
   }, []);
 
-  const b = useMemo(() => bounds(series, xDomain, yDomain), [series, xDomain, yDomain]);
+  const b = useMemo(() => bounds(series, zoom || xDomain, yDomain, Boolean(zoom)), [series, xDomain, yDomain, zoom]);
   const top = PAD.t + (yLabel ? Y_LABEL_STRIP : 0);
   const iw = w - PAD.l - PAD.r;
   const ih = height - top - PAD.b;
@@ -116,24 +120,61 @@ export function Plot({
     return Math.min(b.xMax, Math.max(b.xMin, v));
   }
 
-  const drag = onDragX
-    ? {
-        onPointerDown: (e) => {
-          dragging.current = true;
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-          onDragX(toX(e));
-        },
-        onPointerMove: (e) => dragging.current && onDragX(toX(e)),
-        onPointerUp: () => {
-          dragging.current = false;
-        },
-      }
-    : {};
+  const pointer = {
+    onPointerDown: (e) => {
+      if (!onDragX) return;
+      dragging.current = true;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      onDragX(toX(e));
+    },
+    onPointerMove: (e) => {
+      const x = toX(e);
+      if (dragging.current && onDragX) onDragX(x);
+      if (e.pointerType !== "touch") setHover(x);
+    },
+    onPointerUp: () => {
+      dragging.current = false;
+    },
+    onPointerLeave: () => setHover(null),
+  };
+
+  function zoomBy(factor) {
+    const lo = b.xMin;
+    const hi = b.xMax;
+    const c = hover ?? (lo + hi) / 2;
+    const base = xDomain || [bounds(series).xMin, bounds(series).xMax];
+    const span = Math.min((hi - lo) * factor, base[1] - base[0]);
+    if (span >= base[1] - base[0] - 1e-12) {
+      setZoom(null);
+      return;
+    }
+    const a = Math.min(Math.max(c - span / 2, base[0]), base[1] - span);
+    setZoom([a, a + span]);
+  }
 
   const legend = series.filter((s) => s.label);
+  const readings =
+    hover === null
+      ? []
+      : series
+          .filter((s) => s.label && s.kind !== "area")
+          .map((s) => ({ s, p: nearest(s.points, hover, s.kind === "stem" || s.kind === "dots" ? (b.xMax - b.xMin) / 40 : Infinity) }))
+          .filter(({ p }) => p);
+  const hoverLeft = hover === null ? 0 : (X(hover) / w) * 100;
 
   return (
     <figure className="ss-plot" ref={ref}>
+      <div className="ss-zoom" role="group" aria-label="Zoom">
+        <button type="button" aria-label="Zoom in" title="Zoom in (around the cursor)" onClick={() => zoomBy(0.5)}>
+          +
+        </button>
+        <button type="button" aria-label="Zoom out" title="Zoom out" disabled={!zoom} onClick={() => zoomBy(2)}>
+          −
+        </button>
+        <button type="button" aria-label="Reset zoom" title="Show everything" disabled={!zoom} onClick={() => setZoom(null)}>
+          ⟲
+        </button>
+      </div>
       {legend.length ? (
         <figcaption className="ss-legend">
           {legend.map((s) => (
@@ -151,7 +192,7 @@ export function Plot({
         role="img"
         aria-label={ariaLabel || legend.map((s) => s.label).join(", ")}
         className={onDragX ? "is-draggable" : ""}
-        {...drag}
+        {...pointer}
       >
         <defs>
           <clipPath id={clip}>
@@ -200,6 +241,7 @@ export function Plot({
             </g>
           ))}
         </g>
+        {hover !== null ? <line x1={X(hover)} x2={X(hover)} y1={top} y2={top + ih} className="ss-crosshair" /> : null}
         {xLabel ? (
           <text x={PAD.l + iw} y={height - 10} textAnchor="end" className="ss-axis-label">
             {xLabel}
@@ -211,8 +253,37 @@ export function Plot({
           </text>
         ) : null}
       </svg>
+      {readings.length ? (
+        <div className={`ss-hover${hoverLeft > 60 ? " is-left" : ""}`} style={{ left: `${hoverLeft}%` }} aria-hidden="true">
+          <div className="ss-hover-x">
+            {xLabel ? `${xLabel.split(" ")[0]} = ` : ""}
+            {fmt(xLog ? 10 ** hover : hover)}
+          </div>
+          {readings.map(({ s, p }) => (
+            <div key={s.id}>
+              <i style={{ background: COLOR[s.style || "primary"] }} />
+              {s.label}: <b>{fmt(p[1])}</b>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </figure>
   );
+}
+
+/** Point of `points` nearest to x (sorted by x for lines; any order for stems), within maxDx. */
+function nearest(points, x, maxDx) {
+  let best = null;
+  let bd = Infinity;
+  for (const p of points) {
+    if (!Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+    const d = Math.abs(p[0] - x);
+    if (d < bd) {
+      bd = d;
+      best = p;
+    }
+  }
+  return bd <= maxDx ? best : null;
 }
 
 /**

@@ -3,7 +3,7 @@ import { useShared } from "./shared.jsx";
 import { linspace, makeSignal } from "../../studio-engine/signals/library.js";
 import { convCT, convDT, convGrids, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { SignalPicker, Slider, Tex, ViewLayout, signalTex, texNum, useAnimate, wrap } from "./parts.jsx";
+import { Select, SignalPicker, Slider, Tex, ViewLayout, signalTex, texNum, useAnimate, wrap } from "./parts.jsx";
 
 // ponytail: steps and ramps never end, so their convolution is cut where support() stops drawing them.
 
@@ -77,6 +77,18 @@ function Continuous({ mode, setMode }) {
       inspector={
         <>
           <ModeSwitch mode={mode} setMode={setMode} />
+          <Select
+            label="Course example"
+            value=""
+            options={[["", "Choose an example…"], ...Object.entries(EXAMPLES).map(([id, e]) => [id, e.label])]}
+            onChange={(id) => {
+              const e = EXAMPLES[id];
+              if (!e) return;
+              setX(e.x);
+              setH(e.h);
+              setT0(e.t);
+            }}
+          />
           <Slider label="Time t" value={t0} min={VIEW[0]} max={VIEW[1]} lo={VIEW[0]} hi={VIEW[1]} step={10 ** Math.floor(Math.log10((VIEW[1] - VIEW[0]) / 500))} unit="s" onChange={setT0} />
           <SignalPicker title="Input x(t)" value={xs} onChange={setX} />
           <SignalPicker title="Impulse response h(t)" value={hs} onChange={setH} />
@@ -96,8 +108,15 @@ function Continuous({ mode, setMode }) {
 }
 
 // Initial values; they match DEFAULTS in src/electrical_engineer/signals_studio/schema.py.
-const X_INIT = { shape: "rect", amp: 1, width: 1, shift: 0, reverse: false };
-const H_INIT = { shape: "exp", amp: 1, width: 1, shift: 0, reverse: false };
+const X_INIT = { shape: "rect", amp: 1, width: 1, shift: 0, reverse: false, expr: "exp(-2t)*u(t)" };
+const H_INIT = { shape: "exp", amp: 1, width: 1, shift: 0, reverse: false, expr: "exp(-2t)*u(t)" };
+const typed = (expr) => ({ shape: "custom", amp: 1, width: 1, shift: 0, reverse: false, expr });
+
+// Worked examples; the MCP tool signals_studio_load_example offers the same ones.
+const EXAMPLES = {
+  exp_t_conv_exp_2t: { label: "e^(−t)u(t) * e^(−2t)u(t)", x: typed("exp(-t)*u(t)"), h: typed("exp(-2t)*u(t)"), t: 1 },
+  rect_conv_rect: { label: "rect(t) * rect(t) = Λ(t)", x: { ...X_INIT }, h: { ...X_INIT }, t: 0 },
+};
 const X_VALUES_INIT = [1, 2, 3];
 const H_VALUES_INIT = [1, 1, 1];
 

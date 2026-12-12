@@ -121,3 +121,120 @@ export function sample(x, fs, t0, t1) {
 function clean(v) {
   return Math.abs(v) < 1e-12 ? 0 : v;
 }
+
+/**
+ * X(f) of a signal with no closed form, by the trapezoid rule over n points of [a, b]:
+ * X(f) ≈ Σ x(tᵢ) e^(−j2πf tᵢ) Δt. Good while x is smooth on the grid and ~0 outside [a, b].
+ */
+export function numericTransform(x, a, b, n = 2001) {
+  const dt = (b - a) / (n - 1);
+  const ts = new Array(n);
+  const xs = new Array(n);
+  for (let i = 0; i < n; i += 1) {
+    ts[i] = a + i * dt;
+    xs[i] = x(ts[i]) * (i === 0 || i === n - 1 ? 0.5 : 1);
+  }
+  return (f) => {
+    let re = 0;
+    let im = 0;
+    const w = -TWO_PI * f;
+    for (let i = 0; i < n; i += 1) {
+      if (!xs[i]) continue;
+      re += xs[i] * Math.cos(w * ts[i]);
+      im += xs[i] * Math.sin(w * ts[i]);
+    }
+    return [re * dt, im * dt];
+  };
+}
+
+/**
+ * Symmetries of a T-periodic x, tested on M points of one period:
+ * even (bₙ = 0), odd (aₙ = 0 and a₀ = 0), half-wave x(t + T/2) = −x(t) (even harmonics vanish).
+ */
+export function symmetry(x, T, M = 1024) {
+  let peak = 0;
+  let even = 0;
+  let odd = 0;
+  let half = 0;
+  for (let k = 0; k < M; k += 1) {
+    const t = (k * T) / M;
+    const v = x(t);
+    const m = x(-t);
+    peak = Math.max(peak, Math.abs(v));
+    even = Math.max(even, Math.abs(v - m));
+    odd = Math.max(odd, Math.abs(v + m));
+    half = Math.max(half, Math.abs(x(t + T / 2) + v));
+  }
+  const tol = 1e-6 * (peak || 1);
+  return { even: even < tol, odd: odd < tol, halfWave: half < tol };
+}
+
+/** H(jω) of a first-order RC filter with cutoff fc Hz, at f Hz, as [re, im]. */
+export function firstOrder(kind, fc, f) {
+  if (kind === "none") return [1, 0];
+  const r = f / fc;
+  const d = 1 + r * r;
+  // Low-pass 1/(1 + jr); high-pass jr/(1 + jr).
+  return kind === "lowpass" ? [1 / d, -r / d] : [(r * r) / d, r / d];
+}
+
+/** A series after the filter: each harmonic scaled by |H(jnω₀)| and turned by ∠H. */
+export function filterSeries({ a0, harmonics, f0 }, kind, fc) {
+  if (kind === "none") return { a0, harmonics, f0 };
+  return {
+    a0: a0 * firstOrder(kind, fc, 0)[0],
+    f0,
+    harmonics: harmonics.map((h) => {
+      const [hr, hi] = firstOrder(kind, fc, h.n * f0);
+      // (an − j bn) is the phasor of an·cos + bn·sin; multiply it by H.
+      const re = h.an * hr + h.bn * hi;
+      const im = -h.bn * hr + h.an * hi;
+      const an = clean(re);
+      const bn = clean(-im);
+      return { n: h.n, an, bn, amp: Math.hypot(an, bn), phase: Math.atan2(-bn, an) };
+    }),
+  };
+}
+
+/** Smallest B with ∫₋B^B |X|² df ≥ share·total, from a symmetric |X(f)| sampled on fs. */
+export function essentialBandwidth(fs, mags, total, share = 0.95) {
+  const mid = fs.findIndex((f) => f >= 0);
+  if (mid < 0 || !(total > 0)) return NaN;
+  let acc = 0;
+  for (let k = mid + 1; k < fs.length; k += 1) {
+    const df = fs[k] - fs[k - 1];
+    // Both sides of 0: |X(−f)| = |X(f)| for a real signal.
+    acc += 2 * 0.5 * (mags[k] ** 2 + mags[k - 1] ** 2) * df;
+    if (acc >= share * total) return fs[k];
+  }
+  return NaN;
+}
+
+/**
+ * Rebuild x(t) from samples xs at times ts (spacing 1/fs):
+ * "zoh" holds each sample for Tₛ, "foh" joins them with straight lines, "ideal" uses sinc interpolation.
+ */
+export function reconstruct(method, tn, xs, fs, t) {
+  if (!tn.length) return 0;
+  const k = Math.floor((t - tn[0]) * fs + 1e-9);
+  if (method === "zoh") return k < 0 || k >= xs.length ? 0 : xs[k];
+  if (method === "foh") {
+    if (k < 0 || k >= xs.length - 1) return k === xs.length - 1 ? xs[k] : 0;
+    const p = (t - tn[k]) * fs;
+    return xs[k] + p * (xs[k + 1] - xs[k]);
+  }
+  let s = 0;
+  for (let i = 0; i < xs.length; i += 1) s += xs[i] * sincN(fs * (t - tn[i]));
+  return s;
+}
+
+/** |H(f)| of the hold, relative to the ideal reconstruction filter's gain Tₛ: |sinc(f/fₛ)|, squared for first order. */
+export function holdResponse(method, f, fs) {
+  if (method === "ideal") return Math.abs(f) < fs / 2 ? 1 : 0;
+  const s = Math.abs(sincN(f / fs));
+  return method === "zoh" ? s : s * s;
+}
+
+function sincN(x) {
+  return Math.abs(x) < 1e-12 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
+}

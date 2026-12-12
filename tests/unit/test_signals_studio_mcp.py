@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -137,3 +138,81 @@ def test_studio_routes_share_the_same_state(tmp_path):
     r = client.post("/api/signals/results", json={"view": "series", "revision": 2, "readouts": [{"id": "a0", "value": 0, "status": "verified"}]})
     assert r.status_code == 200
     assert call(tmp_path, "signals_studio_get_state", view="series")["results"]["series"]["stale"] is False
+
+
+# --- Typed signals and the Module 3–4 fields ---------------------------------------------
+
+from electrical_engineer.signals_studio.expr import (
+    ExprError,
+    check_expr,
+    compile_expr,
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "variable", "x", "want"),
+    [
+        ("exp(-2t)*u(t)", "t", 0.5, math.exp(-1)),
+        ("exp(-2t)u(t)", "t", -1, 0.0),
+        ("2sin(3t)", "t", 0.1, 2 * math.sin(0.3)),
+        ("3(t+1)^2", "t", 1, 12.0),
+        ("-t^2", "t", 3, -9.0),
+        ("2^-1", "t", 0, 0.5),
+        ("e^(-t/2)", "t", 2, math.exp(-1)),
+        ("π·t²", "t", 2, 4 * math.pi),
+        ("u(t)", "t", 0, 0.5),
+        ("u(n)", "n", 0, 1.0),
+        ("0.8^n*u(n)", "n", 2, 0.64),
+        ("delta(n-2)", "n", 2, 1.0),
+    ],
+)
+def test_typed_signals_evaluate_like_the_studio(text, variable, x, want):
+    # The same cases as ui/src/studio-engine/signals/extras.test.js, so both parsers agree.
+    assert compile_expr(text, variable)(x) == pytest.approx(want)
+
+
+@pytest.mark.parametrize(
+    ("text", "variable", "message"),
+    [
+        ("exp(-2x)", "t", 'Unknown name "x"'),
+        ("sin t", "t", "sin needs brackets"),
+        ("(t+1", "t", "never closed"),
+        ("delta(t)", "t", "not a function you can draw"),
+        ("__import__(1)", "t", "Unknown name"),
+        ("t;1", "t", "can't read"),
+        ("log(-1-t^2)", "t", "undefined everywhere"),
+    ],
+)
+def test_typed_signals_refuse_with_the_studio_message(text, variable, message):
+    with pytest.raises(ExprError, match="(?i)" + re.escape(message)):
+        check_expr(text, variable)
+
+
+def test_agent_can_type_its_own_signal(tmp_path):
+    out = call(tmp_path, "signals_studio_set", view="convolution", params={"x": {"expr": "exp(-t)*u(t)"}, "h": {"expr": "3t*rect(t-0.5)"}})
+    assert "error" not in out, out
+    conv = out["views"]["convolution"]
+    assert conv["x"]["shape"] == "custom" and conv["x"]["expr"] == "exp(-t)*u(t)"
+    assert conv["h"]["shape"] == "custom"
+
+    bad = call(tmp_path, "signals_studio_set", view="transform", params={"signal": {"expr": "exp(-2x)"}})
+    assert 'transform.signal.expr: Unknown name "x"' in bad["error"]
+
+    out = call(tmp_path, "signals_studio_set", view="series", params={"wave": "custom", "expr": "exp(-t/2)", "T": math.pi})
+    assert out["views"]["series"]["expr"] == "exp(-t/2)"
+
+
+def test_module_3_and_4_fields(tmp_path):
+    ok = call(tmp_path, "signals_studio_set", view="series", params={"wave": "pulse_train", "duty": 0.25, "system": "lowpass", "cutoff": 2})
+    assert "error" not in ok, ok
+    assert "below 1" in call(tmp_path, "signals_studio_set", view="series", params={"duty": 1})["error"]
+    ok = call(tmp_path, "signals_studio_set", view="sampling", params={"recon": "zoh", "anti_alias": True})
+    assert ok["views"]["sampling"]["recon"] == "zoh"
+    ok = call(tmp_path, "signals_studio_set", view="filters", params={"type": "bandpass", "W": 0.5, "f0": 4, "delay": 4, "length": 8, "taper": "hamming"})
+    assert "error" not in ok, ok
+    ok = call(tmp_path, "signals_studio_set", view="discrete", params={"expr": "cos(pi*n/4)", "periodic": True, "N0": 8})
+    assert ok["views"]["discrete"]["N0"] == 8
+    assert "above n0" in call(tmp_path, "signals_studio_set", view="discrete", params={"n0": 5, "n1": 2})["error"]
+    assert "at most 400" in call(tmp_path, "signals_studio_set", view="discrete", params={"n0": 0, "n1": 1000})["error"]
+    for view, names in (("series", "exp_half_period_pi"), ("filters", "truncated_causal"), ("discrete", "cos_pi_4"), ("convolution", "exp_t_conv_exp_2t")):
+        assert "error" not in call(tmp_path, "signals_studio_load_example", view=view, example=names)
