@@ -23,7 +23,17 @@ def fourier_series_std(
     f0_hz: float,
     n_harmonics: float = 9,
 ) -> dict:
+    """Trigonometric series a0 + Σ an·cos(nω0t) + bn·sin(nω0t), n = 1..n_harmonics.
+
+    Rectified sines are A·max(sin ω0t, 0) and A·|sin ω0t|, with ω0 the source
+    frequency, so the full-wave form has no n = 1 term and only even harmonics.
+    """
     n_max = int(n_harmonics)
+    a0 = 0.0
+    if waveform == "half_rect_sine":
+        a0 = amplitude / _PI
+    elif waveform == "full_rect_sine":
+        a0 = 2.0 * amplitude / _PI
     harmonics: list[dict[str, float]] = []
     for n in range(1, n_max + 1):
         an, bn = 0.0, 0.0
@@ -37,20 +47,12 @@ def fourier_series_std(
             bn = -2.0 * amplitude / (n * _PI) * (-1) ** n
         elif waveform == "half_rect_sine":
             if n == 1:
-                an = amplitude / 2.0
+                bn = amplitude / 2.0
             elif n % 2 == 0:
-                an = 0.0
-            else:
                 an = -2.0 * amplitude / (_PI * (n * n - 1))
-            bn = 0.0
         elif waveform == "full_rect_sine":
-            if n == 1:
-                an = 2.0 * amplitude / _PI
-            elif n % 2 == 1:
-                an = 0.0
-            else:
+            if n % 2 == 0:
                 an = -4.0 * amplitude / (_PI * (n * n - 1))
-            bn = 0.0
         else:
             raise ValueError(
                 f"waveform must be square, triangle, sawtooth, half_rect_sine, or full_rect_sine, got {waveform!r}"
@@ -63,6 +65,7 @@ def fourier_series_std(
     else:
         thd_pct = 0.0
     return {
+        "a0": a0,
         "c1": c1,
         "harmonics": harmonics,
         "thd_pct": thd_pct,

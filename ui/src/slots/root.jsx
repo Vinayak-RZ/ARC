@@ -12,6 +12,9 @@ const ControlStudio = lazy(() =>
 const DigitalStudio = lazy(() =>
   import("./digital_studio/DigitalStudio.jsx").then((m) => ({ default: m.DigitalStudio })),
 );
+const SignalsStudio = lazy(() =>
+  import("./signals_studio/SignalsStudio.jsx").then((m) => ({ default: m.SignalsStudio })),
+);
 
 function slot(Component) {
   return function LazySlot(props) {
@@ -289,3 +292,4 @@ register("rag.inventory", slot(Library));
 register("visual.gallery", slot(VisualGallery));
 register("control.studio", slot(ControlStudio));
 register("digital.studio", slot(DigitalStudio));
+register("signals.studio", slot(SignalsStudio));

@@ -661,7 +661,7 @@ def fourier_series_study(problem: dict[str, Any]) -> dict[str, Any]:
     for i in range(400):
         t = i / (399 * f0)
         wt = _TWO_PI * f0 * t
-        y = 0.0
+        y = float(out["a0"])
         for h in harm:
             n = int(h["n"])
             y += h["an"] * math.cos(n * wt) + h["bn"] * math.sin(n * wt)
