@@ -14,7 +14,7 @@ const LAB_LOADERS = {
   lead: () => import("../studio-engine/labs/LeadLab.jsx"),
 };
 
-const PRIMARY_TABS = new Set(["control", "digital", "circuits"]);
+const PRIMARY_TABS = new Set(["control", "digital", "circuits", "signals"]);
 const PRIMARY = STUDIO_WORKSPACES.filter((w) => PRIMARY_TABS.has(w.tab));
 const SECONDARY = STUDIO_WORKSPACES.filter((w) => !PRIMARY_TABS.has(w.tab));
 
@@ -193,7 +193,11 @@ export function StudioPage({ onNavigate }) {
         </div>
       ) : null}
 
-      {["machine", "power", "signals", "smith", "bridge", "circuit", "timing", "meter"].includes(tab) ? (
+      {tab === "signals" ? (
+        <div className="studio-workspace-pane studio-circuits">{renderSlot("signals.studio")}</div>
+      ) : null}
+
+      {["machine", "power", "smith", "bridge", "circuit", "timing", "meter"].includes(tab) ? (
         <SyllabusStudio kind={tab === "timing" ? "digital" : tab} />
       ) : null}
     </div>

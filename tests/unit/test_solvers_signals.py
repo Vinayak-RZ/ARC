@@ -17,6 +17,30 @@ def test_fourier_square_c1() -> None:
     assert out["value"] == pytest.approx(4.0 / math.pi, rel=1e-3)
 
 
+_WAVES = {
+    "square": lambda wt: np.sign(np.sin(wt)),
+    "triangle": lambda wt: (2 / np.pi) * np.arcsin(np.sin(wt)),
+    "sawtooth": lambda wt: 2 * ((wt / (2 * np.pi) + 0.5) % 1.0) - 1,
+    "half_rect_sine": lambda wt: np.maximum(np.sin(wt), 0.0),
+    "full_rect_sine": lambda wt: np.abs(np.sin(wt)),
+}
+
+
+@pytest.mark.parametrize("waveform", sorted(_WAVES))
+def test_fourier_series_matches_numeric_integration(waveform: str) -> None:
+    from electrical_engineer.engines.solvers.signals import fourier_series_std
+
+    amp = 2.0
+    wt = 2 * np.pi * (np.arange(1 << 16) + 0.5) / (1 << 16)
+    x = amp * _WAVES[waveform](wt)
+    out = fourier_series_std(waveform, amp, 50.0, 8)
+    assert out["a0"] == pytest.approx(x.mean(), abs=1e-6)
+    for h in out["harmonics"]:
+        n = int(h["n"])
+        assert h["an"] == pytest.approx(2 * np.mean(x * np.cos(n * wt)), abs=1e-6), f"a{n}"
+        assert h["bn"] == pytest.approx(2 * np.mean(x * np.sin(n * wt)), abs=1e-6), f"b{n}"
+
+
 def test_dt_convolution_sum() -> None:
     out = _solve("dt_convolution", x=[1, 2, 3], h=[1, 1])
     assert out["value"] == pytest.approx(12.0, rel=1e-9)

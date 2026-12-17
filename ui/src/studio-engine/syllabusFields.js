@@ -26,14 +26,6 @@ export const FIELDS = {
     ["r_ohm", "10"],
     ["f_hz", "50"],
   ],
-  signals: [
-    ["kind", "convolution"],
-    ["x", "1,2,3"],
-    ["h", "1,1"],
-    ["f_hz", "100"],
-    ["fs_hz", "80"],
-    ["harmonics", "5"],
-  ],
   bridge: [
     ["kind", "wheatstone"],
     ["r2", "100"],
@@ -105,11 +97,6 @@ export const FIELDS = {
 };
 
 const VISIBLE = {
-  signals: {
-    convolution: ["kind", "x", "h"],
-    sampling: ["kind", "f_hz", "fs_hz"],
-    series: ["kind", "harmonics"],
-  },
   bridge: {
     wheatstone: ["kind", "r2", "r3", "r4"],
     kelvin: ["kind", "r2", "r3", "r4"],
@@ -158,7 +145,6 @@ export const LABELS = {
   mf: "mf",
   f_hz: "f (Hz)",
   fs_hz: "fs (Hz)",
-  harmonics: "Harmonics",
   c3: "C3 (F)",
   kva: "kVA",
   v_lv: "Vlv",
@@ -185,8 +171,6 @@ export const LABELS = {
   t_load: "T load",
   delay_ns: "td (ns)",
   v_range: "V range",
-  x: "x",
-  h: "h",
   r2: "R2",
   r3: "R3",
   r4: "R4",
@@ -233,13 +217,6 @@ export const SELECTS = {
     kind: [
       ["six-step", "Six-step"],
       ["spwm", "SPWM"],
-    ],
-  },
-  signals: {
-    kind: [
-      ["convolution", "Convolution"],
-      ["sampling", "Sampling"],
-      ["series", "Fourier series"],
     ],
   },
   bridge: {
@@ -344,7 +321,7 @@ export function bodyFromValues(kind, values) {
   const body = {};
   for (const [key, fallback] of spec) {
     const raw = values[key] ?? fallback;
-    if (key === "x" || key === "h" || key === "gates") {
+    if (key === "gates") {
       body[key] = String(raw)
         .split(",")
         .map((part) => (key === "gates" ? part.trim() : Number(part)));

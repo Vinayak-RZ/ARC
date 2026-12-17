@@ -59,8 +59,8 @@ export const STUDIO_WORKSPACES = [
   },
   {
     id: "signals",
-    title: "Signals",
-    blurb: "Convolution, Fourier partial sums, and sampling with the alias drawn on top.",
+    title: "Signals Studio",
+    blurb: "Slide a convolution, build a Fourier series, drag poles on the s-plane, and watch a sample alias.",
     tab: "signals",
     preview: "/studio-previews/signals.png",
   },
