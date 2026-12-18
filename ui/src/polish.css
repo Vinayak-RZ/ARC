@@ -60,15 +60,15 @@
 .problems-table td.problems-row-actions { display: table-cell; text-align: right; }
 
 /* ---- React Flow chrome follows the shell theme (controls were white in dark) ---- */
-.react-flow__controls { box-shadow: none; border: 1px solid var(--ee-color-hairline); border-radius: 6px; overflow: hidden; }
-.react-flow__controls-button {
+.react-flow .react-flow__controls { box-shadow: none; border: 1px solid var(--ee-color-hairline); border-radius: 6px; overflow: hidden; }
+.react-flow .react-flow__controls-button {
   background: var(--ee-color-surface-card);
   color: var(--ee-color-ink);
   border-bottom: 1px solid var(--ee-color-hairline);
 }
-.react-flow__controls-button:hover { background: var(--ee-color-surface-soft); }
-.react-flow__controls-button svg { fill: currentColor; }
-.react-flow__minimap { background: var(--ee-color-surface-card); border: 1px solid var(--ee-color-hairline); }
+.react-flow .react-flow__controls-button:hover { background: var(--ee-color-surface-soft); }
+.react-flow .react-flow__controls-button svg { fill: currentColor; }
+.react-flow .react-flow__minimap { background: var(--ee-color-surface-card); border: 1px solid var(--ee-color-hairline); }
 .react-flow__attribution { display: none; }
 
 /* ---- Learn: an empty topic list explains itself ---- */
@@ -166,3 +166,6 @@
 @media (min-width: 960px) and (max-width: 1099px) {
   .product-workspace .studio-showcase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Light-theme preview screenshots sit softer on a dark canvas. */
+[data-theme="dark"] .studio-showcase-preview img { filter: brightness(0.88) saturate(0.95); }
