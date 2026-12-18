@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { useLayout } from "../store.js";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { renderSlot } from "../slots/registry.js";
@@ -15,35 +16,41 @@ const LAB_LOADERS = {
   lead: () => import("../studio-engine/labs/LeadLab.jsx"),
 };
 
-const PRIMARY_TABS = new Set(["control", "digital", "circuits", "signals"]);
-const PRIMARY = STUDIO_WORKSPACES.filter((w) => PRIMARY_TABS.has(w.tab));
-const SECONDARY = STUDIO_WORKSPACES.filter((w) => !PRIMARY_TABS.has(w.tab));
+const PRIMARY_TABS = ["circuits", "control", "digital", "signals"];
+const PRIMARY = PRIMARY_TABS.map((t) => STUDIO_WORKSPACES.find((w) => w.tab === t)).filter(Boolean);
+const GROUPS = [
+  { title: "Power electronics", tabs: ["dcdc", "rectifier", "inverter"] },
+  { title: "Power systems and machines", tabs: ["power", "machine"] },
+  { title: "Measurement and fields", tabs: ["bridge", "meter", "smith"] },
+  { title: "Circuits and logic", tabs: ["circuit", "timing"] },
+];
+const BUILD_TAGS = {
+  circuits: ["Place and wire", "Transient", "AC sweep"],
+  control: ["Step response", "Bode", "Nyquist", "Routh"],
+  digital: ["State diagram", "Truth table", "K-map"],
+  signals: ["Convolution", "Fourier series", "s-plane", "Aliasing"],
+};
 
-function StudioCard({ title, blurb, preview, tag, onClick }) {
+function BuildStudio({ studio, onOpen }) {
   return (
-    <button type="button" className="studio-showcase-card" onClick={onClick}>
-      <span className="studio-showcase-preview" aria-hidden="true">
-        {preview ? (
-          <img src={preview} alt="" decoding="async" />
-        ) : (
-          <span className="studio-showcase-preview-fallback" />
-        )}
-      </span>
-      <span className="studio-showcase-body">
-        {tag ? <span className="studio-showcase-tag">{tag}</span> : null}
-        <strong className="studio-showcase-title">{title}</strong>
-        <span className="studio-showcase-blurb">{blurb}</span>
-      </span>
-    </button>
-  );
-}
-
-function StudioRow({ title, blurb, onClick }) {
-  return (
-    <button type="button" className="studio-syllabus-tile" onClick={onClick}>
-      <strong className="studio-showcase-title">{title}</strong>
-      <span className="studio-showcase-blurb">{blurb}</span>
-    </button>
+    <article className="rv-studio">
+      <button type="button" className="rv-studio-preview" onClick={onOpen} tabIndex={-1} aria-hidden="true">
+        {studio.preview ? <img src={studio.preview} alt="" decoding="async" /> : null}
+      </button>
+      <div className="rv-studio-body">
+        <h3>{studio.title}</h3>
+        <p>{studio.blurb}</p>
+        <ul className="rv-tags" aria-label="What it does">
+          {(BUILD_TAGS[studio.tab] || []).map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      </div>
+      <button type="button" className="button-secondary rv-studio-open" onClick={onOpen} aria-label={`Open ${studio.title}`}>
+        Open
+        <ArrowRight size={14} aria-hidden />
+      </button>
+    </article>
   );
 }
 
@@ -109,41 +116,49 @@ export function StudioPage({ onNavigate }) {
         <PageHeader
           className="studio-home-header"
           title="Studios"
-          lede="Pick a canvas to build on, or a focused syllabus sim to sweep a parameter and read the figure."
+          lede="Build and simulate a system on a canvas, or study one topic and sweep its parameters."
         />
       ) : null}
 
       {tab === "home" || tab === "diagrams" ? (
-        <div className="studio-home-stack">
-          <section className="studio-home-section" aria-labelledby="studio-composition-heading">
-            <div className="studio-section-head">
-              <h2 id="studio-composition-heading" className="studio-section-label">
-                Composition
-              </h2>
-              <p className="hint">Wire diagrams, state machines, and circuits. Run figures live on each problem’s Diagram tab.</p>
+        <div className="rv-studios">
+          <section aria-labelledby="studio-build-heading">
+            <div className="rv-panel-head">
+              <h2 id="studio-build-heading">Build</h2>
+              <span className="rv-row-meta">Canvases you edit. Results update when you simulate.</span>
             </div>
-            <div className="studio-showcase-grid">
+            <div className="rv-studio-list">
               {PRIMARY.map((w) => (
-                <StudioCard
-                  key={w.id}
-                  title={w.title}
-                  blurb={w.blurb}
-                  preview={w.preview}
-                  onClick={() => openWorkspace(w.tab)}
-                />
+                <BuildStudio key={w.id} studio={w} onOpen={() => openWorkspace(w.tab)} />
               ))}
             </div>
           </section>
-          <section className="studio-home-section" aria-labelledby="studio-syllabus-heading">
-            <div className="studio-section-head">
-              <h2 id="studio-syllabus-heading" className="studio-section-label">
-                Syllabus
-              </h2>
-              <p className="hint">Sweep a parameter set and read the figure.</p>
+          <section aria-labelledby="studio-study-heading">
+            <div className="rv-panel-head">
+              <h2 id="studio-study-heading">Study a topic</h2>
+              <span className="rv-row-meta">One figure per topic. Change a parameter and read the result.</span>
             </div>
-            <div className="studio-syllabus-grid">
-              {SECONDARY.map((w) => (
-                <StudioRow key={w.id} title={w.title} blurb={w.blurb} onClick={() => openWorkspace(w.tab)} />
+            <div className="rv-group-grid">
+              {GROUPS.map((g) => (
+                <section key={g.title} className="rv-panel" aria-label={g.title}>
+                  <h3 className="rv-group-title">{g.title}</h3>
+                  <ul className="rv-rows is-tight">
+                    {g.tabs
+                      .map((t) => STUDIO_WORKSPACES.find((w) => w.tab === t))
+                      .filter(Boolean)
+                      .map((w) => (
+                        <li key={w.id}>
+                          <button type="button" className="rv-row" onClick={() => openWorkspace(w.tab)}>
+                            <span className="rv-row-main">
+                              <span className="rv-row-title">{w.title}</span>
+                              <span className="rv-row-meta">{w.blurb}</span>
+                            </span>
+                            <ArrowRight size={14} aria-hidden className="rv-row-go" />
+                          </button>
+                        </li>
+                      ))}
+                  </ul>
+                </section>
               ))}
             </div>
           </section>

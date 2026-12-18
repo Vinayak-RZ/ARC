@@ -2,10 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
-  BookOpen,
-  Bot,
-  Calculator,
-  ChevronDown,
   Cog,
   Cpu,
   Gauge,
@@ -19,7 +15,6 @@ import {
   Zap,
 } from "lucide-react";
 import { Shortcut } from "../components/Shortcut.jsx";
-import { ExampleThumb } from "../components/ExampleThumb.jsx";
 import { MascotState } from "../components/MascotState.jsx";
 import { relativeTime } from "../units/format.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
@@ -31,13 +26,20 @@ const SUBJECT_META = [
   { id: "machines", label: "Machines", Icon: Cog },
   { id: "power", label: "Power", Icon: RadioTower },
   { id: "control", label: "Control", Icon: SlidersHorizontal },
-  { id: "power_electronics", label: "Power Electronics", Icon: Waves },
+  { id: "power_electronics", label: "Power electronics", Icon: Waves },
   { id: "measurements", label: "Measurements", Icon: Gauge },
-  { id: "em", label: "EM Fields", Icon: Magnet },
+  { id: "em", label: "EM fields", Icon: Magnet },
   { id: "maths", label: "Maths for EE", Icon: Sigma },
 ];
 
-const COMPOSER_PLACEHOLDER = "Ask a question, solve a problem, build a circuit, or upload an assignment...";
+const STUDIO_LINKS = [
+  { tab: "circuits", label: "Circuit", note: "Place parts, wire, simulate" },
+  { tab: "control", label: "Control", note: "Step, Bode, margins" },
+  { tab: "digital", label: "Digital", note: "State machines, K-maps" },
+  { tab: "signals", label: "Signals", note: "Convolution, Fourier, s-plane" },
+];
+
+const COMPOSER_PLACEHOLDER = "Describe a problem, for example: find Vout for a 10 V source across 2k and 3k in series";
 
 function detectSubject(text) {
   const t = text.toLowerCase();
@@ -53,7 +55,7 @@ function detectSubject(text) {
   return "circuits";
 }
 
-/** Pack id → a real screen. Learn courses use course codes, not these pack ids. */
+/** Pack id to a real screen. Learn courses use course codes, not these pack ids. */
 const SUBJECT_ROUTE = {
   circuits: { view: "studio", tab: "circuits" },
   signals: { view: "studio", tab: "signals" },
@@ -70,16 +72,14 @@ const SUBJECT_ROUTE = {
 export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seeding = false }) {
   const [examples, setExamples] = useState([]);
   const [packs, setPacks] = useState([]);
+  const [engines, setEngines] = useState(null);
   const [prompt, setPrompt] = useState("");
   const [subject, setSubject] = useState("circuits");
-  const [subjectLocked, setSubjectLocked] = useState(false);
-  const [mode, setMode] = useState("solve");
-  const [modeOpen, setModeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [attachNote, setAttachNote] = useState("");
-  const [showExamples, setShowExamples] = useState(false);
   const areaRef = useRef(null);
   const fileRef = useRef(null);
+
   const recent = useMemo(() => {
     const sorted = [...runs].sort((a, b) => Number(b.modified_at || 0) - Number(a.modified_at || 0));
     const seen = new Set();
@@ -89,35 +89,29 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
       if (!key || seen.has(key)) continue;
       seen.add(key);
       out.push(run);
-      if (out.length === 4) break;
+      if (out.length === 5) break;
     }
     return out;
   }, [runs]);
 
   const subjects = useMemo(() => {
-    if (!packs.length) return SUBJECT_META;
-    return packs.map((p) => {
-      const known = SUBJECT_META.find((s) => s.id === p.id);
-      return { id: p.id, label: known?.label || p.label, Icon: known?.Icon || Zap };
-    });
+    const base = packs.length
+      ? packs.map((p) => ({ id: p.id, label: SUBJECT_META.find((s) => s.id === p.id)?.label || p.label, count: p.recipe_count }))
+      : SUBJECT_META.map((s) => ({ id: s.id, label: s.label }));
+    return base.map((s) => ({ ...s, Icon: SUBJECT_META.find((m) => m.id === s.id)?.Icon || Zap }));
   }, [packs]);
 
   useEffect(() => {
-    fetch("/api/examples")
-      .then((r) => r.json())
-      .then((d) => setExamples(d.examples || []))
-      .catch(() => setExamples([]));
-    fetch("/api/capabilities")
-      .then((r) => r.json())
-      .then((d) => setPacks(d.packs || []))
-      .catch(() => setPacks([]));
+    fetch("/api/examples").then((r) => r.json()).then((d) => setExamples(d.examples || [])).catch(() => setExamples([]));
+    fetch("/api/capabilities").then((r) => r.json()).then((d) => setPacks(d.packs || [])).catch(() => setPacks([]));
+    fetch("/api/engines").then((r) => r.json()).then((d) => setEngines(d.engines || [])).catch(() => setEngines([]));
   }, []);
 
   const resizeArea = useCallback(() => {
     const el = areaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(160, Math.max(44, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(180, Math.max(56, el.scrollHeight))}px`;
   }, []);
 
   useEffect(() => {
@@ -125,18 +119,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
   }, [prompt, resizeArea]);
 
   useEffect(() => {
-    if (!subjectLocked && prompt.trim()) setSubject(detectSubject(prompt));
-  }, [prompt, subjectLocked]);
-
-  useEffect(() => {
-    function onKey(e) {
-      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && prompt.trim()) {
-        e.preventDefault();
-        document.getElementById("home-solve-btn")?.click();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    if (prompt.trim()) setSubject(detectSubject(prompt));
   }, [prompt]);
 
   async function solveExample(id) {
@@ -155,15 +138,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
 
   async function askProblem(ev) {
     ev?.preventDefault();
-    if (mode === "build") {
-      onNavigate?.({ view: "studio", tab: "circuits" });
-      return;
-    }
-    if (mode === "agents") {
-      onNavigate?.({ view: "settings", tab: "agents" });
-      return;
-    }
-    if (!prompt.trim()) return;
+    if (!prompt.trim() || busy) return;
     setBusy(true);
     try {
       const r = await fetch("/api/problems", {
@@ -182,7 +157,9 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
     }
   }
 
-  const subjectLabel = subjects.find((s) => s.id === subject)?.label || "Circuits";
+  function onKeyDown(e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") askProblem(e);
+  }
 
   function onAttach(ev) {
     const file = ev.target.files?.[0];
@@ -193,155 +170,100 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
     );
   }
 
+  const subjectLabel = subjects.find((s) => s.id === subject)?.label || "Circuits";
+  const ready = engines ? engines.filter((e) => e.available).length : 0;
+  const missing = engines ? engines.filter((e) => !e.available) : [];
+
   return (
-    <div className="page-column home-product home-dash">
-      <header className="home-dash-hero">
+    <div className="page-column rv-home">
+      <header className="rv-hero">
+        <p className="page-eyebrow">Electrical Engineering</p>
         <h1>Your engineering workspace.</h1>
-        <p className="home-dash-lede">Learn, solve, simulate and build — for Electrical Engineering.</p>
+        <p className="home-lede">Learn, solve, simulate and build. Every number is checked or says it is not.</p>
       </header>
 
-      <form className="home-composer" onSubmit={askProblem}>
-        <div className="home-composer-input">
-          <Sparkles size={16} strokeWidth={1.5} aria-hidden className="home-composer-spark" />
-          <label className="visually-hidden" htmlFor="home-prompt">
-            Problem prompt
-          </label>
-          <textarea
-            id="home-prompt"
-            ref={areaRef}
-            className="home-composer-text"
-            value={prompt}
-            placeholder={COMPOSER_PLACEHOLDER}
-            onChange={(e) => setPrompt(e.target.value)}
-            rows={1}
-          />
-        </div>
-        <div className="home-composer-bar">
+      <form className="rv-composer" onSubmit={askProblem}>
+        <label className="visually-hidden" htmlFor="home-prompt">
+          Problem prompt
+        </label>
+        <textarea
+          id="home-prompt"
+          ref={areaRef}
+          className="rv-composer-text"
+          value={prompt}
+          placeholder={COMPOSER_PLACEHOLDER}
+          onChange={(e) => setPrompt(e.target.value)}
+          onKeyDown={onKeyDown}
+          rows={2}
+        />
+        <div className="rv-composer-bar">
           <input ref={fileRef} type="file" className="visually-hidden" aria-label="Attach a file" tabIndex={-1} onChange={onAttach} />
-          <button type="button" className="home-chip" onClick={() => fileRef.current?.click()}>
+          <button type="button" className="rv-chip" onClick={() => fileRef.current?.click()}>
             <Paperclip size={14} strokeWidth={1.5} aria-hidden />
             Attach
           </button>
-          <div className="home-mode">
-            <button
-              type="button"
-              className="home-chip"
-              aria-expanded={modeOpen}
-              aria-haspopup="listbox"
-              onClick={() => setModeOpen((v) => !v)}
-            >
-              Mode
-              <ChevronDown size={14} strokeWidth={1.5} aria-hidden />
-            </button>
-            {modeOpen ? (
-              <ul className="home-mode-menu" role="listbox" aria-label="Mode">
-                {[
-                  ["ask", "Ask"],
-                  ["solve", "Solve"],
-                  ["build", "Build"],
-                  ["agents", "Agents"],
-                ].map(([id, label]) => (
-                  <li key={id}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={mode === id}
-                      onClick={() => {
-                        setMode(id);
-                        setModeOpen(false);
-                      }}
-                    >
-                      {label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            className="home-chip"
-            aria-pressed={!subjectLocked}
-            onClick={() => setSubjectLocked(false)}
-            title={`Detected subject: ${subjectLabel}`}
-          >
-            <Sparkles size={14} strokeWidth={1.5} aria-hidden />
-            Auto detect
-          </button>
-          <span className="home-composer-spacer" />
-          <span className="hint home-composer-hint">
+          {prompt.trim() ? (
+            <span className="rv-chip is-static" title="Detected from your text">
+              <Sparkles size={14} strokeWidth={1.5} aria-hidden />
+              {subjectLabel}
+            </span>
+          ) : null}
+          <span className="rv-spacer" />
+          <span className="rv-shortcut hint">
             <Shortcut keys="Ctrl Enter" />
           </span>
           <button
             id="home-solve-btn"
             type="submit"
-            className="home-send"
-            aria-disabled={busy || ((mode === "ask" || mode === "solve") && !prompt.trim())}
-            aria-label={mode === "build" ? "Open Studios" : mode === "agents" ? "Open Agents" : "Solve"}
+            className="button-primary rv-solve"
+            disabled={busy || !prompt.trim()}
           >
+            {busy ? "Solving…" : "Solve"}
             <ArrowRight size={16} strokeWidth={1.75} aria-hidden />
           </button>
         </div>
-        {attachNote ? <p className="home-attach-note">{attachNote}</p> : null}
+        {attachNote ? <p className="rv-note">{attachNote}</p> : null}
       </form>
 
-      <div className="home-actions">
-        <button type="button" className="home-action" onClick={() => onNavigate?.({ view: "learn" })}>
-          <span className="home-action-icon"><BookOpen size={18} strokeWidth={1.5} aria-hidden /></span>
-          <span className="home-action-copy">
-            <span className="home-action-title">Learn <ArrowRight size={14} aria-hidden /></span>
-            <span className="hint">Understand concepts with examples</span>
-          </span>
-        </button>
-        <button type="button" className="home-action" onClick={() => document.getElementById("home-prompt")?.focus()}>
-          <span className="home-action-icon"><Calculator size={18} strokeWidth={1.5} aria-hidden /></span>
-          <span className="home-action-copy">
-            <span className="home-action-title">Solve <ArrowRight size={14} aria-hidden /></span>
-            <span className="hint">Get step-by-step solutions and checks</span>
-          </span>
-        </button>
-        <button type="button" className="home-action" onClick={() => onNavigate?.({ view: "studio" })}>
-          <span className="home-action-icon"><Activity size={18} strokeWidth={1.5} aria-hidden /></span>
-          <span className="home-action-copy">
-            <span className="home-action-title">Build <ArrowRight size={14} aria-hidden /></span>
-            <span className="hint">Design, simulate and analyze systems</span>
-          </span>
-        </button>
-        <button type="button" className="home-action" onClick={() => onNavigate?.({ view: "settings", tab: "agents" })}>
-          <span className="home-action-icon"><Bot size={18} strokeWidth={1.5} aria-hidden /></span>
-          <span className="home-action-copy">
-            <span className="home-action-title">Agents <ArrowRight size={14} aria-hidden /></span>
-            <span className="hint">Work with AI agents on real engineering tasks</span>
-          </span>
-        </button>
-      </div>
+      {examples.length ? (
+        <div className="rv-try" aria-label="Example problems">
+          <span className="rv-try-label">Try one</span>
+          {examples.slice(0, 4).map((ex) => (
+            <button key={ex.id} type="button" className="rv-chip" disabled={busy} onClick={() => solveExample(ex.id)}>
+              {ex.title}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
-      <div className="home-mid">
-        <section className="home-panel" aria-labelledby="continue-heading">
-          <div className="home-panel-head">
+      <div className="rv-grid">
+        <section className="rv-panel" aria-labelledby="continue-heading">
+          <div className="rv-panel-head">
             <h2 id="continue-heading">Continue working</h2>
-            <button type="button" className="home-text-link" onClick={() => onNavigate?.({ view: "problems" })}>
-              View all
+            <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "problems" })}>
+              All problems
             </button>
           </div>
           {seeding && recent.length === 0 ? (
             <MascotState kind="loading" size={40} title="Preparing sample problems…" message="Checking a few recipes so this list is not empty." />
           ) : null}
-          {!seeding && recent.length === 0 ? <p className="hint">No work yet. Ask a problem or open a Studio.</p> : null}
-          <ul className="home-continue">
+          {!seeding && recent.length === 0 ? (
+            <p className="rv-empty">Nothing yet. Describe a problem above, or open a studio to build something.</p>
+          ) : null}
+          <ul className="rv-rows">
             {recent.map((run) => (
               <li key={run.id}>
-                <button type="button" className="home-continue-row" onClick={() => onOpenProblem(run.id)}>
-                  <span className="home-continue-main">
-                    <span className="home-continue-title">
+                <button type="button" className="rv-row" onClick={() => onOpenProblem(run.id)}>
+                  <span className="rv-row-main">
+                    <span className="rv-row-title">
                       {displayTitle(run)}
                       {run.sample ? <span className="sample-badge">Sample</span> : null}
                     </span>
-                    <span className="hint">
+                    <span className="rv-row-meta">
                       {run.subject || subjectTag(run)} · {relativeTime(run.modified_at)}
                     </span>
                   </span>
-                  <span className={run.unchecked ? "home-verify is-open" : "home-verify"}>
+                  <span className={run.unchecked ? "rv-status is-open" : "rv-status"}>
                     {run.unchecked ? "Unchecked" : "Verified"}
                   </span>
                 </button>
@@ -350,62 +272,76 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
           </ul>
         </section>
 
-        <button
-          type="button"
-          className="home-studio"
-          onClick={() => onNavigate?.({ view: "studio" })}
-        >
-          <span className="home-studio-shots">
-            <img src="/studio-previews/home-dcdc-light.png" alt="Buck converter studio, light theme" />
-            <img src="/studio-previews/home-control-light.png" alt="Control studio with a DC motor step response" />
-          </span>
-          <span className="home-studio-copy">
-            <strong>Studios: Interactive engineering environments</strong>
-            <span className="hint">Design circuits, run simulations and analyze results.</span>
-          </span>
-          <ArrowRight size={16} aria-hidden />
-        </button>
+        <aside className="rv-rail" aria-label="Quick access">
+          <section className="rv-panel" aria-labelledby="studios-heading">
+            <div className="rv-panel-head">
+              <h2 id="studios-heading">Studios</h2>
+              <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "studio" })}>
+                All studios
+              </button>
+            </div>
+            <ul className="rv-rows is-tight">
+              {STUDIO_LINKS.map((s) => (
+                <li key={s.tab}>
+                  <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "studio", tab: s.tab })}>
+                    <span className="rv-row-main">
+                      <span className="rv-row-title">{s.label}</span>
+                      <span className="rv-row-meta">{s.note}</span>
+                    </span>
+                    <ArrowRight size={14} aria-hidden className="rv-row-go" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="rv-panel" aria-labelledby="verify-heading">
+            <div className="rv-panel-head">
+              <h2 id="verify-heading">Verification</h2>
+              <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "settings", tab: "engines" })}>
+                Engines
+              </button>
+            </div>
+            {engines === null ? (
+              <p className="rv-empty">Checking engines…</p>
+            ) : (
+              <>
+                <p className="rv-verify-count">
+                  <strong>{ready}</strong> of {engines.length} engines ready
+                </p>
+                <div className="rv-meter" role="img" aria-label={`${ready} of ${engines.length} engines ready`}>
+                  <span style={{ width: `${engines.length ? (ready / engines.length) * 100 : 0}%` }} />
+                </div>
+                <p className="rv-row-meta">
+                  {missing.length
+                    ? `Results that need ${missing[0].name.split(" (")[0]}${missing.length > 1 ? ` and ${missing.length - 1} more` : ""} stay Unchecked.`
+                    : "Every engine is installed. Results are cross-checked."}
+                </p>
+              </>
+            )}
+          </section>
+        </aside>
       </div>
 
-      <section className="home-subjects-section" aria-labelledby="subjects-heading">
-        <div className="home-panel-head">
-          <h2 id="subjects-heading">Explore by subject</h2>
-          <button type="button" className="home-text-link" onClick={() => onNavigate?.({ view: "learn" })}>
-            All subjects
+      <section className="rv-subjects" aria-labelledby="subjects-heading">
+        <div className="rv-panel-head">
+          <h2 id="subjects-heading">Start from a subject</h2>
+          <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn" })}>
+            Open Learn
           </button>
         </div>
-        <div className="home-subjects" role="list">
-          {subjects.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="listitem"
-              className="home-subject"
-              onClick={() => onNavigate?.(SUBJECT_ROUTE[id] || { view: "learn" })}
-            >
-              <Icon size={18} strokeWidth={1.5} aria-hidden />
-              <span>{label}</span>
-            </button>
+        <ul className="rv-subject-list">
+          {subjects.map(({ id, label, count, Icon }) => (
+            <li key={id}>
+              <button type="button" className="rv-subject" onClick={() => onNavigate?.(SUBJECT_ROUTE[id] || { view: "learn" })}>
+                <Icon size={16} strokeWidth={1.5} aria-hidden />
+                <span className="rv-subject-name">{label}</span>
+                {count ? <span className="rv-subject-count">{count} workflows</span> : null}
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
-
-      <details className="home-examples" open={showExamples} onToggle={(e) => setShowExamples(e.currentTarget.open)}>
-        <summary>Try an example</summary>
-        <div className="example-list">
-          {examples.slice(0, 6).map((ex) => (
-            <button key={ex.id} type="button" className="example-card example-row" disabled={busy} onClick={() => solveExample(ex.id)}>
-              <div className="example-thumb-frame example-thumb-wrap example-row-thumb" aria-hidden="true">
-                <ExampleThumb id={ex.id} />
-              </div>
-              <span className="example-row-copy">
-                <span className="subject-chip-muted">{ex.subject}</span>
-                <span className="example-card-title">{ex.title}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </details>
     </div>
   );
 }
