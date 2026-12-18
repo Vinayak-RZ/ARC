@@ -139,7 +139,11 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
         </p>
         <h1>{subject.title}</h1>
         <p className="home-lede">
-          {subject.source === "provided" ? "Your notes" : "Inferred syllabus"}
+          {(subject.notes || []).some((n) => n.available)
+            ? "Study material available"
+            : subject.source === "provided"
+              ? "Syllabus only"
+              : "Inferred syllabus"}
           {" · "}
           {subject.progress?.total
             ? `${subject.progress?.done || 0} / ${subject.progress.total} topics`

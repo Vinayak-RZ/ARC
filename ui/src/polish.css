@@ -130,3 +130,41 @@
   cursor: pointer;
 }
 .settings-copy:hover { background: var(--ee-color-surface-soft); border-color: var(--ee-border-input-hover); }
+
+/* ---- Studios share one toolbar rhythm: 48px bars, controls pushed to the trailing edge ---- */
+.cs-studio-v2.cs-studio-v2 { --cs-toolbar-h: 48px; }
+.cs-app .studio-bar, .ds-app .studio-bar { min-height: 48px; }
+.ss-studio .ss-toolbar { min-height: 48px; flex-wrap: nowrap; gap: var(--ee-space-s); }
+.ss-studio .ss-tab { padding: 6px 9px; }
+.ss-studio .ss-toolbar .ss-units { margin-left: auto; }
+.ss-studio .ss-toolbar .ss-agent-note:not(.is-visible) { display: none; }
+
+/* ---- Studios hub: four featured canvases in one row, syllabus as discrete tiles (no gray hole) ---- */
+@media (min-width: 1100px) {
+  .product-workspace .studio-showcase-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.studio-showcase-preview { aspect-ratio: 16 / 10; background: var(--ee-color-surface-soft); }
+.studio-showcase-preview img { object-position: top left; }
+.studio-showcase-card { transition: border-color 120ms ease, transform 120ms ease; }
+.studio-showcase-card:hover { transform: translateY(-1px); box-shadow: none; }
+.studio-syllabus-grid {
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: none;
+}
+.studio-syllabus-tile {
+  min-height: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: var(--ee-radius-xl);
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.studio-syllabus-tile:hover,
+.studio-syllabus-tile:focus-visible { border-color: var(--ee-color-primary); }
+.studio-syllabus-tile:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 2px; }
+.studio-home-stack { gap: var(--ee-space-xl); }
+@media (min-width: 960px) and (max-width: 1099px) {
+  .product-workspace .studio-showcase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

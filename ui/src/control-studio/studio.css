@@ -201,7 +201,7 @@
 }
 
 [data-theme="dark"] .studio-export-plot-frame {
-  background: #fafaf9;
+  background: var(--ee-color-canvas);
 }
 
 .studio-export-plot-frame img {
@@ -890,7 +890,7 @@
   align-items: center;
   gap: 2px;
   padding: 6px 4px;
-  font-size: 10px;
+  font-size: 11px;
   border: 1px solid var(--cs-border);
   border-radius: var(--cs-radius-sm);
   background: var(--cs-surface-subtle);
@@ -1202,7 +1202,7 @@
 }
 
 .studio-author-badge {
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   padding: 2px 6px;
   border-radius: 999px;
@@ -1230,7 +1230,7 @@
   margin: 4px 0 0;
   padding-left: 14px;
   color: var(--cs-critical);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .field-error {

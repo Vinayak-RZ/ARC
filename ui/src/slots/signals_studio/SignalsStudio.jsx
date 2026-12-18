@@ -66,7 +66,7 @@ export function SignalsStudio() {
   return (
     <div className="ss-studio" data-testid="signals-studio">
       <header className="ss-toolbar">
-        <h2 className="ss-title">Signals Studio</h2>
+        <h2 className="ss-title visually-hidden">Signals Studio</h2>
         <nav className="ss-tabs" role="tablist" aria-label="Signals views">
           {VIEWS.map((v) => (
             <button

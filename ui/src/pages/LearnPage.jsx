@@ -148,17 +148,24 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
               </span>
               <strong className="learn-subject-title">{subj.title}</strong>
               {subj.pack ? <span className="tag">{packLabel(subj.pack)}</span> : null}
-              <span className={subj.source === "provided" ? "learn-source provided" : "learn-source inferred"}>
-                {subj.source === "provided" ? (
-                  <>
-                    <BookMarked size={14} strokeWidth={1.5} aria-hidden /> Your notes
-                  </>
-                ) : (
-                  <>
-                    <Compass size={14} strokeWidth={1.5} aria-hidden /> Inferred syllabus
-                  </>
-                )}
-              </span>
+              {(() => {
+                const resources = (subj.notes || []).filter((n) => n.available).length;
+                return (
+                  <span className={resources ? "learn-source provided" : "learn-source inferred"}>
+                    {resources ? (
+                      <>
+                        <BookMarked size={14} strokeWidth={1.5} aria-hidden /> {resources} study{" "}
+                        {resources === 1 ? "resource" : "resources"}
+                      </>
+                    ) : (
+                      <>
+                        <Compass size={14} strokeWidth={1.5} aria-hidden />{" "}
+                        {subj.source === "provided" ? "Syllabus only" : "Inferred syllabus"}
+                      </>
+                    )}
+                  </span>
+                );
+              })()}
               <div className="learn-progress">
                 <div
                   className="learn-progress-bar"

@@ -159,7 +159,7 @@ body { margin: 0; background: var(--ee-color-canvas); height: 100dvh; overflow: 
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -687,7 +687,7 @@ body { margin: 0; background: var(--ee-color-canvas); height: 100dvh; overflow: 
   color: var(--ee-color-ink);
   font-size: 11px;
 }
-.part-node .part-ref { font-size: 10px; font-weight: 600; }
+.part-node .part-ref { font-size: 11px; font-weight: 600; }
 .junction-node {
   width: 10px;
   height: 10px;
@@ -2122,7 +2122,7 @@ a { color: var(--ee-color-primary); }
 }
 .subject-chip-muted {
   display: inline-block;
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ee-color-muted);
@@ -3751,7 +3751,7 @@ a { color: var(--ee-color-primary); }
     background: transparent;
     color: var(--ee-color-muted);
     font: inherit;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.2;
     cursor: pointer;
   }

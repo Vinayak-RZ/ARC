@@ -24,7 +24,7 @@ function StudioCard({ title, blurb, preview, tag, onClick }) {
     <button type="button" className="studio-showcase-card" onClick={onClick}>
       <span className="studio-showcase-preview" aria-hidden="true">
         {preview ? (
-          <img src={preview} alt="" loading="lazy" decoding="async" />
+          <img src={preview} alt="" decoding="async" />
         ) : (
           <span className="studio-showcase-preview-fallback" />
         )}
