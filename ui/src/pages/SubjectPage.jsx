@@ -133,19 +133,10 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
   return (
     <div className="page-column learn-subject-page">
       <header className="page-header learn-subject-header">
-        <nav className="page-crumb" aria-label="Breadcrumb">
-          <button type="button" className="breadcrumb-link" onClick={onBack}>
-            Learn
-          </button>
-          <span className="breadcrumb-sep" aria-hidden>
-            /
-          </span>
-          <span>S{subject.semester}</span>
-          <span className="breadcrumb-sep" aria-hidden>
-            /
-          </span>
-          <span className="breadcrumb-current">{subject.code || subject.title}</span>
-        </nav>
+        <p className="page-eyebrow">
+          Semester {subject.semester}
+          {subject.code ? ` · ${subject.code}` : ""}
+        </p>
         <h1>{subject.title}</h1>
         <p className="home-lede">
           {subject.source === "provided" ? "Your notes" : "Inferred syllabus"}

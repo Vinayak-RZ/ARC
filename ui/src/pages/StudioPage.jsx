@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLayout } from "../store.js";
+import { PageHeader } from "../components/PageHeader.jsx";
 import { renderSlot } from "../slots/registry.js";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
 import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
@@ -105,9 +106,11 @@ export function StudioPage({ onNavigate }) {
   return (
     <div className={`studio-page page-column${inWorkspace ? " studio-page-workspace" : " studio-home"}`}>
       {!inWorkspace ? (
-        <header className="page-header studio-home-header">
-          <p className="home-lede">Pick a canvas or a focused syllabus sim.</p>
-        </header>
+        <PageHeader
+          className="studio-home-header"
+          title="Studios"
+          lede="Pick a canvas to build on, or a focused syllabus sim to sweep a parameter and read the figure."
+        />
       ) : null}
 
       {tab === "home" || tab === "diagrams" ? (

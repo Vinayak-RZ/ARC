@@ -3,6 +3,7 @@ import { BookMarked, Compass } from "lucide-react";
 import { useCurriculum, useAchievements } from "../hooks/useLearn.js";
 import { MascotState } from "../components/MascotState.jsx";
 import { ArcMascot } from "../mascot/index.js";
+import { PageHeader } from "../components/PageHeader.jsx";
 import { packLabel } from "../lib/packLabels.js";
 
 function Bone({ className = "" }) {
@@ -75,12 +76,12 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
 
   return (
     <div className="page-column learn-page">
-      <header className="page-header page-header-row learn-header">
-        <div className="page-header-copy">
-          <p className="home-lede">Your degree, semester by semester</p>
-        </div>
-        <ArcMascot className="page-mascot" size={48} mode="ambient" live label="" />
-      </header>
+      <PageHeader
+        className="learn-header"
+        title="Learn"
+        lede="Your degree, semester by semester."
+        aside={<ArcMascot className="page-mascot" size={48} mode="ambient" live label="" />}
+      />
 
       <section className="learn-achievements-strip" aria-label="Recent achievements">
         {recentBadges.length ? (

@@ -86,3 +86,47 @@
   color: var(--ee-color-muted);
   font-size: 14px;
 }
+
+/* ---- One page header: eyebrow + h1 + lede, same rhythm on every page ---- */
+.page-eyebrow,
+.problem-header .problem-eyebrow {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ee-color-muted);
+}
+.product-workspace .page-header { gap: 4px; }
+.product-workspace .page-header-row { align-items: center; }
+.product-workspace .page-header-copy h1 { font-size: var(--ee-type-display); line-height: 1.25; }
+.product-workspace .page-header-copy .home-lede { margin-top: 2px; }
+.product-workspace .problem-header .page-header-row { align-items: flex-start; }
+
+/* ---- Home: flat sections per DESIGN.md (6px, no shadow), hint under the title ---- */
+.home-action { border-radius: var(--ee-radius-xl); box-shadow: none; transition: border-color 120ms ease, background 120ms ease; }
+.home-action:hover { border-color: var(--ee-color-primary); background: var(--ee-color-primary-tint); }
+.home-action-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.home-action-title svg { transition: transform 120ms ease; }
+.home-action:hover .home-action-title svg { transform: translateX(2px); }
+
+/* ---- Settings: command rows read as a code block with a real button ---- */
+.home-cli-wrap { display: flex; align-items: stretch; gap: var(--ee-space-s); margin-top: var(--ee-space-s); }
+.home-cli-wrap .home-cli { flex: 1; margin: 0; min-width: 0; overflow-x: auto; }
+.settings-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  align-self: center;
+  padding: 0 12px;
+  border: 1px solid var(--ee-border-input);
+  border-radius: 4px;
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.settings-copy:hover { background: var(--ee-color-surface-soft); border-color: var(--ee-border-input-hover); }

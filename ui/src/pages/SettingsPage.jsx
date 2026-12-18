@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { ArcMascot } from "../mascot/index.js";
+import { PageHeader } from "../components/PageHeader.jsx";
 
 const TABS = [
   { id: "agents", label: "Agents" },
@@ -55,12 +56,12 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
 
   return (
     <div className="page-column settings-page settings-page-rail">
-      <header className="page-header page-header-row settings-hero">
-        <div className="page-header-copy">
-          <p className="home-lede">Local lab preferences. Nothing leaves this machine unless you copy it.</p>
-        </div>
-        <ArcMascot mode="ambient" size={48} label="Arc" />
-      </header>
+      <PageHeader
+        className="settings-hero"
+        title="Settings"
+        lede="Local lab preferences. Nothing leaves this machine unless you copy it."
+        aside={<ArcMascot mode="ambient" size={48} label="Arc" />}
+      />
       <div className="settings-layout">
         <nav className="settings-rail" aria-label="Settings sections">
           {TABS.map((t) => (

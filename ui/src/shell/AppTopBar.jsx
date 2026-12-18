@@ -47,7 +47,7 @@ export function AppTopBar({ onNavigate, runMeta }) {
       <Crumb>
         <CrumbLink onClick={() => onNavigate({ view: "learn" })}>Learn</CrumbLink>
         <CrumbSep />
-        <span className="breadcrumb-current">{learnSubjectId}</span>
+        <span className="breadcrumb-current">{String(learnSubjectId).toUpperCase()}</span>
       </Crumb>
     );
   } else if (view === "learn") {

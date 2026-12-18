@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 import { relativeTime } from "../units/format.js";
 import { MascotState } from "../components/MascotState.jsx";
+import { PageHeader } from "../components/PageHeader.jsx";
 
 const STATUS_CHIPS = [
   { id: "all", label: "All" },
@@ -155,18 +156,17 @@ export function ProblemsPage({
   }
   return (
     <div className="page-column problems-page">
-      <header className="page-header page-header-row">
-        <div className="page-header-copy">
-          <p className="home-lede">Every saved run in this lab, checked and unchecked.</p>
-        </div>
-        {onNewProblem ? (
-          <div className="page-header-actions">
+      <PageHeader
+        title="Problems"
+        lede="Every saved run in this lab, checked and unchecked."
+        actions={
+          onNewProblem ? (
             <button type="button" className="button-primary button-compact" onClick={onNewProblem}>
               New problem
             </button>
-          </div>
-        ) : null}
-      </header>
+          ) : null
+        }
+      />
       <div className="problems-toolbar">
         <div className="problems-search-wrap">
           <label className="visually-hidden" htmlFor="problems-search">

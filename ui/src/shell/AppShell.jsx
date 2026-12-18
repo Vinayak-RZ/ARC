@@ -238,7 +238,7 @@ export function AppShell() {
     );
   } else if (view === "problems" && id) {
     workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} onNavigate={navigate} />;
-  } else if (view === "workspaces") workspace = <WorkspacesPage />;
+  } else if (view === "workspaces") workspace = <WorkspacesPage onNavigate={navigate} />;
   else if (view === "studio") workspace = <StudioPage onNavigate={navigate} />;
   else if (view === "gallery") workspace = renderSlot("visual.gallery");
   else if (view === "library") workspace = renderSlot("rag.inventory");

@@ -35,7 +35,7 @@ export const arcTokens = {
   space5: "24px",
   space6: "32px",
   fontSans: 'Geist, Inter, system-ui, sans-serif',
-  fontMono: '"JetBrains Mono", ui-monospace, monospace',
+  fontMono: '"Geist Mono", "JetBrains Mono", ui-monospace, monospace',
   typeDisplay: "28px",
   typeTitle: "20px",
   typeBody: "16px",

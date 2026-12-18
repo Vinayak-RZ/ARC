@@ -1,11 +1,17 @@
-export function WorkspacesPage() {
+import { PageHeader } from "../components/PageHeader.jsx";
+import { MascotState } from "../components/MascotState.jsx";
+
+export function WorkspacesPage({ onNavigate }) {
   return (
     <div className="page-column workspaces-page">
-      <header className="page-header">
-        <p className="home-lede">
-          No workspaces yet. This page will hold your projects later.
-        </p>
-      </header>
+      <PageHeader title="Workspaces" lede="Group problems, studio sessions and notes into one project." />
+      <MascotState
+        kind="empty"
+        title="No workspaces yet"
+        message="Projects will live here. Until then, your runs are under Problems and your canvases under Studios."
+        actionLabel="Open Problems"
+        onAction={() => onNavigate?.({ view: "problems" })}
+      />
     </div>
   );
 }
