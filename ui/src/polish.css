@@ -53,7 +53,7 @@
 }
 
 /* ---- Circuit Studio: part labels never wrap, dock leaves the canvas room ---- */
-.cs-studio-v2.cs-studio-v2 { --cs-dock-h: clamp(200px, 34vh, 420px); }
+.cs-studio-v2.cs-studio-v2 { --cs-dock-h: clamp(240px, 36vh, 420px); }
 .cs-studio-v2 .part-node.is-schematic .part-labels { width: max-content; white-space: nowrap; }
 
 /* Actions cell must stay a table cell, or row borders stop short of the header. */
@@ -131,10 +131,8 @@
 }
 .settings-copy:hover { background: var(--ee-color-surface-soft); border-color: var(--ee-border-input-hover); }
 
-/* ---- Studios share one toolbar rhythm: 48px bars, controls pushed to the trailing edge ---- */
-.cs-studio-v2.cs-studio-v2 { --cs-toolbar-h: 48px; }
-.cs-app .studio-bar, .ds-app .studio-bar { min-height: 48px; }
-.ss-studio .ss-toolbar { min-height: 48px; flex-wrap: nowrap; gap: var(--ee-space-s); }
+/* ---- Studios share one toolbar rhythm: 46px bars, controls pushed to the trailing edge ---- */
+.ss-studio .ss-toolbar { flex-wrap: nowrap; gap: var(--ee-space-s); }
 .ss-studio .ss-tab { padding: 6px 9px; }
 .ss-studio .ss-toolbar .ss-units { margin-left: auto; }
 .ss-studio .ss-toolbar .ss-agent-note:not(.is-visible) { display: none; }

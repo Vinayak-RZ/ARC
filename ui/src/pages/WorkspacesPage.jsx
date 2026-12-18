@@ -7,8 +7,8 @@ export function WorkspacesPage({ onNavigate }) {
       <PageHeader title="Workspaces" lede="Group problems, studio sessions and notes into one project." />
       <MascotState
         kind="empty"
-        title="No workspaces yet"
-        message="Projects will live here. Until then, your runs are under Problems and your canvases under Studios."
+        title="Nothing to group yet"
+        message="No workspaces yet. Projects will live here; until then, your runs are under Problems and your canvases under Studios."
         actionLabel="Open Problems"
         onAction={() => onNavigate?.({ view: "problems" })}
       />

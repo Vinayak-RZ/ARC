@@ -6,7 +6,7 @@ test.describe("Learn page", () => {
   test("S5 preselected, EEC-303 notes, topic done, practice recipe", async ({ page }) => {
     await page.goto(`${BASE}/?view=learn`, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: "Learn" })).toBeVisible({ timeout: 20000 });
-    const s5 = page.getByRole("tab", { name: /S5/ });
+    const s5 = page.getByRole("tab", { name: /Semester 5/ });
     await expect(s5).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: /Power Electronics/i }).click();
     await page.waitForURL(/\?.*subject=eec-303/, { timeout: 20000 });

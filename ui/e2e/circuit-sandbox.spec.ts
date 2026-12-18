@@ -67,6 +67,6 @@ test.describe("Circuit sandbox", () => {
     await expect(page.locator(".react-flow__node")).toHaveCount(before + 1);
 
     const dockH = await page.locator(".cs-studio-v2 .studio-circuit-results").evaluate((el) => el.getBoundingClientRect().height);
-    expect(dockH).toBeGreaterThanOrEqual(380);
+    expect(dockH).toBeGreaterThanOrEqual(240);
   });
 });

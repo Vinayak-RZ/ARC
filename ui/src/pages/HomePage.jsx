@@ -217,7 +217,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
           />
         </div>
         <div className="home-composer-bar">
-          <input ref={fileRef} type="file" className="visually-hidden" onChange={onAttach} />
+          <input ref={fileRef} type="file" className="visually-hidden" aria-label="Attach a file" tabIndex={-1} onChange={onAttach} />
           <button type="button" className="home-chip" onClick={() => fileRef.current?.click()}>
             <Paperclip size={14} strokeWidth={1.5} aria-hidden />
             Attach
