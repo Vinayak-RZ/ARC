@@ -1,0 +1,88 @@
+/* Arc UI polish layer. Loaded after tokens.css; uses only --ee-* tokens.
+   Holds the cross-page fixes from the UI audit so tokens.css stays the single token source. */
+
+/* ---- Loading (view-agnostic, replaces blank panes and the wrong skeleton) ---- */
+.page-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ee-space-m);
+  padding: var(--ee-space-m);
+  min-height: 0;
+  height: 100%;
+}
+.page-loading-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ee-space-s);
+}
+.page-loading-bone {
+  display: block;
+  height: 28px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--ee-color-surface-strong), var(--ee-color-hairline), var(--ee-color-surface-strong));
+  background-size: 200% 100%;
+  animation: ee-shimmer 1.2s ease-in-out infinite;
+}
+.page-loading-bone.is-end { margin-left: auto; }
+.page-loading-body { flex: 1; min-height: 200px; display: flex; }
+.page-loading-bone.is-block { flex: 1; height: auto; border-radius: var(--ee-radius-xl); opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  .page-loading-bone { animation: none; }
+}
+
+/* ---- Problems: one aligned grid for every time group ---- */
+.problems-table { table-layout: fixed; }
+.problems-table .col-title { width: auto; }
+.problems-table .col-subject { width: 190px; }
+.problems-table .col-status { width: 120px; }
+.problems-table .col-made { width: 100px; }
+.problems-table .col-updated { width: 120px; }
+.problems-table .col-actions { width: 48px; }
+.problems-table td,
+.problems-table th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.problems-row-title { max-width: 100%; display: inline-flex; align-items: center; gap: 8px; }
+.problems-repeat {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--ee-radius-pill);
+  background: var(--ee-color-surface-soft);
+  color: var(--ee-color-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* ---- Circuit Studio: part labels never wrap, dock leaves the canvas room ---- */
+.cs-studio-v2.cs-studio-v2 { --cs-dock-h: clamp(200px, 34vh, 420px); }
+.cs-studio-v2 .part-node.is-schematic .part-labels { width: max-content; white-space: nowrap; }
+
+/* Actions cell must stay a table cell, or row borders stop short of the header. */
+.problems-table td.problems-row-actions { display: table-cell; text-align: right; }
+
+/* ---- React Flow chrome follows the shell theme (controls were white in dark) ---- */
+.react-flow__controls { box-shadow: none; border: 1px solid var(--ee-color-hairline); border-radius: 6px; overflow: hidden; }
+.react-flow__controls-button {
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  border-bottom: 1px solid var(--ee-color-hairline);
+}
+.react-flow__controls-button:hover { background: var(--ee-color-surface-soft); }
+.react-flow__controls-button svg { fill: currentColor; }
+.react-flow__minimap { background: var(--ee-color-surface-card); border: 1px solid var(--ee-color-hairline); }
+.react-flow__attribution { display: none; }
+
+/* ---- Learn: an empty topic list explains itself ---- */
+.learn-outline-empty { margin: 0; padding: 4px 8px; color: var(--ee-color-muted); font-size: 13px; line-height: 1.5; }
+
+/* ---- Control Studio: the pre-simulation dock is an inviting empty state, not a blank half-page ---- */
+.cs-app .studio-results.is-empty .studio-results-stage { display: flex; flex: 1; }
+.cs-app .studio-results.is-empty .studio-results-placeholder {
+  flex: 1;
+  margin: 8px 0;
+  padding: 40px 16px;
+  border: 1px dashed var(--ee-color-hairline-strong);
+  border-radius: var(--ee-radius-xl);
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-muted);
+  font-size: 14px;
+}

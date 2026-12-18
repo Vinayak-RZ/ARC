@@ -158,6 +158,11 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
 
       <div className="learn-subject-layout">
         <aside className="learn-outline" aria-label="Topics">
+          {subject.topics?.length ? null : (
+            <p className="learn-outline-empty">
+              No topic list yet. The study material opens on the right.
+            </p>
+          )}
           <ol>
             {(subject.topics || []).map((t) => (
               <li key={t.id} className={t.id === topicId ? "is-active" : undefined}>

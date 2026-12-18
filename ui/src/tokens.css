@@ -3724,7 +3724,8 @@ a { color: var(--ee-color-primary); }
     grid-template-columns: 1fr;
     padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   }
-  .product-sidebar { display: none; }
+  .product-sidebar,
+  .product-sidebar.product-icon-rail { display: none; }
   .app-topbar { padding: 0 12px; }
   .mobile-bottom-nav {
     display: grid;

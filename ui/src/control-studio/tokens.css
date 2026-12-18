@@ -1,5 +1,6 @@
 /* Cobalt UI tokens scoped to Control Studio — swap-friendly when shell tokens land. */
-.cs-app {
+.cs-app,
+.ds-app {
   --cs-canvas: var(--ee-color-canvas, #fafaf9);
   --cs-surface: var(--ee-color-surface-card, #ffffff);
   --cs-surface-subtle: var(--ee-color-surface-soft, #f5f5f4);

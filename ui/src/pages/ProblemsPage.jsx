@@ -83,12 +83,18 @@ export function ProblemsPage({
   }, [runs, query, status, subjectFilter, madeByFilter]);
   const groups = useMemo(() => {
     const m = new Map();
-    for (const run of filtered) {
+    // Same title + subject + status inside one time group is one row ("×N"); newest first, so the
+    // first run seen is the one to open.
+    const newestFirst = [...filtered].sort((a, b) => Number(b.modified_at || 0) - Number(a.modified_at || 0));
+    for (const run of newestFirst) {
       const g = timeGroup(run.modified_at);
-      if (!m.has(g)) m.set(g, []);
-      m.get(g).push(run);
+      if (!m.has(g)) m.set(g, new Map());
+      const key = [displayTitle(run), run.subject || subjectTag(run), run.unchecked].join("|");
+      const rows = m.get(g);
+      if (rows.has(key)) rows.get(key).repeats += 1;
+      else rows.set(key, { run, repeats: 1 });
     }
-    return [...m.entries()];
+    return [...m.entries()].map(([g, rows]) => [g, [...rows.values()]]);
   }, [filtered]);
 
   if (loading) {
@@ -228,6 +234,14 @@ export function ProblemsPage({
         <section key={label} className="problems-group">
           <h2 className="run-group-title">{label}</h2>
           <table className="problems-table">
+            <colgroup>
+              <col className="col-title" />
+              <col className="col-subject" />
+              <col className="col-status" />
+              <col className="col-made" />
+              <col className="col-updated" />
+              <col className="col-actions" />
+            </colgroup>
             <thead>
               <tr>
                 <th>Title</th>
@@ -241,7 +255,7 @@ export function ProblemsPage({
               </tr>
             </thead>
             <tbody>
-              {items.map((run) => (
+              {items.map(({ run, repeats }) => (
                 <tr key={run.id} className="problems-row">
                   <td>
                     <button
@@ -251,6 +265,11 @@ export function ProblemsPage({
                     >
                       {displayTitle(run)}
                       {run.sample ? <span className="sample-badge">Sample</span> : null}
+                      {repeats > 1 ? (
+                        <span className="problems-repeat" title={`${repeats} runs of this problem; opens the latest`}>
+                          ×{repeats}
+                        </span>
+                      ) : null}
                     </button>
                   </td>
                   <td>

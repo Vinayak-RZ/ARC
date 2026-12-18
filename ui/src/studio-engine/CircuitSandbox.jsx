@@ -170,7 +170,7 @@ function writeStoredMeta(key, meta) {
 function FitViewOnChange({ signal }) {
   const { fitView } = useReactFlow();
   useEffect(() => {
-    const id = requestAnimationFrame(() => fitView({ padding: 0.2, duration: 0 }));
+    const id = requestAnimationFrame(() => fitView({ padding: 0.26, duration: 0 }));
     return () => cancelAnimationFrame(id);
   }, [signal, fitView]);
   return null;
@@ -233,7 +233,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     if (!el) return undefined;
     const fit = () => {
       if (el.clientWidth < 40 || el.clientHeight < 40) return;
-      fitView({ padding: 0.14, duration: 0 });
+      fitView({ padding: 0.26, duration: 0 });
     };
     const id = requestAnimationFrame(fit);
     const obs = new ResizeObserver(fit);

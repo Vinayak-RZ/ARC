@@ -240,7 +240,7 @@ export function ViewLayout({ formula, children, inspector, readouts, note }) {
           <h3 className="ss-results-title">
             Results
             <span className="ss-results-key">
-              <span className="ss-chip is-verified">Verified</span> = a solver agrees
+              Each value is tagged once a solver cross-checks it
             </span>
           </h3>
           <Readouts readouts={readouts} />

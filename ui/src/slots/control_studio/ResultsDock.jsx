@@ -113,7 +113,7 @@ export function ResultsDock({ results, stepData, margins, stale, sessionId, onRe
         <div className="studio-results-chart-col">
           <div className="studio-results-stage">
             {!results ? (
-              <p className="studio-results-placeholder cs-margins-hint">Run Simulate to see the step response and margins.</p>
+              <p className="studio-results-placeholder cs-margins-hint">No results yet. Press Simulate for the step response, Bode plot and stability margins.</p>
             ) : tab === "step" && stepData ? (
               <StepChart
                 data={stepData}
