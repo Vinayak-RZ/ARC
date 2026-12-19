@@ -151,33 +151,30 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
         </p>
       </header>
 
-      <div className="learn-subject-layout">
-        <aside className="learn-outline" aria-label="Topics">
-          {subject.topics?.length ? null : (
-            <p className="learn-outline-empty">
-              No topic list yet. The study material opens on the right.
-            </p>
-          )}
-          <ol>
-            {(subject.topics || []).map((t) => (
-              <li key={t.id} className={t.id === topicId ? "is-active" : undefined}>
-                <div className="learn-topic-row">
-                  <label className="learn-topic-check">
-                    <input
-                      type="checkbox"
-                      checked={!!t.done}
-                      onChange={(e) => toggleDone(t, e.target.checked)}
-                    />
-                    <span className="visually-hidden">Done</span>
-                  </label>
-                  <button type="button" className="learn-outline-topic" onClick={() => setTopicId(t.id)}>
-                    {t.title}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </aside>
+      <div className={subject.topics?.length ? "learn-subject-layout" : "learn-subject-layout is-single"}>
+        {subject.topics?.length ? (
+          <aside className="learn-outline" aria-label="Topics">
+            <ol>
+              {(subject.topics || []).map((t) => (
+                <li key={t.id} className={t.id === topicId ? "is-active" : undefined}>
+                  <div className="learn-topic-row">
+                    <label className="learn-topic-check">
+                      <input
+                        type="checkbox"
+                        checked={!!t.done}
+                        onChange={(e) => toggleDone(t, e.target.checked)}
+                      />
+                      <span className="visually-hidden">Done</span>
+                    </label>
+                    <button type="button" className="learn-outline-topic" onClick={() => setTopicId(t.id)}>
+                      {t.title}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        ) : null}
 
         <div className="learn-subject-main">
           <div className="tabs" role="tablist">

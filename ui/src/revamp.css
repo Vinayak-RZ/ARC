@@ -624,3 +624,15 @@
 .rv-books-empty p { margin: 0 0 8px; max-width: 46ch; font-size: 14px; color: var(--ee-color-muted); line-height: 20px; }
 .library-books form.card-surface, .library-books > form { display: flex; flex-direction: column; gap: 12px; padding: var(--ee-space-m); background: var(--ee-color-surface-card); border: 1px solid var(--ee-color-hairline); border-radius: var(--ee-radius-xl); }
 .library-books > form h2 { margin: 0; font-size: 14px; font-weight: 600; }
+
+/* Learn: fuller pages */
+.learn-subject-layout.is-single { grid-template-columns: minmax(0, 1fr); }
+.learn-subject-layout.is-single .learn-notes-frame,
+.learn-subject-layout .learn-notes-frame { height: calc(100vh - 230px); min-height: 520px; }
+.learn-subject-page { max-width: none; }
+.learn-page .learn-subject-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.learn-page .learn-subject-card { padding: 20px 22px; gap: 10px; min-height: 168px; align-content: start; }
+.learn-page .learn-subject-title { font-size: 18px; line-height: 24px; letter-spacing: -0.01em; }
+.learn-page .learn-code-label { font-size: 12px; }
+.learn-page .learn-source { margin-top: auto; font-size: 13px; }
+.learn-page .learn-group-label { font-size: 12px; margin-top: 8px; }
