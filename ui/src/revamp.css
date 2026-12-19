@@ -527,9 +527,6 @@
 
 .rv-shots { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 900px) { .rv-shots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.rv-topic-group .rv-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 900px) { .rv-topic-group .rv-shots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1280px) { .rv-topic-group .rv-shots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .rv-shot {
   display: flex;
   flex-direction: column;
@@ -557,15 +554,6 @@
 .rv-try .rv-panel-head, .rv-home section > .rv-panel-head { margin-bottom: 10px; }
 .rv-home .rv-panel-head h2 { font-size: 16px; letter-spacing: -0.01em; }
 
-/* Studios hub: image cards */
-.rv-studio-list { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 900px) { .rv-studio-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.rv-studio.rv-studio { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; align-items: stretch; }
-.rv-studio .rv-studio-preview { border: 0; border-bottom: 1px solid var(--ee-color-hairline); border-radius: 0; aspect-ratio: 16 / 9; }
-.rv-studio .rv-studio-body { padding: 14px 16px 16px; }
-.rv-topic-group { margin-top: 20px; }
-.rv-topic-group:first-of-type { margin-top: 0; }
-.rv-topic-group .rv-group-title { margin: 0 0 8px; }
 
 /* One control vocabulary: every input, select, segmented group and button is 36px tall */
 .rv-field {
@@ -634,6 +622,5 @@
 .rv-books-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 16px; text-align: center; border: 1px dashed var(--ee-color-hairline-strong); border-radius: var(--ee-radius-xl); background: var(--ee-color-surface-card); }
 .rv-books-empty h2 { margin: 8px 0 0; font-size: 16px; font-weight: 600; }
 .rv-books-empty p { margin: 0 0 8px; max-width: 46ch; font-size: 14px; color: var(--ee-color-muted); line-height: 20px; }
-.rv-studio .rv-studio-preview { aspect-ratio: 2 / 1; }
 .library-books form.card-surface, .library-books > form { display: flex; flex-direction: column; gap: 12px; padding: var(--ee-space-m); background: var(--ee-color-surface-card); border: 1px solid var(--ee-color-hairline); border-radius: var(--ee-radius-xl); }
 .library-books > form h2 { margin: 0; font-size: 14px; font-weight: 600; }
