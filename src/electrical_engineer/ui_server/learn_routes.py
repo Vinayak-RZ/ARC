@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse, Response
 from electrical_engineer.catalog import load_recipe_meta
 from electrical_engineer.learn import courses as courses_mod
 from electrical_engineer.learn import progress as progress_mod
+from electrical_engineer.learn import revision as revision_mod
 from electrical_engineer.learn.curriculum import expand_topics, load_curriculum
 from electrical_engineer.paths import install_root
 
@@ -104,6 +105,28 @@ def register_learn_routes(app: FastAPI, *, root: Path) -> None:
     @app.get("/api/learn/curriculum")
     def learn_curriculum() -> dict:
         return curriculum_payload(root, progress=progress_mod.load(root), asset_root=install_root())
+
+    @app.get("/api/learn/revision-graph")
+    def learn_revision_graph() -> dict:
+        return revision_mod.payload()
+
+    @app.get("/api/learn/revision-feedback")
+    def learn_revision_feedback_list() -> dict:
+        return {"items": revision_mod.list_feedback(root)}
+
+    @app.post("/api/learn/revision-feedback")
+    async def learn_revision_feedback_post(request: Request) -> Response:
+        try:
+            body = await request.json()
+        except (ValueError, TypeError):
+            return _err("invalid_feedback", "invalid json", 422)
+        if not isinstance(body, dict):
+            return _err("invalid_feedback", "body must be object", 422)
+        try:
+            entry = revision_mod.add_feedback(root, body)
+        except ValueError as exc:
+            return _err("invalid_feedback", str(exc), 422)
+        return JSONResponse(entry, status_code=201)
 
     @app.get("/api/learn/courses/{code}/{file}")
     def learn_course_file(code: str, file: str) -> Response:
