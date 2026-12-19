@@ -134,31 +134,6 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
     }
   }
 
-  async function askProblem(ev) {
-    ev?.preventDefault();
-    if (!prompt.trim() || busy) return;
-    setBusy(true);
-    try {
-      const r = await fetch("/api/problems", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: prompt.trim(), subject }),
-      });
-      const body = await r.json();
-      if (body.run_id) {
-        onRunsChange();
-        onOpenProblem(body.run_id);
-        setPrompt("");
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function onKeyDown(e) {
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") askProblem(e);
-  }
-
   const topSubjects = [...subjects].sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 5);
   const subjectLabel = subjects.find((s) => s.id === subject)?.label || "Circuits";
   const ready = engines ? engines.filter((e) => e.available).length : 0;
@@ -175,43 +150,6 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         <h1>Your engineering workspace.</h1>
         <p className="home-lede">Learn, solve, simulate and build. Every number is checked, or says it is not.</p>
       </header>
-
-      <form className="rv-composer" onSubmit={askProblem}>
-        <label className="visually-hidden" htmlFor="home-prompt">
-          Problem prompt
-        </label>
-        <textarea
-          id="home-prompt"
-          ref={areaRef}
-          className="rv-composer-text"
-          value={prompt}
-          placeholder={COMPOSER_PLACEHOLDER}
-          onChange={(e) => setPrompt(e.target.value)}
-          onKeyDown={onKeyDown}
-          rows={2}
-        />
-        <div className="rv-composer-bar">
-          {prompt.trim() ? (
-            <span className="rv-chip is-static" title="Detected from your text">
-              <Sparkles size={14} strokeWidth={1.5} aria-hidden />
-              {subjectLabel}
-            </span>
-          ) : null}
-          <span className="rv-spacer" />
-          <span className="rv-shortcut hint">
-            <Shortcut keys="Ctrl Enter" />
-          </span>
-          <button
-            id="home-solve-btn"
-            type="submit"
-            className="button-primary rv-solve"
-            disabled={busy || !prompt.trim()}
-          >
-            {busy ? "Solving…" : "Solve"}
-            <ArrowRight size={16} strokeWidth={1.75} aria-hidden />
-          </button>
-        </div>
-      </form>
 
       {examples.length ? (
         <section className="rv-try" aria-label="Example problems">
@@ -293,31 +231,6 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
             </ul>
           </section>
 
-          <section className="rv-panel" aria-labelledby="verify-heading">
-            <div className="rv-panel-head">
-              <h2 id="verify-heading">Verification</h2>
-              <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "settings", tab: "engines" })}>
-                Engines
-              </button>
-            </div>
-            {engines === null ? (
-              <p className="rv-empty">Checking engines…</p>
-            ) : (
-              <>
-                <p className="rv-verify-count">
-                  <strong>{ready}</strong> of {engines.length} engines ready
-                </p>
-                <div className="rv-meter" role="img" aria-label={`${ready} of ${engines.length} engines ready`}>
-                  <span style={{ width: `${engines.length ? (ready / engines.length) * 100 : 0}%` }} />
-                </div>
-                <p className="rv-row-meta">
-                  {missing.length
-                    ? `Results that need ${missing[0].name.split(" (")[0]}${missing.length > 1 ? ` and ${missing.length - 1} more` : ""} stay Unchecked.`
-                    : "Every engine is installed. Results are cross-checked."}
-                </p>
-              </>
-            )}
-          </section>
         </aside>
       </div>
 

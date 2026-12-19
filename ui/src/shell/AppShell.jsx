@@ -232,7 +232,7 @@ export function AppShell() {
         onReload={reload}
         onOpenProblem={openProblem}
         onTryExample={() => navigate({ view: "home" })}
-        onNewProblem={() => navigate({ view: "home" })}
+        
         seeding={seeding}
       />
     );
