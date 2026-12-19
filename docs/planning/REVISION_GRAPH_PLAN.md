@@ -162,6 +162,8 @@ ui/src/hooks/useRevisionGraph.js        fetch and cache
 
 `layout.js` and `trace.js` are pure functions, so they get plain unit tests without a browser.
 
+> **Experience update (2026-12-19):** how the map feels and what it does is specified in [`REVISION_GRAPH_EXPERIENCE.md`](REVISION_GRAPH_EXPERIENCE.md). It moves confidence marking and a Rescue path into P0, adds Weak spots, Course lens and semantic zoom, and replaces the separate edge review with in-app review. Where this file and that one differ, that one is newer.
+
 ### Where it lives in the product
 
 Recommended: a **Revision map** tab inside Learn, next to the semester list, with its own URL. It is a way to study, so it belongs with Learn, and it keeps the nav rail at five items. Every subject page gets a "What this builds on" button. If you would rather have a standalone nav item, only the route and one rail icon change (see Open questions).
