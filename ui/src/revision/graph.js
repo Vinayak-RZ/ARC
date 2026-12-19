@@ -4,9 +4,10 @@
 export const LAYOUT = {
   nodeW: 120,
   label: 34,
-  colW: 150,
-  laneH: 150,
+  rowH: 128,
+  laneW: 172,
   pad: 40,
+  tierSize: 3,
 };
 
 export function buildIndex(payload) {
@@ -198,28 +199,28 @@ export function searchConcepts(index, q, limit = 8) {
 }
 
 /**
- * Arrow-key move along edges. "left" goes to a prerequisite, "right" to a dependant,
- * "up" and "down" move within the same column. Returns an id or null.
+ * Arrow-key move. Up goes to a prerequisite, down to a dependant, left and right to the nearest
+ * neighbour on the same level of the board. Returns an id or null.
  */
 export function neighbour(index, layout, id, key) {
   const here = layout.nodes.get(id);
   if (!here) return null;
-  if (key === "ArrowLeft" || key === "ArrowRight") {
+  if (key === "ArrowUp" || key === "ArrowDown") {
     const list =
-      key === "ArrowLeft"
+      key === "ArrowUp"
         ? (index.inn.get(id) || []).map((e) => e.from)
         : (index.out.get(id) || []).map((e) => e.to);
     if (!list.length) return null;
-    list.sort((a, b) => Math.abs(layout.nodes.get(a).y - here.y) - Math.abs(layout.nodes.get(b).y - here.y));
+    list.sort((a, b) => Math.abs(layout.nodes.get(a).cx - here.cx) - Math.abs(layout.nodes.get(b).cx - here.cx));
     return list[0];
   }
-  const up = key === "ArrowUp";
+  const left = key === "ArrowLeft";
   let best = null;
   for (const [cid, p] of layout.nodes) {
-    if (cid === id || Math.abs(p.cx - here.cx) > LAYOUT.colW * 0.6) continue;
-    const dy = p.cy - here.cy;
-    if (up ? dy >= 0 : dy <= 0) continue;
-    if (!best || Math.abs(dy) < best.d) best = { id: cid, d: Math.abs(dy) };
+    if (cid === id || Math.abs(p.cy - here.cy) > LAYOUT.rowH * 0.6) continue;
+    const dx = p.cx - here.cx;
+    if (left ? dx >= 0 : dx <= 0) continue;
+    if (!best || Math.abs(dx) < best.d) best = { id: cid, d: Math.abs(dx) };
   }
   return best ? best.id : null;
 }
@@ -252,14 +253,61 @@ export function depths(index) {
 }
 
 /**
+ * Vertical levels. Each concept belongs to a tier (earlier courses at the top), and sits lower
+ * within its tier the more of that tier it builds on. Tiers are named, not numbered by semester.
+ */
+export function levels(index) {
+  const tierNames = ["Foundations", "Core ideas", "Applied", "Systems"];
+  const tierOf = new Map();
+  for (const c of index.byId.values()) tierOf.set(c.id, Math.max(0, Math.min(tierNames.length - 1, (c.sem || 1) <= 2 ? 0 : c.sem - 2)));
+  const local = new Map();
+  const visit = (id) => {
+    if (local.has(id)) return local.get(id);
+    local.set(id, 0);
+    let d = 0;
+    for (const e of index.inn.get(id) || []) {
+      if (tierOf.get(e.from) === tierOf.get(id)) d = Math.max(d, visit(e.from) + 1);
+    }
+    local.set(id, d);
+    return d;
+  };
+  for (const id of index.byId.keys()) visit(id);
+  for (const id of index.byId.keys()) {
+    const same = (index.inn.get(id) || []).some((e) => tierOf.get(e.from) === tierOf.get(id));
+    if (same) continue;
+    const outs = (index.out.get(id) || []).filter((e) => tierOf.get(e.to) === tierOf.get(id)).map((e) => local.get(e.to));
+    if (outs.length) local.set(id, Math.max(0, Math.min(...outs) - 1));
+  }
+  const used = tierNames.map((_, t) => [...index.byId.keys()].filter((id) => tierOf.get(id) === t));
+  const keep = tierNames.map((_, t) => t).filter((t) => used[t].length);
+  const rowsOf = (t) => Math.max(...used[t].map((id) => local.get(id))) + 1;
+  const tierTops = [];
+  const names = [];
+  const remap = new Map(keep.map((t, i) => [t, i]));
+  let top = 0;
+  keep.forEach((t) => {
+    tierTops.push(top);
+    names.push(tierNames[t]);
+    top += (rowsOf(t) + 0.6) * LAYOUT.rowH;
+  });
+  const yLevel = new Map();
+  for (const id of index.byId.keys()) {
+    const ti = remap.get(tierOf.get(id));
+    yLevel.set(id, tierTops[ti] / LAYOUT.rowH + local.get(id));
+  }
+  const tierIdx = new Map([...tierOf].map(([id, t]) => [id, remap.get(t)]));
+  return { yLevel, tierOf: tierIdx, tierTops: tierTops.map((v) => v), tierNames: names };
+}
+
+/**
  * Organic layout: a small deterministic force simulation. Links pull related concepts together,
  * everything repels, areas drift into their own band and prerequisites lean left. No random numbers,
  * so the same data always gives the same picture. Hubs (many links) are drawn bigger.
  */
 export function layout(index) {
   const L = LAYOUT;
-  const depth = depths(index);
   const ids = [...index.byId.keys()];
+  const { yLevel: depth, tierOf, tierTops, tierNames } = levels(index);
   const laneIdx = new Map();
   [...index.lanes.values()].sort((a, b) => a.order - b.order).forEach((l, i) => laneIdx.set(l.id, i));
   const deg = new Map(ids.map((id) => [id, (index.inn.get(id) || []).length + (index.out.get(id) || []).length]));
@@ -270,7 +318,7 @@ export function layout(index) {
       const c = index.byId.get(id);
       return [
         id,
-        { x: depth.get(id) * L.colW + ((hs % 61) - 30), y: laneIdx.get(c.lane) * L.laneH + (((hs >> 6) % 61) - 30), vx: 0, vy: 0 },
+        { x: laneIdx.get(c.lane) * L.laneW + ((hs % 61) - 30), y: depth.get(id) * L.rowH + (((hs >> 6) % 41) - 20), vx: 0, vy: 0 },
       ];
     }),
   );
@@ -298,8 +346,8 @@ export function layout(index) {
         }
       }
       const c = index.byId.get(ids[i]);
-      fx += (depth.get(ids[i]) * L.colW - a.x) * 0.05;
-      fy += (laneIdx.get(c.lane) * L.laneH - a.y) * 0.03;
+      fx += (laneIdx.get(c.lane) * L.laneW - a.x) * 0.035;
+      fy += (depth.get(ids[i]) * L.rowH - a.y) * 0.16;
       a.fx = fx;
       a.fy = fy;
     }
@@ -351,11 +399,22 @@ export function layout(index) {
       cx,
       cy,
       depth: depth.get(id),
+      tier: tierOf.get(id),
       lane: index.byId.get(id).lane,
       degree: deg.get(id),
     });
   }
-  return { nodes, bands: [], width: Math.round(maxX - minX + L.pad * 2), height: Math.round(maxY - minY + L.pad * 2), maxDepth: Math.max(0, ...depth.values()) };
+  const totalH = Math.round(maxY - minY + L.pad * 2);
+  const tierCount = tierNames.length;
+  const spans = tierTops.map((top, i) => (i === tierCount - 1 ? null : (tierTops[i + 1] - top)));
+  const mapY = (v) => v - minY + L.pad;
+  const tiers = tierTops.map((top, i) => {
+    const y0 = i === 0 ? 0 : Math.round(mapY(top - L.rowH * 0.55));
+    const y1 = i === tierCount - 1 ? totalH : Math.round(mapY(tierTops[i + 1] - L.rowH * 0.55));
+    return { id: i, label: tierNames[i], y: y0, h: Math.max(60, y1 - y0) };
+  });
+  void spans;
+  return { nodes, tiers, bands: [], width: Math.round(maxX - minX + L.pad * 2), height: Math.round(maxY - minY + L.pad * 2), maxDepth: Math.max(0, ...depth.values()) };
 }
 
 /** Concepts not yet solid whose hard prerequisites are all solid. Roots count: they are where you start. */

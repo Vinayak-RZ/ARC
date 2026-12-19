@@ -27,6 +27,7 @@ export const ConceptNode = memo(function ConceptNode({ data }) {
     state.up && "is-up",
     state.down && "is-down",
     state.step && "is-step",
+    state.hub && "is-hub",
   ]
     .filter(Boolean)
     .join(" ");
@@ -99,5 +100,16 @@ export const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, 
   );
 });
 
-export const nodeTypes = { concept: ConceptNode };
+/** A horizontal stripe of the board: one level of the prerequisite chain, named at the left edge. */
+export const TierNode = memo(function TierNode({ data }) {
+  return (
+    <div className={`rm-tier${data.odd ? " is-odd" : ""}`} style={{ width: data.w, height: data.h }}>
+      <span className="rm-tier-label">
+        <b>{data.index + 1}</b> {data.label}
+      </span>
+    </div>
+  );
+});
+
+export const nodeTypes = { concept: ConceptNode, tier: TierNode };
 export const edgeTypes = { flow: FlowEdge };

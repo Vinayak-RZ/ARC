@@ -150,6 +150,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
 
   return (
     <div className="page-column learn-page">
+      <div className="learn-sticky">
       <PageHeader
         className="learn-header"
         title="Learn"
@@ -205,6 +206,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
       </div>
       ) : null}
 
+      </div>
       </div>
 
       {tab === "revision" ? (

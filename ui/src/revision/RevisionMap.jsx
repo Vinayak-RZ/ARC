@@ -39,7 +39,7 @@ function Legend() {
 
 const KEYS = [
   ["/", "Search"],
-  ["Arrow keys", "Move along links (left = needs, right = unlocks)"],
+  ["Arrow keys", "Up to what it needs, down to what it unlocks, left and right for neighbours"],
   ["Enter", "Open the revision path"],
   ["f", "Full screen"],
   ["r", "Revision path"],
@@ -80,6 +80,13 @@ function MapInner({ index, data, onNavigate, focus }) {
   const [hoverNode, setHoverNode] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [area, setArea] = useState("");
+  const [hint, setHint] = useState(() => {
+    try {
+      return localStorage.getItem("arc.revision.hint") !== "1";
+    } catch {
+      return true;
+    }
+  });
   const [full, setFull] = useState(false);
   const [ready0, setReady0] = useState(false);
   const [size, setSize] = useState({ w: 1000, h: 640 });
@@ -189,6 +196,7 @@ function MapInner({ index, data, onNavigate, focus }) {
             selected: c.id === selectedId,
             dim: dimmed(c.id) || (!active && Boolean(hoverTrace) && !hoverTrace.nodes.has(c.id)),
             hover: Boolean(hoverTrace?.nodes.has(c.id)),
+            hub: p.r >= 22,
             up: Boolean(active?.up?.has(c.id)),
             down: Boolean(active?.down?.has(c.id)),
             step: stepOf.get(c.id) || 0,
@@ -230,7 +238,17 @@ function MapInner({ index, data, onNavigate, focus }) {
         },
       };
     });
-    return { nodes: conceptNodes, edges: es };
+    const tiers = lay.tiers.map((t) => ({
+      id: `t:${t.id}`,
+      type: "tier",
+      position: { x: 0, y: t.y },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      zIndex: 0,
+      data: { label: t.label, index: t.id, odd: t.id % 2 === 1, w: lay.width, h: t.h },
+    }));
+    return { nodes: [...tiers, ...conceptNodes], edges: es };
   }, [index, lay, active, selectedId, sel, stepOf, hoverEdge, hoverTrace, showAll, area]);
 
   const results = useMemo(() => searchConcepts(index, q), [index, q]);
@@ -372,7 +390,7 @@ function MapInner({ index, data, onNavigate, focus }) {
           ))}
         </dl>
       ) : null}
-      <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"}>
+      <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"} data-near={vp.zoom >= 0.95 ? "true" : "false"}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -420,6 +438,12 @@ function MapInner({ index, data, onNavigate, focus }) {
           ))}
         </div>
         <Legend />
+        {hint ? (
+          <div className="rm-hint-card" role="note">
+            <p><strong>Foundations at the top, advanced topics below.</strong> Hover a concept to see what it connects to, click it for its formulas. Use the area chips to focus one subject.</p>
+            <button type="button" className="rm-btn" onClick={() => { setHint(false); try { localStorage.setItem("arc.revision.hint", "1"); } catch { /* ignore */ } }}>Got it</button>
+          </div>
+        ) : null}
 
         {pop && sel ? (
           <div

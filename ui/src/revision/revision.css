@@ -248,3 +248,19 @@
 }
 .rm-pop.is-narrow .rm-cols { grid-template-columns: minmax(0, 1fr); }
 .rm-edge-flow { display: none; }
+
+/* ---- vertical structure: tiers and calmer labels ---- */
+.rm-tier { position: relative; pointer-events: none; border-top: 1px solid rgba(70, 58, 34, 0.14); background: transparent; }
+.rm-tier.is-odd { background: rgba(70, 58, 34, 0.035); }
+.rm-tier:first-child { border-top: 0; }
+.rm-tier-label { position: absolute; left: 14px; top: 12px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #8a7f68; display: inline-flex; align-items: center; gap: 8px; }
+.rm-tier-label b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #b9ae94; font-size: 11px; letter-spacing: 0; color: #6a5f48; }
+.rm-canvas[data-far="true"] .rm-tier-label { font-size: 20px; }
+/* labels: hubs, and whatever you are looking at; everything on zoom-in */
+.rm-orb-title { opacity: 0; }
+.rm-orb-node.is-hub .rm-orb-title, .rm-orb-node.is-selected .rm-orb-title, .rm-orb-node.is-up .rm-orb-title, .rm-orb-node.is-down .rm-orb-title, .rm-orb-node.is-hover .rm-orb-title, .rm-orb-node:hover .rm-orb-title, .rm-canvas[data-near="true"] .rm-orb-title { opacity: 1; }
+.rm-canvas[data-far="true"] .rm-orb-title { opacity: 0 !important; }
+.rm-hint-card { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9; display: flex; align-items: center; gap: 14px; max-width: min(620px, calc(100% - 200px)); padding: 12px 14px 12px 18px; border-radius: 16px; border: 1px solid #d6ccb4; background: rgba(251, 248, 240, 0.97); box-shadow: 0 10px 28px rgba(40, 30, 10, 0.16); font-size: 13px; line-height: 1.45; color: #4a4130; }
+.rm-hint-card p { margin: 0; }
+.rm-hint-card .rm-btn { flex: none; white-space: nowrap; }
+.rm-hint-card strong { color: #1c160b; }

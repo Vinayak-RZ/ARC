@@ -108,14 +108,15 @@ test("search ranks prefix before substring", () => {
   assert.equal(searchConcepts(idx, "").length, 0);
 });
 
-test("layout is deterministic and leans prerequisites to the left", () => {
+test("layout is deterministic and runs prerequisites downwards", () => {
   const a = layout(idx);
   const b = layout(idx);
   assert.deepEqual([...a.nodes.entries()], [...b.nodes.entries()]);
-  assert.ok(a.nodes.get("lap").cx < a.nodes.get("tf").cx);
-  assert.ok(a.nodes.get("tf").cx < a.nodes.get("pid").cx);
+  assert.ok(a.nodes.get("lap").cy < a.nodes.get("tf").cy);
+  assert.ok(a.nodes.get("tf").cy < a.nodes.get("pid").cy);
   assert.equal(a.nodes.size, 5);
   assert.ok(a.nodes.get("lap").r > a.nodes.get("pid").r, "hubs are drawn bigger");
+  assert.ok(a.tiers.length >= 1 && a.tiers[0].y === 0);
 });
 
 test("no two concepts sit on top of each other", () => {
@@ -133,14 +134,13 @@ test("open concepts include roots and anything whose needs are solid", () => {
   assert.deepEqual([...some].sort(), ["rlc", "tf"]);
 });
 
-test("arrow keys move along edges and up or down the board", () => {
+test("arrow keys: up to a prerequisite, down to a dependant", () => {
   const l = layout(idx);
-  assert.equal(neighbour(idx, l, "pid", "ArrowLeft"), "tf");
-  assert.equal(neighbour(idx, l, "ode", "ArrowLeft"), null);
-  const down = neighbour(idx, l, "ode", "ArrowDown");
-  if (down) assert.ok(l.nodes.get(down).cy > l.nodes.get("ode").cy);
-  const up = neighbour(idx, l, "ode", "ArrowUp");
-  if (up) assert.ok(l.nodes.get(up).cy < l.nodes.get("ode").cy);
+  assert.equal(neighbour(idx, l, "pid", "ArrowUp"), "tf");
+  assert.equal(neighbour(idx, l, "ode", "ArrowUp"), null);
+  assert.ok(["rlc"].includes(neighbour(idx, l, "ode", "ArrowDown")));
+  const side = neighbour(idx, l, "lap", "ArrowRight");
+  if (side) assert.ok(l.nodes.get(side).cx > l.nodes.get("lap").cx);
 });
 
 test("minutes estimate is at least one for a non-empty path", () => {
