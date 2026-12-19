@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Any
+
+from electrical_engineer.control_studio.layout import layout_chain
 
 
 def unity_first_order() -> dict[str, Any]:
@@ -126,10 +129,115 @@ def open_loop_low_gain() -> dict[str, Any]:
     }
 
 
+def _unity_loop(
+    gid: str,
+    title: str,
+    forward: list[dict[str, Any]],
+    *,
+    meta: dict[str, Any] | None = None,
+    amplitude: float = 1.0,
+) -> dict[str, Any]:
+    """Step -> sum -> forward blocks -> scope; unity feedback from the last forward block."""
+    chain = [
+        {"id": "r", "type": "step", "x": 0, "y": 0, "params": {"amplitude": amplitude}, "label": "Step"},
+        {"id": "sum1", "type": "sum", "x": 0, "y": 0, "params": {"signs": "+-"}},
+        *[{"x": 0, "y": 0, **b} for b in forward],
+        {"id": "y", "type": "scope", "x": 0, "y": 0, "params": {}},
+    ]
+    ids = [b["id"] for b in chain]
+    wires = [
+        {"id": f"w{i}", "from": f"{a}:out", "to": f"{b}:{'in1' if b == 'sum1' else 'in'}"}
+        for i, (a, b) in enumerate(pairwise(ids), start=1)
+    ]
+    wires.append({"id": f"w{len(wires) + 1}", "from": f"{forward[-1]['id']}:out", "to": "sum1:feedback"})
+    return layout_chain(
+        {
+            "schema": "arc.control_studio.v1",
+            "id": gid,
+            "title": title,
+            "blocks": chain,
+            "wires": wires,
+            "meta": meta or {},
+        }
+    )
+
+
+def p_second_order() -> dict[str, Any]:
+    """Proportional control of an overdamped plant: closed loop is underdamped, with offset."""
+    return _unity_loop(
+        "golden-p-second-order",
+        "P control of a second-order plant",
+        [
+            {"id": "kp", "type": "gain", "params": {"k": 10.0, "unit": "1"}, "label": "Kp"},
+            {"id": "G", "type": "transfer_function", "params": {"tf": "1/((s+1)*(s+2))"}, "label": "Plant"},
+        ],
+        meta={"note": "Closed loop 10/(s^2+3s+12): zeta 0.43, ~22% overshoot, steady-state value 10/12."},
+    )
+
+
+def pi_dc_motor() -> dict[str, Any]:
+    """PI speed control: the integrator removes the steady-state error."""
+    return _unity_loop(
+        "golden-pi-dc-motor",
+        "PI speed control of a DC motor",
+        [
+            {"id": "pi", "type": "pid", "params": {"kp": 50.0, "ki": 100.0, "kd": 0.0}, "label": "PI"},
+            {"id": "motor", "type": "plant_dc_motor", "params": {}, "label": "DC motor"},
+        ],
+        meta={"note": "Zero steady-state error; the PI zero cancels the slow motor pole."},
+    )
+
+
+def lag_compensator() -> dict[str, Any]:
+    """Gain plus lag network raises the low-frequency gain, cutting the step error."""
+    return _unity_loop(
+        "golden-lag",
+        "Lag compensator for steady-state error",
+        [
+            {"id": "k", "type": "gain", "params": {"k": 9.0, "unit": "1"}, "label": "Gain"},
+            {"id": "lag", "type": "lag", "params": {"beta": 9.0, "tau": 1.0}, "label": "Lag"},
+            {"id": "G", "type": "transfer_function", "params": {"tf": "4/((s+1)*(s+4))"}, "label": "Plant"},
+        ],
+        meta={"note": "Without compensation the step error is 50%; the lag cuts it to about 10%."},
+    )
+
+
+def type1_integrator() -> dict[str, Any]:
+    """Type-1 loop: an integrator in the loop gives zero step error (and finite ramp error)."""
+    return _unity_loop(
+        "golden-type1",
+        "Type 1 system with an integrator",
+        [
+            {"id": "int", "type": "integrator", "params": {}, "label": "1/s"},
+            {"id": "G", "type": "plant_first_order", "params": {"k": 2.0, "tau": 0.5}, "label": "Plant"},
+        ],
+        meta={"note": "L(s) = 2/(s(0.5s+1)): Kv = 2, so ramp error is 1/Kv = 0.5."},
+    )
+
+
+def delay_pade() -> dict[str, Any]:
+    """First-order plant with 0.4 s transport delay (Pade): the delay eats phase margin."""
+    return _unity_loop(
+        "golden-delay-pade",
+        "Plant with transport delay (Pade)",
+        [
+            {"id": "k", "type": "gain", "params": {"k": 2.0, "unit": "1"}, "label": "Kp"},
+            {"id": "G", "type": "plant_first_order", "params": {"k": 2.0, "tau": 1.0}, "label": "Plant"},
+            {"id": "dly", "type": "delay", "params": {"tau_s": 0.4, "order": 1}, "label": "Delay"},
+        ],
+        meta={"note": "Phase margin falls from over 100 degrees (no delay) to about 29 degrees."},
+    )
+
+
 GOLDENS = {
     "unity_first_order": unity_first_order,
     "pid_dc_motor": pid_dc_motor,
     "lead_compensator": lead_compensator,
     "two_area_agc": two_area_agc,
     "open_loop_low_gain": open_loop_low_gain,
+    "p_second_order": p_second_order,
+    "pi_dc_motor": pi_dc_motor,
+    "lag_compensator": lag_compensator,
+    "type1_integrator": type1_integrator,
+    "delay_pade": delay_pade,
 }
