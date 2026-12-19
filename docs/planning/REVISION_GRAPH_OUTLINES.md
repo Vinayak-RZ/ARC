@@ -13,6 +13,7 @@ Every line carries a source tag so you can see how sure I am:
 | **[syl]** | From the IIT Roorkee UG syllabus PDF. That PDF is the **old** syllabus (EEN-xxx codes), matched to your NEP course by title. Topics may differ from what your professor taught. |
 | **[slides]** | From the first lecture slides of your NEP course (Sem 5 only so far). |
 | **[assumed]** | My guess from the course title. I have no material for it. Check these first. |
+| **[you]** | You told me directly. |
 
 The edge table is a proposal. An edge means "you need the first idea to follow the second". `needs` is a real prerequisite, `helps` is useful but you can survive without it.
 
@@ -30,15 +31,15 @@ The edge table is a proposal. An edge means "you need the first idea to follow t
 
 ### Sem 2 (no material)
 
-**MAI-102 Mathematics-II** [assumed; syl: MAN-002 Mathematical Methods lists these]. Ordinary and partial differential equations. **Laplace transform** (shifting, derivatives, convolution, initial and final value). Z-transform. Fourier series and Fourier transform.
+**MAI-102 Mathematics-II** [assumed; syl: MAN-002 Mathematical Methods]. Ordinary and partial differential equations. The old syllabus also lists Laplace, Z and Fourier here, but you confirmed your course taught Laplace in Signals and Systems, so those three sit with EEC-104 in the graph and Maths-II keeps ODEs and PDEs.
 
-**EEC-104 Signals and Systems** [assumed]. Signal types, LTI systems, convolution, Fourier series and transform, Laplace transform, sampling, Z-transform.
+**EEC-104 Signals and Systems** [you: Laplace; the rest assumed]. Signal types, LTI systems, convolution, Fourier series and transform, **Laplace transform** (first taught here, you confirmed), sampling, Z-transform.
 
 **EEC-102 Basic Electrical Science** [assumed]. KVL and KCL, node and mesh analysis, sinusoidal steady state and phasors, power and power factor, basic magnetic circuits, an introduction to machines.
 
 **ECE-103 Digital Electronics** [assumed]. Sequential circuits, flip-flops, FSMs. Combinational basics are in your Sem 1 slides.
 
-> **Question 1.** The old syllabus teaches Laplace in Mathematical Methods (the Maths-II equivalent) *and* uses it in Network Theory for transients. You said Signals and Systems. Where did your course first teach it, and where did it get its real treatment? This decides which course the Laplace concept belongs to.
+> **Settled:** Laplace is first taught in Signals and Systems (EEC-104), not Maths-II. Fourier series, Fourier transform and Z-transform are placed there too until you say otherwise.
 
 ### Sem 3
 
@@ -77,10 +78,10 @@ Lane is the row on the map. Semester is derived from the course. The `src` colum
 | Lane | Sem | Concepts |
 |---|---|---|
 | Maths | 1 | Matrices and eigenvalues, Multivariable calculus, Vector calculus |
-| Maths | 2 | ODEs, Laplace transform, Fourier series, Fourier transform, Z-transform *(all assumed)* |
+| Maths | 2 | ODEs *(assumed)* |
 | Electronics | 1 | Diode circuits, BJT and FET amplifiers, Op-amp circuits, Active filters and oscillators, Boolean algebra and K-maps |
 | Circuits | 2 | KVL, KCL and node/mesh analysis, Phasors and AC steady state *(assumed)* |
-| Signals | 2 | LTI systems and convolution *(assumed)* |
+| Signals | 2 | LTI systems and convolution *(assumed)*, **Laplace transform** *(you)*, Fourier series *(assumed)*, Fourier transform *(assumed)*, Z-transform *(assumed)* |
 | Circuits | 3 | Network theorems, Network graphs and matrices, Transient analysis (RLC), Network functions, Two-port networks, Three-phase systems, Symmetrical components, Magnetically coupled circuits |
 | Control | 4 | System modelling, Transfer function and block diagrams, Time response and steady-state error, Routh stability, Root locus, Frequency response (Bode, Nyquist), PID and compensation |
 | Machines | 4 | Energy conversion and magnetic circuits, DC machines, Transformer equivalent circuit, Three-phase transformers, Induction machine and torque-slip, Synchronous machine |
@@ -98,10 +99,10 @@ Lane is the row on the map. Semester is derived from the course. The `src` colum
 | 1 | Matrices and eigenvalues | Frequency response (Bode, Nyquist) | h | Poles are roots of a characteristic polynomial, found like eigenvalues. | assumed |
 | 2 | ODEs | Transient analysis (RLC) | n | An RLC transient is a second-order linear ODE with a forcing term. | syl |
 | 3 | ODEs | Time response and steady-state error | n | First- and second-order responses are the solutions of their ODEs. | syl |
-| 4 | Laplace transform | Transient analysis (RLC) | n | The syllabus solves RL, RC and RLC step and impulse responses with Laplace transforms. | syl |
-| 5 | Laplace transform | Transfer function and block diagrams | n | A transfer function is a ratio of Laplace transforms with zero initial conditions. | syl |
+| 4 | Laplace transform | Transient analysis (RLC) | n | The syllabus solves RL, RC and RLC step and impulse responses with Laplace transforms. | syl, you |
+| 5 | Laplace transform | Transfer function and block diagrams | n | A transfer function is a ratio of Laplace transforms with zero initial conditions. | syl, you |
 | 6 | LTI systems and convolution | Transfer function and block diagrams | n | The transfer function is the Laplace transform of the impulse response. | assumed |
-| 7 | Laplace transform | Network functions | n | Driving-point and transfer functions are rational functions in s. | syl |
+| 7 | Laplace transform | Network functions | n | Driving-point and transfer functions are rational functions in s. | syl, you |
 | 8 | Fourier series | Power electronics: Controlled rectifiers | h | Output harmonics and ripple are found from a Fourier series. | assumed |
 | 9 | Fourier transform | Frequency response (Bode, Nyquist) | h | Frequency response is the transform evaluated on the jω axis. | assumed |
 | 10 | Phasors and AC steady state | Network theorems | n | AC network theorems are phasor versions of the DC ones. | syl |
@@ -158,8 +159,8 @@ Lane is the row on the map. Semester is derived from the course. The `src` colum
 
 ## Part C. What I need from you
 
-1. **Question 1 above** (where Laplace was first taught).
-2. **Sem 2 is guesswork.** Check every `assumed` row. If Signals and Systems or Basic Electrical Science teach something different, tell me, or send the slide titles.
+1. **Sem 2 is mostly guesswork.** Check every `assumed` row. Laplace is confirmed.
+2. **Where do Fourier series, Fourier transform and Z-transform belong?** I put them in Signals and Systems with Laplace. Tell me if any was Maths-II instead. If Signals and Systems or Basic Electrical Science teach something different, tell me, or send the slide titles.
 3. **Edge review.** Mark each row keep, change, or drop by its number. Any form works, for example "drop 12 and 33, change 7 to helps".
 4. **Anything missing.** What did you actually have to go back for in Sem 4 and 5? Those are the edges that matter most.
 5. **Notes.** Once the edges are agreed I write one short revision note per concept from your material. For notes I will read the relevant chapters of your notes, not only the headings.
