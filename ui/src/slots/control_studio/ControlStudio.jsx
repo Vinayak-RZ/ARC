@@ -169,7 +169,16 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const [results, setResults] = useState(null);
   const [stepData, setStepData] = useState(null);
   const [margins, setMargins] = useState(null);
-  const [revision, setRevision] = useState(0);
+  const [revision, setRevisionState] = useState(0);
+  // Latest revision this tab has applied, readable from event handlers without waiting for a render.
+  const revisionRef = useRef(0);
+  const setRevision = useCallback((n) => {
+    revisionRef.current = n;
+    setRevisionState(n);
+  }, []);
+  // This tab's own writes in flight, and the highest SSE revision seen meanwhile (see beginWrite).
+  const writesInFlight = useRef(0);
+  const pendingEventRev = useRef(0);
   const [lastSimRevision, setLastSimRevision] = useState(null);
   const [connecting, setConnecting] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
@@ -235,12 +244,14 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   );
 
   const loadSession = useCallback(
-    (sid) => {
+    (sid, { simulate = true } = {}) => {
       fetch(`/api/control-studio/sessions/${sid}`)
         .then((r) => (r.ok ? r.json() : Promise.reject()))
         .then((payload) => {
           paint(payload);
           refreshValidation(sid);
+          // An edit made elsewhere: show it and mark the results out of date; the user re-simulates.
+          if (!simulate) return;
           setSimRunning(true);
           fetch(`/api/control-studio/sessions/${sid}/simulate`, { method: "POST" })
             .then((r) => r.json())
@@ -419,6 +430,31 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     };
   }, [selectedId]);
 
+  const reloadFromEvent = useCallback(
+    (sid) => {
+      setFitBump((n) => n + 1);
+      if (sseDebounce.current) clearTimeout(sseDebounce.current);
+      sseDebounce.current = setTimeout(() => loadSession(sid, { simulate: false }), 250);
+    },
+    [loadSession],
+  );
+
+  // Bracket a local write: beginWrite() before the request, the returned end(rev) when it settles.
+  // rev is the revision from the response (or null). { reloaded: true } means the caller reloads the
+  // whole session itself, so a held event is moot.
+  const beginWrite = useCallback(() => {
+    writesInFlight.current += 1;
+    return (rev = null, { reloaded = false } = {}) => {
+      writesInFlight.current = Math.max(0, writesInFlight.current - 1);
+      if (writesInFlight.current > 0) return;
+      const seen = pendingEventRev.current;
+      pendingEventRev.current = 0;
+      if (!reloaded && seen > Math.max(revisionRef.current, rev || 0) && session?.session_id) {
+        reloadFromEvent(session.session_id);
+      }
+    };
+  }, [reloadFromEvent, session?.session_id]);
+
   useEffect(() => {
     if (!session?.session_id) return undefined;
     const sid = session.session_id;
@@ -427,14 +463,14 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       try {
         const data = JSON.parse(ev.data);
         if (data.type === "hello") return;
-        // Our own edits (diagram PUT, notes, undo) are applied from their HTTP responses. Reloading
-        // on their echo re-ran loadSession, and with it a second simulate, whenever the event beat the response.
-        if (data.last_op?.[0]?.author === "human") return;
-        if ((data.revision || 0) > revision) {
-          setFitBump((n) => n + 1);
-          if (sseDebounce.current) clearTimeout(sseDebounce.current);
-          sseDebounce.current = setTimeout(() => loadSession(sid), 250);
+        const evRev = data.revision || 0;
+        // While this tab has a write in flight, its own echo can arrive before the HTTP response.
+        // Hold the event; endWrite decides whether it was an echo or a real external edit.
+        if (writesInFlight.current > 0) {
+          pendingEventRev.current = Math.max(pendingEventRev.current, evRev);
+          return;
         }
+        if (evRev > revisionRef.current) reloadFromEvent(sid);
       } catch {
         /* ignore */
       }
@@ -443,13 +479,14 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       es.close();
       if (sseDebounce.current) clearTimeout(sseDebounce.current);
     };
-  }, [session?.session_id, revision, loadSession]);
+  }, [session?.session_id, reloadFromEvent]);
 
   const persist = useCallback(
     (diagram, meta = {}) => {
       const { op = "edit", target = null, detail = null } = typeof meta === "string" ? { op: meta } : meta;
       const sid = session?.session_id;
       if (!sid) return;
+      const end = beginWrite();
       fetch(`/api/control-studio/sessions/${sid}/diagram`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -458,16 +495,20 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         .then((r) => r.json())
         .then((out) => {
           diagramBase.current = out.diagram;
-          const nextRev = out.revision || revision + 1;
+          const nextRev = out.revision || revisionRef.current + 1;
           setRevision(nextRev);
+          end(nextRev);
           // Keep session.diagram current: the resync effect rebuilds nodes from it whenever
           // validation changes, so a stale copy would revert the edit that was just saved.
           setSession((prev) => (prev ? { ...prev, diagram: out.diagram, revision: nextRev } : prev));
           refreshValidation(sid);
         })
-        .catch(() => setMsg("Save failed"));
+        .catch(() => {
+          end();
+          setMsg("Save failed");
+        });
     },
-    [session?.session_id, revision, refreshValidation],
+    [session?.session_id, refreshValidation, beginWrite, setRevision],
   );
 
   const onConnect = useCallback(
@@ -525,6 +566,14 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     if (!sid) return;
     const diagram = flowToDiagram(nodes, edges, diagramBase.current);
     setSimRunning(true);
+    const end = beginWrite();
+    let ended = false;
+    const endOnce = (rev) => {
+      if (!ended) {
+        ended = true;
+        end(rev);
+      }
+    };
     fetch(`/api/control-studio/sessions/${sid}/diagram`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -533,8 +582,9 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       .then((r) => r.json())
         .then((out) => {
         diagramBase.current = out.diagram;
-        const simRev = out.revision || revision;
+        const simRev = out.revision || revisionRef.current;
         setRevision(simRev);
+        endOnce(simRev);
         setSession((prev) => (prev ? { ...prev, diagram: out.diagram, revision: simRev } : prev));
         return fetch(`/api/control-studio/sessions/${sid}/simulate`, { method: "POST" })
           .then((r) => r.json())
@@ -543,13 +593,21 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           });
       })
       .catch(() => setMsg("Save failed"))
-      .finally(() => setSimRunning(false));
+      .finally(() => {
+        endOnce();
+        setSimRunning(false);
+      });
   }
 
   function undo() {
+    const end = beginWrite();
     fetch(`/api/control-studio/sessions/${session.session_id}/undo`, { method: "POST", body: "{}" })
       .then((r) => r.json())
-      .then(() => loadSession(session.session_id));
+      .then(() => {
+        end(null, { reloaded: true });
+        loadSession(session.session_id);
+      })
+      .catch(() => end());
   }
 
   const selected = useMemo(() => nodes.find((n) => n.id === selectedId) ?? null, [nodes, selectedId]);
@@ -568,11 +626,17 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
 
   function pinComment(text) {
     if (!selected || !text.trim()) return;
+    const end = beginWrite();
     fetch(`/api/control-studio/sessions/${session.session_id}/notes`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ block_id: selected.id, text, author: "human" }),
-    }).then(() => loadSession(session.session_id));
+    })
+      .then(() => {
+        end(null, { reloaded: true });
+        loadSession(session.session_id);
+      })
+      .catch(() => end());
   }
 
   const agentActive =
@@ -586,10 +650,14 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const inspectorFloating = Boolean(selected) && narrowViewport;
 
   function redo() {
+    const end = beginWrite();
     fetch(`/api/control-studio/sessions/${session.session_id}/redo`, { method: "POST", body: "{}" })
       .then((r) => r.json())
-      .then(() => loadSession(session.session_id))
-      .catch(() => {});
+      .then(() => {
+        end(null, { reloaded: true });
+        loadSession(session.session_id);
+      })
+      .catch(() => end());
   }
 
   if (!sessionId && !session && !booting && bootKey === 0) {

@@ -239,3 +239,24 @@ test("one Simulate click sends exactly one simulate request and never shows the 
   expect(sims, "simulate requests for one click").toBe(1);
   expect([...seen].sort()).toEqual(["Checking|stale=0", "Verified|stale=0"]);
 });
+
+test("an edit made in another page of the same session shows up, marked out of date", async ({ browser, request }) => {
+  test.setTimeout(240_000);
+  const url = await studioUrl(request);
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const a = await ctx.newPage();
+  const b = await ctx.newPage();
+  for (const p of [a, b]) {
+    await p.goto(url);
+    await p.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120_000 });
+    await expect(p.getByTestId("cs-results-status")).toHaveText("Verified", { timeout: 120_000 });
+  }
+  await a.locator(".react-flow__node", { hasText: "PID" }).click();
+  await a.getByLabel("Kp").fill("37");
+  await expect(b.locator(".react-flow__node", { hasText: "PID" })).toContainText("Kp 37", { timeout: 15_000 });
+  await expect(b.locator(".studio-results .cs-stale-banner")).toHaveText(
+    "Diagram changed since this run. Simulate to update.",
+    { timeout: 15_000 },
+  );
+  await ctx.close();
+});
