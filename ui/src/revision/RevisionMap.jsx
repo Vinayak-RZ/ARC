@@ -204,8 +204,13 @@ function MapInner({ index, data, onNavigate, focus }) {
         },
       };
     });
-    const restVisible = (e) =>
-      e.kind === "needs" && lay.nodes.get(e.to).depth - lay.nodes.get(e.from).depth === 1;
+    // At rest show only short, local prerequisite links. Hover, select or "All links" reveal the rest.
+    const restVisible = (e) => {
+      if (e.kind !== "needs") return false;
+      const p = lay.nodes.get(e.from);
+      const q = lay.nodes.get(e.to);
+      return Math.hypot(p.cx - q.cx, p.cy - q.cy) < 250;
+    };
     const es = index.edges.filter((e) => {
       const k = edgeKey(e);
       if (active) return active.edges.has(k) && active.nodes.has(e.from) && active.nodes.has(e.to);
@@ -245,11 +250,31 @@ function MapInner({ index, data, onNavigate, focus }) {
       draggable: false,
       selectable: false,
       focusable: false,
-      zIndex: 0,
+      zIndex: -1,
       data: { label: t.label, index: t.id, odd: t.id % 2 === 1, w: lay.width, h: t.h },
     }));
-    return { nodes: [...tiers, ...conceptNodes], edges: es };
+    const areaNodes = lay.areas.map((a) => ({
+      id: `a:${a.lane}`,
+      type: "area",
+      position: { x: a.x, y: a.y },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      zIndex: 1,
+      data: { lane: a.lane, label: a.label, count: a.count, w: a.w, h: a.h, dim: Boolean(area) && area !== a.lane },
+    }));
+    return { nodes: [...tiers, ...areaNodes, ...conceptNodes], edges: es };
   }, [index, lay, active, selectedId, sel, stepOf, hoverEdge, hoverTrace, showAll, area]);
+
+  const focusArea = useCallback(
+    (id) => {
+      setArea(id);
+      setSel(null);
+      const ids = id ? [...index.byId.values()].filter((c) => c.lane === id).map((c) => ({ id: c.id })) : undefined;
+      requestAnimationFrame(() => rf.fitView({ nodes: ids, duration: 520, padding: id ? { top: "110px", right: "40px", bottom: "40px", left: "40px" } : 0.06, maxZoom: 1 }));
+    },
+    [index, rf],
+  );
 
   const results = useMemo(() => searchConcepts(index, q), [index, q]);
 
@@ -390,7 +415,7 @@ function MapInner({ index, data, onNavigate, focus }) {
           ))}
         </dl>
       ) : null}
-      <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"} data-near={vp.zoom >= 0.95 ? "true" : "false"}>
+      <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"} data-near={vp.zoom >= 0.72 || area ? "true" : "false"}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -403,10 +428,10 @@ function MapInner({ index, data, onNavigate, focus }) {
           maxZoom={1.6}
           panOnScroll
           zoomOnScroll={false}
-          defaultViewport={{ x: 12, y: 86, zoom: 0.7 }}
           onInit={(inst) => {
-            const w = canvasRef.current?.clientWidth || 1000;
-            inst.setViewport({ x: 12, y: 86, zoom: Math.max(0.62, Math.min(0.9, (w - 24) / lay.width)) });
+            // Open on the shared trunk; the area territories sit below it.
+            const trunk = [...lay.nodes.entries()].filter(([, p]) => p.tier < 2).map(([id]) => ({ id }));
+            inst.fitView({ nodes: trunk, padding: { top: "96px", right: "36px", bottom: "36px", left: "36px" }, maxZoom: 0.95, duration: 0 });
             setReady0(true);
           }}
           onNodeClick={(_, n) => {
@@ -430,7 +455,7 @@ function MapInner({ index, data, onNavigate, focus }) {
 
         <div className="rm-chips" role="group" aria-label="Areas">
           {areas.map((a) => (
-            <button key={a.id} type="button" className={`rm-chip lane-${a.id}`} aria-pressed={area === a.id} onClick={() => { setArea(area === a.id ? "" : a.id); setSel(null); }}>
+            <button key={a.id} type="button" className={`rm-chip lane-${a.id}`} aria-pressed={area === a.id} onClick={() => focusArea(area === a.id ? "" : a.id)}>
               <i aria-hidden="true" />
               {a.label}
               <span>{a.count}</span>

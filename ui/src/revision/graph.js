@@ -312,13 +312,33 @@ export function layout(index) {
   [...index.lanes.values()].sort((a, b) => a.order - b.order).forEach((l, i) => laneIdx.set(l.id, i));
   const deg = new Map(ids.map((id) => [id, (index.inn.get(id) || []).length + (index.out.get(id) || []).length]));
   const rad = new Map(ids.map((id) => [id, Math.round(15 + Math.min(14, deg.get(id) * 2.4))]));
+  // Top of the board: one shared trunk. Below it the board splits into one territory per area.
+  const SPLIT = 2;
+  const lower = (id) => tierOf.get(id) >= SPLIT;
+  const laneList = [...index.lanes.values()].sort((a, b) => a.order - b.order);
+  const lowerCount = new Map(laneList.map((l) => [l.id, ids.filter((id) => lower(id) && index.byId.get(id).lane === l.id).length]));
+  const groupCentre = new Map();
+  let cursor = 0;
+  for (const l of laneList) {
+    const n = lowerCount.get(l.id);
+    if (!n) continue;
+    const w = Math.max(220, Math.min(620, Math.ceil(n / 2) * 140));
+    groupCentre.set(l.id, cursor + w / 2);
+    cursor += w + 170;
+  }
+  const spanW = Math.max(cursor - 170, 600);
+  const trunkX = spanW / 2;
+  const targetX = (id) => {
+    const lane = index.byId.get(id).lane;
+    if (lower(id) && groupCentre.has(lane)) return groupCentre.get(lane);
+    return trunkX + (laneIdx.get(lane) - (laneList.length - 1) / 2) * 26;
+  };
   const P = new Map(
     ids.map((id) => {
       const hs = hashOf(id);
-      const c = index.byId.get(id);
       return [
         id,
-        { x: laneIdx.get(c.lane) * L.laneW + ((hs % 61) - 30), y: depth.get(id) * L.rowH + (((hs >> 6) % 41) - 20), vx: 0, vy: 0 },
+        { x: targetX(id) + ((hs % 61) - 30), y: depth.get(id) * L.rowH + (((hs >> 6) % 41) - 20), vx: 0, vy: 0 },
       ];
     }),
   );
@@ -346,7 +366,7 @@ export function layout(index) {
         }
       }
       const c = index.byId.get(ids[i]);
-      fx += (laneIdx.get(c.lane) * L.laneW - a.x) * 0.035;
+      fx += (targetX(ids[i]) - a.x) * (lower(ids[i]) ? 0.1 : 0.03);
       fy += (depth.get(ids[i]) * L.rowH - a.y) * 0.16;
       a.fx = fx;
       a.fy = fy;
@@ -405,6 +425,16 @@ export function layout(index) {
     });
   }
   const totalH = Math.round(maxY - minY + L.pad * 2);
+  const areas = [];
+  for (const l of laneList) {
+    const mine = [...nodes.entries()].filter(([id]) => lower(id) && index.byId.get(id).lane === l.id);
+    if (!mine.length) continue;
+    const x0 = Math.min(...mine.map(([, p]) => p.cx - p.r)) - 36;
+    const x1 = Math.max(...mine.map(([, p]) => p.cx + p.r)) + 36;
+    const y0 = Math.min(...mine.map(([, p]) => p.cy - p.r)) - 52;
+    const y1 = Math.max(...mine.map(([, p]) => p.cy + p.r + L.label)) + 14;
+    areas.push({ lane: l.id, label: l.label, count: mine.length, x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) });
+  }
   const tierCount = tierNames.length;
   const spans = tierTops.map((top, i) => (i === tierCount - 1 ? null : (tierTops[i + 1] - top)));
   const mapY = (v) => v - minY + L.pad;
@@ -412,9 +442,9 @@ export function layout(index) {
     const y0 = i === 0 ? 0 : Math.round(mapY(top - L.rowH * 0.55));
     const y1 = i === tierCount - 1 ? totalH : Math.round(mapY(tierTops[i + 1] - L.rowH * 0.55));
     return { id: i, label: tierNames[i], y: y0, h: Math.max(60, y1 - y0) };
-  });
+  }).filter((t) => t.id < SPLIT);
   void spans;
-  return { nodes, tiers, bands: [], width: Math.round(maxX - minX + L.pad * 2), height: Math.round(maxY - minY + L.pad * 2), maxDepth: Math.max(0, ...depth.values()) };
+  return { nodes, tiers, areas, bands: [], width: Math.round(maxX - minX + L.pad * 2), height: Math.round(maxY - minY + L.pad * 2), maxDepth: Math.max(0, ...depth.values()) };
 }
 
 /** Concepts not yet solid whose hard prerequisites are all solid. Roots count: they are where you start. */
