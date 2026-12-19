@@ -300,3 +300,7 @@
 .rm-tier-label { left: 56px !important; }
 .rm-legend { left: auto; right: 12px; bottom: auto; top: 12px; }
 .rm-area { background: color-mix(in srgb, var(--lane) 5%, transparent); }
+
+.learn-sticky-fix { }
+.rm-btn.rm-fs { height: 36px; border-radius: var(--rv-r-control, 10px); border-color: var(--ee-color-primary); color: var(--ee-color-primary-ink); background: var(--ee-color-primary-tint); font-weight: 600; }
+.rm-btn.rm-fs:hover { background: var(--ee-color-primary); color: var(--ee-color-on-primary); }

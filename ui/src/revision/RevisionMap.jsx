@@ -117,10 +117,8 @@ function MapInner({ index, data, onNavigate, focus }) {
 
   const pathIds = useMemo(() => (pathTarget ? rescuePath(index, pathTarget) : []), [index, pathTarget]);
   const stepOf = useMemo(() => new Map(pathIds.map((id, i) => [id, i + 1])), [pathIds]);
-  const hoverTrace = useMemo(
-    () => (hoverNode && !selectedId ? trace(index, hoverNode, "both", { depth: 1 }) : null),
-    [index, hoverNode, selectedId],
-  );
+  // Hovering only names a concept. It never draws extra links, so the board stays quiet until you select something.
+  const hoverTrace = null;
 
   // Full screen for just the map section.
   useEffect(() => {
@@ -135,17 +133,25 @@ function MapInner({ index, data, onNavigate, focus }) {
     else el.requestFullscreen?.().catch(() => {});
   }, []);
 
+  const prevView = useRef(null);
   const select = useCallback(
     (id, { camera = false } = {}) => {
       if (!id) {
         setSel(null);
+        // Fly back to wherever the reader was before they zoomed into a concept.
+        if (prevView.current) {
+          const v = prevView.current;
+          prevView.current = null;
+          rf.setViewport(v, { duration: 420 });
+        }
         return;
       }
       setSel({ kind: "concept", id });
       if (camera) {
         const p = lay.nodes.get(id);
         if (!p) return;
-        const z = Math.max(rf.getZoom(), 0.9);
+        if (!prevView.current) prevView.current = rf.getViewport();
+        const z = Math.max(rf.getZoom(), 1);
         // Put the node left of centre so the popover beside it has room.
         const wide = ((canvasRef.current?.clientWidth || 1000) * 0.3) / z;
         requestAnimationFrame(() => rf.setCenter(p.cx + wide, p.cy + 40, { zoom: z, duration: 380 }));
@@ -196,7 +202,7 @@ function MapInner({ index, data, onNavigate, focus }) {
           state: {
             selected: c.id === selectedId,
             dim: dimmed(c.id) || (!active && Boolean(hoverTrace) && !hoverTrace.nodes.has(c.id)),
-            hover: Boolean(hoverTrace?.nodes.has(c.id)),
+            hover: hoverNode === c.id,
             hub: p.r >= 22,
             up: Boolean(active?.up?.has(c.id)),
             down: Boolean(active?.down?.has(c.id)),
@@ -230,7 +236,7 @@ function MapInner({ index, data, onNavigate, focus }) {
         target: e.to,
         type: "flow",
         zIndex: 1,
-        markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12, color: traced ? "#2b2519" : "#a39a84" },
+        markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12, color: traced ? "#285fc5" : "#a8b3c2" },
         data: {
           rs: lay.nodes.get(e.from).r,
           rt: lay.nodes.get(e.to).r,
@@ -240,7 +246,7 @@ function MapInner({ index, data, onNavigate, focus }) {
           flow: traced && Boolean(selectedId),
           dim: Boolean(hoverTrace) && !traced,
           selected: isSel,
-          showReason: isSel || hoverEdge === k,
+          showReason: isSel,
         },
       };
     });
@@ -289,6 +295,16 @@ function MapInner({ index, data, onNavigate, focus }) {
 
   const results = useMemo(() => searchConcepts(index, q), [index, q]);
 
+  // Escape closes the box and flies back, even when focus has drifted out of the map.
+  useEffect(() => {
+    if (!sel) return undefined;
+    const onEsc = (e) => {
+      if (e.key === "Escape" && !rootRef.current?.contains(document.activeElement)) select(null);
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [sel, select]);
+
   const onKeyDown = useCallback(
     (e) => {
       const tag = e.target?.tagName;
@@ -300,7 +316,7 @@ function MapInner({ index, data, onNavigate, focus }) {
         e.preventDefault();
         searchRef.current?.focus();
       } else if (e.key === "Escape") {
-        setSel(null);
+        select(null);
         setPathTarget(null);
         setLens("");
         setHelp(false);
@@ -397,8 +413,9 @@ function MapInner({ index, data, onNavigate, focus }) {
         <button type="button" className="rm-seg-solo" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>
           Show all links
         </button>
-        <button type="button" className="rm-icon" aria-label={full ? "Exit full screen" : "Full screen"} onClick={toggleFull}>
-          {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        <button type="button" className="rm-btn rm-fs" aria-label={full ? "Exit full screen" : "Full screen"} onClick={toggleFull}>
+          {full ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
+          {full ? "Exit full screen" : "Full screen"}
         </button>
         <button type="button" className="rm-icon" aria-label="Keyboard shortcuts" aria-pressed={help} onClick={() => setHelp((h) => !h)}>
           <HelpCircle size={16} />
@@ -444,16 +461,14 @@ function MapInner({ index, data, onNavigate, focus }) {
             setReady0(true);
           }}
           onNodeClick={(_, n) => {
-            if (n.type === "concept") select(n.id === selectedId ? null : n.id);
+            if (n.type === "concept") select(n.id === selectedId ? null : n.id, { camera: n.id !== selectedId });
           }}
           onEdgeClick={(ev, e) => {
             const ed = index.edges.find((x) => edgeKey(x) === e.id);
             const box = canvasRef.current?.getBoundingClientRect();
             if (ed) setSel({ kind: "edge", edge: ed, at: { x: ev.clientX - (box?.left || 0), y: ev.clientY - (box?.top || 0) } });
           }}
-          onEdgeMouseEnter={(_, e) => setHoverEdge(e.id)}
-          onEdgeMouseLeave={() => setHoverEdge(null)}
-          onPaneClick={() => setSel(null)}
+          onPaneClick={() => select(null)}
           onNodeMouseEnter={(_, n) => n.type === "concept" && setHoverNode(n.id)}
           onNodeMouseLeave={() => setHoverNode(null)}
           proOptions={{ hideAttribution: true }}
@@ -462,23 +477,6 @@ function MapInner({ index, data, onNavigate, focus }) {
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
 
-        {sel?.kind === "concept" ? (
-          <div className="rm-trace" role="group" aria-label="Highlight for the selected concept">
-            <span className="rm-trace-label">Highlight</span>
-            <Seg
-              label="Direction"
-              value={mode}
-              onChange={setMode}
-              options={[["needs", "What it builds on"], ["unlocks", "What it leads to"], ["both", "Both"]]}
-            />
-            <Seg
-              label="Reach"
-              value={depth}
-              onChange={setDepth}
-              options={[[1, "Direct"], [2, "2 steps"], [Infinity, "All the way"]]}
-            />
-          </div>
-        ) : null}
         <Legend />
         {hint ? (
           <div className="rm-hint-card" role="note">
@@ -502,14 +500,14 @@ function MapInner({ index, data, onNavigate, focus }) {
                 onSelectEdge={(e) => setSel({ kind: "edge", edge: e, at: { x: pop.left + 40, y: pop.top + 80 } })}
                 onRescue={(id) => setPathTarget(id)}
                 onNavigate={onNavigate}
-                onClose={() => setSel(null)}
+                onClose={() => select(null)}
               />
             ) : (
               <EdgePanel
                 index={index}
                 edge={sel.edge}
                 onSelect={(id) => select(id, { camera: true })}
-                onClose={() => setSel(null)}
+                onClose={() => select(null)}
               />
             )}
           </div>

@@ -21,6 +21,11 @@ concepts:
       - {label: "Linear system", tex: 'A\mathbf{x}=\mathbf{b}\;\Rightarrow\;\mathbf{x}=A^{-1}\mathbf{b}\quad(\det A\neq0)'}
       - {label: "Eigenvalues", tex: '\det(A-\lambda I)=0'}
       - {label: "Eigenvector", tex: 'A\mathbf{v}=\lambda\mathbf{v}'}
+      - {label: "Determinant and trace", tex: '\det A=\prod_i\lambda_i,\qquad \operatorname{tr}A=\sum_i\lambda_i'}
+      - {label: "Inverse of a 2 by 2", tex: 'A^{-1}=\dfrac{1}{ad-bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}'}
+      - {label: "Cramer's rule", tex: 'x_i=\dfrac{\det A_i}{\det A}'}
+      - {label: "Diagonalisation", tex: 'A=P\Lambda P^{-1},\qquad A^k=P\Lambda^kP^{-1}'}
+      - {label: "Cayley-Hamilton", tex: 'p(\lambda)=\det(A-\lambda I)\ \Rightarrow\ p(A)=0'}
     idea: A matrix packs a linear system into one object. Solving A x = b, finding rank, and finding eigenvalues are the three operations everything later leans on.
     remember: A x = b has a unique solution when det A is not zero. Eigenvalues satisfy det(A - lambda I) = 0, and they are the natural modes of a linear system.
     watch: Rank is about independent rows, not about size. A square matrix with a zero eigenvalue is singular.
@@ -32,6 +37,11 @@ concepts:
       - {label: "Gradient", tex: '\nabla f=\left(\tfrac{\partial f}{\partial x},\tfrac{\partial f}{\partial y},\tfrac{\partial f}{\partial z}\right)'}
       - {label: "Divergence theorem", tex: '\oint_S\mathbf{F}\cdot d\mathbf{S}=\int_V\nabla\cdot\mathbf{F}\,dV'}
       - {label: "Stokes' theorem", tex: '\oint_C\mathbf{F}\cdot d\mathbf{l}=\int_S(\nabla\times\mathbf{F})\cdot d\mathbf{S}'}
+      - {label: "Divergence (Cartesian)", tex: '\nabla\cdot\mathbf F=\dfrac{\partial F_x}{\partial x}+\dfrac{\partial F_y}{\partial y}+\dfrac{\partial F_z}{\partial z}'}
+      - {label: "Curl", tex: '\nabla\times\mathbf F=\begin{vmatrix}\hat x&\hat y&\hat z\\ \partial_x&\partial_y&\partial_z\\ F_x&F_y&F_z\end{vmatrix}'}
+      - {label: "Laplacian", tex: '\nabla^2V=\nabla\cdot\nabla V=\dfrac{\partial^2V}{\partial x^2}+\dfrac{\partial^2V}{\partial y^2}+\dfrac{\partial^2V}{\partial z^2}'}
+      - {label: "Identities", tex: '\nabla\times(\nabla V)=0,\qquad \nabla\cdot(\nabla\times\mathbf F)=0'}
+      - {label: "Green's theorem", tex: '\oint_C(P\,dx+Q\,dy)=\iint_S\left(\dfrac{\partial Q}{\partial x}-\dfrac{\partial P}{\partial y}\right)dA'}
     idea: Gradient, divergence and curl describe how a field changes in space. Line and surface integrals add up a field along a path or across a surface.
     remember: Gradient points uphill, divergence measures outflow, curl measures swirl. Gauss and Stokes turn a surface integral into a volume or line integral.
     watch: Divergence and curl are not interchangeable. Check the sign and the orientation before applying Stokes.
@@ -43,6 +53,11 @@ concepts:
       - {label: "Diode drop (on)", tex: 'V_D\approx0.7\ \text{V}'}
       - {label: "Shockley equation", tex: 'I=I_s\left(e^{V/(nV_T)}-1\right)'}
       - {label: "Half-wave rectifier, average", tex: 'V_{dc}=\dfrac{V_m}{\pi}'}
+      - {label: "Thermal voltage", tex: 'V_T=\dfrac{kT}{q}\approx 26\ \text{mV at }300\ \text{K}'}
+      - {label: "Dynamic resistance", tex: 'r_d=\dfrac{nV_T}{I_D}'}
+      - {label: "Full-wave rectifier, average", tex: 'V_{dc}=\dfrac{2V_m}{\pi}'}
+      - {label: "Capacitor filter ripple", tex: 'V_{r(pp)}\approx\dfrac{I_L}{fC}'}
+      - {label: "Zener regulator", tex: 'I_Z=\dfrac{V_{in}-V_Z}{R_s}-I_L'}
     idea: A diode conducts one way. Rectifiers, clippers and clampers are all that one-way behaviour arranged around a source and a load.
     remember: A silicon diode drops about 0.7 V when on. Treat it as open when reverse biased and as 0.7 V in series with a resistor when on.
     watch: Decide the on or off state first, then solve. Guess wrong and the answer contradicts the assumption.
@@ -54,6 +69,11 @@ concepts:
       - {label: "Current gain", tex: 'I_C=\beta I_B,\qquad I_E=(\beta+1)I_B'}
       - {label: "Transconductance", tex: 'g_m=\dfrac{I_C}{V_T}'}
       - {label: "Common-emitter gain", tex: 'A_v\approx-g_mR_C'}
+      - {label: "Alpha and beta", tex: '\alpha=\dfrac{\beta}{\beta+1},\qquad I_E=(\beta+1)I_B'}
+      - {label: "Input resistance", tex: 'r_\pi=\dfrac{\beta}{g_m}'}
+      - {label: "MOSFET saturation current", tex: 'I_D=\dfrac12\mu_nC_{ox}\dfrac WL(V_{GS}-V_{th})^2'}
+      - {label: "Saturation condition", tex: 'V_{DS}\ge V_{GS}-V_{th}'}
+      - {label: "Common-source gain", tex: 'A_v=-g_m\,(r_o\parallel R_D)'}
     idea: A small input signal steers a large current. Bias sets the operating point, and the small-signal model describes the wiggle around it.
     remember: Bias first (DC), then analyse the signal (AC) around that point. Gain is set by transconductance times the load.
     watch: A transistor biased into saturation or cut-off stops amplifying and clips.
@@ -65,6 +85,12 @@ concepts:
       - {label: "Inverting", tex: 'A_v=-\dfrac{R_f}{R_{in}}'}
       - {label: "Non-inverting", tex: 'A_v=1+\dfrac{R_f}{R_{in}}'}
       - {label: "Virtual short", tex: 'V_+=V_-,\qquad I_{in}=0'}
+      - {label: "Summing amplifier", tex: 'v_o=-R_f\left(\dfrac{v_1}{R_1}+\dfrac{v_2}{R_2}\right)'}
+      - {label: "Difference amplifier", tex: 'v_o=\dfrac{R_2}{R_1}(v_2-v_1)'}
+      - {label: "Integrator", tex: 'v_o=-\dfrac{1}{RC}\int v_{in}\,dt'}
+      - {label: "Differentiator", tex: 'v_o=-RC\,\dfrac{dv_{in}}{dt}'}
+      - {label: "Gain-bandwidth", tex: 'f_{-3\,dB}=\dfrac{GBW}{A_{cl}}'}
+      - {label: "Slew-rate limit", tex: 'f_{max}=\dfrac{SR}{2\pi V_p}'}
     idea: With negative feedback an ideal op-amp holds its two inputs at the same voltage and draws no input current. Gain then depends only on the feedback resistors.
     remember: Inverting gain is minus Rf over Rin. Non-inverting gain is 1 plus Rf over Rin. Use the virtual short and zero input current.
     watch: The virtual short only holds with negative feedback. With the loop open the output saturates.
@@ -75,6 +101,11 @@ concepts:
     formulas:
       - {label: "De Morgan", tex: '\overline{A\cdot B}=\bar A+\bar B,\qquad\overline{A+B}=\bar A\cdot\bar B'}
       - {label: "Absorption", tex: 'A+AB=A'}
+      - {label: "Distributive", tex: 'A+BC=(A+B)(A+C)'}
+      - {label: "Complement", tex: 'A+\bar A=1,\qquad A\bar A=0'}
+      - {label: "XOR", tex: 'A\oplus B=A\bar B+\bar AB'}
+      - {label: "Minterms", tex: 'n\ \text{variables}\ \Rightarrow\ 2^n\ \text{minterms},\qquad F=\sum m(\ldots)'}
+      - {label: "NAND is universal", tex: '\overline{A\cdot A}=\bar A,\qquad \overline{\overline{A\cdot B}}=A\cdot B'}
     idea: Logic functions of true and false inputs can be simplified algebraically or on a Karnaugh map so fewer gates do the same job.
     remember: Group ones in powers of two on the K-map, as large as possible, and wrap around the edges. NAND alone can build any gate.
     watch: Do not group across a diagonal. Don't-care cells may be used or ignored, whichever helps.
@@ -87,6 +118,10 @@ concepts:
       - {label: "Characteristic equation", tex: 'a\,r^2+b\,r+c=0'}
       - {label: "Complete solution", tex: 'y=y_h+y_p'}
       - {label: "Distinct real roots", tex: 'y_h=C_1e^{r_1x}+C_2e^{r_2x}'}
+      - {label: "First-order, general solution", tex: 'y(t)=y_\infty+(y_0-y_\infty)e^{-t/\tau}'}
+      - {label: "Integrating factor", tex: 'y^\prime+a\,y=f\ \Rightarrow\ y=e^{-at}\left(y_0+\int_0^te^{a\tau}f(\tau)\,d\tau\right)'}
+      - {label: "Repeated roots", tex: 'y=(C_1+C_2t)\,e^{st}'}
+      - {label: "Complex roots", tex: 's=\sigma\pm j\omega\ \Rightarrow\ y=e^{\sigma t}(C_1\cos\omega t+C_2\sin\omega t)'}
     idea: A linear ODE with constant coefficients has a natural response, set by its characteristic roots, plus a forced response that follows the input.
     remember: Solve the characteristic equation. Real roots give exponentials, complex roots give damped sinusoids. Add the particular solution for the forcing term.
     watch: Initial conditions fix the constants only after the particular solution has been added.
@@ -97,6 +132,11 @@ concepts:
     formulas:
       - {label: "Convolution", tex: 'y(t)=\int_{-\infty}^{\infty}x(\tau)\,h(t-\tau)\,d\tau'}
       - {label: "In the s domain", tex: 'Y(s)=H(s)\,X(s)'}
+      - {label: "Discrete convolution", tex: 'y[n]=\sum_{k}x[k]\,h[n-k]'}
+      - {label: "Causal", tex: 'h(t)=0\ \text{for}\ t<0'}
+      - {label: "BIBO stable", tex: '\int_{-\infty}^{\infty}|h(t)|\,dt<\infty'}
+      - {label: "Frequency response", tex: 'H(j\omega)=\int h(t)\,e^{-j\omega t}\,dt'}
+      - {label: "Eigenfunction", tex: 'x(t)=e^{st}\ \Rightarrow\ y(t)=H(s)\,e^{st}'}
     idea: A linear time-invariant system is completely described by its impulse response. The output is the input convolved with it.
     remember: y(t) = x(t) * h(t). Convolution in time becomes multiplication in the transform domain.
     watch: Convolution flips and slides one signal. Flipping the wrong one gives a time-reversed answer.
@@ -110,6 +150,21 @@ concepts:
       - {label: "Final value", tex: '\lim_{t\to\infty}x(t)=\lim_{s\to0}sX(s)'}
       - {label: "Initial value", tex: 'x(0^+)=\lim_{s\to\infty}sX(s)'}
       - {label: "Exponential", tex: '\mathcal{L}\{e^{-at}u(t)\}=\dfrac{1}{s+a}'}
+      - {label: "Unit step", tex: '\mathcal L\{u(t)\}=\dfrac1s'}
+      - {label: "Impulse", tex: '\mathcal L\{\delta(t)\}=1'}
+      - {label: "Ramp and powers", tex: '\mathcal L\{t\}=\dfrac1{s^2},\qquad \mathcal L\{t^n\}=\dfrac{n!}{s^{n+1}}'}
+      - {label: "Sine", tex: '\mathcal L\{\sin\omega t\}=\dfrac{\omega}{s^2+\omega^2}'}
+      - {label: "Cosine", tex: '\mathcal L\{\cos\omega t\}=\dfrac{s}{s^2+\omega^2}'}
+      - {label: "Damped sine", tex: '\mathcal L\{e^{-at}\sin\omega t\}=\dfrac{\omega}{(s+a)^2+\omega^2}'}
+      - {label: "Damped cosine", tex: '\mathcal L\{e^{-at}\cos\omega t\}=\dfrac{s+a}{(s+a)^2+\omega^2}'}
+      - {label: "t times exponential", tex: '\mathcal L\{t\,e^{-at}\}=\dfrac1{(s+a)^2}'}
+      - {label: "Hyperbolic", tex: '\mathcal L\{\sinh at\}=\dfrac{a}{s^2-a^2},\qquad \mathcal L\{\cosh at\}=\dfrac{s}{s^2-a^2}'}
+      - {label: "Frequency shift", tex: '\mathcal L\{e^{-at}x(t)\}=X(s+a)'}
+      - {label: "Time shift", tex: '\mathcal L\{x(t-T)u(t-T)\}=e^{-sT}X(s)'}
+      - {label: "Second derivative", tex: '\mathcal L\{x^{\prime\prime}\}=s^2X(s)-s\,x(0)-x^{\prime}(0)'}
+      - {label: "Integral", tex: '\mathcal L\left\{\int_0^tx(\tau)\,d\tau\right\}=\dfrac{X(s)}{s}'}
+      - {label: "Convolution", tex: '\mathcal L\{x*h\}=X(s)\,H(s)'}
+      - {label: "Partial fractions, simple pole", tex: 'F(s)=\dfrac{A}{s-p_1}+\dfrac{B}{s-p_2},\qquad A=\left.(s-p_1)F(s)\right|_{s=p_1}'}
     idea: The Laplace transform turns a differential equation in time into an algebraic equation in s, and carries initial conditions along with it.
     remember: Derivative becomes s X(s) minus x(0). Poles of X(s) decide the shape of x(t). Final value theorem gives the steady state if the poles are stable.
     watch: Use the final value theorem only when all poles are in the left half plane. The transform is one-sided, so initial conditions at 0 minus matter.
@@ -121,6 +176,13 @@ concepts:
       - {label: "Series", tex: 'x(t)=a_0+\sum_{n=1}^{\infty}\left(a_n\cos n\omega_0t+b_n\sin n\omega_0t\right)'}
       - {label: "Coefficient", tex: 'a_n=\dfrac{2}{T}\int_T x(t)\cos n\omega_0t\,dt'}
       - {label: "Parseval", tex: '\dfrac1T\int_T|x(t)|^2dt=\sum_n|c_n|^2'}
+      - {label: "Sine coefficient", tex: 'b_n=\dfrac{2}{T}\int_T x(t)\sin n\omega_0t\,dt'}
+      - {label: "Average value", tex: 'a_0=\dfrac1T\int_Tx(t)\,dt'}
+      - {label: "Fundamental", tex: '\omega_0=\dfrac{2\pi}{T}'}
+      - {label: "Exponential form", tex: 'x(t)=\sum_{n=-\infty}^{\infty}c_ne^{jn\omega_0t},\qquad c_n=\dfrac1T\int_Tx(t)e^{-jn\omega_0t}dt'}
+      - {label: "Link between the forms", tex: 'c_n=\dfrac{a_n-jb_n}{2},\qquad |c_n|=\dfrac12\sqrt{a_n^2+b_n^2}'}
+      - {label: "Square wave of amplitude A", tex: 'x(t)=\dfrac{4A}{\pi}\sum_{n=1,3,5,\ldots}\dfrac{\sin n\omega_0t}{n}'}
+      - {label: "Power in harmonics", tex: 'P=a_0^2+\dfrac12\sum_{n\ge1}\left(a_n^2+b_n^2\right)'}
     idea: Any periodic signal is a sum of harmonics of its fundamental frequency. The coefficients tell you how much of each harmonic is present.
     remember: Even signals have only cosine terms, odd signals only sine terms. Half-wave symmetry kills the even harmonics.
     watch: Convergence at a jump is to the midpoint of the jump, and the overshoot (Gibbs) never vanishes.
@@ -132,6 +194,15 @@ concepts:
       - {label: "Transform", tex: 'X(\omega)=\int_{-\infty}^{\infty}x(t)\,e^{-j\omega t}\,dt'}
       - {label: "Inverse", tex: 'x(t)=\dfrac{1}{2\pi}\int_{-\infty}^{\infty}X(\omega)\,e^{j\omega t}\,d\omega'}
       - {label: "Convolution", tex: 'x(t)*h(t)\;\leftrightarrow\;X(\omega)H(\omega)'}
+      - {label: "Rectangular pulse", tex: 'x(t)=\begin{cases}1&|t|<\tau/2\\0&\text{otherwise}\end{cases}\ \Rightarrow\ X(\omega)=\tau\,\dfrac{\sin(\omega\tau/2)}{\omega\tau/2}'}
+      - {label: "Impulse", tex: '\delta(t)\leftrightarrow1,\qquad 1\leftrightarrow2\pi\,\delta(\omega)'}
+      - {label: "One-sided exponential", tex: 'e^{-at}u(t)\leftrightarrow\dfrac1{a+j\omega}'}
+      - {label: "Time shift", tex: 'x(t-t_0)\leftrightarrow e^{-j\omega t_0}X(\omega)'}
+      - {label: "Modulation", tex: 'x(t)\,e^{j\omega_0t}\leftrightarrow X(\omega-\omega_0)'}
+      - {label: "Differentiation", tex: '\dfrac{dx}{dt}\leftrightarrow j\omega\,X(\omega)'}
+      - {label: "Scaling", tex: 'x(at)\leftrightarrow\dfrac1{|a|}X\!\left(\dfrac\omega a\right)'}
+      - {label: "Parseval", tex: '\int|x(t)|^2dt=\dfrac1{2\pi}\int|X(\omega)|^2d\omega'}
+      - {label: "Product in time", tex: 'x(t)\,y(t)\leftrightarrow\dfrac1{2\pi}\,X(\omega)*Y(\omega)'}
     idea: The Fourier transform extends the series to non-periodic signals and shows which frequencies a signal contains.
     remember: It is the Laplace transform evaluated at s = j omega. A narrow pulse in time is wide in frequency.
     watch: The transform of a signal exists only if the signal is absolutely integrable, or you accept impulses in the spectrum.
@@ -143,6 +214,12 @@ concepts:
       - {label: "KCL", tex: '\sum I_{in}=\sum I_{out}'}
       - {label: "KVL", tex: '\sum_{\text{loop}}V=0'}
       - {label: "Voltage divider", tex: 'V_1=V\,\dfrac{R_1}{R_1+R_2}'}
+      - {label: "Current divider", tex: 'I_1=I\,\dfrac{R_2}{R_1+R_2}'}
+      - {label: "Series and parallel", tex: 'R_s=\sum_iR_i,\qquad \dfrac1{R_p}=\sum_i\dfrac1{R_i}'}
+      - {label: "Power", tex: 'P=VI=I^2R=\dfrac{V^2}{R}'}
+      - {label: "Node-voltage method", tex: '\mathbf G\,\mathbf v=\mathbf i_s'}
+      - {label: "Mesh-current method", tex: '\mathbf R\,\mathbf i=\mathbf v_s'}
+      - {label: "Delta to star", tex: 'R_a=\dfrac{R_{ab}R_{ca}}{R_{ab}+R_{bc}+R_{ca}}'}
     idea: Kirchhoff's current law and voltage law, applied systematically as node or mesh equations, solve any linear resistive circuit.
     remember: Currents into a node sum to zero. Voltages around a loop sum to zero. Pick nodes when there are fewer nodes than meshes.
     watch: Keep the sign convention fixed for the whole problem. Dependent sources add an extra equation.
@@ -154,6 +231,13 @@ concepts:
       - {label: "Impedances", tex: 'Z_R=R,\quad Z_L=j\omega L,\quad Z_C=\dfrac{1}{j\omega C}'}
       - {label: "Complex power", tex: 'S=VI^*=P+jQ'}
       - {label: "Real power", tex: 'P=V_{rms}I_{rms}\cos\varphi'}
+      - {label: "Phasor of a sinusoid", tex: 'v(t)=V_m\cos(\omega t+\phi)\ \leftrightarrow\ \mathbf V=V_m\angle\phi'}
+      - {label: "Reactances", tex: 'X_L=\omega L,\qquad X_C=\dfrac1{\omega C}'}
+      - {label: "RMS value", tex: 'V_{rms}=\dfrac{V_m}{\sqrt2}'}
+      - {label: "Apparent power and power factor", tex: 'S=V_{rms}I_{rms},\qquad S^2=P^2+Q^2,\qquad \text{pf}=\cos\phi=\dfrac PS'}
+      - {label: "Reactive power", tex: 'Q=V_{rms}I_{rms}\sin\phi'}
+      - {label: "Series resonance", tex: '\omega_0=\dfrac1{\sqrt{LC}},\qquad Q_0=\dfrac{\omega_0L}{R}'}
+      - {label: "Power-factor correction", tex: 'Q_C=P(\tan\phi_1-\tan\phi_2),\qquad C=\dfrac{Q_C}{\omega V^2}'}
     idea: A sinusoid at a known frequency is captured by its magnitude and phase. With phasors a resistor, inductor and capacitor become complex impedances and Ohm's law works again.
     remember: Z = R, j omega L, 1 over j omega C. Real power is V I cos(phi). Power factor is cos(phi).
     watch: Use RMS or peak consistently. Phasors only work at one frequency at a time.
@@ -165,6 +249,12 @@ concepts:
       - {label: "Ohm's law for magnetics", tex: '\mathcal{F}=NI=\phi\,\mathcal{R}'}
       - {label: "Reluctance", tex: '\mathcal{R}=\dfrac{l}{\mu A}'}
       - {label: "Inductance", tex: 'L=\dfrac{N^2}{\mathcal{R}},\qquad\lambda=N\phi'}
+      - {label: "Reluctance relation", tex: '\phi=\dfrac{\mathcal F}{\mathcal R},\qquad \mathcal F=NI'}
+      - {label: "Flux linkage", tex: '\lambda=N\phi=L\,i'}
+      - {label: "Flux density", tex: 'B=\dfrac{\phi}{A}=\mu H'}
+      - {label: "Faraday's law", tex: 'e=-N\dfrac{d\phi}{dt}'}
+      - {label: "Core with an air gap", tex: '\mathcal R_{total}=\dfrac{l_c}{\mu A}+\dfrac{l_g}{\mu_0A}'}
+      - {label: "Stored energy", tex: 'W=\tfrac12Li^2'}
     idea: Flux in a magnetic core follows rules like current in a resistive circuit. Magnetomotive force drives flux through reluctance.
     remember: mmf = N I, and flux = mmf over reluctance. Flux linkage is N times flux, and inductance is flux linkage over current.
     watch: Saturation makes the core nonlinear. The linear formulas hold only below the knee.
@@ -177,6 +267,11 @@ concepts:
       - {label: "Thevenin", tex: 'V_{th}=V_{oc},\qquad Z_{th}=\dfrac{V_{oc}}{I_{sc}}'}
       - {label: "Maximum power transfer", tex: 'Z_L=Z_{th}^*'}
       - {label: "Maximum power (resistive)", tex: 'P_{max}=\dfrac{V_{th}^2}{4R_{th}}'}
+      - {label: "Norton equivalent", tex: 'I_N=\dfrac{V_{th}}{R_{th}},\qquad R_N=R_{th}'}
+      - {label: "Superposition", tex: 'v=\sum_kv_k\quad(\text{one source on, the rest off})'}
+      - {label: "Millman's theorem", tex: 'V=\dfrac{\sum_kV_k/R_k}{\sum_k1/R_k}'}
+      - {label: "Maximum power (AC)", tex: 'Z_L=Z_{th}^{*}'}
+      - {label: "Maximum power delivered", tex: 'P_{max}=\dfrac{V_{th}^2}{4R_{th}}'}
     idea: Thevenin and Norton replace any linear network by one source and one impedance. Superposition and maximum power transfer follow from linearity.
     remember: Thevenin is the open-circuit voltage in series with the impedance seen with sources off. Maximum power is delivered when the load equals the source impedance.
     watch: Turn off voltage sources by shorting them and current sources by opening them. Superposition does not apply to power.
@@ -188,6 +283,12 @@ concepts:
       - {label: "Series RLC characteristic equation", tex: 's^2+\dfrac{R}{L}s+\dfrac{1}{LC}=0'}
       - {label: "Damping terms", tex: '\alpha=\dfrac{R}{2L},\qquad\omega_0=\dfrac{1}{\sqrt{LC}}'}
       - {label: "Roots", tex: 's=-\alpha\pm\sqrt{\alpha^2-\omega_0^2}'}
+      - {label: "Natural frequency and damping", tex: '\omega_0=\dfrac1{\sqrt{LC}},\qquad \zeta=\dfrac R2\sqrt{\dfrac CL}'}
+      - {label: "Underdamped response", tex: 'i(t)=Ae^{-\alpha t}\cos(\omega_dt+\theta),\qquad \omega_d=\sqrt{\omega_0^2-\alpha^2}'}
+      - {label: "RC charging", tex: 'v_C(t)=V_s\left(1-e^{-t/RC}\right)'}
+      - {label: "RL current rise", tex: 'i(t)=\dfrac VR\left(1-e^{-Rt/L}\right)'}
+      - {label: "Time constants", tex: '\tau_{RC}=RC,\qquad \tau_{RL}=\dfrac LR'}
+      - {label: "Continuity at the switch", tex: 'v_C(0^+)=v_C(0^-),\qquad i_L(0^+)=i_L(0^-)'}
     idea: When a switch changes, an RLC circuit moves from the old steady state to the new one. How it moves is set by the roots of its characteristic equation.
     remember: Inductor current and capacitor voltage cannot jump. Overdamped, critically damped and underdamped depend on the sign of the discriminant.
     watch: Find the initial conditions just after switching from the continuity rule, not from the new circuit.
@@ -198,6 +299,11 @@ concepts:
     formulas:
       - {label: "Pole-zero form", tex: 'H(s)=K\dfrac{\prod(s-z_i)}{\prod(s-p_i)}'}
       - {label: "Driving-point impedance", tex: 'Z(s)=\dfrac{V(s)}{I(s)}'}
+      - {label: "Definition", tex: 'H(s)=\dfrac{Y(s)}{X(s)}'}
+      - {label: "Stability", tex: '\operatorname{Re}(p_i)<0\ \text{for every pole}'}
+      - {label: "Magnitude from pole-zero", tex: '|H(j\omega)|=K\dfrac{\prod|j\omega-z_i|}{\prod|j\omega-p_i|}'}
+      - {label: "RC low-pass", tex: 'H(s)=\dfrac1{1+sRC},\qquad \omega_c=\dfrac1{RC}'}
+      - {label: "Positive-real impedance", tex: '\operatorname{Re}\,Z(j\omega)\ge0'}
     idea: A network function is the ratio of an output to an input in the s domain. Its poles and zeros describe the circuit completely.
     remember: Driving-point functions relate voltage and current at one port. Transfer functions relate two ports. Poles set stability and the natural response.
     watch: Poles of a passive network cannot be in the right half plane. A zero cancelling a pole hides a mode, it does not remove it.
@@ -209,6 +315,11 @@ concepts:
       - {label: "ABCD parameters", tex: '\begin{bmatrix}V_1\\I_1\end{bmatrix}=\begin{bmatrix}A&B\\C&D\end{bmatrix}\begin{bmatrix}V_2\\-I_2\end{bmatrix}'}
       - {label: "Cascade", tex: 'T=T_1T_2'}
       - {label: "Reciprocal network", tex: 'AD-BC=1'}
+      - {label: "Z parameters", tex: 'V_1=Z_{11}I_1+Z_{12}I_2,\qquad V_2=Z_{21}I_1+Z_{22}I_2'}
+      - {label: "Y parameters", tex: 'I_1=Y_{11}V_1+Y_{12}V_2,\qquad I_2=Y_{21}V_1+Y_{22}V_2'}
+      - {label: "Z and Y are inverses", tex: '\mathbf Z=\mathbf Y^{-1}'}
+      - {label: "Reciprocity", tex: 'Z_{12}=Z_{21},\qquad AD-BC=1'}
+      - {label: "Input impedance", tex: 'Z_{in}=\dfrac{AZ_L+B}{CZ_L+D}'}
     idea: A two-port hides everything inside a box and keeps only the relation between the voltage and current at each port.
     remember: Z, Y, hybrid and ABCD describe the same network. ABCD parameters multiply when two-ports are cascaded.
     watch: Series and parallel connections of two-ports need the port condition to hold or the parameters do not simply add.
@@ -220,6 +331,11 @@ concepts:
       - {label: "Star", tex: 'V_L=\sqrt3\,V_{ph},\qquad I_L=I_{ph}'}
       - {label: "Delta", tex: 'V_L=V_{ph},\qquad I_L=\sqrt3\,I_{ph}'}
       - {label: "Total power", tex: 'P=\sqrt3\,V_LI_L\cos\varphi'}
+      - {label: "Star connection", tex: 'V_L=\sqrt3\,V_{ph},\qquad I_L=I_{ph}'}
+      - {label: "Delta connection", tex: 'V_L=V_{ph},\qquad I_L=\sqrt3\,I_{ph}'}
+      - {label: "Power from line values", tex: 'S=\sqrt3\,V_LI_L,\qquad P=\sqrt3\,V_LI_L\cos\phi'}
+      - {label: "Delta to star", tex: 'Z_Y=\dfrac{Z_\Delta}{3}'}
+      - {label: "Two-wattmeter method", tex: 'P=W_1+W_2,\qquad \tan\phi=\sqrt3\,\dfrac{W_1-W_2}{W_1+W_2}'}
     idea: Three voltages 120 degrees apart deliver constant total power. A balanced system can be solved one phase at a time.
     remember: Star has line voltage root 3 times phase voltage. Delta has line current root 3 times phase current. Total power is root 3 V_L I_L cos(phi).
     watch: Unbalanced loads break the one-phase shortcut. Neutral current is then not zero.
@@ -232,6 +348,11 @@ concepts:
       - {label: "Synthesis", tex: 'V_a=V_0+V_1+V_2'}
       - {label: "Analysis", tex: 'V_1=\tfrac13(V_a+aV_b+a^2V_c),\quad V_2=\tfrac13(V_a+a^2V_b+aV_c)'}
       - {label: "Zero sequence", tex: 'V_0=\tfrac13(V_a+V_b+V_c)'}
+      - {label: "Operator identity", tex: 'a=1\angle120^\circ,\qquad 1+a+a^2=0'}
+      - {label: "Positive sequence", tex: 'I_{a1}=\tfrac13\left(I_a+aI_b+a^2I_c\right)'}
+      - {label: "Negative sequence", tex: 'I_{a2}=\tfrac13\left(I_a+a^2I_b+aI_c\right)'}
+      - {label: "Neutral current", tex: 'I_n=3I_{a0}'}
+      - {label: "Complex power", tex: 'S=3\left(V_{a0}I_{a0}^{*}+V_{a1}I_{a1}^{*}+V_{a2}I_{a2}^{*}\right)'}
     idea: Any unbalanced three-phase set can be split into positive, negative and zero sequence sets, each balanced. Each is solved on its own.
     remember: V_a = V0 + V1 + V2, with the operator a = 1 angle 120. Positive sequence rotates forward, negative backward, zero is in phase.
     watch: Zero sequence needs a return path, so connection types matter. A delta winding blocks zero-sequence current.
@@ -243,6 +364,10 @@ concepts:
       - {label: "Coupled coils", tex: 'v_1=L_1\dfrac{di_1}{dt}\pm M\dfrac{di_2}{dt}'}
       - {label: "Coupling coefficient", tex: 'k=\dfrac{M}{\sqrt{L_1L_2}}\le1'}
       - {label: "Series connection", tex: 'L_{eq}=L_1+L_2\pm2M'}
+      - {label: "Induced voltages", tex: 'v_1=L_1\dfrac{di_1}{dt}\pm M\dfrac{di_2}{dt}'}
+      - {label: "Series opposing", tex: 'L_{eq}=L_1+L_2-2M'}
+      - {label: "Ideal transformer", tex: '\dfrac{V_1}{V_2}=\dfrac{N_1}{N_2}=\dfrac{I_2}{I_1}'}
+      - {label: "Reflected impedance", tex: 'Z_{in}=Z_1+\dfrac{\omega^2M^2}{Z_2+Z_L}'}
     idea: When flux from one coil links another, the coils influence each other. The mutual inductance M captures the link.
     remember: v1 = L1 di1/dt + M di2/dt. The dot convention gives the sign of the M term. Coupling k = M over root(L1 L2) is at most 1.
     watch: Get the dot sign wrong and a transformer analysis comes out with the wrong polarity.
@@ -255,6 +380,12 @@ concepts:
       - {label: "Mass-spring-damper", tex: 'm\ddot x+b\dot x+kx=f(t)'}
       - {label: "Series RLC (charge)", tex: 'L\ddot q+R\dot q+\dfrac{q}{C}=v(t)'}
       - {label: "Linearisation", tex: '\Delta y\approx\left.\dfrac{df}{dx}\right|_{x_0}\Delta x'}
+      - {label: "DC motor, electrical side", tex: 'L\dfrac{di}{dt}+Ri=v-K_b\,\omega'}
+      - {label: "DC motor, mechanical side", tex: 'J\dot\omega+B\omega=K_t\,i'}
+      - {label: "Thermal model", tex: 'C_{th}\dfrac{d\theta}{dt}=P-\dfrac{\theta}{R_{th}}'}
+      - {label: "Mechanical-electrical analogy", tex: 'm\leftrightarrow L,\qquad b\leftrightarrow R,\qquad k\leftrightarrow\dfrac1C'}
+      - {label: "State-space form", tex: '\dot{\mathbf x}=A\mathbf x+Bu,\qquad y=C\mathbf x+Du'}
+      - {label: "From state space to transfer function", tex: 'G(s)=C(sI-A)^{-1}B+D'}
     idea: Before analysing a system you write down its physics as differential equations. Electrical, mechanical and thermal systems have analogous models.
     remember: Voltage maps to force, current to velocity in the force-voltage analogy. Linearise around an operating point to get a linear model.
     watch: Linear models are valid only near the operating point they were derived at.
@@ -266,6 +397,11 @@ concepts:
       - {label: "Definition", tex: 'G(s)=\dfrac{Y(s)}{U(s)}\quad(\text{zero initial conditions})'}
       - {label: "Negative feedback", tex: '\dfrac{C(s)}{R(s)}=\dfrac{G(s)}{1+G(s)H(s)}'}
       - {label: "Mason's gain", tex: 'T=\dfrac{\sum_kP_k\Delta_k}{\Delta}'}
+      - {label: "Characteristic equation", tex: '1+G(s)H(s)=0'}
+      - {label: "Pole-zero form", tex: 'G(s)=K\dfrac{\prod(s-z_i)}{\prod(s-p_i)}'}
+      - {label: "Cascade and parallel blocks", tex: 'G=G_1G_2\ \ (\text{cascade}),\qquad G=G_1+G_2\ \ (\text{parallel})'}
+      - {label: "Error signal", tex: 'E(s)=R(s)-H(s)C(s)'}
+      - {label: "Sensitivity", tex: 'S=\dfrac{1}{1+G(s)H(s)}'}
     idea: The transfer function is output over input in the s domain with zero initial conditions. Block diagrams combine them with series, parallel and feedback rules.
     remember: Closed loop is G over 1 plus G H for negative feedback. Mason's gain formula handles signal flow graphs.
     watch: Negative feedback has a plus in the denominator. Forgetting the sign flips the stability answer.
@@ -279,6 +415,12 @@ concepts:
       - {label: "Settling time (2 percent)", tex: 't_s\approx\dfrac{4}{\zeta\omega_n}'}
       - {label: "Peak time", tex: 't_p=\dfrac{\pi}{\omega_n\sqrt{1-\zeta^2}}'}
       - {label: "Steady-state error, step input", tex: 'e_{ss}=\dfrac{1}{1+K_p},\quad K_p=\lim_{s\to0}G(s)'}
+      - {label: "Pole locations", tex: 's=-\zeta\omega_n\pm j\omega_n\sqrt{1-\zeta^2}'}
+      - {label: "Damping from overshoot", tex: '\zeta=\dfrac{-\ln M_p}{\sqrt{\pi^2+\ln^2M_p}}'}
+      - {label: "Settling time (5 percent)", tex: 't_s\approx\dfrac{3}{\zeta\omega_n}'}
+      - {label: "First-order step", tex: 'c(t)=1-e^{-t/\tau},\qquad t_s\approx4\tau'}
+      - {label: "Error constants", tex: 'K_p=\lim_{s\to0}G,\quad K_v=\lim_{s\to0}sG,\quad K_a=\lim_{s\to0}s^2G'}
+      - {label: "Steady-state error", tex: 'e_{ss}=\dfrac1{1+K_p}\ (\text{step}),\quad \dfrac1{K_v}\ (\text{ramp}),\quad \dfrac1{K_a}\ (\text{parabola})'}
     idea: The transient shows how fast and how smoothly the output settles. The steady-state error shows how close it ends up.
     remember: For second order, damping ratio and natural frequency set overshoot and settling time. Type number and input type give the steady-state error.
     watch: A higher type removes steady-state error but makes stabilising harder.
@@ -290,6 +432,11 @@ concepts:
       - {label: "Characteristic equation", tex: 'a_ns^n+a_{n-1}s^{n-1}+\dots+a_0=0'}
       - {label: "Third row entry", tex: 'b_1=\dfrac{a_{n-1}a_{n-2}-a_na_{n-3}}{a_{n-1}}'}
       - {label: "Rule", tex: '\text{sign changes in first column}=\text{RHP poles}'}
+      - {label: "Necessary condition", tex: '\text{every coefficient of the characteristic polynomial must be positive}'}
+      - {label: "Reading the array", tex: '\text{sign changes in the first column}=\text{number of right-half-plane poles}'}
+      - {label: "Second order", tex: 'a_2s^2+a_1s+a_0\ \text{stable}\iff a_2,a_1,a_0>0'}
+      - {label: "Third order", tex: 'a_3s^3+a_2s^2+a_1s+a_0\ \text{stable}\iff a_2a_1>a_3a_0'}
+      - {label: "Row of zeros", tex: 'A(s)=0\ \text{(auxiliary polynomial)}\ \Rightarrow\ \text{roots on the imaginary axis}'}
     idea: A system is stable only if all closed-loop poles are in the left half plane. The Routh array checks this without solving for the roots.
     remember: Build the array. The number of sign changes in the first column equals the number of right-half-plane poles.
     watch: A zero in the first column needs the epsilon trick. A whole zero row means roots symmetric about the origin.
@@ -302,6 +449,11 @@ concepts:
       - {label: "Angle condition", tex: '\angle G(s)H(s)=(2k+1)\,180^\circ'}
       - {label: "Asymptote angles", tex: '\theta_k=\dfrac{(2k+1)\,180^\circ}{n-m}'}
       - {label: "Centroid", tex: '\sigma_a=\dfrac{\sum p_i-\sum z_i}{n-m}'}
+      - {label: "Real-axis rule", tex: '\text{a point lies on the locus if an odd number of poles and zeros are to its right}'}
+      - {label: "Number of asymptotes", tex: 'P-Z'}
+      - {label: "Gain at a point", tex: 'K=\dfrac{\prod|s-p_i|}{\prod|s-z_i|}'}
+      - {label: "Breakaway points", tex: '\dfrac{dK}{ds}=0'}
+      - {label: "Departure angle", tex: '\theta_d=180^\circ+\sum\angle(\text{zeros})-\sum\angle(\text{other poles})'}
     idea: The root locus shows where the closed-loop poles go as the gain grows. It is how you see the effect of gain on stability and speed.
     remember: The locus starts at open-loop poles and ends at zeros. It is symmetric about the real axis. Real-axis segments lie to the left of an odd number of poles plus zeros.
     watch: The locus is drawn for positive gain. Negative gain flips the real-axis rule.
@@ -314,6 +466,12 @@ concepts:
       - {label: "Bode magnitude", tex: '20\log_{10}|G(j\omega)|\ \text{dB}'}
       - {label: "Gain margin", tex: 'GM=\dfrac{1}{|G(j\omega_{pc})|}'}
       - {label: "Phase margin", tex: 'PM=180^\circ+\angle G(j\omega_{gc})'}
+      - {label: "Decibels", tex: '|G|_{dB}=20\log_{10}|G|'}
+      - {label: "Simple pole", tex: 'G=\dfrac1{1+s/\omega_c}:\ \text{slope}\ -20\ \text{dB/dec},\quad \angle G=-\tan^{-1}\dfrac{\omega}{\omega_c}'}
+      - {label: "Gain and phase crossover", tex: '|G(j\omega_{gc})|=1,\qquad \angle G(j\omega_{pc})=-180^\circ'}
+      - {label: "Resonant peak", tex: 'M_r=\dfrac{1}{2\zeta\sqrt{1-\zeta^2}},\qquad \omega_r=\omega_n\sqrt{1-2\zeta^2}'}
+      - {label: "Rule of thumb", tex: '\zeta\approx\dfrac{PM}{100}'}
+      - {label: "Nyquist criterion", tex: 'Z=N+P'}
     idea: The response to sinusoids over all frequencies shows stability and margins without solving for poles.
     remember: Bode plots log magnitude and phase against log frequency. Gain and phase margin show how far the loop is from instability. Nyquist counts encirclements of minus one.
     watch: Margins assume a stable open loop. With open-loop right-half-plane poles use the full Nyquist count.
@@ -325,6 +483,11 @@ concepts:
       - {label: "PID", tex: 'C(s)=K_p+\dfrac{K_i}{s}+K_ds'}
       - {label: "Lead network", tex: '\dfrac{1+aTs}{1+Ts},\quad a>1'}
       - {label: "Maximum lead", tex: '\sin\varphi_m=\dfrac{a-1}{a+1}'}
+      - {label: "PI controller", tex: 'G_c(s)=K_p+\dfrac{K_i}{s}'}
+      - {label: "PD controller", tex: 'G_c(s)=K_p+K_ds'}
+      - {label: "Lead parameter", tex: '\alpha=\dfrac{1-\sin\phi_m}{1+\sin\phi_m},\qquad \omega_m=\dfrac1{T\sqrt\alpha}'}
+      - {label: "Lag network", tex: 'G_c(s)=\dfrac{1+sT}{1+s\beta T},\qquad \beta>1'}
+      - {label: "Ziegler-Nichols PID", tex: 'K_p=0.6K_u,\qquad T_i=0.5T_u,\qquad T_d=0.125T_u'}
     idea: When the plant alone does not meet specifications, a controller reshapes the loop. PID, lag and lead are the standard tools.
     remember: P speeds up, I removes steady-state error, D adds damping. Lead adds phase near crossover, lag lifts low-frequency gain.
     watch: Integral action can wind up when the actuator saturates.
@@ -337,6 +500,10 @@ concepts:
       - {label: "Stored field energy", tex: 'W=\tfrac12Li^2'}
       - {label: "Torque from co-energy", tex: 'T=\left.\dfrac{\partial W''_c}{\partial\theta}\right|_{i}'}
       - {label: "Reluctance torque", tex: 'T=\tfrac12i^2\dfrac{dL}{d\theta}'}
+      - {label: "Plunger force", tex: 'F=\dfrac{i^2}{2}\dfrac{dL}{dx}'}
+      - {label: "Induced emf", tex: 'e=\dfrac{d\lambda}{dt}'}
+      - {label: "Energy balance", tex: 'P_{elec}=P_{mech}+P_{loss}+\dfrac{dW_f}{dt}'}
+      - {label: "Torque and power", tex: 'T=\dfrac{P_{mech}}{\omega_m}'}
     idea: A machine converts electrical to mechanical energy through a magnetic field. Torque comes from how the stored field energy changes with position.
     remember: Torque is the rate of change of co-energy with angle at constant current. Reluctance torque pulls toward minimum reluctance.
     watch: Do not forget losses. The air gap energy is only part of the input.
@@ -349,6 +516,11 @@ concepts:
       - {label: "Torque", tex: 'T=k\phi I_a'}
       - {label: "Motor voltage equation", tex: 'V=E_a+I_aR_a'}
       - {label: "Speed", tex: '\omega=\dfrac{V-I_aR_a}{k\phi}'}
+      - {label: "EMF equation", tex: 'E_a=\dfrac{P\phi ZN}{60A}'}
+      - {label: "Torque equation", tex: 'T=\dfrac{P\phi Z}{2\pi A}I_a'}
+      - {label: "Power developed", tex: 'P_{dev}=E_aI_a=T\omega'}
+      - {label: "Speed regulation", tex: 'SR=\dfrac{N_{nl}-N_{fl}}{N_{fl}}'}
+      - {label: "Efficiency", tex: '\eta=\dfrac{P_{out}}{P_{out}+P_{loss}}'}
     idea: In a DC machine, the commutator keeps torque in one direction. The same machine is a motor or a generator depending on the direction of power.
     remember: E = k phi omega and T = k phi I_a. Speed falls with load. Field weakening raises speed above base.
     watch: A shunt motor with an open field winding runs away. Never open the field circuit under load.
@@ -361,6 +533,11 @@ concepts:
       - {label: "Slip", tex: 's=\dfrac{N_s-N}{N_s},\qquad f_r=sf'}
       - {label: "Slip at maximum torque", tex: 's_m\approx\dfrac{R_2''}{X_1+X_2''}'}
       - {label: "Air-gap power split", tex: 'P_{ag}:P_{mech}:P_{cu2}=1:(1-s):s'}
+      - {label: "Rotor speed", tex: 'N_r=(1-s)N_s'}
+      - {label: "Rotor frequency", tex: 'f_r=s\,f_s'}
+      - {label: "Rotor copper loss", tex: 'P_{cu2}=s\,P_{ag},\qquad P_{mech}=(1-s)P_{ag}'}
+      - {label: "Torque", tex: 'T=\dfrac{3}{\omega_s}\,\dfrac{V_{th}^2\,R_2/s}{(R_{th}+R_2/s)^2+(X_{th}+X_2)^2}'}
+      - {label: "Maximum torque", tex: 'T_{max}=\dfrac{3}{2\omega_s}\dfrac{V_{th}^2}{R_{th}+\sqrt{R_{th}^2+(X_{th}+X_2)^2}}'}
     idea: A rotating stator field induces current in the rotor, which then follows the field a little slower. The difference is slip.
     remember: Slip s = (Ns minus N) over Ns. Torque peaks at a slip set by the rotor resistance. The per-phase equivalent circuit is a transformer with a variable resistance.
     watch: At standstill the rotor frequency equals the supply frequency. It falls to s times that as the rotor speeds up.
@@ -373,6 +550,10 @@ concepts:
       - {label: "Generator equation", tex: 'E=V+I(R_a+jX_s)'}
       - {label: "Power-angle", tex: 'P=\dfrac{EV}{X_s}\sin\delta'}
       - {label: "Voltage regulation", tex: 'VR=\dfrac{E-V}{V}\times100\%'}
+      - {label: "EMF per phase", tex: 'E_f=4.44\,f\,N\,\phi\,k_w'}
+      - {label: "Voltage equation", tex: 'E_f=V_t+I_a(R_a+jX_s)'}
+      - {label: "Salient-pole power", tex: 'P=\dfrac{VE}{X_d}\sin\delta+\dfrac{V^2}{2}\left(\dfrac1{X_q}-\dfrac1{X_d}\right)\sin2\delta'}
+      - {label: "Short-circuit ratio", tex: 'SCR=\dfrac{1}{X_s\ (\text{pu})}'}
     idea: The rotor field locks to the rotating stator field. Power flow is controlled by the angle between them, and reactive power by field current.
     remember: P = E V sin(delta) over X_s. Over-excited machines supply reactive power. V curves show armature current against field current.
     watch: Past a delta of 90 degrees the machine loses synchronism. Hunting is a rotor oscillation around the locked position.
@@ -385,6 +566,11 @@ concepts:
       - {label: "Referring to primary", tex: 'Z_2''=a^2Z_2'}
       - {label: "Regulation", tex: 'VR=\dfrac{V_{nl}-V_{fl}}{V_{fl}}'}
       - {label: "Efficiency", tex: '\eta=\dfrac{P_{out}}{P_{out}+P_{cu}+P_{core}}'}
+      - {label: "EMF equation", tex: 'E=4.44\,f\,N\,\phi_m'}
+      - {label: "Equivalent resistance and reactance", tex: 'R_{eq}=R_1+a^2R_2,\qquad X_{eq}=X_1+a^2X_2'}
+      - {label: "Open-circuit test", tex: 'R_c=\dfrac{V_0^2}{P_0}'}
+      - {label: "Short-circuit test", tex: 'R_{eq}=\dfrac{P_{sc}}{I_{sc}^2}'}
+      - {label: "Maximum efficiency", tex: 'P_{cu}=P_{core},\qquad x=\sqrt{\dfrac{P_{core}}{P_{cu,fl}}}'}
     idea: A real transformer is an ideal one plus the leakage reactances, winding resistances and a magnetising branch. The equivalent circuit predicts regulation and efficiency.
     remember: Refer everything to one side with the turns ratio squared. Open-circuit test gives the core branch, short-circuit test gives the series branch.
     watch: Do not refer impedances without squaring the ratio.
@@ -396,6 +582,10 @@ concepts:
       - {label: "Star-delta line voltage ratio", tex: '\dfrac{V_{L1}}{V_{L2}}=\dfrac{\sqrt3\,N_1}{N_2}'}
       - {label: "Delta-delta line voltage ratio", tex: '\dfrac{V_{L1}}{V_{L2}}=\dfrac{N_1}{N_2}'}
       - {label: "Power", tex: 'S=\sqrt3\,V_LI_L'}
+      - {label: "Open delta capacity", tex: 'S_V=\sqrt3\,S_{1\phi}'}
+      - {label: "Delta-star", tex: '\dfrac{V_{L1}}{V_{L2}}=\dfrac{N_1}{\sqrt3\,N_2}'}
+      - {label: "Phase displacement", tex: '\text{Dyn11: LV leads HV by }30^\circ'}
+      - {label: "Per-phase rating", tex: 'S=3V_{ph}I_{ph}'}
     idea: Three windings in star or delta set the voltage ratio and the phase shift between primary and secondary. The connection also decides how harmonics and faults behave.
     remember: Delta-star shifts 30 degrees. The ratio of line voltages is not the turns ratio unless both sides are the same connection.
     watch: Parallel operation needs the same phase shift and polarity, not just the same ratio.
@@ -409,6 +599,9 @@ concepts:
       - {label: "Base impedance", tex: 'Z_{base}=\dfrac{V_{base}^2}{S_{base}}'}
       - {label: "Change of base", tex: 'Z_{pu,new}=Z_{pu,old}\,\dfrac{S_{new}}{S_{old}}\left(\dfrac{V_{old}}{V_{new}}\right)^2'}
       - {label: "Base current", tex: 'I_{base}=\dfrac{S_{base}}{\sqrt3\,V_{base}}'}
+      - {label: "Definition", tex: 'Z_{pu}=\dfrac{Z_\Omega}{Z_{base}},\qquad S_{pu}=\dfrac{S}{S_{base}}'}
+      - {label: "Across a transformer", tex: 'V_{base,2}=V_{base,1}\dfrac{V_{2,rated}}{V_{1,rated}}'}
+      - {label: "Fault MVA", tex: 'S_{sc}=\dfrac{S_{base}}{Z_{pu}}'}
     idea: Per-unit divides every quantity by a base value so a network with many voltage levels reads as one network with one set of numbers.
     remember: Pick base MVA once and base voltage on each side of each transformer. Z_pu(new) = Z_pu(old) times (S_new over S_old) times (V_old over V_new) squared.
     watch: Changing base on a transformer reactance is a classic exam slip. Square the voltage ratio.
@@ -420,6 +613,11 @@ concepts:
       - {label: "Inductance per phase", tex: 'L=2\times10^{-7}\ln\dfrac{GMD}{GMR}\ \text{H/m}'}
       - {label: "Self GMR of a solid conductor", tex: 'r''=0.7788\,r'}
       - {label: "Capacitance to neutral", tex: 'C_n=\dfrac{2\pi\varepsilon_0}{\ln(GMD/r)}'}
+      - {label: "Resistance", tex: 'R=\rho\dfrac{l}{A}'}
+      - {label: "Geometric mean distance", tex: 'GMD=\sqrt[3]{D_{12}D_{23}D_{31}}'}
+      - {label: "Reactance", tex: 'X_L=2\pi fL'}
+      - {label: "Bundled conductors", tex: 'D_s^{b}=\sqrt{D_s\,d}\ \ (\text{two-bundle})'}
+      - {label: "Charging current", tex: 'I_c=\omega C V'}
     idea: A line has series resistance and inductance, and shunt capacitance. They depend on conductor size, spacing and length.
     remember: Inductance and capacitance depend on geometric mean distance. Bundling reduces reactance and corona.
     watch: Capacitance matters more as lines get longer or voltage gets higher.
@@ -432,6 +630,11 @@ concepts:
       - {label: "Short line", tex: 'A=D=1,\quad B=Z,\quad C=0'}
       - {label: "Nominal pi", tex: 'A=D=1+\dfrac{YZ}{2},\quad B=Z,\quad C=Y\left(1+\dfrac{YZ}{4}\right)'}
       - {label: "Regulation", tex: 'VR=\dfrac{|V_{r,nl}|-|V_{r,fl}|}{|V_{r,fl}|}'}
+      - {label: "Long line constants", tex: '\gamma=\sqrt{zy},\qquad Z_c=\sqrt{z/y}'}
+      - {label: "Long line ABCD", tex: 'A=D=\cosh\gamma l,\quad B=Z_c\sinh\gamma l,\quad C=\dfrac{\sinh\gamma l}{Z_c}'}
+      - {label: "Nominal T", tex: 'A=D=1+\dfrac{YZ}{2},\quad B=Z\left(1+\dfrac{YZ}{4}\right)'}
+      - {label: "Surge impedance loading", tex: 'SIL=\dfrac{V_L^2}{Z_c}'}
+      - {label: "Ferranti effect", tex: 'V_{r(nl)}=\dfrac{V_s}{A}'}
     idea: A transmission line is modelled as a two-port. Short lines are a series impedance, medium lines add shunt capacitance, long lines use distributed parameters.
     remember: V_s = A V_r + B I_r. For a short line A is 1 and B is Z. The nominal pi splits the capacitance at the two ends.
     watch: A lightly loaded line can have a higher receiving than sending voltage (Ferranti effect).
@@ -444,6 +647,10 @@ concepts:
       - {label: "Velocity", tex: 'v=\dfrac{1}{\sqrt{LC}}'}
       - {label: "Reflection coefficient", tex: '\rho=\dfrac{Z_L-Z_0}{Z_L+Z_0}'}
       - {label: "Transmission coefficient", tex: '\tau=\dfrac{2Z_L}{Z_L+Z_0}'}
+      - {label: "Characteristic impedance", tex: 'Z_c=\sqrt{L/C}'}
+      - {label: "Current wave", tex: 'i=\dfrac{v}{Z_c}'}
+      - {label: "Transmitted wave", tex: '\tau=1+\Gamma=\dfrac{2Z_L}{Z_L+Z_c}'}
+      - {label: "Open and short end", tex: '\Gamma_{open}=+1,\qquad \Gamma_{short}=-1'}
     idea: A sudden change on a line sends a wave down it. At a junction the wave is partly reflected and partly transmitted.
     remember: Characteristic impedance Z0 = sqrt(L over C). The reflection coefficient is (Z_load minus Z0) over (Z_load plus Z0).
     watch: Waves travel near the speed of light, so protection decisions based on them happen in milliseconds.
@@ -456,6 +663,11 @@ concepts:
       - {label: "Shunt (ammeter range)", tex: 'R_{sh}=\dfrac{I_mR_m}{I-I_m}'}
       - {label: "Multiplier (voltmeter range)", tex: 'R_s=\dfrac{V}{I_m}-R_m'}
       - {label: "Wattmeter reading", tex: 'P=VI\cos\varphi'}
+      - {label: "PMMC deflection", tex: '\theta\propto I'}
+      - {label: "Voltmeter sensitivity", tex: 'S=\dfrac{1}{I_{fs}}\ \ \Omega/V'}
+      - {label: "Form factor", tex: 'FF=\dfrac{V_{rms}}{V_{avg}}=1.11\ \ (\text{sine})'}
+      - {label: "Loading error", tex: '\%\text{error}=\dfrac{V_{measured}-V_{true}}{V_{true}}\times100'}
+      - {label: "Energy", tex: 'E=\int P\,dt'}
     idea: Analog instruments turn a current into a deflection. Choice of meter type decides what it reads, whether average, RMS or power.
     remember: PMMC reads the DC average. Moving iron reads RMS. A dynamometer wattmeter reads real power.
     watch: A PMMC meter on AC reads zero, not RMS.
@@ -467,6 +679,10 @@ concepts:
       - {label: "Balance condition", tex: 'Z_1Z_4=Z_2Z_3'}
       - {label: "Maxwell-Wien bridge", tex: 'L_x=R_2R_3C_1,\qquad R_x=\dfrac{R_2R_3}{R_1}'}
       - {label: "Schering bridge", tex: 'C_x=C_2\dfrac{R_4}{R_3}'}
+      - {label: "Wheatstone", tex: 'R_x=R_3\dfrac{R_2}{R_1}'}
+      - {label: "Hay bridge", tex: 'L_x=\dfrac{R_2R_3C}{1+\omega^2C^2R_1^2}'}
+      - {label: "Wien bridge", tex: 'f=\dfrac{1}{2\pi RC}'}
+      - {label: "Quality and dissipation factors", tex: 'Q=\dfrac{\omega L}{R},\qquad D=\tan\delta=\omega CR'}
     idea: A bridge compares an unknown impedance with known ones. When the detector shows zero, the balance equations give the unknown.
     remember: Balance requires both the magnitude and phase equations. Maxwell and Hay bridges measure inductance, Schering measures capacitance.
     watch: Balance both conditions, not just one, or the detector never reaches zero.
@@ -479,6 +695,10 @@ concepts:
       - {label: "Voltage transformer", tex: '\dfrac{V_p}{V_s}=\dfrac{N_p}{N_s}'}
       - {label: "Burden", tex: 'S=V_sI_s'}
       - {label: "Ratio error", tex: '\epsilon=\dfrac{K_nI_s-I_p}{I_p}\times100\%'}
+      - {label: "CT ratio", tex: '\dfrac{I_p}{I_s}=\dfrac{N_s}{N_p}'}
+      - {label: "VT ratio", tex: '\dfrac{V_p}{V_s}=\dfrac{N_p}{N_s}'}
+      - {label: "Burden in VA", tex: 'S_b=I_s^2\,Z_b'}
+      - {label: "Percentage error", tex: '\%\text{error}=\dfrac{K_nI_s-I_p}{I_p}\times100'}
     idea: Current and voltage transformers scale large values down so meters and relays can read them safely.
     remember: CT secondary is usually 1 A or 5 A. VT secondary is usually 110 V. Ratio and phase-angle errors set the accuracy class.
     watch: Never open a CT secondary while the primary is energised.
@@ -491,6 +711,9 @@ concepts:
       - {label: "Network equation", tex: '\mathbf{I}=Y_{bus}\mathbf{V}'}
       - {label: "Entries", tex: 'Y_{ii}=\sum_jy_{ij},\qquad Y_{ij}=-y_{ij}'}
       - {label: "Impedance matrix", tex: 'Z_{bus}=Y_{bus}^{-1}'}
+      - {label: "Diagonal and off-diagonal", tex: 'Y_{ii}=\sum_{j}y_{ij}+y_{i0},\qquad Y_{ij}=-y_{ij}'}
+      - {label: "Bus injection", tex: 'I_i=\sum_jY_{ij}V_j,\qquad S_i=V_iI_i^{*}'}
+      - {label: "Kron reduction", tex: 'Y_{red}=Y_{AA}-Y_{AB}Y_{BB}^{-1}Y_{BA}'}
     idea: Ybus relates bus currents to bus voltages for the whole network. It is the starting point of load flow and fault studies.
     remember: Diagonal entry is the sum of admittances at a bus. Off-diagonal is minus the admittance between two buses. Zbus is the inverse of Ybus.
     watch: Ybus is sparse, so never invert it for a large system. Solve by factorisation.
@@ -503,6 +726,10 @@ concepts:
       - {label: "Reactive power at bus i", tex: 'Q_i=-\sum_k|V_iV_kY_{ik}|\sin(\theta_{ik}+\delta_k-\delta_i)'}
       - {label: "Gauss-Seidel update", tex: 'V_i^{(k+1)}=\dfrac{1}{Y_{ii}}\left(\dfrac{P_i-jQ_i}{V_i^{(k)*}}-\sum_{j\neq i}Y_{ij}V_j\right)'}
       - {label: "Newton-Raphson step", tex: '\begin{bmatrix}\Delta P\\\Delta Q\end{bmatrix}=J\begin{bmatrix}\Delta\delta\\\Delta|V|\end{bmatrix}'}
+      - {label: "Mismatch", tex: '\Delta P_i=P_i^{sp}-P_i^{calc},\qquad \Delta Q_i=Q_i^{sp}-Q_i^{calc}'}
+      - {label: "Jacobian system", tex: '\begin{pmatrix}\Delta P\\ \Delta Q\end{pmatrix}=\begin{pmatrix}J_1&J_2\\ J_3&J_4\end{pmatrix}\begin{pmatrix}\Delta\delta\\ \Delta|V|\end{pmatrix}'}
+      - {label: "Line flow and loss", tex: 'S_{ij}=V_iI_{ij}^{*},\qquad S_{loss}=S_{ij}+S_{ji}'}
+      - {label: "DC load flow", tex: 'P_{ij}=\dfrac{\delta_i-\delta_j}{x_{ij}}'}
     idea: Given the generation and load, load flow finds every bus voltage and every line flow in steady state.
     remember: Bus types are slack, PV and PQ. Gauss-Seidel is simple, Newton-Raphson converges quickly, fast decoupled trades accuracy for speed.
     watch: The equations are nonlinear, so a poor initial guess can fail to converge.
@@ -515,6 +742,10 @@ concepts:
       - {label: "Single line to ground", tex: 'I_f=\dfrac{3V_{pf}}{Z_1+Z_2+Z_0}'}
       - {label: "Line to line", tex: 'I_f=\dfrac{\sqrt3\,V_{pf}}{Z_1+Z_2}'}
       - {label: "Fault level", tex: 'S_f=\dfrac{S_{base}}{Z_{pu}}'}
+      - {label: "Fault current at bus k", tex: 'I_f=\dfrac{V_k(0)}{Z_{kk}+Z_f}'}
+      - {label: "Voltage at another bus", tex: 'V_i=V_i(0)-Z_{ik}I_f'}
+      - {label: "Fault MVA", tex: 'MVA_{sc}=\sqrt3\,V_LI_f'}
+      - {label: "Per-unit fault current", tex: 'I_f=\dfrac{1}{X_{pu}}'}
     idea: A fault draws a large current. Knowing how large decides the breaker rating and the relay setting.
     remember: Three-phase faults use only the positive sequence network. Unbalanced faults connect the sequence networks in series or parallel depending on the fault type.
     watch: Pre-fault voltage is taken as 1.0 per unit. Do not use load currents unless asked.
@@ -526,6 +757,11 @@ concepts:
       - {label: "Swing equation", tex: '\dfrac{2H}{\omega_s}\dfrac{d^2\delta}{dt^2}=P_m-P_e'}
       - {label: "Power-angle curve", tex: 'P_e=P_{max}\sin\delta'}
       - {label: "Equal-area criterion", tex: '\int_{\delta_0}^{\delta_c}(P_m-P_e)\,d\delta=\int_{\delta_c}^{\delta_m}(P_e-P_m)\,d\delta'}
+      - {label: "Inertia constant", tex: 'H=\dfrac{\text{stored kinetic energy}}{S_{rated}},\qquad M=\dfrac{2H}{\omega_s}'}
+      - {label: "Steady-state limit", tex: 'P_{max}=\dfrac{EV}{X}'}
+      - {label: "Synchronising coefficient", tex: '\dfrac{dP_e}{d\delta}=P_{max}\cos\delta_0'}
+      - {label: "Swing frequency", tex: '\omega_n=\sqrt{\dfrac{\omega_s\,P_{max}\cos\delta_0}{2H}}'}
+      - {label: "Critical clearing angle", tex: '\cos\delta_{cr}=\dfrac{P_m}{P_{max}}(\delta_{max}-\delta_0)+\cos\delta_{max}'}
     idea: After a disturbance, do the generators stay in step? The swing equation and the equal-area criterion answer this.
     remember: Swing equation is H over (pi f) times d2delta/dt2 = Pm minus Pe. Equal-area criterion says accelerating area equals decelerating area at the critical clearing angle.
     watch: Faster fault clearing is the most effective way to improve transient stability.
@@ -537,6 +773,10 @@ concepts:
       - {label: "Quadratic cost", tex: 'C_i=a_i+b_iP_i+c_iP_i^2'}
       - {label: "Equal incremental cost", tex: '\dfrac{dC_i}{dP_i}=\lambda\;\Rightarrow\;\lambda=b_i+2c_iP_i'}
       - {label: "Demand balance", tex: '\sum_iP_i=P_D'}
+      - {label: "Incremental cost", tex: '\lambda=\dfrac{dC_i}{dP_i}'}
+      - {label: "With transmission losses", tex: '\lambda=\dfrac{IC_i}{1-\partial P_L/\partial P_i}'}
+      - {label: "Loss formula", tex: 'P_L=\sum_i\sum_jP_iB_{ij}P_j'}
+      - {label: "Lambda iteration", tex: 'P_i=\dfrac{\lambda-b_i}{2c_i}'}
     idea: Share the load among generators at the least total cost. At the optimum all units run at the same incremental cost.
     remember: Equal incremental cost, d(cost) over d(power) equal for all units, subject to the generation limits. Losses add a penalty factor.
     watch: A unit at its limit drops out of the equal-cost rule and is held at the limit.
@@ -548,6 +788,11 @@ concepts:
       - {label: "Speed regulation", tex: 'R=-\dfrac{\Delta f}{\Delta P}'}
       - {label: "Steady-state frequency drop", tex: '\Delta f=-\dfrac{\Delta P_D}{1/R+D}'}
       - {label: "Area control error", tex: 'ACE=\Delta P_{tie}+B\,\Delta f'}
+      - {label: "Swing equation (frequency)", tex: '2H\dfrac{d\Delta f}{dt}=\Delta P_m-\Delta P_L-D\,\Delta f'}
+      - {label: "Frequency bias", tex: '\beta=D+\dfrac1R'}
+      - {label: "Governor and turbine", tex: 'G_g=\dfrac{1}{1+sT_g},\qquad G_t=\dfrac{1}{1+sT_t}'}
+      - {label: "Power system block", tex: 'G_p=\dfrac{K_p}{1+sT_p},\qquad K_p=\dfrac1D'}
+      - {label: "Tie-line flow", tex: '\Delta P_{tie}=2\pi T_{12}\int(\Delta f_1-\Delta f_2)\,dt'}
     idea: Frequency falls when load exceeds generation. Governors respond first, then supplementary control restores frequency and tie-line flows.
     remember: Speed regulation R sets how much frequency drops per unit of power. Primary control is the governor, secondary is AGC.
     watch: Primary control alone leaves a steady frequency error.
@@ -559,6 +804,10 @@ concepts:
       - {label: "Plug setting multiplier", tex: 'PSM=\dfrac{I_{fault}}{I_{pickup}\times CT\ ratio}'}
       - {label: "IDMT (normal inverse)", tex: 't=\dfrac{0.14\,TMS}{PSM^{0.02}-1}'}
       - {label: "Impedance seen by a distance relay", tex: 'Z=\dfrac{V}{I}'}
+      - {label: "Plug setting", tex: 'I_{pickup}=PS\times I_n,\qquad PSM=\dfrac{I_{fault}}{I_{pickup}}'}
+      - {label: "Extremely inverse", tex: 't=\dfrac{80}{PSM^2-1}\times TMS'}
+      - {label: "Percentage differential", tex: 'I_{op}=|I_1-I_2|>k\,I_{res}'}
+      - {label: "Distance relay reach", tex: 'Z_{set}=0.8\,Z_{line}\ \ (\text{zone 1})'}
     idea: A relay senses a fault and trips the breaker. Setting decides which relay acts first, so only the faulty section is isolated.
     remember: Overcurrent relays coordinate with time delay. Distance relays measure impedance to the fault.
     watch: Relays must be selective and fast. A relay that trips too slowly or too widely is as bad as one that fails to trip.
@@ -571,6 +820,9 @@ concepts:
       - {label: "Conduction loss", tex: 'P_c=V_{on}I\qquad\text{or}\qquad I^2R_{DS(on)}'}
       - {label: "Switching loss", tex: 'P_{sw}\approx f_s\,(E_{on}+E_{off})'}
       - {label: "Junction temperature", tex: 'T_j=T_a+P\,R_{\theta}'}
+      - {label: "Total loss", tex: 'P=P_{cond}+P_{sw}'}
+      - {label: "MOSFET conduction loss", tex: 'P_{cond}=I_{rms}^2\,R_{DS(on)}'}
+      - {label: "Thermal path", tex: 'R_{\theta ja}=R_{\theta jc}+R_{\theta cs}+R_{\theta sa}'}
     idea: Switches for power use diodes, thyristors, MOSFETs and IGBTs. Each trades speed, voltage rating and conduction loss.
     remember: A thyristor turns on with a gate pulse and off only when current falls to zero. MOSFETs switch fast at low voltage. IGBTs suit higher voltage.
     watch: Switching losses grow with frequency and conduction losses with current. Both set the heat sink.
@@ -582,6 +834,13 @@ concepts:
       - {label: "Single-phase full bridge, continuous", tex: 'V_o=\dfrac{2V_m}{\pi}\cos\alpha'}
       - {label: "Single-phase half wave, R load", tex: 'V_o=\dfrac{V_m}{2\pi}(1+\cos\alpha)'}
       - {label: "Three-phase full bridge", tex: 'V_o=\dfrac{3V_{m,LL}}{\pi}\cos\alpha'}
+      - {label: "Single-phase full wave", tex: 'V_{dc}=\dfrac{2V_m}{\pi}'}
+      - {label: "Ripple factor", tex: 'RF=\sqrt{\left(\dfrac{V_{rms}}{V_{dc}}\right)^2-1}'}
+      - {label: "Rectification efficiency", tex: '\eta=\dfrac{P_{dc}}{P_{ac}}'}
+      - {label: "Half-controlled half wave", tex: 'V_{dc}=\dfrac{V_m}{2\pi}(1+\cos\alpha)'}
+      - {label: "Three-phase half wave", tex: 'V_{dc}=\dfrac{3\sqrt3\,V_m}{2\pi}\cos\alpha'}
+      - {label: "Overlap drop", tex: '\Delta V=\dfrac{3\omega L_s}{\pi}I_d'}
+      - {label: "Total harmonic distortion", tex: 'THD=\sqrt{\dfrac{I_{rms}^2}{I_1^2}-1}'}
     idea: A diode rectifier gives a fixed DC output. Replacing diodes with thyristors lets you set the average output by delaying the firing angle.
     remember: Average output falls as cos(alpha). Inductive loads let the output voltage go negative, which is inversion.
     watch: Source inductance delays commutation, so the output is lower than the ideal formula.
@@ -594,6 +853,10 @@ concepts:
       - {label: "Boost", tex: 'V_o=\dfrac{V_{in}}{1-D}'}
       - {label: "Buck-boost", tex: 'V_o=-\dfrac{D}{1-D}V_{in}'}
       - {label: "Buck inductor ripple", tex: '\Delta i_L=\dfrac{(V_{in}-V_o)\,DT}{L}'}
+      - {label: "Volt-second balance", tex: '\int_0^Tv_L\,dt=0'}
+      - {label: "Boost inductor ripple", tex: '\Delta I_L=\dfrac{V_{in}\,D\,T}{L}'}
+      - {label: "Buck output ripple", tex: '\Delta V_o=\dfrac{\Delta I_L}{8f_sC}'}
+      - {label: "Critical inductance (buck)", tex: 'L_{crit}=\dfrac{(1-D)R}{2f_s}'}
     idea: A switch and an inductor can step a DC voltage up or down efficiently by adjusting the duty cycle.
     remember: Buck is Vo = D Vin. Boost is Vo = Vin over (1 minus D). Inductor volt-seconds balance gives the relation.
     watch: Light load can push the inductor current to zero (discontinuous mode), and the formula changes.
@@ -605,6 +868,10 @@ concepts:
       - {label: "Modulation index", tex: 'm_a=\dfrac{V_{control}}{V_{triangle}}'}
       - {label: "Full bridge, sine PWM fundamental", tex: 'V_{o1,peak}=m_a\,V_{dc}'}
       - {label: "Full bridge, square wave fundamental", tex: 'V_{o1,peak}=\dfrac{4V_{dc}}{\pi}'}
+      - {label: "Square-wave harmonics", tex: 'V_n=\dfrac{4V_{dc}}{n\pi}\ \ (n\ \text{odd, peak})'}
+      - {label: "Frequency modulation ratio", tex: 'm_f=\dfrac{f_{carrier}}{f_{ref}}'}
+      - {label: "Six-step line voltage", tex: 'V_{LL(rms)}=0.816\,V_{dc}'}
+      - {label: "Three-phase sine PWM", tex: 'V_{LL(rms)}=\dfrac{\sqrt3}{2\sqrt2}\,m\,V_{dc}'}
     idea: An inverter makes AC from DC by switching. PWM sets the fundamental amplitude and frequency and pushes harmonics up where filtering is easy.
     remember: Modulation index sets the fundamental amplitude. Sine-triangle comparison generates the gate pulses.
     watch: The output also contains harmonics around the switching frequency. The filter must be sized for them.
@@ -616,6 +883,10 @@ concepts:
       - {label: "Constant flux", tex: '\dfrac{V}{f}=\text{const}\;\Rightarrow\;\phi\approx\text{const}'}
       - {label: "Synchronous speed", tex: 'N_s=\dfrac{120f}{P}'}
       - {label: "DC drive speed", tex: '\omega=\dfrac{V_a-I_aR_a}{k\phi}'}
+      - {label: "Motion equation", tex: 'T-T_L=J\dfrac{d\omega}{dt}'}
+      - {label: "Field weakening", tex: '\omega>\omega_{base}\ \Rightarrow\ \phi\propto\dfrac1\omega'}
+      - {label: "Starting resistor", tex: 'R_{start}=\dfrac{V}{I_{max}}-R_a'}
+      - {label: "Regenerative braking", tex: 'E_a>V\ \Rightarrow\ \text{current reverses}'}
     idea: A drive controls motor speed and torque using a converter. V/f control keeps the flux constant by scaling voltage with frequency.
     remember: Keep V over f constant below base speed. Above base the voltage stays at rated and the flux weakens.
     watch: At low speed the stator resistance drop matters, so a voltage boost is added.
