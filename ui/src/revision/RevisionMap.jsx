@@ -401,7 +401,7 @@ function MapInner({ index, data, onNavigate, focus }) {
           onNodeMouseLeave={() => setHoverNode(null)}
           proOptions={{ hideAttribution: true }}
         >
-          <Background gap={26} size={1.3} color="rgba(233,225,207,0.08)" />
+          <Background gap={26} size={1.3} color="rgba(70,58,34,0.14)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
 
