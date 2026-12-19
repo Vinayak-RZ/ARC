@@ -34,8 +34,11 @@ export function StudioInspector({ selected, blockIssues, onPatch, onComment, not
 
   return (
     <aside className={`studio-inspector${floating ? " studio-inspector-float" : ""}`}>
-      <h3>{selected.data?.label || t}</h3>
-      <p className="cs-margins-hint">{t}</p>
+      <div className="studio-inspector-id">
+        <h3>{selected.data?.label || t}</h3>
+        <p className="cs-margins-hint">{t}</p>
+      </div>
+      <div className="studio-inspector-fields">
       {t === "pid" ? (
         <>
           <Field
@@ -74,17 +77,32 @@ export function StudioInspector({ selected, blockIssues, onPatch, onComment, not
       {t === "sum" ? (
         <Field label="Signs" value={p.signs ?? "+-"} onChange={(v) => onPatch({ signs: v })} error={issues[0]?.message} />
       ) : null}
+      </div>
       <div className="studio-comments">
-        <h4>Pin comment</h4>
         {blockNotes.map((n) => (
           <p key={n.id} className="studio-comment">
             <span className={`studio-author-badge is-${n.author}`}>{n.author}</span> {n.text}
           </p>
         ))}
-        <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Ask or explain at this block" />
-        <button type="button" className="button-secondary" onClick={() => { onComment(comment); setComment(""); }}>
-          Pin
-        </button>
+        <div className="studio-comments-row">
+          <input
+            type="text"
+            aria-label="Pin comment"
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Ask or explain at this block"
+          />
+          <button
+            type="button"
+            className="cs-btn cs-btn-secondary"
+            onClick={() => {
+              onComment(comment);
+              setComment("");
+            }}
+          >
+            Pin
+          </button>
+        </div>
       </div>
     </aside>
   );

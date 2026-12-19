@@ -20,6 +20,7 @@ import { studioEdgeTypes } from "./edges.jsx";
 import { FitViewOnChange } from "./FitViewOnChange.jsx";
 import { diagramToFlow, flowToDiagram, humanBlockLabel, issuesByBlock } from "./utils.js";
 import { StudioToolbar } from "./StudioToolbar.jsx";
+import { PRESETS, runVerified } from "./presets.js";
 import { MascotState } from "../../components/MascotState.jsx";
 import { LabProvenanceBar } from "../../components/LabProvenanceBar.jsx";
 import { LabVerifyPanel } from "../../components/LabVerifyPanel.jsx";
@@ -111,6 +112,7 @@ function applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMs
     bode: `/api/control-studio/sessions/${sid}/plot/bode`,
     rlocus: `/api/control-studio/sessions/${sid}/plot/root_locus`,
     nyquist: `/api/control-studio/sessions/${sid}/plot/nyquist`,
+    verified: runVerified(sim),
   });
   setMargins({ ...(an && typeof an === "object" ? an : {}), routh: sim.routh, error_constants: sim.error_constants });
   if (sim.step_series) setStepData?.(sim.step_series);
@@ -154,14 +156,6 @@ function CanvasDrop({ children, onDropBlock }) {
   );
 }
 
-const GOLDEN_TEMPLATES = [
-  {
-    id: "pid_dc_motor",
-    title: "PID · DC motor",
-    blurb: "Summing junction, PID, DC motor plant, and scope — the default simulate loop.",
-  },
-];
-
 function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const [session, setSession] = useState(null);
   const [groups, setGroups] = useState([]);
@@ -178,6 +172,9 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const [revision, setRevision] = useState(0);
   const [lastSimRevision, setLastSimRevision] = useState(null);
   const [connecting, setConnecting] = useState(false);
+  const [simRunning, setSimRunning] = useState(false);
+  const [presetPick, setPresetPick] = useState(null);
+  const [bootPreset, setBootPreset] = useState(PRESETS[0]);
   const [wireHintOpen, setWireHintOpen] = useState(true);
   const [fitBump, setFitBump] = useState(0);
   // Bumped whenever the node objects are replaced from the diagram; see FitViewOnChange.
@@ -244,6 +241,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         .then((payload) => {
           paint(payload);
           refreshValidation(sid);
+          setSimRunning(true);
           fetch(`/api/control-studio/sessions/${sid}/simulate`, { method: "POST" })
             .then((r) => r.json())
             .then((sim) =>
@@ -251,7 +249,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
                 setLastSimRevision(payload.revision || 0),
               ),
             )
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => setSimRunning(false));
         })
         .catch(() => setMsg("Session load failed"));
     },
@@ -315,7 +314,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     fetch("/api/control-studio/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "PID · DC motor", golden: "pid_dc_motor" }),
+      body: JSON.stringify({ title: bootPreset.title, golden: bootPreset.id }),
     })
       .then((r) => r.json())
       .then((p) => {
@@ -323,10 +322,12 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         const url = new URL(window.location.href);
         url.searchParams.set("session", p.session_id);
         window.history.replaceState({}, "", url);
+        setPresetPick(bootPreset.id);
         onSession?.(p.session_id);
         paint(p);
         refreshValidation(p.session_id);
         setBooting(false);
+        setSimRunning(true);
         fetch(`/api/control-studio/sessions/${p.session_id}/simulate`, { method: "POST" })
           .then((r) => r.json())
           .then((sim) => {
@@ -335,7 +336,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
               setLastSimRevision(p.revision || 0),
             );
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => setSimRunning(false));
         return null;
       })
       .catch(() => {
@@ -350,11 +352,39 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [sessionId, loadSession, onSession, paint, refreshValidation, bootKey, autoBoot]);
+  }, [sessionId, loadSession, onSession, paint, refreshValidation, bootKey, autoBoot, bootPreset]);
 
-  function startTemplate() {
+  function startTemplate(preset = PRESETS[0]) {
+    setBootPreset(preset);
     setBootError("");
     setBootKey((k) => k + 1);
+  }
+
+  // Preset picker: start that golden through the same session-start path, then let the
+  // sessionId effect load it and run the first simulate.
+  function choosePreset(id) {
+    const preset = PRESETS.find((p) => p.id === id);
+    if (!preset) return;
+    setPresetPick(id);
+    setSelectedId(null);
+    setResults(null);
+    setStepData(null);
+    setMargins(null);
+    setLastSimRevision(null);
+    fetch("/api/control-studio/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: preset.title, golden: preset.id }),
+    })
+      .then((r) => r.json())
+      .then((p) => {
+        if (!p?.session_id) throw new Error("no session");
+        const url = new URL(window.location.href);
+        url.searchParams.set("session", p.session_id);
+        window.history.replaceState({}, "", url);
+        onSession?.(p.session_id);
+      })
+      .catch(() => setMsg("Could not start preset"));
   }
 
   const resyncFlowFromDiagram = useCallback(
@@ -491,6 +521,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     const sid = session?.session_id;
     if (!sid) return;
     const diagram = flowToDiagram(nodes, edges, diagramBase.current);
+    setSimRunning(true);
     fetch(`/api/control-studio/sessions/${sid}/diagram`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -508,7 +539,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
             applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimRevision(simRev));
           });
       })
-      .catch(() => setMsg("Save failed"));
+      .catch(() => setMsg("Save failed"))
+      .finally(() => setSimRunning(false));
   }
 
   function undo() {
@@ -544,6 +576,9 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     session?.presence?.agent_editing ||
     (session?.presence?.agent_editing_until_ms && session.presence.agent_editing_until_ms > Date.now());
   const resultsStale = lastSimRevision != null && revision > lastSimRevision;
+  const presetFromLog = (session?.op_log || []).find((o) => o.op === "create" && PRESETS.some((p) => p.id === o.target))?.target;
+  const presetId = presetFromLog || presetPick || "";
+  const runStatus = simRunning ? "Checking" : results?.verified && !resultsStale ? "Verified" : "Unchecked";
   const narrowViewport = useNarrowViewport();
   const inspectorFloating = Boolean(selected) && narrowViewport;
 
@@ -560,8 +595,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         <h2>Control block diagrams</h2>
         <p className="hint">Start a session, wire blocks, then simulate step response and margins.</p>
         <div className="studio-pick-list">
-          {GOLDEN_TEMPLATES.map((t) => (
-            <button key={t.id} type="button" className="studio-pick-row" onClick={startTemplate}>
+          {PRESETS.map((t) => (
+            <button key={t.id} type="button" className="studio-pick-row" onClick={() => startTemplate(t)}>
               <strong>{t.title}</strong>
               <span className="hint">{t.blurb}</span>
             </button>
@@ -633,22 +668,24 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         </div>
       ) : null}
     <section
-      className={`cs-app control-studio studio${selected ? " has-selection" : ""}`}
+      className={`cs-app control-studio cs-ctl studio${selected ? " has-selection" : ""}`}
     >
       <ReactFlowProvider>
         <StudioToolbar
-          title={session?.diagram?.title}
+          presetId={presetId}
+          onPreset={choosePreset}
+          status={runStatus}
           resultsStale={resultsStale}
           zoomPct={zoomPct}
           onUndo={undo}
           onRedo={redo}
-          canRedo={false}
           onSimulate={runSim}
           onFit={() => fitRef.current?.()}
           onZoomIn={() => zoomApi.current.in?.()}
           onZoomOut={() => zoomApi.current.out?.()}
         />
         <StudioPalette groups={groups} onDragStart={(item) => placeBlock(item)} />
+        <div className="cs-canvas-col">
         <div className={`studio-canvas${connecting ? " is-connecting" : ""}`}>
           {wireHintOpen ? (
             <p className="studio-wire-hint">
@@ -719,11 +756,14 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           notes={session?.diagram?.notes}
           floating={inspectorFloating}
         />
+        </div>
         <ResultsDock
           results={results}
           stepData={stepData}
           margins={margins}
           stale={resultsStale}
+          status={runStatus}
+          onSimulate={runSim}
           sessionId={session?.session_id}
           onResimulate={(sim) => {
             if (!sim?.ok) {
@@ -733,7 +773,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
             const an = sim.analyze?.ok ? sim.analyze : sim.analyze || sim;
             setMargins(an);
             if (sim.step_series) setStepData(sim.step_series);
-            setResults((prev) => ({ ...prev, ts: Date.now() }));
+            setResults((prev) => ({ ...prev, ts: Date.now(), verified: runVerified(sim) }));
             setMsg("");
           }}
         />
