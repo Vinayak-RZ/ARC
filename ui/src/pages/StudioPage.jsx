@@ -36,14 +36,19 @@ const BUILD_ICON = { circuits: CircuitBoard, control: SlidersHorizontal, digital
 function BuildStudio({ studio, onOpen }) {
   return (
     <article className="rv-studio">
-      <span className="rv-studio-glyph" aria-hidden="true">
-        {(() => {
-          const Icon = BUILD_ICON[studio.tab] || CircuitBoard;
-          return <Icon size={26} strokeWidth={1.5} />;
-        })()}
-      </span>
+      <button type="button" className="rv-studio-thumb" onClick={onOpen} tabIndex={-1} aria-hidden="true">
+        <img src={studio.preview} alt="" decoding="async" />
+      </button>
       <div className="rv-studio-body">
-        <h3>{studio.title}</h3>
+        <h3>
+          <span className="rv-studio-glyph" aria-hidden="true">
+            {(() => {
+              const Icon = BUILD_ICON[studio.tab] || CircuitBoard;
+              return <Icon size={16} strokeWidth={1.75} />;
+            })()}
+          </span>
+          {studio.title}
+        </h3>
         <p>{studio.blurb}</p>
         <ul className="rv-tags" aria-label="What it does">
           {(BUILD_TAGS[studio.tab] || []).map((t) => (

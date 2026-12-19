@@ -232,7 +232,7 @@ export function ProblemsPage({
         {groups.map(([label, items]) => (
         <tbody key={label}>
           <tr className="problems-group-row">
-            <th colSpan={showMadeBy ? 6 : 5} scope="colgroup">{label}</th>
+            <th colSpan={showMadeBy ? 6 : 5} scope="colgroup">{label} <span className="problems-group-count">{items.length}</span></th>
           </tr>
           {items.map(({ run, repeats }) => (
             <tr key={run.id} className="problems-row">
@@ -248,7 +248,7 @@ export function ProblemsPage({
                 </button>
               </td>
               <td>
-                <span className="subject-tag">{titleCaseSubject(subjectTag(run))}</span>
+                <span className="subject-tag" data-subject={subjectTag(run)}>{titleCaseSubject(subjectTag(run))}</span>
               </td>
               <td>
                 <span className={run.unchecked ? "status-badge unchecked" : "status-badge checked"}>

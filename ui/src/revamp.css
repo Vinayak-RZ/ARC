@@ -735,3 +735,44 @@
 .problems-row > td.problems-row-actions { border-bottom: 0 !important; }
 .problems-row { box-shadow: inset 0 -1px 0 var(--ee-color-hairline); }
 .problems-table tbody:last-of-type .problems-row:last-child { box-shadow: none; }
+
+/* ---- Studios: compact thumbnail of the real studio, icon moves to the title ---- */
+.rv-studio.rv-studio { grid-template-columns: 184px minmax(0, 1fr); gap: 18px; padding: 14px; align-items: start; }
+.rv-studio .rv-studio-thumb {
+  display: block; padding: 0; width: 184px; aspect-ratio: 16 / 11; overflow: hidden; cursor: pointer;
+  border: 1px solid var(--ee-color-hairline); border-radius: 8px; background: var(--ee-color-surface-soft);
+}
+.rv-studio .rv-studio-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+[data-theme="dark"] .rv-studio-thumb img { filter: brightness(0.88) saturate(0.95); }
+.rv-studio-body h3 { display: flex; align-items: center; gap: 8px; }
+.rv-studio-body h3 .rv-studio-glyph { width: 26px; height: 26px; border-radius: 8px; flex: none; }
+@media (max-width: 520px) {
+  .rv-studio.rv-studio { grid-template-columns: minmax(0, 1fr); }
+  .rv-studio .rv-studio-thumb { width: 100%; aspect-ratio: 16 / 9; }
+}
+
+/* ---- Problems: room to breathe ---- */
+.problems-page { gap: 20px; padding-bottom: 40px; max-width: 1240px; }
+.problems-page .rv-toolbar { margin-bottom: 4px; }
+.problems-table th, .problems-table td { padding-left: 20px; padding-right: 12px; }
+.problems-table thead th { height: 44px; font-size: 12px; font-weight: 500; letter-spacing: 0.02em; }
+.problems-row td { padding-top: 15px; padding-bottom: 15px; font-size: 14px; }
+.problems-row-title { font-size: 14px; font-weight: 500; color: var(--ee-color-ink); }
+.problems-row:hover td { background: var(--ee-color-surface-soft); }
+.problems-group-row th { padding: 26px 20px 8px; display: table-cell; }
+.problems-table tbody:first-of-type .problems-group-row th { padding-top: 18px; }
+.problems-group-count { margin-left: 6px; font-family: var(--ee-font-mono, ui-monospace, monospace); font-weight: 400; letter-spacing: 0; }
+.problems-table .col-subject { width: 170px; }
+.problems-table .col-status { width: 130px; }
+.problems-table .col-updated { width: 130px; }
+.problems-table .col-actions { width: 64px; }
+/* subject as a quiet dot + label instead of a grey pill */
+.problems-table .subject-tag { background: none; padding: 0; font-size: 13px; font-weight: 400; color: var(--ee-color-body); display: inline-flex; align-items: center; gap: 8px; }
+.problems-table .subject-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ee-color-hairline-strong); }
+.problems-table .subject-tag[data-subject="Control"]::before { background: #2459d6; }
+.problems-table .subject-tag[data-subject="Circuits"]::before { background: #1d7a4d; }
+.problems-table .subject-tag[data-subject="Power"]::before { background: #b85a12; }
+.problems-table .subject-tag[data-subject="Power electronics"]::before { background: #7a3fc4; }
+.problems-table .subject-tag[data-subject="Signals"]::before { background: #0e8aa6; }
+.problems-table .subject-tag[data-subject="Machines"]::before { background: #a1342f; }
+.problems-table .subject-tag[data-subject="Measurements"]::before { background: #6b7a1a; }
