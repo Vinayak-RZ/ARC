@@ -61,29 +61,6 @@ def pid_dc_motor() -> dict[str, Any]:
     }
 
 
-def lead_compensator() -> dict[str, Any]:
-    return {
-        "schema": "arc.control_studio.v1",
-        "id": "golden-lead",
-        "title": "Lead compensator margins",
-        "blocks": [
-            {"id": "r", "type": "step", "x": 40, "y": 120, "params": {}},
-            {"id": "lead", "type": "transfer_function", "x": 200, "y": 120, "params": {"tf": "(s+2)/(s+10)"}},
-            {"id": "plant", "type": "transfer_function", "x": 380, "y": 120, "params": {"tf": "1/(s*(s+1))"}},
-            {"id": "y", "type": "scope", "x": 560, "y": 120, "params": {}},
-        ],
-        "wires": [
-            {"id": "w1", "from": "r:out", "to": "lead:in"},
-            {"id": "w2", "from": "lead:out", "to": "plant:in"},
-            {"id": "w3", "from": "plant:out", "to": "y:in"},
-        ],
-        "meta": {
-            "num": [2.0, 2.0],
-            "den": [1.0, 11.0, 10.0, 0.0],
-        },
-    }
-
-
 def two_area_agc() -> dict[str, Any]:
     return {
         "schema": "arc.control_studio.v1",
@@ -159,6 +136,20 @@ def _unity_loop(
             "wires": wires,
             "meta": meta or {},
         }
+    )
+
+
+def lead_compensator() -> dict[str, Any]:
+    """Unity feedback around K * lead * 1/(s(s+1)); the lead lifts phase margin from 18 to 53 degrees."""
+    return _unity_loop(
+        "golden-lead",
+        "Lead compensator margins",
+        [
+            {"id": "k", "type": "gain", "params": {"k": 10.0, "unit": "1"}, "label": "Gain"},
+            {"id": "lead", "type": "lead", "params": {"alpha": 5.0, "tau": 0.1}, "label": "Lead"},
+            {"id": "plant", "type": "transfer_function", "params": {"tf": "1/(s*(s+1))"}, "label": "Plant"},
+        ],
+        meta={"note": "Lead (0.5s+1)/(0.1s+1) with K=10: PM 53.5 deg vs 18.0 deg without the lead."},
     )
 
 

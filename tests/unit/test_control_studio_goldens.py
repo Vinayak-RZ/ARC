@@ -19,10 +19,6 @@ from electrical_engineer.engines.control_runner import control_available
 @pytest.mark.parametrize("name", list(GOLDENS))
 def test_golden_validate_ok(name: str) -> None:
     diagram = GOLDENS[name]()
-    if name == "lead_compensator":
-        # open-loop shaping reference; validation relaxed (no sum)
-        assert validate(diagram)["ok"] or not validate(diagram)["issues"]
-        return
     rep = validate(diagram)
     assert rep["ok"], rep
 
@@ -49,20 +45,24 @@ def test_pid_dc_motor_compose() -> None:
 
 
 @pytest.mark.skipif(not control_available(), reason="python-control missing")
-def test_lead_meta_tf() -> None:
+def test_lead_golden_closed_loop(tmp_path: Path) -> None:
     import control
 
+    from electrical_engineer.control_studio.analyze import analyze
+
     diagram = GOLDENS["lead_compensator"]()
-    sys, _ = compose_closed_loop(diagram)
-    meta = diagram["meta"]
-    ref = control.tf(meta["num"], meta["den"])
-    n1 = [float(x) for x in sys.num[0][0].tolist()]
-    n2 = [float(x) for x in ref.num[0][0].tolist()]
-    d1 = [float(x) for x in sys.den[0][0].tolist()]
-    d2 = [float(x) for x in ref.den[0][0].tolist()]
-    assert len(n1) == len(n2)
-    assert all(abs(a - b) < 1e-6 for a, b in zip(n1, n2, strict=True))
-    assert all(abs(a - b) < 1e-6 for a, b in zip(d1, d2, strict=True))
+    # python-control reference: L = 10*(0.5s+1)/(0.1s+1) * 1/(s(s+1)), PM 53.5 deg with the lead
+    # and 18.0 deg for 10/(s(s+1)) alone.
+    lead = control.tf([0.5, 1], [0.1, 1])
+    plant = control.tf([1], [1, 1, 0])
+    _, pm_lead, _, _ = control.margin(10 * lead * plant)
+    _, pm_bare, _, _ = control.margin(10 * plant)
+    assert 53.0 < pm_lead < 54.0 and 17.5 < pm_bare < 18.5
+    an = analyze(diagram, run_dir=tmp_path)
+    assert abs(an["phase_margin_deg"] - pm_lead) < 0.1
+    sim = simulate(diagram, run_dir=tmp_path, t_final=20.0)
+    m = sim["step_series"]["metrics"]
+    assert abs(sim["y_ss"] - 1.0) < 1e-3 and 17.0 < m["overshoot_pct"] < 20.0 and m["settled"]
 
 
 @pytest.mark.skipif(not control_available(), reason="python-control missing")
