@@ -18,7 +18,14 @@ import { ResultsDock } from "./ResultsDock.jsx";
 import { studioNodeTypes } from "./nodes.jsx";
 import { studioEdgeTypes } from "./edges.jsx";
 import { FitViewOnChange } from "./FitViewOnChange.jsx";
-import { diagramToFlow, flowToDiagram, humanBlockLabel, issuesByBlock } from "./utils.js";
+import {
+  diagramToFlow,
+  flowSignature,
+  flowToDiagram,
+  humanBlockLabel,
+  issuesByBlock,
+  semanticSignature,
+} from "./utils.js";
 import { StudioToolbar } from "./StudioToolbar.jsx";
 import { PRESETS, runVerified } from "./presets.js";
 import { MascotState } from "../../components/MascotState.jsx";
@@ -180,7 +187,10 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const writesInFlight = useRef(0);
   const pendingEventRev = useRef(0);
   const pendingEventAuthor = useRef(null);
-  const [lastSimRevision, setLastSimRevision] = useState(null);
+  // Signature of the diagram the shown results were computed from (see semanticSignature).
+  const [lastSimSig, setLastSimSig] = useState(null);
+  // Session whose results are shown or being computed on open: stops a second simulate for the same open.
+  const resultsSidRef = useRef(null);
   const [connecting, setConnecting] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
   const [presetPick, setPresetPick] = useState(null);
@@ -253,13 +263,12 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           refreshValidation(sid);
           // An edit made elsewhere: show it and mark the results out of date; the user re-simulates.
           if (!simulate) return;
+          const sig = semanticSignature(payload.diagram);
           setSimRunning(true);
           fetch(`/api/control-studio/sessions/${sid}/simulate`, { method: "POST" })
             .then((r) => r.json())
             .then((sim) =>
-              applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () =>
-                setLastSimRevision(payload.revision || 0),
-              ),
+              applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(sig)),
             )
             .catch(() => {})
             .finally(() => setSimRunning(false));
@@ -286,7 +295,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     return () => {
       cancelled = true;
     };
-  }, [linkedRunId, lastSimRevision, revision]);
+  }, [linkedRunId, lastSimSig, revision]);
 
   async function refreshLinkedLab() {
     if (!linkedRunId) return;
@@ -306,7 +315,10 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     if (sessionId) {
       setBooting(false);
       setBootError("");
-      loadSession(sessionId);
+      // Open with results: simulate once per opened session (an edit made elsewhere later is handled by SSE).
+      const first = resultsSidRef.current !== sessionId;
+      resultsSidRef.current = sessionId;
+      loadSession(sessionId, { simulate: first });
       return undefined;
     }
     if (!autoBoot && bootKey === 0) {
@@ -335,21 +347,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         url.searchParams.set("session", p.session_id);
         window.history.replaceState({}, "", url);
         setPresetPick(bootPreset.id);
+        // The sessionId effect loads this session and runs the first simulate.
         onSession?.(p.session_id);
-        paint(p);
-        refreshValidation(p.session_id);
-        setBooting(false);
-        setSimRunning(true);
-        fetch(`/api/control-studio/sessions/${p.session_id}/simulate`, { method: "POST" })
-          .then((r) => r.json())
-          .then((sim) => {
-            if (cancelled) return;
-            applySimAndAnalyze(p.session_id, sim, setResults, setMargins, setStepData, setMsg, () =>
-              setLastSimRevision(p.revision || 0),
-            );
-          })
-          .catch(() => {})
-          .finally(() => setSimRunning(false));
         return null;
       })
       .catch(() => {
@@ -382,7 +381,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     setResults(null);
     setStepData(null);
     setMargins(null);
-    setLastSimRevision(null);
+    setLastSimSig(null);
+    resultsSidRef.current = null;
     fetch("/api/control-studio/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -530,6 +530,13 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   );
 
   const onNodeDragStop = useCallback(() => {
+    // A plain click also ends a "drag"; only save when a block really moved.
+    const before = Object.fromEntries((diagramBase.current?.blocks || []).map((b) => [b.id, b]));
+    const moved = nodes.some((n) => {
+      const b = before[n.id];
+      return !b || Math.abs((b.x || 0) - n.position.x) > 0.5 || Math.abs((b.y || 0) - n.position.y) > 0.5;
+    });
+    if (!moved) return;
     persist(flowToDiagram(nodes, edges, diagramBase.current), { op: "move" });
   }, [nodes, edges, persist]);
 
@@ -569,6 +576,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     const sid = session?.session_id;
     if (!sid) return;
     const diagram = flowToDiagram(nodes, edges, diagramBase.current);
+    const sig = flowSignature(nodes, edges);
+    resultsSidRef.current = sid;
     setSimRunning(true);
     const end = beginWrite();
     let ended = false;
@@ -593,7 +602,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         return fetch(`/api/control-studio/sessions/${sid}/simulate`, { method: "POST" })
           .then((r) => r.json())
           .then((sim) => {
-            applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimRevision(simRev));
+            applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(sig));
           });
       })
       .catch(() => setMsg("Save failed"))
@@ -604,12 +613,14 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   }
 
   function undo() {
+    if (!session?.session_id) return;
     const end = beginWrite();
     fetch(`/api/control-studio/sessions/${session.session_id}/undo`, { method: "POST", body: "{}" })
       .then((r) => r.json())
       .then(() => {
         end(null, { reloaded: true });
-        loadSession(session.session_id);
+        // History changes mark the results out of date; the user decides when to simulate.
+        loadSession(session.session_id, { simulate: false });
       })
       .catch(() => end());
   }
@@ -628,25 +639,11 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     });
   }
 
-  function pinComment(text) {
-    if (!selected || !text.trim()) return;
-    const end = beginWrite();
-    fetch(`/api/control-studio/sessions/${session.session_id}/notes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ block_id: selected.id, text, author: "human" }),
-    })
-      .then(() => {
-        end(null, { reloaded: true });
-        loadSession(session.session_id);
-      })
-      .catch(() => end());
-  }
-
   const agentActive =
     session?.presence?.agent_editing ||
     (session?.presence?.agent_editing_until_ms && session.presence.agent_editing_until_ms > Date.now());
-  const resultsStale = !simRunning && lastSimRevision != null && revision > lastSimRevision;
+  const currentSig = useMemo(() => flowSignature(nodes, edges), [nodes, edges]);
+  const resultsStale = !simRunning && lastSimSig != null && currentSig !== lastSimSig;
   const presetFromLog = (session?.op_log || []).find((o) => o.op === "create" && PRESETS.some((p) => p.id === o.target))?.target;
   const presetId = presetFromLog || presetPick || "";
   const runStatus = simRunning ? "Checking" : results?.verified && !resultsStale ? "Verified" : "Unchecked";
@@ -654,15 +651,37 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const inspectorFloating = Boolean(selected) && narrowViewport;
 
   function redo() {
+    if (!session?.session_id) return;
     const end = beginWrite();
     fetch(`/api/control-studio/sessions/${session.session_id}/redo`, { method: "POST", body: "{}" })
       .then((r) => r.json())
       .then(() => {
         end(null, { reloaded: true });
-        loadSession(session.session_id);
+        loadSession(session.session_id, { simulate: false });
       })
       .catch(() => end());
   }
+
+  // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo; left alone while typing in a field.
+  const historyRef = useRef({ undo: () => {}, redo: () => {} });
+  historyRef.current = { undo, redo };
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const tag = String(e.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        historyRef.current.undo();
+      } else if ((k === "z" && e.shiftKey) || k === "y") {
+        e.preventDefault();
+        historyRef.current.redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (!sessionId && !session && !booting && bootKey === 0) {
     return (
@@ -750,6 +769,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           presetId={presetId}
           onPreset={choosePreset}
           resultsStale={resultsStale}
+          simRunning={simRunning}
           zoomPct={zoomPct}
           onUndo={undo}
           onRedo={redo}
@@ -826,8 +846,6 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           selected={selected}
           blockIssues={blockIssues}
           onPatch={patchSelected}
-          onComment={pinComment}
-          notes={session?.diagram?.notes}
           floating={inspectorFloating}
         />
         </div>
