@@ -179,6 +179,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   // This tab's own writes in flight, and the highest SSE revision seen meanwhile (see beginWrite).
   const writesInFlight = useRef(0);
   const pendingEventRev = useRef(0);
+  const pendingEventAuthor = useRef(null);
   const [lastSimRevision, setLastSimRevision] = useState(null);
   const [connecting, setConnecting] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
@@ -431,10 +432,11 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   }, [selectedId]);
 
   const reloadFromEvent = useCallback(
-    (sid) => {
+    (sid, author = null) => {
       setFitBump((n) => n + 1);
       if (sseDebounce.current) clearTimeout(sseDebounce.current);
-      sseDebounce.current = setTimeout(() => loadSession(sid, { simulate: false }), 250);
+      // Another tab's edit: show it and mark results out of date. Agent edits re-simulate as before.
+      sseDebounce.current = setTimeout(() => loadSession(sid, { simulate: author !== "human" }), 250);
     },
     [loadSession],
   );
@@ -450,7 +452,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       const seen = pendingEventRev.current;
       pendingEventRev.current = 0;
       if (!reloaded && seen > Math.max(revisionRef.current, rev || 0) && session?.session_id) {
-        reloadFromEvent(session.session_id);
+        reloadFromEvent(session.session_id, pendingEventAuthor.current);
       }
     };
   }, [reloadFromEvent, session?.session_id]);
@@ -464,13 +466,15 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         const data = JSON.parse(ev.data);
         if (data.type === "hello") return;
         const evRev = data.revision || 0;
+        const evAuthor = data.last_op?.[0]?.author || null;
         // While this tab has a write in flight, its own echo can arrive before the HTTP response.
         // Hold the event; endWrite decides whether it was an echo or a real external edit.
         if (writesInFlight.current > 0) {
           pendingEventRev.current = Math.max(pendingEventRev.current, evRev);
+          pendingEventAuthor.current = evAuthor;
           return;
         }
-        if (evRev > revisionRef.current) reloadFromEvent(sid);
+        if (evRev > revisionRef.current) reloadFromEvent(sid, evAuthor);
       } catch {
         /* ignore */
       }

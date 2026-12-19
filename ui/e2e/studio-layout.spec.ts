@@ -260,3 +260,21 @@ test("an edit made in another page of the same session shows up, marked out of d
   );
   await ctx.close();
 });
+
+test("an agent edit over REST reloads and re-simulates without the stale line", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const url = await studioUrl(request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url);
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Verified", { timeout: 120_000 });
+  const sid = new URL(page.url()).searchParams.get("session");
+  const api = `${new URL(url).origin}/api/control-studio/sessions/${sid}`;
+  const sess = await (await request.get(api)).json();
+  const diagram = sess.diagram;
+  diagram.blocks.find((b: { id: string }) => b.id === "pid1").params.kp = 41;
+  const put = await request.put(`${api}/diagram`, { data: { diagram, author: "agent", op: "set_param", target: "pid1" } });
+  expect(put.ok()).toBeTruthy();
+  await expect(page.locator(".react-flow__node", { hasText: "PID" })).toContainText("Kp 41", { timeout: 20_000 });
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Verified", { timeout: 120_000 });
+  await expect(page.locator(".studio-results .cs-stale-banner")).toHaveCount(0);
+});
