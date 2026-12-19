@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
+import { Background, Controls, MarkerType, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
 import { HelpCircle, Maximize2, Minimize2, Search } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./revision.css";
@@ -12,8 +12,8 @@ import { useRevisionGraph } from "./useRevision.js";
 import { Outline } from "./Outline.jsx";
 
 const FAR_ZOOM = 0.52;
-const POP_W = 400;
-const EDGE_POP_W = 330;
+const POP_W = 700;
+const EDGE_POP_W = 340;
 const TRAY_W = 332;
 
 function Seg({ label, value, onChange, options }) {
@@ -47,14 +47,23 @@ const KEYS = [
 ];
 
 /** Where the popover goes: beside the node, flipping to the other side when there is no room. */
-function placePopover({ sx, sy, r, width, size, reserveRight }) {
+function placePopover({ sx, sy, r, width: maxW, minW = 440, size, reserveRight }) {
   const gap = 16;
   const avail = size.w - reserveRight;
-  let left = sx + r + gap;
-  if (left + width > avail) left = sx - r - gap - width;
-  left = Math.max(12, Math.min(left, Math.max(12, avail - width)));
+  const right = avail - (sx + r + gap);
+  const left = sx - r - gap - 12;
+  let width;
+  let x;
+  if (right >= minW || right >= left) {
+    width = Math.max(260, Math.min(maxW, right));
+    x = sx + r + gap;
+  } else {
+    width = Math.max(260, Math.min(maxW, left));
+    x = sx - r - gap - width;
+  }
+  x = Math.max(12, Math.min(x, Math.max(12, avail - width)));
   const top = Math.max(12, Math.min(sy - 56, size.h * 0.42));
-  return { left, top, maxHeight: Math.max(220, size.h - top - 12) };
+  return { left: x, top, width, maxHeight: Math.max(220, size.h - top - 12) };
 }
 
 function MapInner({ index, data, onNavigate, focus }) {
@@ -70,6 +79,7 @@ function MapInner({ index, data, onNavigate, focus }) {
   const [help, setHelp] = useState(false);
   const [hoverNode, setHoverNode] = useState(null);
   const [showAll, setShowAll] = useState(false);
+  const [area, setArea] = useState("");
   const [full, setFull] = useState(false);
   const [ready0, setReady0] = useState(false);
   const [size, setSize] = useState({ w: 1000, h: 640 });
@@ -130,7 +140,7 @@ function MapInner({ index, data, onNavigate, focus }) {
         if (!p) return;
         const z = Math.max(rf.getZoom(), 0.9);
         // Put the node left of centre so the popover beside it has room.
-        const wide = (canvasRef.current?.clientWidth || 1000) / 6 / z;
+        const wide = ((canvasRef.current?.clientWidth || 1000) * 0.3) / z;
         requestAnimationFrame(() => rf.setCenter(p.cx + wide, p.cy + 40, { zoom: z, duration: 380 }));
       }
     },
@@ -163,17 +173,7 @@ function MapInner({ index, data, onNavigate, focus }) {
 
   // ---- build React Flow nodes and edges ----
   const { nodes, edges } = useMemo(() => {
-    const dimmed = (id) => Boolean(active) && !active.nodes.has(id);
-    const bands = lay.bands.map((b) => ({
-      id: `b:${b.lane}`,
-      type: "band",
-      position: { x: 0, y: b.y },
-      draggable: false,
-      selectable: false,
-      focusable: false,
-      zIndex: 0,
-      data: { lane: b.lane, label: b.label, w: lay.width, h: b.h },
-    }));
+    const dimmed = (id) => (Boolean(active) && !active.nodes.has(id)) || (!active && Boolean(area) && index.byId.get(id).lane !== area);
     const conceptNodes = [...index.byId.values()].map((c) => {
       const p = lay.nodes.get(c.id);
       return {
@@ -184,6 +184,7 @@ function MapInner({ index, data, onNavigate, focus }) {
         draggable: false,
         data: {
           concept: c,
+          r: p.r,
           state: {
             selected: c.id === selectedId,
             dim: dimmed(c.id) || (!active && Boolean(hoverTrace) && !hoverTrace.nodes.has(c.id)),
@@ -201,6 +202,7 @@ function MapInner({ index, data, onNavigate, focus }) {
       const k = edgeKey(e);
       if (active) return active.edges.has(k) && active.nodes.has(e.from) && active.nodes.has(e.to);
       if (hoverTrace) return hoverTrace.edges.has(k) || showAll || restVisible(e);
+      if (area && !showAll) return index.byId.get(e.from).lane === area && index.byId.get(e.to).lane === area;
       return showAll || restVisible(e);
     }).map((e) => {
       const k = edgeKey(e);
@@ -214,8 +216,10 @@ function MapInner({ index, data, onNavigate, focus }) {
         target: e.to,
         type: "flow",
         zIndex: 1,
+        markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12, color: traced ? "#2b2519" : "#a39a84" },
         data: {
-          lane: from.lane,
+          rs: lay.nodes.get(e.from).r,
+          rt: lay.nodes.get(e.to).r,
           kind: e.kind,
           why: e.why,
           traced,
@@ -226,8 +230,8 @@ function MapInner({ index, data, onNavigate, focus }) {
         },
       };
     });
-    return { nodes: [...bands, ...conceptNodes], edges: es };
-  }, [index, lay, active, selectedId, sel, stepOf, hoverEdge, hoverTrace, showAll]);
+    return { nodes: conceptNodes, edges: es };
+  }, [index, lay, active, selectedId, sel, stepOf, hoverEdge, hoverTrace, showAll, area]);
 
   const results = useMemo(() => searchConcepts(index, q), [index, q]);
 
@@ -262,6 +266,7 @@ function MapInner({ index, data, onNavigate, focus }) {
   );
 
   const subjectsList = data.subjects;
+  const areas = useMemo(() => [...index.lanes.values()].sort((x, y) => x.order - y.order).map((l) => ({ id: l.id, label: l.label, count: [...index.byId.values()].filter((c) => c.lane === l.id).length })).filter((l) => l.count), [index]);
 
   // Popover placement, in canvas pixels.
   const pop = useMemo(() => {
@@ -380,10 +385,10 @@ function MapInner({ index, data, onNavigate, focus }) {
           maxZoom={1.6}
           panOnScroll
           zoomOnScroll={false}
-          defaultViewport={{ x: 12, y: 14, zoom: 0.7 }}
+          defaultViewport={{ x: 12, y: 86, zoom: 0.7 }}
           onInit={(inst) => {
             const w = canvasRef.current?.clientWidth || 1000;
-            inst.setViewport({ x: 12, y: 14, zoom: Math.max(0.62, Math.min(0.9, (w - 24) / lay.width)) });
+            inst.setViewport({ x: 12, y: 86, zoom: Math.max(0.62, Math.min(0.9, (w - 24) / lay.width)) });
             setReady0(true);
           }}
           onNodeClick={(_, n) => {
@@ -401,16 +406,25 @@ function MapInner({ index, data, onNavigate, focus }) {
           onNodeMouseLeave={() => setHoverNode(null)}
           proOptions={{ hideAttribution: true }}
         >
-          <Background gap={26} size={1.3} color="rgba(70,58,34,0.14)" />
+          <Background gap={26} size={1.3} color="rgba(70,58,34,0.12)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
 
+        <div className="rm-chips" role="group" aria-label="Areas">
+          {areas.map((a) => (
+            <button key={a.id} type="button" className={`rm-chip lane-${a.id}`} aria-pressed={area === a.id} onClick={() => { setArea(area === a.id ? "" : a.id); setSel(null); }}>
+              <i aria-hidden="true" />
+              {a.label}
+              <span>{a.count}</span>
+            </button>
+          ))}
+        </div>
         <Legend />
 
         {pop && sel ? (
           <div
-            className={`rm-pop${sel.kind === "edge" ? " is-edge" : ""}`}
-            style={{ left: pop.left, top: pop.top, maxHeight: pop.maxHeight, width: sel.kind === "edge" ? EDGE_POP_W : POP_W }}
+            className={`rm-pop${sel.kind === "edge" ? " is-edge" : ""}${pop.width < 520 ? " is-narrow" : ""}`}
+            style={{ left: pop.left, top: pop.top, maxHeight: pop.maxHeight, width: pop.width }}
             role="dialog"
             aria-label={sel.kind === "concept" ? `${index.byId.get(sel.id)?.title} details` : "Link details"}
           >

@@ -2,15 +2,11 @@
 // No React here, so everything is unit-testable (graph.test.js).
 
 export const LAYOUT = {
-  orb: 50,
-  nodeW: 116,
-  nodeH: 92,
-  colW: 130,
-  rowH: 98,
-  gutter: 118,
-  bandPad: 12,
-  bandGap: 10,
-  top: 6,
+  nodeW: 120,
+  label: 34,
+  colW: 150,
+  laneH: 150,
+  pad: 40,
 };
 
 export function buildIndex(payload) {
@@ -217,13 +213,15 @@ export function neighbour(index, layout, id, key) {
     list.sort((a, b) => Math.abs(layout.nodes.get(a).y - here.y) - Math.abs(layout.nodes.get(b).y - here.y));
     return list[0];
   }
-  const col = [...layout.nodes.entries()]
-    .filter(([, p]) => p.depth === here.depth)
-    .map(([cid, p]) => ({ id: cid, y: p.y }))
-    .sort((a, b) => a.y - b.y);
-  const at = col.findIndex((c) => c.id === id);
-  const next = key === "ArrowUp" ? col[at - 1] : col[at + 1];
-  return next ? next.id : null;
+  const up = key === "ArrowUp";
+  let best = null;
+  for (const [cid, p] of layout.nodes) {
+    if (cid === id || Math.abs(p.cx - here.cx) > LAYOUT.colW * 0.6) continue;
+    const dy = p.cy - here.cy;
+    if (up ? dy >= 0 : dy <= 0) continue;
+    if (!best || Math.abs(dy) < best.d) best = { id: cid, d: Math.abs(dy) };
+  }
+  return best ? best.id : null;
 }
 
 function hashOf(str) {
@@ -254,41 +252,110 @@ export function depths(index) {
 }
 
 /**
- * Skill-tree layout: columns are how deep a concept sits in the prerequisite chain,
- * rows are bands by area (the lane). No semesters. Same data, same picture.
+ * Organic layout: a small deterministic force simulation. Links pull related concepts together,
+ * everything repels, areas drift into their own band and prerequisites lean left. No random numbers,
+ * so the same data always gives the same picture. Hubs (many links) are drawn bigger.
  */
 export function layout(index) {
   const L = LAYOUT;
   const depth = depths(index);
-  const maxDepth = Math.max(0, ...depth.values());
-  const nodes = new Map();
-  const bands = [];
-  let y = L.top;
-  const laneList = [...index.lanes.values()].sort((a, b) => a.order - b.order);
-  for (const lane of laneList) {
-    const list = [...index.byId.values()].filter((c) => c.lane === lane.id);
-    if (!list.length) continue;
-    const cells = new Map();
-    for (const c of list) {
-      const d = depth.get(c.id);
-      if (!cells.has(d)) cells.set(d, []);
-      cells.get(d).push(c);
+  const ids = [...index.byId.keys()];
+  const laneIdx = new Map();
+  [...index.lanes.values()].sort((a, b) => a.order - b.order).forEach((l, i) => laneIdx.set(l.id, i));
+  const deg = new Map(ids.map((id) => [id, (index.inn.get(id) || []).length + (index.out.get(id) || []).length]));
+  const rad = new Map(ids.map((id) => [id, Math.round(15 + Math.min(14, deg.get(id) * 2.4))]));
+  const P = new Map(
+    ids.map((id) => {
+      const hs = hashOf(id);
+      const c = index.byId.get(id);
+      return [
+        id,
+        { x: depth.get(id) * L.colW + ((hs % 61) - 30), y: laneIdx.get(c.lane) * L.laneH + (((hs >> 6) % 61) - 30), vx: 0, vy: 0 },
+      ];
+    }),
+  );
+  const steps = 420;
+  for (let it = 0; it < steps; it += 1) {
+    const alpha = 1 - it / steps;
+    for (let i = 0; i < ids.length; i += 1) {
+      const a = P.get(ids[i]);
+      let fx = 0;
+      let fy = 0;
+      for (let j = 0; j < ids.length; j += 1) {
+        if (i === j) continue;
+        const b = P.get(ids[j]);
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const d2 = Math.max(dx * dx + dy * dy, 1);
+        const d = Math.sqrt(d2);
+        const f = 14000 / d2;
+        fx += (dx / d) * f;
+        fy += (dy / d) * f;
+        const m = rad.get(ids[i]) + rad.get(ids[j]) + 70;
+        if (d < m) {
+          fx += (dx / d) * (m - d) * 0.5;
+          fy += (dy / d) * (m - d) * 0.5;
+        }
+      }
+      const c = index.byId.get(ids[i]);
+      fx += (depth.get(ids[i]) * L.colW - a.x) * 0.05;
+      fy += (laneIdx.get(c.lane) * L.laneH - a.y) * 0.03;
+      a.fx = fx;
+      a.fy = fy;
     }
-    const rows = Math.max(...[...cells.values()].map((v) => v.length));
-    const h = rows * L.rowH + L.bandPad * 2 - (L.rowH - L.nodeH);
-    for (const [d, cell] of cells) {
-      const off = ((rows - cell.length) * L.rowH) / 2;
-      cell.forEach((c, i) => {
-        const hs = hashOf(c.id);
-        const x = L.gutter + d * L.colW + (L.colW - L.nodeW) / 2 + ((hs % 21) - 10);
-        const ny = y + L.bandPad + off + i * L.rowH + (((hs >> 5) % 17) - 8);
-        nodes.set(c.id, { x, y: ny, w: L.nodeW, h: L.nodeH, cx: x + L.nodeW / 2, cy: ny + L.orb / 2, depth: d, lane: lane.id });
-      });
+    for (const e of index.edges) {
+      const a = P.get(e.from);
+      const b = P.get(e.to);
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.max(Math.hypot(dx, dy), 1);
+      const want = 135 + rad.get(e.from) + rad.get(e.to);
+      const f = (d - want) * 0.035;
+      a.fx += (dx / d) * f;
+      a.fy += (dy / d) * f;
+      b.fx -= (dx / d) * f;
+      b.fy -= (dy / d) * f;
     }
-    bands.push({ lane: lane.id, label: lane.label, y, h, count: list.length });
-    y += h + L.bandGap;
+    for (const id of ids) {
+      const p = P.get(id);
+      p.vx = (p.vx + p.fx * alpha) * 0.6;
+      p.vy = (p.vy + p.fy * alpha) * 0.6;
+      p.x += p.vx;
+      p.y += p.vy;
+    }
   }
-  return { nodes, bands, width: L.gutter + (maxDepth + 1) * L.colW, height: y - L.bandGap, maxDepth };
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const id of ids) {
+    const p = P.get(id);
+    const r = rad.get(id);
+    minX = Math.min(minX, p.x - L.nodeW / 2);
+    minY = Math.min(minY, p.y - r);
+    maxX = Math.max(maxX, p.x + L.nodeW / 2);
+    maxY = Math.max(maxY, p.y + r + L.label);
+  }
+  const nodes = new Map();
+  for (const id of ids) {
+    const p = P.get(id);
+    const r = rad.get(id);
+    const cx = Math.round(p.x - minX + L.pad);
+    const cy = Math.round(p.y - minY + L.pad);
+    nodes.set(id, {
+      x: cx - L.nodeW / 2,
+      y: cy - r,
+      w: L.nodeW,
+      h: 2 * r + L.label,
+      r,
+      cx,
+      cy,
+      depth: depth.get(id),
+      lane: index.byId.get(id).lane,
+      degree: deg.get(id),
+    });
+  }
+  return { nodes, bands: [], width: Math.round(maxX - minX + L.pad * 2), height: Math.round(maxY - minY + L.pad * 2), maxDepth: Math.max(0, ...depth.values()) };
 }
 
 /** Concepts not yet solid whose hard prerequisites are all solid. Roots count: they are where you start. */

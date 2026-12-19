@@ -108,15 +108,22 @@ test("search ranks prefix before substring", () => {
   assert.equal(searchConcepts(idx, "").length, 0);
 });
 
-test("layout is deterministic and runs prerequisites left to right", () => {
+test("layout is deterministic and leans prerequisites to the left", () => {
   const a = layout(idx);
   const b = layout(idx);
   assert.deepEqual([...a.nodes.entries()], [...b.nodes.entries()]);
-  assert.ok(a.nodes.get("lap").x < a.nodes.get("rlc").x);
-  assert.ok(a.nodes.get("rlc").x < a.nodes.get("tf").x);
-  assert.ok(a.nodes.get("tf").x < a.nodes.get("pid").x);
-  assert.equal(a.bands.length, 3);
-  assert.ok(a.nodes.get("ode").y < a.nodes.get("lap").y);
+  assert.ok(a.nodes.get("lap").cx < a.nodes.get("tf").cx);
+  assert.ok(a.nodes.get("tf").cx < a.nodes.get("pid").cx);
+  assert.equal(a.nodes.size, 5);
+  assert.ok(a.nodes.get("lap").r > a.nodes.get("pid").r, "hubs are drawn bigger");
+});
+
+test("no two concepts sit on top of each other", () => {
+  const l = layout(idx);
+  const ns = [...l.nodes.values()];
+  for (let i = 0; i < ns.length; i += 1)
+    for (let j = i + 1; j < ns.length; j += 1)
+      assert.ok(Math.hypot(ns[i].cx - ns[j].cx, ns[i].cy - ns[j].cy) > ns[i].r + ns[j].r);
 });
 
 test("open concepts include roots and anything whose needs are solid", () => {
@@ -126,13 +133,14 @@ test("open concepts include roots and anything whose needs are solid", () => {
   assert.deepEqual([...some].sort(), ["rlc", "tf"]);
 });
 
-test("arrow keys move along edges and within a column", () => {
+test("arrow keys move along edges and up or down the board", () => {
   const l = layout(idx);
   assert.equal(neighbour(idx, l, "pid", "ArrowLeft"), "tf");
-  assert.equal(neighbour(idx, l, "lap", "ArrowRight") === "rlc" || neighbour(idx, l, "lap", "ArrowRight") === "tf", true);
-  assert.equal(neighbour(idx, l, "ode", "ArrowDown"), "lap");
-  assert.equal(neighbour(idx, l, "ode", "ArrowUp"), null);
   assert.equal(neighbour(idx, l, "ode", "ArrowLeft"), null);
+  const down = neighbour(idx, l, "ode", "ArrowDown");
+  if (down) assert.ok(l.nodes.get(down).cy > l.nodes.get("ode").cy);
+  const up = neighbour(idx, l, "ode", "ArrowUp");
+  if (up) assert.ok(l.nodes.get(up).cy < l.nodes.get("ode").cy);
 });
 
 test("minutes estimate is at least one for a non-empty path", () => {

@@ -182,10 +182,12 @@ export function ConceptPanel({
         </button>
       </div>
       <h2 className="rm-concept-title">{c.title}</h2>
+      <div className="rm-cols">
       <section aria-label="Formulas" className="rm-formula-block">
         <h3 className="rm-h3">Formulas and key results</h3>
         <FormulaList formulas={c.formulas} />
       </section>
+      <div className="rm-col-b">
       <dl className="rm-note">
         <dt>The idea</dt>
         <dd>{c.idea}</dd>
@@ -245,6 +247,8 @@ export function ConceptPanel({
             <MessageSquarePlus size={14} aria-hidden /> Suggest a change
           </button>
         )}
+      </div>
+      </div>
       </div>
     </div>
   );

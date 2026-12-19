@@ -30,18 +30,18 @@ export const ConceptNode = memo(function ConceptNode({ data }) {
   ]
     .filter(Boolean)
     .join(" ");
-  const half = (LAYOUT.nodeW - LAYOUT.orb) / 2;
+  const R = data.r;
+  const size = Math.round(R * 2);
   return (
-    <div className={cls} data-concept={concept.id} title={concept.title} style={{ width: LAYOUT.nodeW, height: LAYOUT.nodeH }}>
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="rm-handle"
-        isConnectable={false}
-        style={{ left: half, top: LAYOUT.orb / 2 }}
-      />
-      <span className="rm-orb" style={{ width: LAYOUT.orb, height: LAYOUT.orb }}>
-        <Icon size={20} strokeWidth={2} aria-hidden="true" />
+    <div
+      className={cls}
+      data-concept={concept.id}
+      title={concept.title}
+      style={{ width: LAYOUT.nodeW, height: size + LAYOUT.label }}
+    >
+      <Handle type="target" position={Position.Left} className="rm-handle" isConnectable={false} style={{ left: LAYOUT.nodeW / 2, top: R }} />
+      <span className="rm-orb" style={{ width: size, height: size }}>
+        <Icon size={Math.round(R * 0.8)} strokeWidth={2} aria-hidden="true" />
         {state.step ? (
           <span className="rm-orb-step" aria-label={`Step ${state.step}`}>
             {state.step}
@@ -49,22 +49,7 @@ export const ConceptNode = memo(function ConceptNode({ data }) {
         ) : null}
       </span>
       <span className="rm-orb-title">{concept.title}</span>
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="rm-handle"
-        isConnectable={false}
-        style={{ left: half + LAYOUT.orb, right: "auto", top: LAYOUT.orb / 2 }}
-      />
-    </div>
-  );
-});
-
-/** The name of one area, written on the board. */
-export const BandNode = memo(function BandNode({ data }) {
-  return (
-    <div className={`rm-band${data.dim ? " is-dim" : ""}`} style={{ width: data.w, height: data.h }}>
-      <span className="rm-band-label">{data.label}</span>
+      <Handle type="source" position={Position.Right} className="rm-handle" isConnectable={false} style={{ left: LAYOUT.nodeW / 2, right: "auto", top: R }} />
     </div>
   );
 });
@@ -73,13 +58,22 @@ export const BandNode = memo(function BandNode({ data }) {
  * Straight link from one orb to the next. Faint at rest, bright when traced, with a dash
  * that runs in the direction of the dependency.
  */
-export const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, targetY, data }) {
-  const path = `M ${sourceX} ${sourceY} L ${targetX} ${targetY}`;
-  const labelX = (sourceX + targetX) / 2;
-  const labelY = (sourceY + targetY) / 2;
+export const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, targetY, markerEnd, data }) {
+  const dx = targetX - sourceX;
+  const dy = targetY - sourceY;
+  const len = Math.max(Math.hypot(dx, dy), 1);
+  const ux = dx / len;
+  const uy = dy / len;
+  // Start and stop at the rim of each orb, so the arrow lands on the edge of the node it points at.
+  const x1 = sourceX + ux * (data.rs + 2);
+  const y1 = sourceY + uy * (data.rs + 2);
+  const x2 = targetX - ux * (data.rt + 3);
+  const y2 = targetY - uy * (data.rt + 3);
+  const path = `M ${x1} ${y1} L ${x2} ${y2}`;
+  const labelX = (x1 + x2) / 2;
+  const labelY = (y1 + y2) / 2;
   const cls = [
     "rm-edge",
-    `lane-${data.lane}`,
     data.kind === "helps" && "is-helps",
     data.traced && "is-traced",
     data.dim && "is-dim",
@@ -89,8 +83,8 @@ export const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, 
     .join(" ");
   return (
     <>
-      <BaseEdge id={id} path={path} className={cls} interactionWidth={16} />
-      {data.traced && data.flow ? <path d={path} className={`rm-edge-flow lane-${data.lane}`} /> : null}
+      <BaseEdge id={id} path={path} className={cls} markerEnd={markerEnd} interactionWidth={14} />
+      {data.traced && data.flow ? <path d={path} className="rm-edge-flow" /> : null}
       {data.showReason ? (
         <EdgeLabelRenderer>
           <div
@@ -105,5 +99,5 @@ export const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, 
   );
 });
 
-export const nodeTypes = { concept: ConceptNode, band: BandNode };
+export const nodeTypes = { concept: ConceptNode };
 export const edgeTypes = { flow: FlowEdge };
