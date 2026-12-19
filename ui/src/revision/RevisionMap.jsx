@@ -246,7 +246,6 @@ function MapInner({ index, data, onNavigate, focus }) {
           flow: traced && Boolean(selectedId),
           dim: Boolean(hoverTrace) && !traced,
           selected: isSel,
-          showReason: isSel,
         },
       };
     });

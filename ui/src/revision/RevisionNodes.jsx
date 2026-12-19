@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { BaseEdge, EdgeLabelRenderer, Handle, Position } from "@xyflow/react";
+import { BaseEdge, Handle, Position } from "@xyflow/react";
 import { Activity, AudioWaveform, Cog, Cpu, Gauge, Network, Power, Sigma, SlidersHorizontal, Zap } from "lucide-react";
 import { LAYOUT } from "./graph.js";
 
@@ -71,8 +71,6 @@ export const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, 
   const x2 = targetX - ux * (data.rt + 3);
   const y2 = targetY - uy * (data.rt + 3);
   const path = `M ${x1} ${y1} L ${x2} ${y2}`;
-  const labelX = (x1 + x2) / 2;
-  const labelY = (y1 + y2) / 2;
   const cls = [
     "rm-edge",
     data.kind === "helps" && "is-helps",
@@ -86,16 +84,6 @@ export const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, 
     <>
       <BaseEdge id={id} path={path} className={cls} markerEnd={markerEnd} interactionWidth={14} />
       {data.traced && data.flow ? <path d={path} className="rm-edge-flow" /> : null}
-      {data.showReason ? (
-        <EdgeLabelRenderer>
-          <div
-            className="rm-edge-reason nodrag nopan"
-            style={{ transform: `translate(-50%, -100%) translate(${labelX}px, ${labelY - 8}px)` }}
-          >
-            <span className="rm-edge-kind">{data.kind === "needs" ? "Needs" : "Helps"}</span> {data.why}
-          </div>
-        </EdgeLabelRenderer>
-      ) : null}
     </>
   );
 });
