@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Shortcut } from "../components/Shortcut.jsx";
+import { ExampleThumb } from "../components/ExampleThumb.jsx";
 import { MascotState } from "../components/MascotState.jsx";
 import { relativeTime } from "../units/format.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
@@ -29,6 +30,13 @@ const SUBJECT_META = [
   { id: "measurements", label: "Measurements", Icon: Gauge },
   { id: "em", label: "EM fields", Icon: Magnet },
   { id: "maths", label: "Maths for EE", Icon: Sigma },
+];
+
+const STUDIO_SHOTS = [
+  { tab: "circuits", label: "Circuit Studio", note: "Draw, simulate, read waveforms" },
+  { tab: "control", label: "Control Studio", note: "Step, Bode, margins" },
+  { tab: "digital", label: "Digital Studio", note: "State machines and K-maps" },
+  { tab: "signals", label: "Signals Studio", note: "Convolution, Fourier, s-plane" },
 ];
 
 const COMPOSER_PLACEHOLDER = "Describe a problem, for example: find Vout for a 10 V source across 2k and 3k in series";
@@ -158,7 +166,10 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
 
   return (
     <div className="page-column rv-home">
-      <h1 className="visually-hidden">Your engineering workspace.</h1>
+      <header className="rv-hero">
+        <h1>Your engineering workspace.</h1>
+        <p className="home-lede">Learn, solve, simulate and build. Every number is checked, or says it is not.</p>
+      </header>
 
       <form className="rv-composer" onSubmit={askProblem}>
         <label className="visually-hidden" htmlFor="home-prompt">
@@ -198,14 +209,24 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
       </form>
 
       {examples.length ? (
-        <div className="rv-try" aria-label="Example problems">
-          <span className="rv-try-label">Try one</span>
-          {examples.slice(0, 4).map((ex) => (
-            <button key={ex.id} type="button" className="rv-chip" disabled={busy} onClick={() => solveExample(ex.id)}>
-              {ex.title}
-            </button>
-          ))}
-        </div>
+        <section className="rv-try" aria-label="Example problems">
+          <div className="rv-panel-head">
+            <h2>Try a worked example</h2>
+          </div>
+          <ul className="rv-shots">
+            {examples.slice(0, 4).map((ex) => (
+              <li key={ex.id}>
+                <button type="button" className="rv-shot" disabled={busy} onClick={() => solveExample(ex.id)}>
+                  <span className="rv-shot-img">
+                    <ExampleThumb id={ex.id} />
+                  </span>
+                  <span className="rv-shot-title">{ex.title}</span>
+                  <span className="rv-shot-meta">{ex.subject}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <div className="rv-grid">
@@ -295,6 +316,27 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         </aside>
       </div>
 
+      <section aria-labelledby="studios-heading">
+        <div className="rv-panel-head">
+          <h2 id="studios-heading">Build and simulate</h2>
+          <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "studio" })}>
+            All studios
+          </button>
+        </div>
+        <ul className="rv-shots">
+          {STUDIO_SHOTS.map((st) => (
+            <li key={st.tab}>
+              <button type="button" className="rv-shot" onClick={() => onNavigate?.({ view: "studio", tab: st.tab })}>
+                <span className="rv-shot-img">
+                  <img src={`/studio-previews/${st.tab}.png`} alt="" decoding="async" />
+                </span>
+                <span className="rv-shot-title">{st.label}</span>
+                <span className="rv-shot-meta">{st.note}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

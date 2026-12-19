@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, AudioWaveform, Binary, CircuitBoard, SlidersHorizontal } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useLayout } from "../store.js";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { renderSlot } from "../slots/registry.js";
@@ -31,17 +31,12 @@ const BUILD_TAGS = {
   signals: ["Convolution", "Fourier series", "s-plane", "Aliasing"],
 };
 
-const BUILD_ICON = { circuits: CircuitBoard, control: SlidersHorizontal, digital: Binary, signals: AudioWaveform };
-
 function BuildStudio({ studio, onOpen }) {
   return (
     <article className="rv-studio">
-      <span className="rv-studio-glyph" aria-hidden="true">
-        {(() => {
-          const Icon = BUILD_ICON[studio.tab] || CircuitBoard;
-          return <Icon size={26} strokeWidth={1.5} />;
-        })()}
-      </span>
+      <button type="button" className="rv-studio-preview" onClick={onOpen} tabIndex={-1} aria-hidden="true">
+        <img src={studio.preview} alt="" decoding="async" />
+      </button>
       <div className="rv-studio-body">
         <h3>{studio.title}</h3>
         <p>{studio.blurb}</p>
@@ -139,29 +134,27 @@ export function StudioPage({ onNavigate }) {
             <div className="rv-panel-head">
               <h2 id="studio-study-heading">Study a topic</h2>
             </div>
-            <div className="rv-group-grid">
-              {GROUPS.map((g) => (
-                <section key={g.title} className="rv-panel" aria-label={g.title}>
-                  <h3 className="rv-group-title">{g.title}</h3>
-                  <ul className="rv-rows is-tight">
-                    {g.tabs
-                      .map((t) => STUDIO_WORKSPACES.find((w) => w.tab === t))
-                      .filter(Boolean)
-                      .map((w) => (
-                        <li key={w.id}>
-                          <button type="button" className="rv-row" onClick={() => openWorkspace(w.tab)}>
-                            <span className="rv-row-main">
-                              <span className="rv-row-title">{w.title}</span>
-                              <span className="rv-row-meta">{w.blurb}</span>
-                            </span>
-                            <ArrowRight size={14} aria-hidden className="rv-row-go" />
-                          </button>
-                        </li>
-                      ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
+            {GROUPS.map((g) => (
+              <section key={g.title} className="rv-topic-group" aria-label={g.title}>
+                <h3 className="rv-group-title">{g.title}</h3>
+                <ul className="rv-shots">
+                  {g.tabs
+                    .map((t) => STUDIO_WORKSPACES.find((w) => w.tab === t))
+                    .filter(Boolean)
+                    .map((w) => (
+                      <li key={w.id}>
+                        <button type="button" className="rv-shot" onClick={() => openWorkspace(w.tab)}>
+                          <span className="rv-shot-img">
+                            <img src={w.preview} alt="" decoding="async" />
+                          </span>
+                          <span className="rv-shot-title">{w.title}</span>
+                          <span className="rv-shot-meta">{w.blurb}</span>
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            ))}
           </section>
         </div>
       ) : null}

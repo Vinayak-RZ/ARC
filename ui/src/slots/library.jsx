@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { BookOpen } from "lucide-react";
 import { MascotState } from "../components/MascotState.jsx";
 import { packLabel } from "../lib/packLabels.js";
 import { PageHeader } from "../components/PageHeader.jsx";
@@ -82,10 +83,11 @@ function ReferenceTab() {
 
   return (
     <div className="library-reference">
-      <p className="hint">Curated open tables shipped with Arc. Search by title, alias, or id.</p>
-      <form className="library-ref-search" onSubmit={search}>
-        <input className="run-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. AWG 12 ampacity" aria-label="Search reference" />
-        <button type="submit" className="button-primary button-compact">
+      <form className="rv-toolbar" onSubmit={search}>
+        <div className="rv-search">
+          <input className="rv-field" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tables, e.g. AWG 12 ampacity" aria-label="Search reference" />
+        </div>
+        <button type="submit" className="button-primary rv-btn">
           Search
         </button>
       </form>
@@ -152,6 +154,7 @@ function BooksTab() {
   const [rights, setRights] = useState(false);
   const [file, setFile] = useState(null);
   const [query, setQuery] = useState("");
+  const [passageQuery, setPassageQuery] = useState("");
   const [filterBook, setFilterBook] = useState("");
   const [hit, setHit] = useState(null);
 
@@ -232,46 +235,59 @@ function BooksTab() {
 
   return (
     <div className="library-books">
-      <p className="hint">Add textbooks and lab sheets you have rights to. They stay on this machine.</p>
-      <div className="library-sources-toolbar">
-        <input
-          className="run-search"
-          type="search"
-          placeholder="Search sources"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search sources"
-        />
-        <button type="button" className="button-primary button-compact" onClick={() => setAddOpen(true)}>
+      <div className="rv-toolbar">
+        <div className="rv-search">
+          <input
+            className="rv-field"
+            type="search"
+            placeholder="Search your books"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search sources"
+          />
+        </div>
+        <button type="button" className="button-primary rv-btn rv-toolbar-end" onClick={() => setAddOpen(true)}>
           Add a book
         </button>
       </div>
-      <table className="library-sources-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Kind</th>
-            <th>Subject</th>
-            <th>Used in</th>
-          </tr>
-        </thead>
-        <tbody>
+      {loading ? <p className="rv-empty">Loading books…</p> : null}
+      {!loading && items.length === 0 ? (
+        <div className="rv-books-empty">
+          <span className="rv-book-icon" aria-hidden="true">
+            <BookOpen size={22} strokeWidth={1.5} />
+          </span>
+          <h2>Your books stay on this machine</h2>
+          <p>Add a textbook or lab sheet you have the right to use. Arc cites it when a problem needs it.</p>
+          <button type="button" className="button-primary rv-btn" onClick={() => setAddOpen(true)}>
+            Add a book
+          </button>
+        </div>
+      ) : null}
+      {sourceRows.length ? (
+        <ul className="rv-panel rv-books">
           {sourceRows
             .filter((row) => !query || String(row.book_id).toLowerCase().includes(query.toLowerCase()))
             .slice(0, 40)
             .map((row) => (
-              <tr key={row.book_id}>
-                <td>{row.book_id}</td>
-                <td>{row.licence_tag === "commercial-byo" ? "Textbook" : row.licence_tag || "—"}</td>
-                <td>{row.domain_tag || "—"}</td>
-                <td>{[...row.chapters].join(", ") || `${row.count} chunk${row.count === 1 ? "" : "s"}`}</td>
-              </tr>
+              <li key={row.book_id} className="rv-book">
+                <span className="rv-book-icon" aria-hidden="true">
+                  <BookOpen size={18} strokeWidth={1.5} />
+                </span>
+                <span className="rv-row-main">
+                  <span className="rv-row-title">{row.book_id}</span>
+                  <span className="rv-row-meta">
+                    {row.licence_tag === "commercial-byo" ? "Textbook" : row.licence_tag || "Source"}
+                    {row.domain_tag ? ` · ${packLabel(row.domain_tag)}` : ""}
+                  </span>
+                </span>
+                <span className="rv-row-meta rv-book-count">
+                  {row.chapters.size
+                    ? `${row.chapters.size} chapter${row.chapters.size === 1 ? "" : "s"}`
+                    : `${row.count} section${row.count === 1 ? "" : "s"}`}
+                </span>
+              </li>
             ))}
-        </tbody>
-      </table>
-      {loading ? <p className="hint">Loading books.</p> : null}
-      {!loading && items.length === 0 ? (
-        <MascotState kind="empty" size={48} title="No books yet" message="Add a PDF you have rights to; it stays on this machine." />
+        </ul>
       ) : null}
       {addOpen ? (
         <div className="library-dialog-overlay" role="presentation" onClick={() => setAddOpen(false)}>
@@ -362,7 +378,7 @@ function BooksTab() {
           ev.preventDefault();
           setError("");
           setHit(null);
-          const q = query.trim();
+          const q = passageQuery.trim();
           if (!q) {
             setError("Enter a retrieve query.");
             return;
@@ -383,14 +399,18 @@ function BooksTab() {
           }
         }}
       >
-        <h2>Retrieve</h2>
-        <label className="field">
-          Query
-          <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Retrieve query" />
-        </label>
-        <label className="field">
-          Filter book
-          <select value={filterBook} onChange={(e) => setFilterBook(e.target.value)} aria-label="Filter book">
+        <h2>Search inside your books</h2>
+        <div className="rv-toolbar">
+          <div className="rv-search">
+            <input
+              className="rv-field"
+              value={passageQuery}
+              onChange={(e) => setPassageQuery(e.target.value)}
+              placeholder="e.g. superposition with a current source"
+              aria-label="Retrieve query"
+            />
+          </div>
+          <select className="rv-field rv-select" value={filterBook} onChange={(e) => setFilterBook(e.target.value)} aria-label="Filter book">
             <option value="">All books</option>
             {books.map((id) => (
               <option key={id} value={id}>
@@ -398,10 +418,10 @@ function BooksTab() {
               </option>
             ))}
           </select>
-        </label>
-        <button className="button-secondary" type="submit">
-          Search tagged books
-        </button>
+          <button className="button-secondary rv-btn" type="submit">
+            Search
+          </button>
+        </div>
         {hit?.empty ? <p className="empty">No passages for that query.</p> : null}
         {hit && !hit.empty
           ? (hit.passages || []).map((p, idx) => (

@@ -66,7 +66,10 @@ test.describe("Circuit sandbox", () => {
     await page.getByRole("button", { name: "Redo" }).click();
     await expect(page.locator(".react-flow__node")).toHaveCount(before + 1);
 
-    const dockH = await page.locator(".cs-studio-v2 .studio-circuit-results").evaluate((el) => el.getBoundingClientRect().height);
-    expect(dockH).toBeGreaterThanOrEqual(240);
+    // The results dock stays one bar until the first run; opening a tab gives it room.
+    const dock = page.locator(".cs-studio-v2 .studio-circuit-results");
+    expect(await dock.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(60);
+    await page.getByRole("tab", { name: "Waveforms" }).click();
+    await expect.poll(() => dock.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(240);
   });
 });

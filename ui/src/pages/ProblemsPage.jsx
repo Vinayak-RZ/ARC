@@ -11,6 +11,13 @@ const STATUS_CHIPS = [
   { id: "unchecked", label: "Unchecked" },
 ];
 
+function timeGroup(ts) {
+  const delta = Date.now() / 1000 - Number(ts || 0);
+  if (delta < 86400) return "Today";
+  if (delta < 86400 * 7) return "This week";
+  return "Earlier";
+}
+
 function titleCaseSubject(s) {
   if (!s) return "Unknown";
   return String(s)
@@ -75,17 +82,20 @@ export function ProblemsPage({
       return true;
     });
   }, [runs, query, status, subjectFilter, madeByFilter]);
-  // One row per problem (title + subject), newest run first. The row shows the latest run's
-  // status and a ×N count; opening it opens the latest run.
-  const rows = useMemo(() => {
+  // Grouped by time. Inside a group, one row per problem (title + subject) showing the latest
+  // run's status and a ×N count; opening it opens the latest run.
+  const groups = useMemo(() => {
     const m = new Map();
     const newestFirst = [...filtered].sort((x, y) => Number(y.modified_at || 0) - Number(x.modified_at || 0));
     for (const run of newestFirst) {
+      const g = timeGroup(run.modified_at);
+      if (!m.has(g)) m.set(g, new Map());
       const key = [displayTitle(run), subjectTag(run)].join("|");
-      if (m.has(key)) m.get(key).repeats += 1;
-      else m.set(key, { run, repeats: 1 });
+      const rows = m.get(g);
+      if (rows.has(key)) rows.get(key).repeats += 1;
+      else rows.set(key, { run, repeats: 1 });
     }
-    return [...m.values()];
+    return [...m.entries()].map(([g, rows]) => [g, [...rows.values()]]);
   }, [filtered]);
   const showMadeBy = madeByOptions.length > 2;
 
@@ -150,15 +160,15 @@ export function ProblemsPage({
       <PageHeader
         title="Problems"
       />
-      <div className="problems-toolbar">
-        <div className="problems-search-wrap">
+      <div className="rv-toolbar">
+        <div className="rv-search">
           <label className="visually-hidden" htmlFor="problems-search">
             Search problems
           </label>
           <input
             id="problems-search"
             ref={searchRef}
-            className="run-search"
+            className="rv-field"
             type="search"
             placeholder="Search problems"
             value={query}
@@ -169,53 +179,31 @@ export function ProblemsPage({
             /
           </kbd>
         </div>
-        <div className="gallery-filters" role="group" aria-label="Status">
+        <div className="rv-segmented" role="group" aria-label="Status">
           {STATUS_CHIPS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className="gallery-filter-chip"
-              aria-pressed={status === id ? "true" : "false"}
-              onClick={() => setStatus(id)}
-            >
-              {label} ({counts[id]})
+            <button key={id} type="button" aria-pressed={status === id ? "true" : "false"} onClick={() => setStatus(id)}>
+              {label} <span className="rv-count">{counts[id]}</span>
             </button>
           ))}
         </div>
-        <label className="problems-select-label">
-          <span className="hint">Subject</span>
-          <select
-            className="problems-select"
-            value={subjectFilter}
-            onChange={(e) => setSubjectFilter(e.target.value)}
-            aria-label="Filter by subject"
-          >
-            {subjects.map((s) => (
-              <option key={s} value={s}>
-                {s === "all" ? "All subjects" : titleCaseSubject(s)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <select className="rv-field rv-select" value={subjectFilter} onChange={(e) => setSubjectFilter(e.target.value)} aria-label="Filter by subject">
+          {subjects.map((s) => (
+            <option key={s} value={s}>
+              {s === "all" ? "All subjects" : titleCaseSubject(s)}
+            </option>
+          ))}
+        </select>
         {showMadeBy ? (
-        <label className="problems-select-label">
-          <span className="hint">Made by</span>
-          <select
-            className="problems-select"
-            value={madeByFilter}
-            onChange={(e) => setMadeByFilter(e.target.value)}
-            aria-label="Filter by author"
-          >
+          <select className="rv-field rv-select" value={madeByFilter} onChange={(e) => setMadeByFilter(e.target.value)} aria-label="Filter by author">
             {madeByOptions.map((s) => (
               <option key={s} value={s}>
                 {s === "all" ? "Anyone" : s}
               </option>
             ))}
           </select>
-        </label>
         ) : null}
         {onNewProblem ? (
-          <button type="button" className="button-primary button-compact problems-new" onClick={onNewProblem}>
+          <button type="button" className="button-primary rv-btn rv-toolbar-end" onClick={onNewProblem}>
             New problem
           </button>
         ) : null}
@@ -241,8 +229,12 @@ export function ProblemsPage({
             </th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map(({ run, repeats }) => (
+        {groups.map(([label, items]) => (
+        <tbody key={label}>
+          <tr className="problems-group-row">
+            <th colSpan={showMadeBy ? 6 : 5} scope="colgroup">{label}</th>
+          </tr>
+          {items.map(({ run, repeats }) => (
             <tr key={run.id} className="problems-row">
               <td>
                 <button type="button" className="problems-row-title" onClick={() => onOpenProblem(run.id)}>
@@ -278,6 +270,7 @@ export function ProblemsPage({
             </tr>
           ))}
         </tbody>
+        ))}
       </table>
     </div>
   );
