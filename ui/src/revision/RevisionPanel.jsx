@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, BookOpen, Flag, Check, Route, X, MessageSquarePlus } from "lucide-react";
 import { readyConcepts, rescuePath, weakSpots } from "./graph.js";
 import { sendFeedback } from "./useRevision.js";
+import { FormulaList } from "./Formulas.jsx";
 
 const STUDIO_LINKS = {
   laplace: { label: "Open Signals Studio", nav: { view: "studio", tab: "signals" } },
@@ -143,7 +144,7 @@ function LinkRow({ index, edge, side, onSelect, onSelectEdge }) {
       <button type="button" className="rm-node-link" onClick={() => onSelect(other.id)}>
         <span className={`rm-dot lane-${other.lane}`} aria-hidden="true" />
         <span className="rm-link-title">{other.title}</span>
-        <span className="rm-link-sem">Sem {other.sem}</span>
+        <span className="rm-link-sem">{index.subjects.get(other.subject)?.code}</span>
         {edge.kind === "helps" ? <span className="rm-tag">helps</span> : null}
       </button>
       <button type="button" className="rm-why" onClick={() => onSelectEdge(edge)}>
@@ -176,7 +177,7 @@ export function ConceptPanel({
       <div className="rm-panel-top">
         <span className={`rm-dot lane-${c.lane}`} aria-hidden="true" />
         <span className="rm-eyebrow">
-          {subj?.code} · Sem {c.sem}
+          {subj?.code} · {subj?.title}
         </span>
         <button type="button" className="rm-icon" onClick={onClose} aria-label="Close panel">
           <X size={16} />
@@ -198,9 +199,13 @@ export function ConceptPanel({
           className={level === "solid" ? "is-solid" : ""}
           onClick={() => conf.set(id, level === "solid" ? null : "solid")}
         >
-          <Check size={14} aria-hidden /> Solid
+          <Check size={14} aria-hidden /> Mastered
         </button>
       </div>
+      <section aria-label="Formulas" className="rm-formula-block">
+        <h3 className="rm-h3">Formulas and key results</h3>
+        <FormulaList formulas={c.formulas} />
+      </section>
       <dl className="rm-note">
         <dt>The idea</dt>
         <dd>{c.idea}</dd>
@@ -228,8 +233,8 @@ export function ConceptPanel({
           </button>
         ) : null}
       </div>
-      <section aria-label="Needs">
-        <h3 className="rm-h3">Needs ({needs.length})</h3>
+      <details className="rm-fold" aria-label="Needs">
+        <summary>Needs ({needs.length})</summary>
         {needs.length ? (
           <ul className="rm-links">
             {needs.map((e) => (
@@ -239,9 +244,9 @@ export function ConceptPanel({
         ) : (
           <p className="rm-empty">A starting point. Nothing earlier is needed.</p>
         )}
-      </section>
-      <section aria-label="Unlocks">
-        <h3 className="rm-h3">Unlocks ({unlocks.length})</h3>
+      </details>
+      <details className="rm-fold" aria-label="Unlocks">
+        <summary>Unlocks ({unlocks.length})</summary>
         {unlocks.length ? (
           <ul className="rm-links">
             {unlocks.map((e) => (
@@ -251,7 +256,7 @@ export function ConceptPanel({
         ) : (
           <p className="rm-empty">Nothing later builds on this yet.</p>
         )}
-      </section>
+      </details>
       <div className="rm-suggest">
         {fb ? (
           <FeedbackForm index={index} concept={c} onDone={() => setFb(false)} />
@@ -314,7 +319,7 @@ export function PanelHome({ index, conf, onSelect, onRescue }) {
     <div className="rm-panel-body" data-testid="rm-panel-home">
       <h2 className="rm-concept-title">Pick a concept</h2>
       <p className="rm-hint">
-        Select any card to see what it needs and what it unlocks. Mark concepts Solid or Shaky and the map
+        Select any node to see its formulas, what it needs and what it unlocks. Mark concepts Solid or Shaky and the map
         learns what to revise first.
       </p>
       <h3 className="rm-h3">Weak spots</h3>
@@ -349,7 +354,7 @@ export function PanelHome({ index, conf, onSelect, onRescue }) {
               <button type="button" className="rm-node-link" onClick={() => onSelect(id)}>
                 <span className="rm-mark-dot is-ready" aria-hidden="true" />
                 <span className="rm-link-title">{index.byId.get(id).title}</span>
-                <span className="rm-link-sem">Sem {index.byId.get(id).sem}</span>
+                <span className="rm-link-sem">{index.subjects.get(index.byId.get(id).subject)?.code}</span>
               </button>
             </li>
           ))}

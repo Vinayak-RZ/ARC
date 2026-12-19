@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, Layers, X } from "lucide-react";
 import { estimateMinutes } from "./graph.js";
+import { FormulaList } from "./Formulas.jsx";
 
 const SECTIONS = [
+  ["formulas", "Formulas and key results"],
   ["idea", "The idea"],
   ["remember", "Remember"],
   ["watch", "Watch out"],
@@ -27,7 +29,7 @@ function FlipCards({ index, id, conf, onSolid, onShaky, onBack, position, total 
       <h3 className="rm-flip-title">{c.title}</h3>
       <div className="rm-flip-card">
         <span className="rm-eyebrow">{label}</span>
-        <p>{c[key]}</p>
+        {key === "formulas" ? <FormulaList formulas={c.formulas} large /> : <p>{c[key]}</p>}
       </div>
       <div className="rm-flip-actions">
         {!last ? (
@@ -131,7 +133,7 @@ export function PathTray({ index, target, ids, conf, onSelect, onClose }) {
                   <button type="button" className="rm-step-title" onClick={() => onSelect(id)}>
                     {c.title}
                   </button>
-                  <span className="rm-link-sem">Sem {c.sem}</span>
+                  <span className="rm-link-sem">{index.subjects.get(c.subject)?.code}</span>
                 </li>
               );
             })}

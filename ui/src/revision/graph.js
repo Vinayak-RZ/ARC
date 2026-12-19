@@ -2,14 +2,15 @@
 // No React here, so everything is unit-testable (graph.test.js).
 
 export const LAYOUT = {
-  nodeW: 178,
-  nodeH: 40,
-  gapY: 8,
-  frameHead: 34,
-  framePad: 10,
-  colGap: 96,
-  subjGap: 22,
-  top: 52,
+  orb: 50,
+  nodeW: 116,
+  nodeH: 92,
+  colW: 130,
+  rowH: 98,
+  gutter: 118,
+  bandPad: 12,
+  bandGap: 10,
+  top: 6,
 };
 
 export function buildIndex(payload) {
@@ -205,81 +206,91 @@ export function searchConcepts(index, q, limit = 8) {
  * "up" and "down" move within the same column. Returns an id or null.
  */
 export function neighbour(index, layout, id, key) {
+  const here = layout.nodes.get(id);
+  if (!here) return null;
   if (key === "ArrowLeft" || key === "ArrowRight") {
     const list =
       key === "ArrowLeft"
         ? (index.inn.get(id) || []).map((e) => e.from)
         : (index.out.get(id) || []).map((e) => e.to);
     if (!list.length) return null;
-    const here = layout.nodes.get(id);
-    list.sort(
-      (a, b) =>
-        Math.abs(layout.nodes.get(a).y - here.y) - Math.abs(layout.nodes.get(b).y - here.y),
-    );
+    list.sort((a, b) => Math.abs(layout.nodes.get(a).y - here.y) - Math.abs(layout.nodes.get(b).y - here.y));
     return list[0];
   }
-  const here = layout.nodes.get(id);
-  if (!here) return null;
-  const sem = index.byId.get(id).sem;
-  const col = [...index.byId.values()]
-    .filter((c) => c.sem === sem)
-    .map((c) => ({ id: c.id, y: layout.nodes.get(c.id).y }))
+  const col = [...layout.nodes.entries()]
+    .filter(([, p]) => p.depth === here.depth)
+    .map(([cid, p]) => ({ id: cid, y: p.y }))
     .sort((a, b) => a.y - b.y);
   const at = col.findIndex((c) => c.id === id);
   const next = key === "ArrowUp" ? col[at - 1] : col[at + 1];
   return next ? next.id : null;
 }
 
-/**
- * Fixed layout: one column per semester, one framed card per subject inside it,
- * concepts stacked in the order they appear in the data. Same data, same picture.
- */
-export function layout(index, { sems } = {}) {
-  const L = LAYOUT;
-  const semList = sems || [...new Set([...index.byId.values()].map((c) => c.sem))].sort((a, b) => a - b);
-  const nodes = new Map();
-  const frames = [];
-  const cols = [];
-  let x = 0;
-  let height = 0;
-  for (const sem of semList) {
-    const subs = [...index.subjects.values()]
-      .filter((s) => s.sem === sem)
-      .map((s) => {
-        const list = [...index.byId.values()].filter((c) => c.subject === s.id);
-        return { s, list, lane: list.length ? index.lanes.get(list[0].lane)?.order ?? 99 : 99 };
-      })
-      .filter((r) => r.list.length)
-      .sort((a, b) => a.lane - b.lane || String(a.s.code).localeCompare(String(b.s.code)));
-    let y = L.top;
-    const w = L.nodeW + L.framePad * 2;
-    for (const { s, list } of subs) {
-      const h = L.frameHead + list.length * (L.nodeH + L.gapY) - L.gapY + L.framePad * 2;
-      frames.push({
-        id: s.id,
-        code: s.code,
-        title: s.title,
-        sem,
-        lane: list[0].lane,
-        count: list.length,
-        x,
-        y,
-        w,
-        h,
-      });
-      list.forEach((c, i) => {
-        nodes.set(c.id, {
-          x: x + L.framePad,
-          y: y + L.frameHead + L.framePad + i * (L.nodeH + L.gapY),
-          w: L.nodeW,
-          h: L.nodeH,
-        });
-      });
-      y += h + L.subjGap;
-    }
-    cols.push({ sem, x, w, label: `Sem ${sem}` });
-    height = Math.max(height, y - L.subjGap);
-    x += w + L.colGap;
+/** Longest chain of prerequisites below each concept: roots are 0. */
+export function depths(index) {
+  const memo = new Map();
+  const visit = (id) => {
+    if (memo.has(id)) return memo.get(id);
+    memo.set(id, 0);
+    let d = 0;
+    for (const e of index.inn.get(id) || []) d = Math.max(d, visit(e.from) + 1);
+    memo.set(id, d);
+    return d;
+  };
+  for (const id of index.byId.keys()) visit(id);
+  // Starting points sit just before the first thing that uses them, so the first column is not a tall stack.
+  for (const id of index.byId.keys()) {
+    if ((index.inn.get(id) || []).length) continue;
+    const outs = (index.out.get(id) || []).map((e) => memo.get(e.to));
+    if (outs.length) memo.set(id, Math.max(0, Math.min(...outs) - 1));
   }
-  return { nodes, frames, cols, width: x - L.colGap, height };
+  return memo;
+}
+
+/**
+ * Skill-tree layout: columns are how deep a concept sits in the prerequisite chain,
+ * rows are bands by area (the lane). No semesters. Same data, same picture.
+ */
+export function layout(index) {
+  const L = LAYOUT;
+  const depth = depths(index);
+  const maxDepth = Math.max(0, ...depth.values());
+  const nodes = new Map();
+  const bands = [];
+  let y = L.top;
+  const laneList = [...index.lanes.values()].sort((a, b) => a.order - b.order);
+  for (const lane of laneList) {
+    const list = [...index.byId.values()].filter((c) => c.lane === lane.id);
+    if (!list.length) continue;
+    const cells = new Map();
+    for (const c of list) {
+      const d = depth.get(c.id);
+      if (!cells.has(d)) cells.set(d, []);
+      cells.get(d).push(c);
+    }
+    const rows = Math.max(...[...cells.values()].map((v) => v.length));
+    const h = rows * L.rowH + L.bandPad * 2 - (L.rowH - L.nodeH);
+    for (const [d, cell] of cells) {
+      const off = ((rows - cell.length) * L.rowH) / 2;
+      cell.forEach((c, i) => {
+        const x = L.gutter + d * L.colW + (L.colW - L.nodeW) / 2;
+        const ny = y + L.bandPad + off + i * L.rowH;
+        nodes.set(c.id, { x, y: ny, w: L.nodeW, h: L.nodeH, cx: x + L.nodeW / 2, cy: ny + L.orb / 2, depth: d, lane: lane.id });
+      });
+    }
+    bands.push({ lane: lane.id, label: lane.label, y, h, count: list.length });
+    y += h + L.bandGap;
+  }
+  return { nodes, bands, width: L.gutter + (maxDepth + 1) * L.colW, height: y - L.bandGap, maxDepth };
+}
+
+/** Concepts not yet solid whose hard prerequisites are all solid. Roots count: they are where you start. */
+export function openConcepts(index, solid) {
+  const open = new Set();
+  for (const id of index.byId.keys()) {
+    if (solid.has(id)) continue;
+    const needs = (index.inn.get(id) || []).filter((e) => e.kind === "needs");
+    if (needs.every((e) => solid.has(e.from))) open.add(id);
+  }
+  return open;
 }

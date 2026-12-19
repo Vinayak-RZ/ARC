@@ -11,6 +11,7 @@ import {
   searchConcepts,
   layout,
   neighbour,
+  openConcepts,
   estimateMinutes,
 } from "./graph.js";
 
@@ -107,14 +108,22 @@ test("search ranks prefix before substring", () => {
   assert.equal(searchConcepts(idx, "").length, 0);
 });
 
-test("layout is deterministic and puts semesters left to right", () => {
+test("layout is deterministic and runs prerequisites left to right", () => {
   const a = layout(idx);
   const b = layout(idx);
   assert.deepEqual([...a.nodes.entries()], [...b.nodes.entries()]);
   assert.ok(a.nodes.get("lap").x < a.nodes.get("rlc").x);
   assert.ok(a.nodes.get("rlc").x < a.nodes.get("tf").x);
-  assert.equal(a.frames.length, 3);
+  assert.ok(a.nodes.get("tf").x < a.nodes.get("pid").x);
+  assert.equal(a.bands.length, 3);
   assert.ok(a.nodes.get("ode").y < a.nodes.get("lap").y);
+});
+
+test("open concepts include roots and anything whose needs are solid", () => {
+  const none = openConcepts(idx, new Set());
+  assert.deepEqual([...none].sort(), ["lap", "ode"]);
+  const some = openConcepts(idx, new Set(["ode", "lap"]));
+  assert.deepEqual([...some].sort(), ["rlc", "tf"]);
 });
 
 test("arrow keys move along edges and within a column", () => {

@@ -17,6 +17,10 @@ concepts:
     title: Matrices and eigenvalues
     subject: mai-101
     lane: maths
+    formulas:
+      - {label: "Linear system", tex: 'A\mathbf{x}=\mathbf{b}\;\Rightarrow\;\mathbf{x}=A^{-1}\mathbf{b}\quad(\det A\neq0)'}
+      - {label: "Eigenvalues", tex: '\det(A-\lambda I)=0'}
+      - {label: "Eigenvector", tex: 'A\mathbf{v}=\lambda\mathbf{v}'}
     idea: A matrix packs a linear system into one object. Solving A x = b, finding rank, and finding eigenvalues are the three operations everything later leans on.
     remember: A x = b has a unique solution when det A is not zero. Eigenvalues satisfy det(A - lambda I) = 0, and they are the natural modes of a linear system.
     watch: Rank is about independent rows, not about size. A square matrix with a zero eigenvalue is singular.
@@ -24,6 +28,10 @@ concepts:
     title: Vector calculus
     subject: mai-101
     lane: maths
+    formulas:
+      - {label: "Gradient", tex: '\nabla f=\left(\tfrac{\partial f}{\partial x},\tfrac{\partial f}{\partial y},\tfrac{\partial f}{\partial z}\right)'}
+      - {label: "Divergence theorem", tex: '\oint_S\mathbf{F}\cdot d\mathbf{S}=\int_V\nabla\cdot\mathbf{F}\,dV'}
+      - {label: "Stokes' theorem", tex: '\oint_C\mathbf{F}\cdot d\mathbf{l}=\int_S(\nabla\times\mathbf{F})\cdot d\mathbf{S}'}
     idea: Gradient, divergence and curl describe how a field changes in space. Line and surface integrals add up a field along a path or across a surface.
     remember: Gradient points uphill, divergence measures outflow, curl measures swirl. Gauss and Stokes turn a surface integral into a volume or line integral.
     watch: Divergence and curl are not interchangeable. Check the sign and the orientation before applying Stokes.
@@ -31,6 +39,10 @@ concepts:
     title: Diode circuits
     subject: ece-101
     lane: electronics
+    formulas:
+      - {label: "Diode drop (on)", tex: 'V_D\approx0.7\ \text{V}'}
+      - {label: "Shockley equation", tex: 'I=I_s\left(e^{V/(nV_T)}-1\right)'}
+      - {label: "Half-wave rectifier, average", tex: 'V_{dc}=\dfrac{V_m}{\pi}'}
     idea: A diode conducts one way. Rectifiers, clippers and clampers are all that one-way behaviour arranged around a source and a load.
     remember: A silicon diode drops about 0.7 V when on. Treat it as open when reverse biased and as 0.7 V in series with a resistor when on.
     watch: Decide the on or off state first, then solve. Guess wrong and the answer contradicts the assumption.
@@ -38,6 +50,10 @@ concepts:
     title: BJT and FET amplifiers
     subject: ece-101
     lane: electronics
+    formulas:
+      - {label: "Current gain", tex: 'I_C=\beta I_B,\qquad I_E=(\beta+1)I_B'}
+      - {label: "Transconductance", tex: 'g_m=\dfrac{I_C}{V_T}'}
+      - {label: "Common-emitter gain", tex: 'A_v\approx-g_mR_C'}
     idea: A small input signal steers a large current. Bias sets the operating point, and the small-signal model describes the wiggle around it.
     remember: Bias first (DC), then analyse the signal (AC) around that point. Gain is set by transconductance times the load.
     watch: A transistor biased into saturation or cut-off stops amplifying and clips.
@@ -45,6 +61,10 @@ concepts:
     title: Op-amp circuits
     subject: ece-101
     lane: electronics
+    formulas:
+      - {label: "Inverting", tex: 'A_v=-\dfrac{R_f}{R_{in}}'}
+      - {label: "Non-inverting", tex: 'A_v=1+\dfrac{R_f}{R_{in}}'}
+      - {label: "Virtual short", tex: 'V_+=V_-,\qquad I_{in}=0'}
     idea: With negative feedback an ideal op-amp holds its two inputs at the same voltage and draws no input current. Gain then depends only on the feedback resistors.
     remember: Inverting gain is minus Rf over Rin. Non-inverting gain is 1 plus Rf over Rin. Use the virtual short and zero input current.
     watch: The virtual short only holds with negative feedback. With the loop open the output saturates.
@@ -52,6 +72,9 @@ concepts:
     title: Boolean algebra and K-maps
     subject: ece-101
     lane: electronics
+    formulas:
+      - {label: "De Morgan", tex: '\overline{A\cdot B}=\bar A+\bar B,\qquad\overline{A+B}=\bar A\cdot\bar B'}
+      - {label: "Absorption", tex: 'A+AB=A'}
     idea: Logic functions of true and false inputs can be simplified algebraically or on a Karnaugh map so fewer gates do the same job.
     remember: Group ones in powers of two on the K-map, as large as possible, and wrap around the edges. NAND alone can build any gate.
     watch: Do not group across a diagonal. Don't-care cells may be used or ignored, whichever helps.
@@ -60,6 +83,10 @@ concepts:
     title: Differential equations
     subject: mai-102
     lane: maths
+    formulas:
+      - {label: "Characteristic equation", tex: 'a\,r^2+b\,r+c=0'}
+      - {label: "Complete solution", tex: 'y=y_h+y_p'}
+      - {label: "Distinct real roots", tex: 'y_h=C_1e^{r_1x}+C_2e^{r_2x}'}
     idea: A linear ODE with constant coefficients has a natural response, set by its characteristic roots, plus a forced response that follows the input.
     remember: Solve the characteristic equation. Real roots give exponentials, complex roots give damped sinusoids. Add the particular solution for the forcing term.
     watch: Initial conditions fix the constants only after the particular solution has been added.
@@ -67,6 +94,9 @@ concepts:
     title: LTI systems and convolution
     subject: eec-104
     lane: signals
+    formulas:
+      - {label: "Convolution", tex: 'y(t)=\int_{-\infty}^{\infty}x(\tau)\,h(t-\tau)\,d\tau'}
+      - {label: "In the s domain", tex: 'Y(s)=H(s)\,X(s)'}
     idea: A linear time-invariant system is completely described by its impulse response. The output is the input convolved with it.
     remember: y(t) = x(t) * h(t). Convolution in time becomes multiplication in the transform domain.
     watch: Convolution flips and slides one signal. Flipping the wrong one gives a time-reversed answer.
@@ -74,6 +104,12 @@ concepts:
     title: Laplace transform
     subject: eec-104
     lane: signals
+    formulas:
+      - {label: "Definition", tex: 'X(s)=\int_{0^-}^{\infty}x(t)\,e^{-st}\,dt'}
+      - {label: "Derivative", tex: '\mathcal{L}\{x''(t)\}=sX(s)-x(0^-)'}
+      - {label: "Final value", tex: '\lim_{t\to\infty}x(t)=\lim_{s\to0}sX(s)'}
+      - {label: "Initial value", tex: 'x(0^+)=\lim_{s\to\infty}sX(s)'}
+      - {label: "Exponential", tex: '\mathcal{L}\{e^{-at}u(t)\}=\dfrac{1}{s+a}'}
     idea: The Laplace transform turns a differential equation in time into an algebraic equation in s, and carries initial conditions along with it.
     remember: Derivative becomes s X(s) minus x(0). Poles of X(s) decide the shape of x(t). Final value theorem gives the steady state if the poles are stable.
     watch: Use the final value theorem only when all poles are in the left half plane. The transform is one-sided, so initial conditions at 0 minus matter.
@@ -81,6 +117,10 @@ concepts:
     title: Fourier series
     subject: eec-104
     lane: signals
+    formulas:
+      - {label: "Series", tex: 'x(t)=a_0+\sum_{n=1}^{\infty}\left(a_n\cos n\omega_0t+b_n\sin n\omega_0t\right)'}
+      - {label: "Coefficient", tex: 'a_n=\dfrac{2}{T}\int_T x(t)\cos n\omega_0t\,dt'}
+      - {label: "Parseval", tex: '\dfrac1T\int_T|x(t)|^2dt=\sum_n|c_n|^2'}
     idea: Any periodic signal is a sum of harmonics of its fundamental frequency. The coefficients tell you how much of each harmonic is present.
     remember: Even signals have only cosine terms, odd signals only sine terms. Half-wave symmetry kills the even harmonics.
     watch: Convergence at a jump is to the midpoint of the jump, and the overshoot (Gibbs) never vanishes.
@@ -88,6 +128,10 @@ concepts:
     title: Fourier transform
     subject: eec-104
     lane: signals
+    formulas:
+      - {label: "Transform", tex: 'X(\omega)=\int_{-\infty}^{\infty}x(t)\,e^{-j\omega t}\,dt'}
+      - {label: "Inverse", tex: 'x(t)=\dfrac{1}{2\pi}\int_{-\infty}^{\infty}X(\omega)\,e^{j\omega t}\,d\omega'}
+      - {label: "Convolution", tex: 'x(t)*h(t)\;\leftrightarrow\;X(\omega)H(\omega)'}
     idea: The Fourier transform extends the series to non-periodic signals and shows which frequencies a signal contains.
     remember: It is the Laplace transform evaluated at s = j omega. A narrow pulse in time is wide in frequency.
     watch: The transform of a signal exists only if the signal is absolutely integrable, or you accept impulses in the spectrum.
@@ -95,6 +139,10 @@ concepts:
     title: Circuit laws and mesh analysis
     subject: eec-102
     lane: circuits
+    formulas:
+      - {label: "KCL", tex: '\sum I_{in}=\sum I_{out}'}
+      - {label: "KVL", tex: '\sum_{\text{loop}}V=0'}
+      - {label: "Voltage divider", tex: 'V_1=V\,\dfrac{R_1}{R_1+R_2}'}
     idea: Kirchhoff's current law and voltage law, applied systematically as node or mesh equations, solve any linear resistive circuit.
     remember: Currents into a node sum to zero. Voltages around a loop sum to zero. Pick nodes when there are fewer nodes than meshes.
     watch: Keep the sign convention fixed for the whole problem. Dependent sources add an extra equation.
@@ -102,6 +150,10 @@ concepts:
     title: Phasors and AC steady state
     subject: eec-102
     lane: circuits
+    formulas:
+      - {label: "Impedances", tex: 'Z_R=R,\quad Z_L=j\omega L,\quad Z_C=\dfrac{1}{j\omega C}'}
+      - {label: "Complex power", tex: 'S=VI^*=P+jQ'}
+      - {label: "Real power", tex: 'P=V_{rms}I_{rms}\cos\varphi'}
     idea: A sinusoid at a known frequency is captured by its magnitude and phase. With phasors a resistor, inductor and capacitor become complex impedances and Ohm's law works again.
     remember: Z = R, j omega L, 1 over j omega C. Real power is V I cos(phi). Power factor is cos(phi).
     watch: Use RMS or peak consistently. Phasors only work at one frequency at a time.
@@ -109,6 +161,10 @@ concepts:
     title: Magnetic circuits
     subject: eec-102
     lane: circuits
+    formulas:
+      - {label: "Ohm's law for magnetics", tex: '\mathcal{F}=NI=\phi\,\mathcal{R}'}
+      - {label: "Reluctance", tex: '\mathcal{R}=\dfrac{l}{\mu A}'}
+      - {label: "Inductance", tex: 'L=\dfrac{N^2}{\mathcal{R}},\qquad\lambda=N\phi'}
     idea: Flux in a magnetic core follows rules like current in a resistive circuit. Magnetomotive force drives flux through reluctance.
     remember: mmf = N I, and flux = mmf over reluctance. Flux linkage is N times flux, and inductance is flux linkage over current.
     watch: Saturation makes the core nonlinear. The linear formulas hold only below the knee.
@@ -117,6 +173,10 @@ concepts:
     title: Network theorems
     subject: eec-201
     lane: circuits
+    formulas:
+      - {label: "Thevenin", tex: 'V_{th}=V_{oc},\qquad Z_{th}=\dfrac{V_{oc}}{I_{sc}}'}
+      - {label: "Maximum power transfer", tex: 'Z_L=Z_{th}^*'}
+      - {label: "Maximum power (resistive)", tex: 'P_{max}=\dfrac{V_{th}^2}{4R_{th}}'}
     idea: Thevenin and Norton replace any linear network by one source and one impedance. Superposition and maximum power transfer follow from linearity.
     remember: Thevenin is the open-circuit voltage in series with the impedance seen with sources off. Maximum power is delivered when the load equals the source impedance.
     watch: Turn off voltage sources by shorting them and current sources by opening them. Superposition does not apply to power.
@@ -124,6 +184,10 @@ concepts:
     title: RLC transients
     subject: eec-201
     lane: circuits
+    formulas:
+      - {label: "Series RLC characteristic equation", tex: 's^2+\dfrac{R}{L}s+\dfrac{1}{LC}=0'}
+      - {label: "Damping terms", tex: '\alpha=\dfrac{R}{2L},\qquad\omega_0=\dfrac{1}{\sqrt{LC}}'}
+      - {label: "Roots", tex: 's=-\alpha\pm\sqrt{\alpha^2-\omega_0^2}'}
     idea: When a switch changes, an RLC circuit moves from the old steady state to the new one. How it moves is set by the roots of its characteristic equation.
     remember: Inductor current and capacitor voltage cannot jump. Overdamped, critically damped and underdamped depend on the sign of the discriminant.
     watch: Find the initial conditions just after switching from the continuity rule, not from the new circuit.
@@ -131,6 +195,9 @@ concepts:
     title: Network functions
     subject: eec-201
     lane: circuits
+    formulas:
+      - {label: "Pole-zero form", tex: 'H(s)=K\dfrac{\prod(s-z_i)}{\prod(s-p_i)}'}
+      - {label: "Driving-point impedance", tex: 'Z(s)=\dfrac{V(s)}{I(s)}'}
     idea: A network function is the ratio of an output to an input in the s domain. Its poles and zeros describe the circuit completely.
     remember: Driving-point functions relate voltage and current at one port. Transfer functions relate two ports. Poles set stability and the natural response.
     watch: Poles of a passive network cannot be in the right half plane. A zero cancelling a pole hides a mode, it does not remove it.
@@ -138,6 +205,10 @@ concepts:
     title: Two-port networks
     subject: eec-201
     lane: circuits
+    formulas:
+      - {label: "ABCD parameters", tex: '\begin{bmatrix}V_1\\I_1\end{bmatrix}=\begin{bmatrix}A&B\\C&D\end{bmatrix}\begin{bmatrix}V_2\\-I_2\end{bmatrix}'}
+      - {label: "Cascade", tex: 'T=T_1T_2'}
+      - {label: "Reciprocal network", tex: 'AD-BC=1'}
     idea: A two-port hides everything inside a box and keeps only the relation between the voltage and current at each port.
     remember: Z, Y, hybrid and ABCD describe the same network. ABCD parameters multiply when two-ports are cascaded.
     watch: Series and parallel connections of two-ports need the port condition to hold or the parameters do not simply add.
@@ -145,6 +216,10 @@ concepts:
     title: Three-phase systems
     subject: eec-201
     lane: circuits
+    formulas:
+      - {label: "Star", tex: 'V_L=\sqrt3\,V_{ph},\qquad I_L=I_{ph}'}
+      - {label: "Delta", tex: 'V_L=V_{ph},\qquad I_L=\sqrt3\,I_{ph}'}
+      - {label: "Total power", tex: 'P=\sqrt3\,V_LI_L\cos\varphi'}
     idea: Three voltages 120 degrees apart deliver constant total power. A balanced system can be solved one phase at a time.
     remember: Star has line voltage root 3 times phase voltage. Delta has line current root 3 times phase current. Total power is root 3 V_L I_L cos(phi).
     watch: Unbalanced loads break the one-phase shortcut. Neutral current is then not zero.
@@ -152,6 +227,11 @@ concepts:
     title: Symmetrical components
     subject: eec-201
     lane: circuits
+    formulas:
+      - {label: "Operator", tex: 'a=e^{j120^\circ}'}
+      - {label: "Synthesis", tex: 'V_a=V_0+V_1+V_2'}
+      - {label: "Analysis", tex: 'V_1=\tfrac13(V_a+aV_b+a^2V_c),\quad V_2=\tfrac13(V_a+a^2V_b+aV_c)'}
+      - {label: "Zero sequence", tex: 'V_0=\tfrac13(V_a+V_b+V_c)'}
     idea: Any unbalanced three-phase set can be split into positive, negative and zero sequence sets, each balanced. Each is solved on its own.
     remember: V_a = V0 + V1 + V2, with the operator a = 1 angle 120. Positive sequence rotates forward, negative backward, zero is in phase.
     watch: Zero sequence needs a return path, so connection types matter. A delta winding blocks zero-sequence current.
@@ -159,6 +239,10 @@ concepts:
     title: Coupled circuits
     subject: eec-201
     lane: circuits
+    formulas:
+      - {label: "Coupled coils", tex: 'v_1=L_1\dfrac{di_1}{dt}\pm M\dfrac{di_2}{dt}'}
+      - {label: "Coupling coefficient", tex: 'k=\dfrac{M}{\sqrt{L_1L_2}}\le1'}
+      - {label: "Series connection", tex: 'L_{eq}=L_1+L_2\pm2M'}
     idea: When flux from one coil links another, the coils influence each other. The mutual inductance M captures the link.
     remember: v1 = L1 di1/dt + M di2/dt. The dot convention gives the sign of the M term. Coupling k = M over root(L1 L2) is at most 1.
     watch: Get the dot sign wrong and a transformer analysis comes out with the wrong polarity.
@@ -167,6 +251,10 @@ concepts:
     title: System modelling
     subject: eec-204
     lane: control
+    formulas:
+      - {label: "Mass-spring-damper", tex: 'm\ddot x+b\dot x+kx=f(t)'}
+      - {label: "Series RLC (charge)", tex: 'L\ddot q+R\dot q+\dfrac{q}{C}=v(t)'}
+      - {label: "Linearisation", tex: '\Delta y\approx\left.\dfrac{df}{dx}\right|_{x_0}\Delta x'}
     idea: Before analysing a system you write down its physics as differential equations. Electrical, mechanical and thermal systems have analogous models.
     remember: Voltage maps to force, current to velocity in the force-voltage analogy. Linearise around an operating point to get a linear model.
     watch: Linear models are valid only near the operating point they were derived at.
@@ -174,6 +262,10 @@ concepts:
     title: Transfer function and block diagrams
     subject: eec-204
     lane: control
+    formulas:
+      - {label: "Definition", tex: 'G(s)=\dfrac{Y(s)}{U(s)}\quad(\text{zero initial conditions})'}
+      - {label: "Negative feedback", tex: '\dfrac{C(s)}{R(s)}=\dfrac{G(s)}{1+G(s)H(s)}'}
+      - {label: "Mason's gain", tex: 'T=\dfrac{\sum_kP_k\Delta_k}{\Delta}'}
     idea: The transfer function is output over input in the s domain with zero initial conditions. Block diagrams combine them with series, parallel and feedback rules.
     remember: Closed loop is G over 1 plus G H for negative feedback. Mason's gain formula handles signal flow graphs.
     watch: Negative feedback has a plus in the denominator. Forgetting the sign flips the stability answer.
@@ -181,6 +273,12 @@ concepts:
     title: Time response and steady-state error
     subject: eec-204
     lane: control
+    formulas:
+      - {label: "Standard second order", tex: '\dfrac{\omega_n^2}{s^2+2\zeta\omega_ns+\omega_n^2}'}
+      - {label: "Peak overshoot", tex: 'M_p=e^{-\pi\zeta/\sqrt{1-\zeta^2}}'}
+      - {label: "Settling time (2 percent)", tex: 't_s\approx\dfrac{4}{\zeta\omega_n}'}
+      - {label: "Peak time", tex: 't_p=\dfrac{\pi}{\omega_n\sqrt{1-\zeta^2}}'}
+      - {label: "Steady-state error, step input", tex: 'e_{ss}=\dfrac{1}{1+K_p},\quad K_p=\lim_{s\to0}G(s)'}
     idea: The transient shows how fast and how smoothly the output settles. The steady-state error shows how close it ends up.
     remember: For second order, damping ratio and natural frequency set overshoot and settling time. Type number and input type give the steady-state error.
     watch: A higher type removes steady-state error but makes stabilising harder.
@@ -188,6 +286,10 @@ concepts:
     title: Routh stability
     subject: eec-204
     lane: control
+    formulas:
+      - {label: "Characteristic equation", tex: 'a_ns^n+a_{n-1}s^{n-1}+\dots+a_0=0'}
+      - {label: "Third row entry", tex: 'b_1=\dfrac{a_{n-1}a_{n-2}-a_na_{n-3}}{a_{n-1}}'}
+      - {label: "Rule", tex: '\text{sign changes in first column}=\text{RHP poles}'}
     idea: A system is stable only if all closed-loop poles are in the left half plane. The Routh array checks this without solving for the roots.
     remember: Build the array. The number of sign changes in the first column equals the number of right-half-plane poles.
     watch: A zero in the first column needs the epsilon trick. A whole zero row means roots symmetric about the origin.
@@ -195,6 +297,11 @@ concepts:
     title: Root locus
     subject: eec-204
     lane: control
+    formulas:
+      - {label: "Magnitude condition", tex: '|K\,G(s)H(s)|=1'}
+      - {label: "Angle condition", tex: '\angle G(s)H(s)=(2k+1)\,180^\circ'}
+      - {label: "Asymptote angles", tex: '\theta_k=\dfrac{(2k+1)\,180^\circ}{n-m}'}
+      - {label: "Centroid", tex: '\sigma_a=\dfrac{\sum p_i-\sum z_i}{n-m}'}
     idea: The root locus shows where the closed-loop poles go as the gain grows. It is how you see the effect of gain on stability and speed.
     remember: The locus starts at open-loop poles and ends at zeros. It is symmetric about the real axis. Real-axis segments lie to the left of an odd number of poles plus zeros.
     watch: The locus is drawn for positive gain. Negative gain flips the real-axis rule.
@@ -202,6 +309,11 @@ concepts:
     title: Bode and Nyquist
     subject: eec-204
     lane: control
+    formulas:
+      - {label: "Frequency response", tex: 'G(j\omega)=|G|\,e^{j\varphi}'}
+      - {label: "Bode magnitude", tex: '20\log_{10}|G(j\omega)|\ \text{dB}'}
+      - {label: "Gain margin", tex: 'GM=\dfrac{1}{|G(j\omega_{pc})|}'}
+      - {label: "Phase margin", tex: 'PM=180^\circ+\angle G(j\omega_{gc})'}
     idea: The response to sinusoids over all frequencies shows stability and margins without solving for poles.
     remember: Bode plots log magnitude and phase against log frequency. Gain and phase margin show how far the loop is from instability. Nyquist counts encirclements of minus one.
     watch: Margins assume a stable open loop. With open-loop right-half-plane poles use the full Nyquist count.
@@ -209,6 +321,10 @@ concepts:
     title: PID and compensation
     subject: eec-204
     lane: control
+    formulas:
+      - {label: "PID", tex: 'C(s)=K_p+\dfrac{K_i}{s}+K_ds'}
+      - {label: "Lead network", tex: '\dfrac{1+aTs}{1+Ts},\quad a>1'}
+      - {label: "Maximum lead", tex: '\sin\varphi_m=\dfrac{a-1}{a+1}'}
     idea: When the plant alone does not meet specifications, a controller reshapes the loop. PID, lag and lead are the standard tools.
     remember: P speeds up, I removes steady-state error, D adds damping. Lead adds phase near crossover, lag lifts low-frequency gain.
     watch: Integral action can wind up when the actuator saturates.
@@ -217,6 +333,10 @@ concepts:
     title: Energy conversion
     subject: eec-206
     lane: machines
+    formulas:
+      - {label: "Stored field energy", tex: 'W=\tfrac12Li^2'}
+      - {label: "Torque from co-energy", tex: 'T=\left.\dfrac{\partial W''_c}{\partial\theta}\right|_{i}'}
+      - {label: "Reluctance torque", tex: 'T=\tfrac12i^2\dfrac{dL}{d\theta}'}
     idea: A machine converts electrical to mechanical energy through a magnetic field. Torque comes from how the stored field energy changes with position.
     remember: Torque is the rate of change of co-energy with angle at constant current. Reluctance torque pulls toward minimum reluctance.
     watch: Do not forget losses. The air gap energy is only part of the input.
@@ -224,6 +344,11 @@ concepts:
     title: DC machines
     subject: eec-206
     lane: machines
+    formulas:
+      - {label: "Back emf", tex: 'E_a=k\phi\omega'}
+      - {label: "Torque", tex: 'T=k\phi I_a'}
+      - {label: "Motor voltage equation", tex: 'V=E_a+I_aR_a'}
+      - {label: "Speed", tex: '\omega=\dfrac{V-I_aR_a}{k\phi}'}
     idea: In a DC machine, the commutator keeps torque in one direction. The same machine is a motor or a generator depending on the direction of power.
     remember: E = k phi omega and T = k phi I_a. Speed falls with load. Field weakening raises speed above base.
     watch: A shunt motor with an open field winding runs away. Never open the field circuit under load.
@@ -231,6 +356,11 @@ concepts:
     title: Induction machine
     subject: eec-206
     lane: machines
+    formulas:
+      - {label: "Synchronous speed", tex: 'N_s=\dfrac{120f}{P}'}
+      - {label: "Slip", tex: 's=\dfrac{N_s-N}{N_s},\qquad f_r=sf'}
+      - {label: "Slip at maximum torque", tex: 's_m\approx\dfrac{R_2''}{X_1+X_2''}'}
+      - {label: "Air-gap power split", tex: 'P_{ag}:P_{mech}:P_{cu2}=1:(1-s):s'}
     idea: A rotating stator field induces current in the rotor, which then follows the field a little slower. The difference is slip.
     remember: Slip s = (Ns minus N) over Ns. Torque peaks at a slip set by the rotor resistance. The per-phase equivalent circuit is a transformer with a variable resistance.
     watch: At standstill the rotor frequency equals the supply frequency. It falls to s times that as the rotor speeds up.
@@ -238,6 +368,11 @@ concepts:
     title: Synchronous machine
     subject: eec-206
     lane: machines
+    formulas:
+      - {label: "Synchronous speed", tex: 'N_s=\dfrac{120f}{P}'}
+      - {label: "Generator equation", tex: 'E=V+I(R_a+jX_s)'}
+      - {label: "Power-angle", tex: 'P=\dfrac{EV}{X_s}\sin\delta'}
+      - {label: "Voltage regulation", tex: 'VR=\dfrac{E-V}{V}\times100\%'}
     idea: The rotor field locks to the rotating stator field. Power flow is controlled by the angle between them, and reactive power by field current.
     remember: P = E V sin(delta) over X_s. Over-excited machines supply reactive power. V curves show armature current against field current.
     watch: Past a delta of 90 degrees the machine loses synchronism. Hunting is a rotor oscillation around the locked position.
@@ -245,6 +380,11 @@ concepts:
     title: Transformer equivalent circuit
     subject: eec-206
     lane: machines
+    formulas:
+      - {label: "Turns ratio", tex: '\dfrac{V_1}{V_2}=\dfrac{N_1}{N_2}=\dfrac{I_2}{I_1}=a'}
+      - {label: "Referring to primary", tex: 'Z_2''=a^2Z_2'}
+      - {label: "Regulation", tex: 'VR=\dfrac{V_{nl}-V_{fl}}{V_{fl}}'}
+      - {label: "Efficiency", tex: '\eta=\dfrac{P_{out}}{P_{out}+P_{cu}+P_{core}}'}
     idea: A real transformer is an ideal one plus the leakage reactances, winding resistances and a magnetising branch. The equivalent circuit predicts regulation and efficiency.
     remember: Refer everything to one side with the turns ratio squared. Open-circuit test gives the core branch, short-circuit test gives the series branch.
     watch: Do not refer impedances without squaring the ratio.
@@ -252,6 +392,10 @@ concepts:
     title: Three-phase transformers
     subject: eec-206
     lane: machines
+    formulas:
+      - {label: "Star-delta line voltage ratio", tex: '\dfrac{V_{L1}}{V_{L2}}=\dfrac{\sqrt3\,N_1}{N_2}'}
+      - {label: "Delta-delta line voltage ratio", tex: '\dfrac{V_{L1}}{V_{L2}}=\dfrac{N_1}{N_2}'}
+      - {label: "Power", tex: 'S=\sqrt3\,V_LI_L'}
     idea: Three windings in star or delta set the voltage ratio and the phase shift between primary and secondary. The connection also decides how harmonics and faults behave.
     remember: Delta-star shifts 30 degrees. The ratio of line voltages is not the turns ratio unless both sides are the same connection.
     watch: Parallel operation needs the same phase shift and polarity, not just the same ratio.
@@ -260,6 +404,11 @@ concepts:
     title: Per-unit system
     subject: eec-208
     lane: power
+    formulas:
+      - {label: "Per-unit value", tex: 'Z_{pu}=\dfrac{Z}{Z_{base}}'}
+      - {label: "Base impedance", tex: 'Z_{base}=\dfrac{V_{base}^2}{S_{base}}'}
+      - {label: "Change of base", tex: 'Z_{pu,new}=Z_{pu,old}\,\dfrac{S_{new}}{S_{old}}\left(\dfrac{V_{old}}{V_{new}}\right)^2'}
+      - {label: "Base current", tex: 'I_{base}=\dfrac{S_{base}}{\sqrt3\,V_{base}}'}
     idea: Per-unit divides every quantity by a base value so a network with many voltage levels reads as one network with one set of numbers.
     remember: Pick base MVA once and base voltage on each side of each transformer. Z_pu(new) = Z_pu(old) times (S_new over S_old) times (V_old over V_new) squared.
     watch: Changing base on a transformer reactance is a classic exam slip. Square the voltage ratio.
@@ -267,6 +416,10 @@ concepts:
     title: Line parameters
     subject: eec-208
     lane: power
+    formulas:
+      - {label: "Inductance per phase", tex: 'L=2\times10^{-7}\ln\dfrac{GMD}{GMR}\ \text{H/m}'}
+      - {label: "Self GMR of a solid conductor", tex: 'r''=0.7788\,r'}
+      - {label: "Capacitance to neutral", tex: 'C_n=\dfrac{2\pi\varepsilon_0}{\ln(GMD/r)}'}
     idea: A line has series resistance and inductance, and shunt capacitance. They depend on conductor size, spacing and length.
     remember: Inductance and capacitance depend on geometric mean distance. Bundling reduces reactance and corona.
     watch: Capacitance matters more as lines get longer or voltage gets higher.
@@ -274,6 +427,11 @@ concepts:
     title: Line models
     subject: eec-208
     lane: power
+    formulas:
+      - {label: "ABCD relation", tex: 'V_s=AV_r+BI_r,\qquad I_s=CV_r+DI_r'}
+      - {label: "Short line", tex: 'A=D=1,\quad B=Z,\quad C=0'}
+      - {label: "Nominal pi", tex: 'A=D=1+\dfrac{YZ}{2},\quad B=Z,\quad C=Y\left(1+\dfrac{YZ}{4}\right)'}
+      - {label: "Regulation", tex: 'VR=\dfrac{|V_{r,nl}|-|V_{r,fl}|}{|V_{r,fl}|}'}
     idea: A transmission line is modelled as a two-port. Short lines are a series impedance, medium lines add shunt capacitance, long lines use distributed parameters.
     remember: V_s = A V_r + B I_r. For a short line A is 1 and B is Z. The nominal pi splits the capacitance at the two ends.
     watch: A lightly loaded line can have a higher receiving than sending voltage (Ferranti effect).
@@ -281,6 +439,11 @@ concepts:
     title: Travelling waves
     subject: eec-208
     lane: power
+    formulas:
+      - {label: "Surge impedance", tex: 'Z_0=\sqrt{L/C}'}
+      - {label: "Velocity", tex: 'v=\dfrac{1}{\sqrt{LC}}'}
+      - {label: "Reflection coefficient", tex: '\rho=\dfrac{Z_L-Z_0}{Z_L+Z_0}'}
+      - {label: "Transmission coefficient", tex: '\tau=\dfrac{2Z_L}{Z_L+Z_0}'}
     idea: A sudden change on a line sends a wave down it. At a junction the wave is partly reflected and partly transmitted.
     remember: Characteristic impedance Z0 = sqrt(L over C). The reflection coefficient is (Z_load minus Z0) over (Z_load plus Z0).
     watch: Waves travel near the speed of light, so protection decisions based on them happen in milliseconds.
@@ -289,6 +452,10 @@ concepts:
     title: Meters and wattmeters
     subject: eec-202
     lane: measure
+    formulas:
+      - {label: "Shunt (ammeter range)", tex: 'R_{sh}=\dfrac{I_mR_m}{I-I_m}'}
+      - {label: "Multiplier (voltmeter range)", tex: 'R_s=\dfrac{V}{I_m}-R_m'}
+      - {label: "Wattmeter reading", tex: 'P=VI\cos\varphi'}
     idea: Analog instruments turn a current into a deflection. Choice of meter type decides what it reads, whether average, RMS or power.
     remember: PMMC reads the DC average. Moving iron reads RMS. A dynamometer wattmeter reads real power.
     watch: A PMMC meter on AC reads zero, not RMS.
@@ -296,6 +463,10 @@ concepts:
     title: AC bridges
     subject: eec-202
     lane: measure
+    formulas:
+      - {label: "Balance condition", tex: 'Z_1Z_4=Z_2Z_3'}
+      - {label: "Maxwell-Wien bridge", tex: 'L_x=R_2R_3C_1,\qquad R_x=\dfrac{R_2R_3}{R_1}'}
+      - {label: "Schering bridge", tex: 'C_x=C_2\dfrac{R_4}{R_3}'}
     idea: A bridge compares an unknown impedance with known ones. When the detector shows zero, the balance equations give the unknown.
     remember: Balance requires both the magnitude and phase equations. Maxwell and Hay bridges measure inductance, Schering measures capacitance.
     watch: Balance both conditions, not just one, or the detector never reaches zero.
@@ -303,6 +474,11 @@ concepts:
     title: Instrument transformers
     subject: eec-202
     lane: measure
+    formulas:
+      - {label: "Current transformer", tex: '\dfrac{I_p}{I_s}=\dfrac{N_s}{N_p}'}
+      - {label: "Voltage transformer", tex: '\dfrac{V_p}{V_s}=\dfrac{N_p}{N_s}'}
+      - {label: "Burden", tex: 'S=V_sI_s'}
+      - {label: "Ratio error", tex: '\epsilon=\dfrac{K_nI_s-I_p}{I_p}\times100\%'}
     idea: Current and voltage transformers scale large values down so meters and relays can read them safely.
     remember: CT secondary is usually 1 A or 5 A. VT secondary is usually 110 V. Ratio and phase-angle errors set the accuracy class.
     watch: Never open a CT secondary while the primary is energised.
@@ -311,6 +487,10 @@ concepts:
     title: Network matrices (Ybus, Zbus)
     subject: eec-301
     lane: power
+    formulas:
+      - {label: "Network equation", tex: '\mathbf{I}=Y_{bus}\mathbf{V}'}
+      - {label: "Entries", tex: 'Y_{ii}=\sum_jy_{ij},\qquad Y_{ij}=-y_{ij}'}
+      - {label: "Impedance matrix", tex: 'Z_{bus}=Y_{bus}^{-1}'}
     idea: Ybus relates bus currents to bus voltages for the whole network. It is the starting point of load flow and fault studies.
     remember: Diagonal entry is the sum of admittances at a bus. Off-diagonal is minus the admittance between two buses. Zbus is the inverse of Ybus.
     watch: Ybus is sparse, so never invert it for a large system. Solve by factorisation.
@@ -318,6 +498,11 @@ concepts:
     title: Load flow
     subject: eec-301
     lane: power
+    formulas:
+      - {label: "Real power at bus i", tex: 'P_i=\sum_k|V_iV_kY_{ik}|\cos(\theta_{ik}+\delta_k-\delta_i)'}
+      - {label: "Reactive power at bus i", tex: 'Q_i=-\sum_k|V_iV_kY_{ik}|\sin(\theta_{ik}+\delta_k-\delta_i)'}
+      - {label: "Gauss-Seidel update", tex: 'V_i^{(k+1)}=\dfrac{1}{Y_{ii}}\left(\dfrac{P_i-jQ_i}{V_i^{(k)*}}-\sum_{j\neq i}Y_{ij}V_j\right)'}
+      - {label: "Newton-Raphson step", tex: '\begin{bmatrix}\Delta P\\\Delta Q\end{bmatrix}=J\begin{bmatrix}\Delta\delta\\\Delta|V|\end{bmatrix}'}
     idea: Given the generation and load, load flow finds every bus voltage and every line flow in steady state.
     remember: Bus types are slack, PV and PQ. Gauss-Seidel is simple, Newton-Raphson converges quickly, fast decoupled trades accuracy for speed.
     watch: The equations are nonlinear, so a poor initial guess can fail to converge.
@@ -325,6 +510,11 @@ concepts:
     title: Short-circuit analysis
     subject: eec-301
     lane: power
+    formulas:
+      - {label: "Three-phase fault", tex: 'I_f=\dfrac{V_{pf}}{Z_{th}}'}
+      - {label: "Single line to ground", tex: 'I_f=\dfrac{3V_{pf}}{Z_1+Z_2+Z_0}'}
+      - {label: "Line to line", tex: 'I_f=\dfrac{\sqrt3\,V_{pf}}{Z_1+Z_2}'}
+      - {label: "Fault level", tex: 'S_f=\dfrac{S_{base}}{Z_{pu}}'}
     idea: A fault draws a large current. Knowing how large decides the breaker rating and the relay setting.
     remember: Three-phase faults use only the positive sequence network. Unbalanced faults connect the sequence networks in series or parallel depending on the fault type.
     watch: Pre-fault voltage is taken as 1.0 per unit. Do not use load currents unless asked.
@@ -332,6 +522,10 @@ concepts:
     title: Power system stability
     subject: eec-301
     lane: power
+    formulas:
+      - {label: "Swing equation", tex: '\dfrac{2H}{\omega_s}\dfrac{d^2\delta}{dt^2}=P_m-P_e'}
+      - {label: "Power-angle curve", tex: 'P_e=P_{max}\sin\delta'}
+      - {label: "Equal-area criterion", tex: '\int_{\delta_0}^{\delta_c}(P_m-P_e)\,d\delta=\int_{\delta_c}^{\delta_m}(P_e-P_m)\,d\delta'}
     idea: After a disturbance, do the generators stay in step? The swing equation and the equal-area criterion answer this.
     remember: Swing equation is H over (pi f) times d2delta/dt2 = Pm minus Pe. Equal-area criterion says accelerating area equals decelerating area at the critical clearing angle.
     watch: Faster fault clearing is the most effective way to improve transient stability.
@@ -339,6 +533,10 @@ concepts:
     title: Economic dispatch
     subject: eec-301
     lane: power
+    formulas:
+      - {label: "Quadratic cost", tex: 'C_i=a_i+b_iP_i+c_iP_i^2'}
+      - {label: "Equal incremental cost", tex: '\dfrac{dC_i}{dP_i}=\lambda\;\Rightarrow\;\lambda=b_i+2c_iP_i'}
+      - {label: "Demand balance", tex: '\sum_iP_i=P_D'}
     idea: Share the load among generators at the least total cost. At the optimum all units run at the same incremental cost.
     remember: Equal incremental cost, d(cost) over d(power) equal for all units, subject to the generation limits. Losses add a penalty factor.
     watch: A unit at its limit drops out of the equal-cost rule and is held at the limit.
@@ -346,6 +544,10 @@ concepts:
     title: Load-frequency control
     subject: eec-301
     lane: power
+    formulas:
+      - {label: "Speed regulation", tex: 'R=-\dfrac{\Delta f}{\Delta P}'}
+      - {label: "Steady-state frequency drop", tex: '\Delta f=-\dfrac{\Delta P_D}{1/R+D}'}
+      - {label: "Area control error", tex: 'ACE=\Delta P_{tie}+B\,\Delta f'}
     idea: Frequency falls when load exceeds generation. Governors respond first, then supplementary control restores frequency and tie-line flows.
     remember: Speed regulation R sets how much frequency drops per unit of power. Primary control is the governor, secondary is AGC.
     watch: Primary control alone leaves a steady frequency error.
@@ -353,6 +555,10 @@ concepts:
     title: Protective relaying
     subject: eec-301
     lane: power
+    formulas:
+      - {label: "Plug setting multiplier", tex: 'PSM=\dfrac{I_{fault}}{I_{pickup}\times CT\ ratio}'}
+      - {label: "IDMT (normal inverse)", tex: 't=\dfrac{0.14\,TMS}{PSM^{0.02}-1}'}
+      - {label: "Impedance seen by a distance relay", tex: 'Z=\dfrac{V}{I}'}
     idea: A relay senses a fault and trips the breaker. Setting decides which relay acts first, so only the faulty section is isolated.
     remember: Overcurrent relays coordinate with time delay. Distance relays measure impedance to the fault.
     watch: Relays must be selective and fast. A relay that trips too slowly or too widely is as bad as one that fails to trip.
@@ -361,6 +567,10 @@ concepts:
     title: Power devices
     subject: eec-303
     lane: pe
+    formulas:
+      - {label: "Conduction loss", tex: 'P_c=V_{on}I\qquad\text{or}\qquad I^2R_{DS(on)}'}
+      - {label: "Switching loss", tex: 'P_{sw}\approx f_s\,(E_{on}+E_{off})'}
+      - {label: "Junction temperature", tex: 'T_j=T_a+P\,R_{\theta}'}
     idea: Switches for power use diodes, thyristors, MOSFETs and IGBTs. Each trades speed, voltage rating and conduction loss.
     remember: A thyristor turns on with a gate pulse and off only when current falls to zero. MOSFETs switch fast at low voltage. IGBTs suit higher voltage.
     watch: Switching losses grow with frequency and conduction losses with current. Both set the heat sink.
@@ -368,6 +578,10 @@ concepts:
     title: Controlled rectifiers
     subject: eec-303
     lane: pe
+    formulas:
+      - {label: "Single-phase full bridge, continuous", tex: 'V_o=\dfrac{2V_m}{\pi}\cos\alpha'}
+      - {label: "Single-phase half wave, R load", tex: 'V_o=\dfrac{V_m}{2\pi}(1+\cos\alpha)'}
+      - {label: "Three-phase full bridge", tex: 'V_o=\dfrac{3V_{m,LL}}{\pi}\cos\alpha'}
     idea: A diode rectifier gives a fixed DC output. Replacing diodes with thyristors lets you set the average output by delaying the firing angle.
     remember: Average output falls as cos(alpha). Inductive loads let the output voltage go negative, which is inversion.
     watch: Source inductance delays commutation, so the output is lower than the ideal formula.
@@ -375,6 +589,11 @@ concepts:
     title: DC-DC converters
     subject: eec-303
     lane: pe
+    formulas:
+      - {label: "Buck", tex: 'V_o=D\,V_{in}'}
+      - {label: "Boost", tex: 'V_o=\dfrac{V_{in}}{1-D}'}
+      - {label: "Buck-boost", tex: 'V_o=-\dfrac{D}{1-D}V_{in}'}
+      - {label: "Buck inductor ripple", tex: '\Delta i_L=\dfrac{(V_{in}-V_o)\,DT}{L}'}
     idea: A switch and an inductor can step a DC voltage up or down efficiently by adjusting the duty cycle.
     remember: Buck is Vo = D Vin. Boost is Vo = Vin over (1 minus D). Inductor volt-seconds balance gives the relation.
     watch: Light load can push the inductor current to zero (discontinuous mode), and the formula changes.
@@ -382,6 +601,10 @@ concepts:
     title: Inverters and PWM
     subject: eec-303
     lane: pe
+    formulas:
+      - {label: "Modulation index", tex: 'm_a=\dfrac{V_{control}}{V_{triangle}}'}
+      - {label: "Full bridge, sine PWM fundamental", tex: 'V_{o1,peak}=m_a\,V_{dc}'}
+      - {label: "Full bridge, square wave fundamental", tex: 'V_{o1,peak}=\dfrac{4V_{dc}}{\pi}'}
     idea: An inverter makes AC from DC by switching. PWM sets the fundamental amplitude and frequency and pushes harmonics up where filtering is easy.
     remember: Modulation index sets the fundamental amplitude. Sine-triangle comparison generates the gate pulses.
     watch: The output also contains harmonics around the switching frequency. The filter must be sized for them.
@@ -389,6 +612,10 @@ concepts:
     title: Drives and V/f control
     subject: eec-303
     lane: pe
+    formulas:
+      - {label: "Constant flux", tex: '\dfrac{V}{f}=\text{const}\;\Rightarrow\;\phi\approx\text{const}'}
+      - {label: "Synchronous speed", tex: 'N_s=\dfrac{120f}{P}'}
+      - {label: "DC drive speed", tex: '\omega=\dfrac{V_a-I_aR_a}{k\phi}'}
     idea: A drive controls motor speed and torque using a converter. V/f control keeps the flux constant by scaling voltage with frequency.
     remember: Keep V over f constant below base speed. Above base the voltage stays at rated and the flux weakens.
     watch: At low speed the stator resistance drop matters, so a voltage boost is added.

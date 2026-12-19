@@ -90,6 +90,12 @@ def validate(data: dict[str, Any], subjects: dict[str, dict[str, Any]] | None = 
         for f in _NOTE_FIELDS:
             if not str(c.get(f) or "").strip():
                 errs.append(f"{cid}: missing note field {f}")
+        forms = c.get("formulas") or []
+        if not forms:
+            errs.append(f"{cid}: needs at least one formula")
+        for row in forms:
+            if not str(row.get("label") or "").strip() or not str(row.get("tex") or "").strip():
+                errs.append(f"{cid}: formula needs a label and tex")
         words = note_words(c)
         if not 30 <= words <= 200:
             errs.append(f"{cid}: note has {words} words, expected 30 to 200")
@@ -148,6 +154,9 @@ def payload() -> dict[str, Any]:
                 "idea": c["idea"],
                 "remember": c["remember"],
                 "watch": c["watch"],
+                "formulas": [
+                    {"label": str(f["label"]), "tex": str(f["tex"])} for f in c.get("formulas") or []
+                ],
                 "words": note_words(c),
             }
         )

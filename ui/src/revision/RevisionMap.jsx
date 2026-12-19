@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
-import { HelpCircle, Search } from "lucide-react";
+import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
+import { HelpCircle, Search, Trophy } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./revision.css";
 import { MascotState } from "../components/MascotState.jsx";
-import { edgeKey, layout as computeLayout, neighbour, rescuePath, searchConcepts, subjectEdges, subjectLens, trace, readyConcepts, LAYOUT } from "./graph.js";
+import { edgeKey, layout as computeLayout, neighbour, openConcepts, rescuePath, searchConcepts, subjectLens, trace } from "./graph.js";
 import { edgeTypes, nodeTypes } from "./RevisionNodes.jsx";
 import { ConceptPanel, EdgePanel, PanelHome } from "./RevisionPanel.jsx";
 import { PathTray } from "./PathTray.jsx";
-import { useConfidence, useMySemester, useRevisionGraph } from "./useRevision.js";
+import { useConfidence, useRevisionGraph } from "./useRevision.js";
 import { Outline } from "./Outline.jsx";
 
-const SUBJECT_H = 92;
-const ZOOM_TO_SUBJECTS = 0.36;
-const ZOOM_TO_CONCEPTS = 0.46;
+const FAR_ZOOM = 0.52;
+const POP_W = 400;
+const EDGE_POP_W = 330;
+const TRAY_W = 332;
+const STEP_XP = 5;
 
 function Seg({ label, value, onChange, options }) {
   return (
@@ -32,9 +34,9 @@ function Legend() {
     <div className="rm-legend" aria-hidden="true">
       <span><i className="rm-lg-line" /> needs</span>
       <span><i className="rm-lg-line is-dashed" /> helps</span>
-      <span><i className="rm-mark-dot is-shaky" /> shaky</span>
-      <span><i className="rm-mark-dot is-solid" /> solid</span>
-      <span><i className="rm-mark-dot is-ready" /> ready</span>
+      <span><i className="rm-lg-orb is-ready" /> ready</span>
+      <span><i className="rm-lg-orb is-shaky" /> shaky</span>
+      <span><i className="rm-lg-orb is-solid" /> mastered</span>
     </div>
   );
 }
@@ -44,35 +46,50 @@ const KEYS = [
   ["Arrow keys", "Move along links (left = needs, right = unlocks)"],
   ["Enter", "Open the revision path"],
   ["s", "Mark shaky"],
-  ["d", "Mark solid"],
+  ["d", "Mark mastered"],
   ["r", "Revision path"],
   ["Esc", "Clear"],
 ];
 
+/** Where the popover goes: beside the node, flipping to the other side when there is no room. */
+function placePopover({ sx, sy, r, width, size, reserveRight }) {
+  const gap = 16;
+  const avail = size.w - reserveRight;
+  let left = sx + r + gap;
+  if (left + width > avail) left = sx - r - gap - width;
+  left = Math.max(12, Math.min(left, Math.max(12, avail - width)));
+  const top = Math.max(12, Math.min(sy - 56, size.h * 0.42));
+  return { left, top, maxHeight: Math.max(220, size.h - top - 12) };
+}
+
 function MapInner({ index, data, onNavigate, focus }) {
   const rf = useReactFlow();
+  const vp = useViewport();
   const conf = useConfidence();
-  const [mySem, setMySem] = useMySemester(5);
-  const [sel, setSel] = useState(null); // {kind:"concept", id} | {kind:"edge", edge}
+  const [sel, setSel] = useState(null); // {kind:"concept", id} | {kind:"edge", edge, at}
   const [mode, setMode] = useState("both");
   const [depth, setDepth] = useState(Infinity);
-  const [level, setLevel] = useState("concepts");
   const [lens, setLens] = useState("");
   const [pathTarget, setPathTarget] = useState(null);
   const [hoverEdge, setHoverEdge] = useState(null);
   const [q, setQ] = useState("");
   const [help, setHelp] = useState(false);
+  const [hud, setHud] = useState(false);
   const [ready0, setReady0] = useState(false);
+  const [size, setSize] = useState({ w: 1000, h: 640 });
   const searchRef = useRef(null);
-  const fitNext = useRef(false);
-  const wrapRef = useRef(null);
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
 
   const lay = useMemo(() => computeLayout(index), [index]);
-  const laneOfFrame = useMemo(() => {
-    const m = new Map();
-    for (const c of index.byId.values()) if (!m.has(c.subject)) m.set(c.subject, c.lane);
-    return m;
-  }, [index]);
 
   const selectedId = sel?.kind === "concept" ? sel.id : null;
   const active = useMemo(() => {
@@ -86,7 +103,7 @@ function MapInner({ index, data, onNavigate, focus }) {
 
   const pathIds = useMemo(() => (pathTarget ? rescuePath(index, pathTarget) : []), [index, pathTarget]);
   const stepOf = useMemo(() => new Map(pathIds.map((id, i) => [id, i + 1])), [pathIds]);
-  const ready = useMemo(() => readyConcepts(index, conf.solid), [index, conf.solid]);
+  const open = useMemo(() => openConcepts(index, conf.solid), [index, conf.solid]);
 
   const select = useCallback(
     (id, { camera = false } = {}) => {
@@ -96,13 +113,15 @@ function MapInner({ index, data, onNavigate, focus }) {
       }
       setSel({ kind: "concept", id });
       if (camera) {
-        const t = trace(index, id, "both", { depth: 1 });
-        requestAnimationFrame(() =>
-          rf.fitView({ nodes: [...t.nodes.keys()].map((k) => ({ id: k })), duration: 350, padding: 0.35, maxZoom: 1.05 }),
-        );
+        const p = lay.nodes.get(id);
+        if (!p) return;
+        const z = Math.max(rf.getZoom(), 0.9);
+        // Put the node left of centre so the popover beside it has room.
+        const wide = (canvasRef.current?.clientWidth || 1000) / 6 / z;
+        requestAnimationFrame(() => rf.setCenter(p.cx + wide, p.cy + 40, { zoom: z, duration: 380 }));
       }
     },
-    [index, rf],
+    [lay, rf],
   );
 
   // Deep link: ?focus=<concept> or ?focus=subject:<id>
@@ -116,7 +135,7 @@ function MapInner({ index, data, onNavigate, focus }) {
         rf.fitView({ nodes: lensIds.map((id) => ({ id })), duration: 0, padding: 0.2, maxZoom: 1 });
       });
     } else if (index.byId.has(focus)) {
-      select(focus, { camera: true });
+      setTimeout(() => select(focus, { camera: true }), 150);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus, index, ready0]);
@@ -129,81 +148,18 @@ function MapInner({ index, data, onNavigate, focus }) {
     window.history.replaceState({}, "", url);
   }, [selectedId, lens]);
 
-  const zoomToSubject = useCallback(
-    (subjectId) => {
-      setLevel("concepts");
-      const ids = [...index.byId.values()].filter((c) => c.subject === subjectId).map((c) => ({ id: c.id }));
-      requestAnimationFrame(() => rf.fitView({ nodes: ids, duration: 400, padding: 0.5, maxZoom: 1 }));
-    },
-    [index, rf],
-  );
-
   // ---- build React Flow nodes and edges ----
   const { nodes, edges } = useMemo(() => {
     const dimmed = (id) => Boolean(active) && !active.nodes.has(id);
-    const heads = lay.cols.map((c) => ({
-      id: `h:${c.sem}`,
-      type: "colhead",
-      position: { x: c.x, y: 10 },
+    const bands = lay.bands.map((b) => ({
+      id: `b:${b.lane}`,
+      type: "band",
+      position: { x: 0, y: b.y },
       draggable: false,
       selectable: false,
       focusable: false,
       zIndex: 0,
-      data: { label: c.label, current: c.sem === mySem, w: c.w },
-    }));
-    if (level === "subjects") {
-      const cols = new Map();
-      const pos = new Map();
-      for (const f of lay.frames) {
-        const y = cols.get(f.sem) ?? LAYOUT.top;
-        pos.set(f.id, { x: f.x, y });
-        cols.set(f.sem, y + SUBJECT_H + 28);
-      }
-      const subjActive = active
-        ? new Set([...active.nodes.keys()].map((id) => index.byId.get(id).subject))
-        : null;
-      const ns = lay.frames.map((f) => ({
-        id: `s:${f.id}`,
-        type: "subject",
-        position: pos.get(f.id),
-        data: {
-          frame: { ...f, laneId: laneOfFrame.get(f.id) },
-          state: { dim: Boolean(subjActive) && !subjActive.has(f.id), fog: f.sem > mySem, selected: false },
-          solidCount: [...index.byId.values()].filter((c) => c.subject === f.id && conf.solid.has(c.id)).length,
-        },
-        draggable: false,
-        selectable: false,
-      }));
-      const es = subjectEdges(index).map((e) => ({
-        id: `se:${e.from}>${e.to}`,
-        source: `s:${e.from}`,
-        target: `s:${e.to}`,
-        type: "flow",
-        zIndex: 1,
-        data: {
-          lane: laneOfFrame.get(e.from),
-          kind: e.needs ? "needs" : "helps",
-          traced: Boolean(subjActive) && subjActive.has(e.from) && subjActive.has(e.to),
-          dim: Boolean(subjActive) && !(subjActive.has(e.from) && subjActive.has(e.to)),
-          fog: (lay.frames.find((f) => f.id === e.to)?.sem || 0) > mySem,
-        },
-      }));
-      return { nodes: [...heads, ...ns], edges: es };
-    }
-    const frameNodes = lay.frames.map((f) => ({
-      id: `f:${f.id}`,
-      type: "frame",
-      position: { x: f.x, y: f.y },
-      zIndex: 0,
-      draggable: false,
-      selectable: false,
-      focusable: false,
-      data: {
-        frame: { ...f, laneId: laneOfFrame.get(f.id) },
-        dim: Boolean(active) && ![...index.byId.values()].some((c) => c.subject === f.id && active.nodes.has(c.id)),
-        fog: f.sem > mySem,
-        onZoomTo: zoomToSubject,
-      },
+      data: { lane: b.lane, label: b.label, w: lay.width, h: b.h },
     }));
     const conceptNodes = [...index.byId.values()].map((c) => {
       const p = lay.nodes.get(c.id);
@@ -211,7 +167,7 @@ function MapInner({ index, data, onNavigate, focus }) {
         id: c.id,
         type: "concept",
         position: { x: p.x, y: p.y },
-        zIndex: 2,
+        zIndex: 3,
         draggable: false,
         data: {
           concept: c,
@@ -222,8 +178,7 @@ function MapInner({ index, data, onNavigate, focus }) {
             down: Boolean(active?.down?.has(c.id)),
             shaky: conf.shaky.has(c.id),
             solid: conf.solid.has(c.id),
-            ready: ready.has(c.id),
-            fog: c.sem > mySem,
+            open: open.has(c.id),
             step: stepOf.get(c.id) || 0,
           },
         },
@@ -239,38 +194,22 @@ function MapInner({ index, data, onNavigate, focus }) {
         source: e.from,
         target: e.to,
         type: "flow",
-        zIndex: traced ? 4 : 1,
+        zIndex: 1,
         data: {
           lane: from.lane,
           kind: e.kind,
           why: e.why,
           traced,
           flow: traced && Boolean(selectedId),
+          learned: conf.solid.has(e.from) && conf.solid.has(e.to),
           dim: Boolean(active) && !traced,
           selected: isSel,
-          fog: index.byId.get(e.to).sem > mySem,
           showReason: isSel || hoverEdge === k,
         },
       };
     });
-    return { nodes: [...heads, ...frameNodes, ...conceptNodes], edges: es };
-  }, [index, lay, level, active, selectedId, sel, conf.shaky, conf.solid, ready, mySem, stepOf, hoverEdge, laneOfFrame, zoomToSubject]);
-
-  // Fit after a level switch from the toolbar.
-  useEffect(() => {
-    if (!fitNext.current) return;
-    fitNext.current = false;
-    requestAnimationFrame(() => rf.fitView({ duration: 350, padding: 0.06 }));
-  }, [level, rf]);
-
-  const onMoveEnd = useCallback(
-    (event, viewport) => {
-      if (!event) return; // programmatic moves never change the level
-      if (level === "concepts" && viewport.zoom < ZOOM_TO_SUBJECTS) setLevel("subjects");
-      else if (level === "subjects" && viewport.zoom > ZOOM_TO_CONCEPTS) setLevel("concepts");
-    },
-    [level],
-  );
+    return { nodes: [...bands, ...conceptNodes], edges: es };
+  }, [index, lay, active, selectedId, sel, conf.shaky, conf.solid, open, stepOf, hoverEdge]);
 
   const results = useMemo(() => searchConcepts(index, q), [index, q]);
 
@@ -289,6 +228,7 @@ function MapInner({ index, data, onNavigate, focus }) {
         setPathTarget(null);
         setLens("");
         setHelp(false);
+        setHud(false);
       } else if (e.key === "?") {
         setHelp((h) => !h);
       } else if (selectedId && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
@@ -306,10 +246,35 @@ function MapInner({ index, data, onNavigate, focus }) {
     [index, lay, selectedId, select, conf],
   );
 
-  const subjectsList = useMemo(() => data.subjects.filter((s) => s.sem <= 5), [data]);
+  const subjectsList = data.subjects;
+  const total = index.byId.size;
+  const mastered = conf.solid.size;
+  const level = 1 + Math.floor(mastered / STEP_XP);
+  const toNext = STEP_XP - (mastered % STEP_XP);
+
+  // Popover placement, in canvas pixels.
+  const pop = useMemo(() => {
+    const reserveRight = pathTarget ? TRAY_W + 12 : 12;
+    if (sel?.kind === "concept") {
+      const p = lay.nodes.get(sel.id);
+      if (!p) return null;
+      return placePopover({
+        sx: vp.x + p.cx * vp.zoom,
+        sy: vp.y + p.cy * vp.zoom,
+        r: (25 * vp.zoom),
+        width: POP_W,
+        size,
+        reserveRight,
+      });
+    }
+    if (sel?.kind === "edge" && sel.at) {
+      return placePopover({ sx: sel.at.x, sy: sel.at.y, r: 8, width: EDGE_POP_W, size, reserveRight });
+    }
+    return null;
+  }, [sel, lay, vp.x, vp.y, vp.zoom, size, pathTarget]);
 
   return (
-    <div className="rm-root" ref={wrapRef} onKeyDown={onKeyDown} data-testid="rm-root">
+    <div className="rm-root is-game" onKeyDown={onKeyDown} data-testid="rm-root">
       <div className="rm-toolbar">
         <div className="rm-search">
           <Search size={14} aria-hidden />
@@ -342,7 +307,7 @@ function MapInner({ index, data, onNavigate, focus }) {
                   >
                     <span className={`rm-dot lane-${index.byId.get(id).lane}`} aria-hidden="true" />
                     {index.byId.get(id).title}
-                    <span className="rm-link-sem">Sem {index.byId.get(id).sem}</span>
+                    <span className="rm-link-sem">{index.subjects.get(index.byId.get(id).subject)?.code}</span>
                   </button>
                 </li>
               ))}
@@ -361,30 +326,12 @@ function MapInner({ index, data, onNavigate, focus }) {
           onChange={setDepth}
           options={[[1, "1 hop"], [2, "2 hops"], [Infinity, "All"]]}
         />
-        <Seg
-          label="Detail"
-          value={level}
-          onChange={(v) => {
-            fitNext.current = true;
-            setLevel(v);
-          }}
-          options={[["subjects", "Subjects"], ["concepts", "Concepts"]]}
-        />
         <label className="rm-select">
           <select aria-label="Course lens" value={lens} onChange={(e) => { setLens(e.target.value); setSel(null); }}>
             <option value="">Course lens: off</option>
             {subjectsList.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.code} {s.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="rm-select">
-          <select aria-label="Which semester you are in" value={mySem} onChange={(e) => setMySem(Number(e.target.value))}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option key={n} value={n}>
-                I am in Sem {n}
               </option>
             ))}
           </select>
@@ -403,43 +350,106 @@ function MapInner({ index, data, onNavigate, focus }) {
           ))}
         </dl>
       ) : null}
-      <div className="rm-body">
-        <div className="rm-canvas" data-level={level}>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            elementsSelectable={false}
-            minZoom={0.2}
-            maxZoom={1.6}
-            fitView
-            onInit={() => setReady0(true)}
-            fitViewOptions={{ padding: 0.06 }}
-            onNodeClick={(_, n) => {
-              if (n.type === "concept") select(n.id === selectedId ? null : n.id);
-              else if (n.type === "subject") zoomToSubject(n.id.slice(2));
-            }}
-            onEdgeClick={(_, e) => {
-              if (e.id.startsWith("se:")) return;
-              const ed = index.edges.find((x) => edgeKey(x) === e.id);
-              if (ed) setSel({ kind: "edge", edge: ed });
-            }}
-            onEdgeMouseEnter={(_, e) => setHoverEdge(e.id)}
-            onEdgeMouseLeave={() => setHoverEdge(null)}
-            onPaneClick={() => setSel(null)}
-            onMoveEnd={onMoveEnd}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background gap={24} size={1} color="var(--ee-color-hairline)" />
-            <Controls showInteractive={false} position="bottom-right" />
-          </ReactFlow>
-          <Legend />
+      <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={false}
+          minZoom={0.22}
+          maxZoom={1.6}
+          panOnScroll
+          zoomOnScroll={false}
+          defaultViewport={{ x: 12, y: 66, zoom: 0.7 }}
+          onInit={(inst) => {
+            const w = canvasRef.current?.clientWidth || 1000;
+            inst.setViewport({ x: 12, y: 66, zoom: Math.max(0.62, Math.min(0.9, (w - 24) / lay.width)) });
+            setReady0(true);
+          }}
+          onNodeClick={(_, n) => {
+            if (n.type === "concept") select(n.id === selectedId ? null : n.id);
+          }}
+          onEdgeClick={(ev, e) => {
+            const ed = index.edges.find((x) => edgeKey(x) === e.id);
+            const box = canvasRef.current?.getBoundingClientRect();
+            if (ed) setSel({ kind: "edge", edge: ed, at: { x: ev.clientX - (box?.left || 0), y: ev.clientY - (box?.top || 0) } });
+          }}
+          onEdgeMouseEnter={(_, e) => setHoverEdge(e.id)}
+          onEdgeMouseLeave={() => setHoverEdge(null)}
+          onPaneClick={() => {
+            setSel(null);
+            setHud(false);
+          }}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background gap={22} size={1.2} color="rgba(255,255,255,0.07)" />
+          <Controls showInteractive={false} position="bottom-right" />
+        </ReactFlow>
+
+        <div className="rm-hud">
+          <button type="button" className="rm-hud-btn" aria-expanded={hud} onClick={() => setHud((v) => !v)}>
+            <Trophy size={16} aria-hidden />
+            <span className="rm-hud-level">Level {level}</span>
+            <span className="rm-hud-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={mastered} aria-label="Concepts mastered">
+              <i style={{ width: `${(mastered / total) * 100}%` }} />
+            </span>
+            <span className="rm-hud-count">{mastered} / {total}</span>
+          </button>
+          <span className="rm-hud-hint">{mastered ? `${toNext} more to level ${level + 1}` : "Mark concepts mastered to level up"}</span>
+          {hud ? (
+            <div className="rm-hud-menu">
+              <PanelHome
+                index={index}
+                conf={conf}
+                onSelect={(id) => {
+                  setHud(false);
+                  select(id, { camera: true });
+                }}
+                onRescue={(id) => {
+                  setHud(false);
+                  setPathTarget(id);
+                }}
+              />
+            </div>
+          ) : null}
         </div>
-        <aside className="rm-panel" aria-label="Concept details">
-          {pathTarget ? (
+
+        <Legend />
+
+        {pop && sel ? (
+          <div
+            className={`rm-pop${sel.kind === "edge" ? " is-edge" : ""}`}
+            style={{ left: pop.left, top: pop.top, maxHeight: pop.maxHeight, width: sel.kind === "edge" ? EDGE_POP_W : POP_W }}
+            role="dialog"
+            aria-label={sel.kind === "concept" ? `${index.byId.get(sel.id)?.title} details` : "Link details"}
+          >
+            {sel.kind === "concept" ? (
+              <ConceptPanel
+                index={index}
+                id={sel.id}
+                conf={conf}
+                onSelect={(id) => select(id, { camera: true })}
+                onSelectEdge={(e) => setSel({ kind: "edge", edge: e, at: { x: pop.left + 40, y: pop.top + 80 } })}
+                onRescue={(id) => setPathTarget(id)}
+                onNavigate={onNavigate}
+                onClose={() => setSel(null)}
+              />
+            ) : (
+              <EdgePanel
+                index={index}
+                edge={sel.edge}
+                onSelect={(id) => select(id, { camera: true })}
+                onClose={() => setSel(null)}
+              />
+            )}
+          </div>
+        ) : null}
+
+        {pathTarget ? (
+          <div className="rm-tray-dock" style={{ width: TRAY_W }}>
             <PathTray
               index={index}
               target={pathTarget}
@@ -448,31 +458,8 @@ function MapInner({ index, data, onNavigate, focus }) {
               onSelect={(id) => select(id, { camera: true })}
               onClose={() => setPathTarget(null)}
             />
-          ) : null}
-          <div className="rm-panel-scroll">
-          {sel?.kind === "concept" ? (
-            <ConceptPanel
-              index={index}
-              id={sel.id}
-              conf={conf}
-              onSelect={(id) => select(id, { camera: true })}
-              onSelectEdge={(e) => setSel({ kind: "edge", edge: e })}
-              onRescue={(id) => setPathTarget(id)}
-              onNavigate={onNavigate}
-              onClose={() => setSel(null)}
-            />
-          ) : sel?.kind === "edge" ? (
-            <EdgePanel
-              index={index}
-              edge={sel.edge}
-              onSelect={(id) => select(id, { camera: true })}
-              onClose={() => setSel(null)}
-            />
-          ) : (
-            <PanelHome index={index} conf={conf} onSelect={(id) => select(id, { camera: true })} onRescue={(id) => setPathTarget(id)} />
-          )}
           </div>
-        </aside>
+        ) : null}
       </div>
     </div>
   );
