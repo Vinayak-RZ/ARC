@@ -114,7 +114,7 @@ export const TierNode = memo(function TierNode({ data }) {
 /** One area's own territory in the lower half of the board. */
 export const AreaNode = memo(function AreaNode({ data }) {
   return (
-    <div className={`rm-area lane-${data.lane}${data.dim ? " is-dim" : ""}`} style={{ width: data.w, height: data.h }}>
+    <div className={`rm-area lane-${data.lane}${data.plain ? " is-plain" : ""}${data.dim ? " is-dim" : ""}`} style={{ width: data.w, height: data.h }}>
       <span className="rm-area-label">
         <i aria-hidden="true" />
         {data.label}

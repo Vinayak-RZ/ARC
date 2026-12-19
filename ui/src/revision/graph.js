@@ -320,116 +320,164 @@ export function levels(index) {
 }
 
 /**
- * Organic layout: a small deterministic force simulation. Links pull related concepts together,
- * everything repels, areas drift into their own band and prerequisites lean left. No random numbers,
- * so the same data always gives the same picture. Hubs (many links) are drawn bigger.
+ * Structured layout, no physics. The top of the board is a shared trunk of full-width stripes
+ * (Foundations, Core ideas); inside a stripe, concepts group by area. Below it every area gets
+ * its own box. Boxes start on one line and wrap into rows. Inside a group concepts sit in rows by
+ * prerequisite depth, ordered to keep links short.
  */
 export function layout(index) {
   const L = LAYOUT;
   const ids = [...index.byId.keys()];
-  const { yLevel: depth, tierOf, tierTops, tierNames } = levels(index);
-  const laneIdx = new Map();
-  [...index.lanes.values()].sort((a, b) => a.order - b.order).forEach((l, i) => laneIdx.set(l.id, i));
+  const { yLevel, tierOf, tierTops, tierNames } = levels(index);
+  const SPLIT = 2;
+  const COL = 132;
+  const PITCH = 122;
+  const HEAD = 52;
+  const BOX_HEAD = 46;
+  const BOX_PAD = 26;
+  const GAP = 52;
+  const laneList = [...index.lanes.values()].sort((a, b) => a.order - b.order);
   const deg = new Map(ids.map((id) => [id, (index.inn.get(id) || []).length + (index.out.get(id) || []).length]));
   const rad = new Map(ids.map((id) => [id, Math.round(15 + Math.min(14, deg.get(id) * 2.4))]));
-  // Top of the board: one shared trunk. Below it the board splits into one territory per area.
-  const SPLIT = 2;
-  const lower = (id) => tierOf.get(id) >= SPLIT;
-  const laneList = [...index.lanes.values()].sort((a, b) => a.order - b.order);
-  const lowerCount = new Map(laneList.map((l) => [l.id, ids.filter((id) => lower(id) && index.byId.get(id).lane === l.id).length]));
-  const groupCentre = new Map();
-  let cursor = 0;
-  for (const l of laneList) {
-    const n = lowerCount.get(l.id);
-    if (!n) continue;
-    const w = Math.max(220, Math.min(620, Math.ceil(n / 2) * 140));
-    groupCentre.set(l.id, cursor + w / 2);
-    cursor += w + 170;
-  }
-  const spanW = Math.max(cursor - 170, 600);
-  const trunkX = spanW / 2;
-  const targetX = (id) => {
-    const lane = index.byId.get(id).lane;
-    if (lower(id) && groupCentre.has(lane)) return groupCentre.get(lane);
-    return trunkX + (laneIdx.get(lane) - (laneList.length - 1) / 2) * 26;
-  };
-  const P = new Map(
-    ids.map((id) => {
-      const hs = hashOf(id);
-      return [
-        id,
-        { x: targetX(id) + ((hs % 61) - 30), y: depth.get(id) * L.rowH + (((hs >> 6) % 41) - 20), vx: 0, vy: 0 },
-      ];
-    }),
-  );
-  const steps = 420;
-  for (let it = 0; it < steps; it += 1) {
-    const alpha = 1 - it / steps;
-    for (let i = 0; i < ids.length; i += 1) {
-      const a = P.get(ids[i]);
-      let fx = 0;
-      let fy = 0;
-      for (let j = 0; j < ids.length; j += 1) {
-        if (i === j) continue;
-        const b = P.get(ids[j]);
-        const dx = a.x - b.x;
-        const dy = a.y - b.y;
-        const d2 = Math.max(dx * dx + dy * dy, 1);
-        const d = Math.sqrt(d2);
-        const f = 14000 / d2;
-        fx += (dx / d) * f;
-        fy += (dy / d) * f;
-        const m = rad.get(ids[i]) + rad.get(ids[j]) + 70;
-        if (d < m) {
-          fx += (dx / d) * (m - d) * 0.5;
-          fy += (dy / d) * (m - d) * 0.5;
-        }
+  const title = (id) => index.byId.get(id).title;
+  const localOf = (id) => Math.round(yLevel.get(id) - tierTops[tierOf.get(id)] / L.rowH);
+
+  /** Rows by depth, each row ordered by where its neighbours sit. */
+  function rowsFor(members, depthOf, maxCols) {
+    const set = new Set(members);
+    const rows = [];
+    for (const id of members) {
+      const d = depthOf(id);
+      (rows[d] = rows[d] || []).push(id);
+    }
+    for (let i = 0; i < rows.length; i += 1) rows[i] = rows[i] || [];
+    const ord = new Map();
+    const stamp = (r) => r.forEach((id, i) => ord.set(id, i - (r.length - 1) / 2));
+    for (const r of rows) {
+      r.sort((x, y) => title(x).localeCompare(title(y)));
+      stamp(r);
+    }
+    const mean = (id, edges, pick) => {
+      const xs = edges.filter((e) => set.has(pick(e))).map((e) => ord.get(pick(e)));
+      return xs.length ? xs.reduce((p, q) => p + q, 0) / xs.length : ord.get(id);
+    };
+    for (let pass = 0; pass < 4; pass += 1) {
+      for (let i = 1; i < rows.length; i += 1) {
+        const key = new Map(rows[i].map((id) => [id, mean(id, index.inn.get(id) || [], (e) => e.from)]));
+        rows[i].sort((x, y) => key.get(x) - key.get(y) || title(x).localeCompare(title(y)));
+        stamp(rows[i]);
       }
-      const c = index.byId.get(ids[i]);
-      fx += (targetX(ids[i]) - a.x) * (lower(ids[i]) ? 0.1 : 0.03);
-      fy += (depth.get(ids[i]) * L.rowH - a.y) * 0.16;
-      a.fx = fx;
-      a.fy = fy;
+      for (let i = rows.length - 2; i >= 0; i -= 1) {
+        const key = new Map(rows[i].map((id) => [id, mean(id, index.out.get(id) || [], (e) => e.to)]));
+        rows[i].sort((x, y) => key.get(x) - key.get(y) || title(x).localeCompare(title(y)));
+        stamp(rows[i]);
+      }
     }
-    for (const e of index.edges) {
-      const a = P.get(e.from);
-      const b = P.get(e.to);
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const d = Math.max(Math.hypot(dx, dy), 1);
-      const want = 135 + rad.get(e.from) + rad.get(e.to);
-      const f = (d - want) * 0.035;
-      a.fx += (dx / d) * f;
-      a.fy += (dy / d) * f;
-      b.fx -= (dx / d) * f;
-      b.fy -= (dy / d) * f;
+    // A wide row wraps onto extra rows so no group gets wider than maxCols.
+    const shown = [];
+    for (const row of rows) {
+      if (!row.length) continue;
+      const parts = Math.ceil(row.length / maxCols);
+      const per = Math.ceil(row.length / parts);
+      for (let i = 0; i < row.length; i += per) shown.push(row.slice(i, i + per));
     }
-    for (const id of ids) {
-      const p = P.get(id);
-      p.vx = (p.vx + p.fx * alpha) * 0.6;
-      p.vy = (p.vy + p.fy * alpha) * 0.6;
-      p.x += p.vx;
-      p.y += p.vy;
-    }
+    return { rows: shown, w: Math.max(1, ...shown.map((r) => r.length)) * COL, h: shown.length * PITCH };
   }
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const id of ids) {
-    const p = P.get(id);
-    const r = rad.get(id);
-    minX = Math.min(minX, p.x - L.nodeW / 2);
-    minY = Math.min(minY, p.y - r);
-    maxX = Math.max(maxX, p.x + L.nodeW / 2);
-    maxY = Math.max(maxY, p.y + r + L.label);
+
+  // ---- trunk groups, one list per stripe
+  const trunkTiers = [...new Set(ids.map((id) => tierOf.get(id)).filter((t) => t < SPLIT))].sort((p, q) => p - q);
+  const trunk = trunkTiers.map((t) => {
+    const groups = laneList
+      .map((l) => ({ lane: l.id, members: ids.filter((id) => tierOf.get(id) === t && index.byId.get(id).lane === l.id) }))
+      .filter((g) => g.members.length);
+    const cols = groups.length <= 2 ? 5 : 2;
+    groups.forEach((g) => Object.assign(g, rowsFor(g.members, localOf, cols)));
+    const w = groups.reduce((n, g) => n + g.w, 0) + GAP * Math.max(0, groups.length - 1);
+    return { t, groups, w, h: Math.max(...groups.map((g) => g.h)) };
+  });
+
+  // ---- area boxes
+  const lowerIds = ids.filter((id) => tierOf.get(id) >= SPLIT);
+  const boxes = laneList
+    .map((l) => ({ lane: l, members: lowerIds.filter((id) => index.byId.get(id).lane === l.id) }))
+    .filter((b) => b.members.length)
+    .map((b) => {
+      const depthMap = new Map();
+      const set = new Set(b.members);
+      const walk = (id) => {
+        if (depthMap.has(id)) return depthMap.get(id);
+        depthMap.set(id, 0);
+        let d = 0;
+        for (const e of index.inn.get(id) || []) if (set.has(e.from)) d = Math.max(d, walk(e.from) + 1);
+        depthMap.set(id, d);
+        return d;
+      };
+      b.members.forEach(walk);
+      const g = rowsFor(b.members, (id) => depthMap.get(id), 3);
+      return { ...b, ...g, bw: Math.max(230, g.w + BOX_PAD * 2), bh: BOX_HEAD + g.h + 12 };
+    });
+  const trunkW = Math.max(0, ...trunk.map((x) => x.w));
+  const limit = Math.max(trunkW, 1360);
+  const lines = [];
+  for (const b of boxes) {
+    let line = lines[lines.length - 1];
+    const used = line ? line.items.reduce((n, i) => n + i.bw, 0) + GAP * (line.items.length - 1) : 0;
+    if (!line || used + GAP + b.bw > limit) {
+      line = { items: [] };
+      lines.push(line);
+    }
+    line.items.push(b);
+  }
+  for (const ln of lines) {
+    ln.w = ln.items.reduce((n, i) => n + i.bw, 0) + GAP * (ln.items.length - 1);
+    ln.h = Math.max(...ln.items.map((i) => i.bh));
+  }
+  const totalW = Math.max(trunkW, ...lines.map((l) => l.w), 600);
+
+  // ---- place everything
+  const pos = new Map();
+  const tiers = [];
+  const areas = [];
+  const captions = [];
+  let y = 0;
+  trunk.forEach((tr, i) => {
+    const top = y;
+    let x = (totalW - tr.w) / 2;
+    for (const g of tr.groups) {
+      g.rows.forEach((row, ri) =>
+        row.forEach((id, k) => pos.set(id, { cx: x + g.w / 2 + (k - (row.length - 1) / 2) * COL, cy: top + HEAD + 36 + ri * PITCH + 30 })),
+      );
+      captions.push({ lane: g.lane, label: laneList.find((l) => l.id === g.lane).label, count: g.members.length, x: x, y: top + HEAD - 6, w: g.w });
+      x += g.w + GAP;
+    }
+    const h = HEAD + 14 + tr.h + 10 + 22;
+    tiers.push({ id: i, label: tierNames[tr.t], y: Math.round(top), h: Math.round(h) });
+    y += h;
+  });
+  if (lines.length) {
+    const top = y;
+    let ly = top + HEAD;
+    for (const ln of lines) {
+      let x = (totalW - ln.w) / 2;
+      for (const b of ln.items) {
+        b.rows.forEach((row, ri) =>
+          row.forEach((id, k) => pos.set(id, { cx: x + b.bw / 2 + (k - (row.length - 1) / 2) * COL, cy: ly + BOX_HEAD + ri * PITCH + 30 })),
+        );
+        areas.push({ lane: b.lane.id, label: b.lane.label, count: b.members.length, x: Math.round(x), y: Math.round(ly), w: Math.round(b.bw), h: Math.round(ln.h) });
+        x += b.bw + GAP;
+      }
+      ly += ln.h + 40;
+    }
+    tiers.push({ id: trunk.length, label: "Applied and systems, by area", y: Math.round(top), h: Math.round(ly - top) });
+    y = ly;
   }
   const nodes = new Map();
+  const dx = L.pad;
   for (const id of ids) {
-    const p = P.get(id);
+    const p = pos.get(id);
     const r = rad.get(id);
-    const cx = Math.round(p.x - minX + L.pad);
-    const cy = Math.round(p.y - minY + L.pad);
+    const cx = Math.round(p.cx + dx);
+    const cy = Math.round(p.cy + L.pad);
     nodes.set(id, {
       x: cx - L.nodeW / 2,
       y: cy - r,
@@ -438,36 +486,24 @@ export function layout(index) {
       r,
       cx,
       cy,
-      depth: depth.get(id),
+      depth: yLevel.get(id),
       tier: tierOf.get(id),
       lane: index.byId.get(id).lane,
       degree: deg.get(id),
     });
   }
-  const totalH = Math.round(maxY - minY + L.pad * 2);
-  const areas = [];
-  for (const l of laneList) {
-    const mine = [...nodes.entries()].filter(([id]) => lower(id) && index.byId.get(id).lane === l.id);
-    if (!mine.length) continue;
-    const x0 = Math.min(...mine.map(([, p]) => p.cx - p.r)) - 36;
-    const x1 = Math.max(...mine.map(([, p]) => p.cx + p.r)) + 36;
-    const y0 = Math.min(...mine.map(([, p]) => p.cy - p.r)) - 52;
-    const y1 = Math.max(...mine.map(([, p]) => p.cy + p.r + L.label)) + 14;
-    areas.push({ lane: l.id, label: l.label, count: mine.length, x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) });
-  }
-  const tierCount = tierNames.length;
-  const spans = tierTops.map((top, i) => (i === tierCount - 1 ? null : (tierTops[i + 1] - top)));
-  const mapY = (v) => v - minY + L.pad;
-  const tiers = tierTops.map((top, i) => {
-    const y0 = i === 0 ? 0 : Math.round(mapY(top - L.rowH * 0.55));
-    const y1 = i === tierCount - 1 ? totalH : Math.round(mapY(tierTops[i + 1] - L.rowH * 0.55));
-    return { id: i, label: tierNames[i], y: y0, h: Math.max(60, y1 - y0) };
-  }).filter((t) => t.id < SPLIT);
-  void spans;
-  return { nodes, tiers, areas, bands: [], width: Math.round(maxX - minX + L.pad * 2), height: Math.round(maxY - minY + L.pad * 2), maxDepth: Math.max(0, ...depth.values()) };
+  const shift = (o) => ({ ...o, x: o.x + dx, y: o.y + L.pad });
+  return {
+    nodes,
+    tiers: tiers.map((t) => ({ ...t, y: t.y + L.pad - (t.id === 0 ? L.pad : 0), h: t.h + (t.id === 0 ? L.pad : 0) })),
+    areas: areas.map(shift),
+    captions: captions.map((c) => ({ ...shift(c), x: Math.round(c.x + dx), y: Math.round(c.y + L.pad) })),
+    bands: [],
+    width: Math.round(totalW + L.pad * 2),
+    height: Math.round(y + L.pad * 2),
+    maxDepth: Math.max(0, ...yLevel.values()),
+  };
 }
-
-/** Concepts not yet solid whose hard prerequisites are all solid. Roots count: they are where you start. */
 export function openConcepts(index, solid) {
   const open = new Set();
   for (const id of index.byId.keys()) {

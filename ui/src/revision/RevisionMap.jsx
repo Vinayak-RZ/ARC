@@ -11,7 +11,7 @@ import { PathTray } from "./PathTray.jsx";
 import { useRevisionGraph } from "./useRevision.js";
 import { Outline } from "./Outline.jsx";
 
-const FAR_ZOOM = 0.52;
+const FAR_ZOOM = 0.42;
 const POP_W = 700;
 const EDGE_POP_W = 340;
 const TRAY_W = 332;
@@ -210,7 +210,7 @@ function MapInner({ index, data, onNavigate, focus }) {
       if (e.kind !== "needs") return false;
       const p = lay.nodes.get(e.from);
       const q = lay.nodes.get(e.to);
-      return Math.hypot(p.cx - q.cx, p.cy - q.cy) < 250;
+      return p.lane === q.lane && Math.hypot(p.cx - q.cx, p.cy - q.cy) < 330;
     };
     const es = index.edges.filter((e) => {
       const k = edgeKey(e);
@@ -264,7 +264,17 @@ function MapInner({ index, data, onNavigate, focus }) {
       zIndex: 1,
       data: { lane: a.lane, label: a.label, count: a.count, w: a.w, h: a.h, dim: Boolean(area) && area !== a.lane },
     }));
-    return { nodes: [...tiers, ...areaNodes, ...conceptNodes], edges: es };
+    const capNodes = lay.captions.map((c) => ({
+      id: `c:${c.lane}:${c.y}`,
+      type: "area",
+      position: { x: c.x, y: c.y },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      zIndex: 1,
+      data: { lane: c.lane, label: c.label, count: c.count, w: c.w, h: 24, plain: true, dim: Boolean(area) && area !== c.lane },
+    }));
+    return { nodes: [...tiers, ...areaNodes, ...capNodes, ...conceptNodes], edges: es };
   }, [index, lay, active, selectedId, sel, stepOf, hoverEdge, hoverTrace, showAll, area]);
 
   const focusArea = useCallback(
@@ -414,7 +424,7 @@ function MapInner({ index, data, onNavigate, focus }) {
           </button>
         ))}
       </div>
-      <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"} data-near={vp.zoom >= 0.72 || area ? "true" : "false"}>
+      <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"} data-near={vp.zoom >= 0.58 || area ? "true" : "false"}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
