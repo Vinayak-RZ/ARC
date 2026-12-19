@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { BookMarked, Compass } from "lucide-react";
 import { useCurriculum, useAchievements } from "../hooks/useLearn.js";
 import { MascotState } from "../components/MascotState.jsx";
-import { ArcMascot } from "../mascot/index.js";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { packLabel } from "../lib/packLabels.js";
 
@@ -79,10 +78,9 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
       <PageHeader
         className="learn-header"
         title="Learn"
-        lede="Your degree, semester by semester."
-        aside={<ArcMascot className="page-mascot" size={48} mode="ambient" live label="" />}
       />
 
+      <div className="learn-toolbar">
       <section className="learn-achievements-strip" aria-label="Recent achievements">
         {recentBadges.length ? (
           <ul className="learn-badge-row">
@@ -96,7 +94,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
           <p className="hint">Solve a problem or mark a topic done to unlock achievements.</p>
         )}
         <button type="button" className="button-secondary" onClick={onOpenAchievements}>
-          View all
+          Achievements
         </button>
       </section>
 
@@ -130,6 +128,8 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
             ) : null}
           </button>
         ))}
+      </div>
+
       </div>
 
       {!semester?.subjects?.length ? (

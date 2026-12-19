@@ -392,3 +392,91 @@
 .learn-subject-card:hover { border-color: var(--ee-color-primary); }
 .problems-table tbody tr { transition: background 120ms; }
 .problems-table tbody tr:hover { background: var(--ee-color-surface-soft); }
+
+/* ======== Round 2: reclaim the top, pro settings, compact studios and learn ======== */
+
+/* The top bar names the page; the h1 is for screen readers. One slim line holds the description and actions. */
+.page-bar { display: contents; }
+.page-bar-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ee-space-m); min-height: 32px; }
+.page-bar-lede { margin: 0; font-size: 14px; color: var(--ee-color-muted); line-height: 20px; max-width: 70ch; }
+.page-bar .visually-hidden { margin: -1px; }
+.page-column { gap: var(--ee-space-m); }
+
+/* Studios: two compact columns, filling the width */
+.rv-studios { max-width: 1400px; gap: 24px; }
+.rv-studios .rv-panel-head { margin-bottom: 10px; }
+.rv-studio-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 1100px) { .rv-studio-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rv-studio { grid-template-columns: 168px minmax(0, 1fr); align-items: start; gap: 16px; padding: 12px; }
+.rv-studio-preview { aspect-ratio: 16 / 10; }
+.rv-studio-body h3 { font-size: 15px; }
+.rv-studio-body p { margin-bottom: 8px; font-size: 13px; line-height: 19px; }
+.rv-studio-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; }
+.rv-group-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 760px) { .rv-group-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1500px) { .rv-group-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .rv-studio { grid-template-columns: minmax(0, 1fr); } }
+
+/* Learn: one toolbar, denser cards */
+.learn-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--ee-space-m); flex-wrap: wrap; }
+.learn-toolbar .learn-semester-rail { order: 1; }
+.learn-toolbar .learn-achievements-strip { order: 2; border: 0; padding: 0; margin: 0; flex: 1; justify-content: flex-end; min-width: 0; gap: 12px; }
+.learn-toolbar .learn-badge-row { flex: 0 1 auto; justify-content: flex-end; }
+.learn-toolbar .learn-achievements-strip .hint { display: none; }
+.learn-toolbar .learn-achievements-strip .button-secondary { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.learn-page { max-width: 1400px; }
+.learn-subject-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.learn-subject-card { padding: 14px 16px; gap: 6px; }
+.learn-subject-title { font-size: 15px; line-height: 20px; }
+
+/* Settings: grouped nav, section head, one card of rows */
+.rv-settings { max-width: 1000px; }
+.rv-settings-layout { gap: var(--ee-space-m); }
+@media (min-width: 820px) { .rv-settings-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 40px; } }
+.rv-settings-nav { gap: 16px; }
+@media (max-width: 819px) { .rv-settings-nav { flex-direction: row; } .rv-settings-group-label { display: none; } .rv-settings-group { display: flex; gap: 4px; } }
+.rv-settings-group { display: flex; flex-direction: column; gap: 2px; }
+.rv-settings-group-label { margin: 0 0 4px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ee-color-muted); }
+.rv-settings-nav-item { display: flex; align-items: center; gap: 10px; }
+.rv-settings-nav-item svg { color: var(--ee-color-muted); flex: none; }
+.rv-settings-nav-item[aria-current="page"] svg { color: var(--ee-color-primary); }
+.rv-settings-main { max-width: none; display: flex; flex-direction: column; gap: 16px; }
+.rv-settings-head h2 { margin: 0; font-size: 18px; letter-spacing: -0.015em; }
+.rv-settings-head p { margin: 2px 0 0; font-size: 13px; color: var(--ee-color-muted); max-width: 64ch; }
+.rv-card { background: var(--ee-color-surface-card); border: 1px solid var(--ee-color-hairline); border-radius: var(--ee-radius-xl); }
+.rv-card .rv-setting { padding: 16px 20px; }
+.rv-card .rv-setting:last-child { border-bottom: 0; }
+.rv-summary { margin: -8px 0 0; font-size: 13px; color: var(--ee-color-muted); }
+.rv-summary strong { color: var(--ee-color-ink); font-variant-numeric: tabular-nums; }
+.rv-keys { display: inline-flex; flex-direction: row; gap: 4px; width: auto; }
+
+/* Theme picker: two previews, not a toggle */
+.rv-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 12px; }
+.rv-theme { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; font: inherit; color: var(--ee-color-ink); cursor: pointer; text-align: left; }
+.rv-theme-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--ee-color-hairline-strong);
+  border-radius: var(--ee-radius-xl);
+  overflow: hidden;
+  transition: border-color 120ms, outline-color 120ms;
+}
+.rv-theme[aria-checked="true"] .rv-theme-art { border-color: var(--ee-color-primary); outline: 2px solid var(--ee-color-primary); outline-offset: 1px; }
+.rv-theme:hover .rv-theme-art { border-color: var(--ee-color-primary); }
+.rv-theme:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 4px; border-radius: 6px; }
+.rv-theme-art i { position: absolute; display: block; border-radius: 2px; }
+.rv-theme-art.is-light { background: #f4f6f8; }
+.rv-theme-art.is-light .a { left: 0; top: 0; bottom: 0; width: 14%; background: #fff; border-right: 1px solid #d5dde6; border-radius: 0; }
+.rv-theme-art.is-light .b { left: 20%; top: 14%; width: 40%; height: 8%; background: #1b2430; }
+.rv-theme-art.is-light .c { left: 20%; top: 32%; right: 8%; height: 34%; background: #fff; border: 1px solid #d5dde6; }
+.rv-theme-art.is-light .d { left: 20%; bottom: 12%; width: 22%; height: 12%; background: #285fc5; }
+.rv-theme-art.is-dark { background: #111821; }
+.rv-theme-art.is-dark .a { left: 0; top: 0; bottom: 0; width: 14%; background: #18212c; border-right: 1px solid #2b3846; border-radius: 0; }
+.rv-theme-art.is-dark .b { left: 20%; top: 14%; width: 40%; height: 8%; background: #e8edf3; }
+.rv-theme-art.is-dark .c { left: 20%; top: 32%; right: 8%; height: 34%; background: #18212c; border: 1px solid #2b3846; }
+.rv-theme-art.is-dark .d { left: 20%; bottom: 12%; width: 22%; height: 12%; background: #5b8def; }
+.rv-theme-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.rv-theme-label svg { color: var(--ee-color-primary); }
+@media (prefers-reduced-motion: reduce) { .rv-theme-art { transition: none; } }
+.learn-toolbar .learn-badge-row { display: none; }

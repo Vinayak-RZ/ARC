@@ -45,11 +45,10 @@ function BuildStudio({ studio, onOpen }) {
             <li key={t}>{t}</li>
           ))}
         </ul>
+        <button type="button" className="rv-link rv-studio-open" onClick={onOpen} aria-label={`Open ${studio.title}`}>
+          Open studio <ArrowRight size={14} aria-hidden />
+        </button>
       </div>
-      <button type="button" className="button-secondary rv-studio-open" onClick={onOpen} aria-label={`Open ${studio.title}`}>
-        Open
-        <ArrowRight size={14} aria-hidden />
-      </button>
     </article>
   );
 }
@@ -116,7 +115,7 @@ export function StudioPage({ onNavigate }) {
         <PageHeader
           className="studio-home-header"
           title="Studios"
-          lede="Build and simulate a system on a canvas, or study one topic and sweep its parameters."
+          lede="Build on a canvas, or study one topic and sweep its parameters."
         />
       ) : null}
 
