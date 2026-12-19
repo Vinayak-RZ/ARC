@@ -78,19 +78,17 @@ for (const vp of [
 
     if (process.env.NO_SIM) return;
     await page.locator(".cs-simulate-btn").click();
-    await page.locator(".studio-results-stage .studio-step-svg, .studio-results-stage img").first().waitFor({ timeout: 120000 });
+    await page.locator(".studio-results-stage .studio-step-svg").first().waitFor({ timeout: 120000 });
     await page.waitForFunction(() => {
       const svg = document.querySelector(".studio-results-stage .studio-step-svg");
-      if (svg) return svg.getBoundingClientRect().height >= 120;
       const i = document.querySelector<HTMLImageElement>(".studio-results-stage img");
-      return !!i && i.complete && i.naturalWidth > 0;
+      return !!svg && svg.getBoundingClientRect().height >= 120 && !!i && i.complete && i.naturalWidth > 0;
     });
     await page.waitForTimeout(250);
     await assertNoOverlap(page, "after Simulate");
 
-    const stageBox = (await page.locator(".studio-results-stage").boundingBox())!;
-    const stage = page.locator(".studio-results-stage .studio-step-svg, .studio-results-stage img").first();
-    const plot = (await stage.boundingBox())!;
+    const stageBox = (await page.locator(".studio-results-stage.is-step").boundingBox())!;
+    const plot = (await page.locator(".studio-results-stage.is-step .studio-step-svg").boundingBox())!;
     expect(plot.y + plot.height).toBeLessThanOrEqual(stageBox.y + stageBox.height + 2);
     const dt = page.locator(".studio-margin dt");
     for (let i = 0; i < (await dt.count()); i++) {
@@ -123,4 +121,87 @@ test("block text never renders below 11px on screen", async ({ page, request }) 
   });
   expect(smallest.zoom, "fit zoom").toBeGreaterThanOrEqual(0.85);
   expect(smallest.min, `smallest block text ("${smallest.where}") at zoom ${smallest.zoom.toFixed(2)}`).toBeGreaterThanOrEqual(10.9);
+});
+
+test("step chart and Bode are both visible at 1440x900 after Simulate", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await studioUrl(request));
+  await page.locator(AREAS.canvas).waitFor();
+  await page.locator(".cs-simulate-btn").click();
+  const step = page.locator(".studio-results-stage.is-step .studio-step-svg");
+  const bode = page.locator(".studio-results-stage.is-aux img");
+  await expect(step).toBeVisible({ timeout: 120_000 });
+  await expect(bode).toBeVisible({ timeout: 120_000 });
+  await page.waitForFunction(() => {
+    const i = document.querySelector<HTMLImageElement>(".studio-results-stage.is-aux img");
+    return !!i && i.complete && i.naturalWidth > 0;
+  });
+  const [s, b, results] = await Promise.all([step.boundingBox(), bode.boundingBox(), page.locator(AREAS.results).boundingBox()]);
+  expect(s!.height, "step chart height").toBeGreaterThanOrEqual(120);
+  expect(b!.height, "Bode height").toBeGreaterThanOrEqual(120);
+  expect(overlap(s!, b!), "step and Bode must not overlap").toBeNull();
+  for (const [name, box] of [["step", s!], ["Bode", b!]] as const) {
+    expect(box.y, `${name} top inside viewport`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `${name} bottom inside viewport`).toBeLessThanOrEqual(900);
+    expect(box.x + box.width, `${name} inside results column`).toBeLessThanOrEqual(results!.x + results!.width + 1);
+  }
+});
+
+test("palette keeps its labels and the layout does not jump when a block is selected", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await studioUrl(request));
+  await page.locator(AREAS.canvas).waitFor();
+  const before = await boxes(page);
+  await expect(page.locator(".studio-palette-row span").first()).toBeVisible();
+  await page.locator(".react-flow__node", { hasText: "PID" }).click();
+  await page.locator(".studio-inspector:not(.studio-inspector-float)").waitFor();
+  await page.waitForTimeout(300);
+  await expect(page.locator(".studio-palette-row span").first()).toBeVisible();
+  await expect(page.locator(".studio-palette-search")).toBeVisible();
+  const after = await boxes(page);
+  expect(after.palette.width, "palette width").toBeCloseTo(before.palette.width, 0);
+  expect(after.palette.x, "palette x").toBeCloseTo(before.palette.x, 0);
+  expect(after.results.x, "results column x").toBeCloseTo(before.results.x, 0);
+  expect(after.results.width, "results column width").toBeCloseTo(before.results.width, 0);
+  expect(after.canvas.x, "canvas x").toBeCloseTo(before.canvas.x, 0);
+  expect(after.canvas.width, "canvas width").toBeCloseTo(before.canvas.width, 0);
+  const insp = (await page.locator(".studio-inspector").first().boundingBox())!;
+  expect(insp.y, "inspector strip sits under the canvas").toBeGreaterThanOrEqual(after.canvas.y + after.canvas.height - 1);
+});
+
+test("changing a parameter marks results out of date until Simulate", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await studioUrl(request));
+  await page.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120_000 });
+  await expect(page.locator(".studio-results .cs-stale-banner")).toHaveCount(0);
+  await page.locator(".react-flow__node", { hasText: "PID" }).click();
+  await page.getByLabel("Kd").fill("4");
+  await expect(page.locator(".studio-results .cs-stale-banner")).toHaveText(
+    "Diagram changed since this run. Simulate to update.",
+  );
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Unchecked");
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.locator(".studio-results .cs-stale-banner")).toHaveCount(0, { timeout: 120_000 });
+});
+
+test("preset picker lists all five goldens and starts the chosen one", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await studioUrl(request));
+  const select = page.getByLabel("Preset");
+  await expect(select.locator("option")).toHaveText([
+    "PID · DC motor",
+    "Unity first order",
+    "Lead compensator",
+    "Two-area AGC",
+    "Low-gain open loop",
+  ]);
+  await page.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120_000 });
+  const first = new URL(page.url()).searchParams.get("session");
+  await select.selectOption("lead_compensator");
+  await expect.poll(() => new URL(page.url()).searchParams.get("session"), { timeout: 30_000 }).not.toBe(first);
+  await page.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120_000 });
+  await expect(select).toHaveValue("lead_compensator");
 });
