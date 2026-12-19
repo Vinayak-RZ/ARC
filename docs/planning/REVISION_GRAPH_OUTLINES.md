@@ -93,66 +93,66 @@ Lane is the row on the map. Semester is derived from the course. The `src` colum
 
 `n` = needs, `h` = helps.
 
-| From | To | Kind | Why (one sentence) | Src |
-|---|---|---|---|---|
-| Matrices and eigenvalues | Frequency response (Bode, Nyquist) | h | Poles are roots of a characteristic polynomial, found like eigenvalues. | assumed |
-| ODEs | Transient analysis (RLC) | n | An RLC transient is a second-order linear ODE with a forcing term. | syl |
-| ODEs | Time response and steady-state error | n | First- and second-order responses are the solutions of their ODEs. | syl |
-| Laplace transform | Transient analysis (RLC) | n | The syllabus solves RL, RC and RLC step and impulse responses with Laplace transforms. | syl |
-| Laplace transform | Transfer function and block diagrams | n | A transfer function is a ratio of Laplace transforms with zero initial conditions. | syl |
-| LTI systems and convolution | Transfer function and block diagrams | n | The transfer function is the Laplace transform of the impulse response. | assumed |
-| Laplace transform | Network functions | n | Driving-point and transfer functions are rational functions in s. | syl |
-| Fourier series | Power electronics: Controlled rectifiers | h | Output harmonics and ripple are found from a Fourier series. | assumed |
-| Fourier transform | Frequency response (Bode, Nyquist) | h | Frequency response is the transform evaluated on the jω axis. | assumed |
-| Phasors and AC steady state | Network theorems | n | AC network theorems are phasor versions of the DC ones. | syl |
-| Phasors and AC steady state | Three-phase systems | n | A balanced three-phase system is analysed one phase at a time as a phasor circuit. | syl |
-| Phasors and AC steady state | Transformer equivalent circuit | n | The equivalent circuit is solved with phasors and impedances. | assumed |
-| KVL, KCL and node/mesh analysis | Network theorems | n | Thevenin and superposition are derived from the circuit laws. | assumed |
-| Network theorems | Transformer equivalent circuit | h | Referring impedances across the transformer uses Thevenin-style reduction. | assumed |
-| Transient analysis (RLC) | Time response and steady-state error | n | Second-order control response is the same damped RLC behaviour with different names. | syl |
-| Network functions | Transfer function and block diagrams | n | Poles and zeros from network functions carry straight over to transfer functions. | syl |
-| Two-port networks | Line models (short, medium) | n | A transmission line is a two-port described by ABCD parameters. | syl |
-| Three-phase systems | Transformer: Three-phase transformers | n | Delta and star connections and line-phase relations come from three-phase circuits. | syl |
-| Three-phase systems | Synchronous machine | n | A synchronous generator is a balanced three-phase source. | assumed |
-| Three-phase systems | Per-unit system | n | Per-unit bases are defined with three-phase MVA and line voltage. | assumed |
-| Symmetrical components | Short-circuit analysis | n | Unbalanced faults are solved with sequence networks. | syl |
-| Symmetrical components | Protective relaying | h | Negative- and zero-sequence quantities detect unbalanced faults. | assumed |
-| Magnetically coupled circuits | Transformer equivalent circuit | n | A transformer is two magnetically coupled coils. | assumed |
-| Energy conversion and magnetic circuits | DC machines | n | Torque and emf equations come from energy conversion. | syl |
-| Energy conversion and magnetic circuits | Induction machine and torque-slip | n | Torque in the rotating-field machine is derived from energy conversion. | syl |
-| Transformer equivalent circuit | Induction machine and torque-slip | n | The induction machine equivalent circuit is a transformer with a rotating secondary. | assumed |
-| Transformer equivalent circuit | Per-unit system | h | Per-unit values make the transformer ratio disappear. | assumed |
-| Synchronous machine | Power system stability | n | The swing equation models the synchronous machine rotor. | syl |
-| Per-unit system | Load flow | n | Load flow is solved in per-unit on one base. | syl |
-| Per-unit system | Short-circuit analysis | n | Fault levels are computed in per-unit and converted back. | syl |
-| Transmission line parameters | Line models (short, medium) | n | The models are built from the line's R, L and C. | syl |
-| Line models (short, medium) | Load flow | n | Ybus is built from the line models. | syl |
-| Line models (short, medium) | Power system stability | n | Power transfer between machines depends on the line reactance. | syl |
-| Travelling waves and surges | Protective relaying | h | Surge arresters and relay timing rest on fast transient behaviour. | assumed |
-| Network graphs and matrices | Network matrices (Ybus, Zbus) | n | Ybus is the node admittance matrix from network theory. | syl |
-| Network matrices (Ybus, Zbus) | Load flow | n | The load-flow equations are written with Ybus. | syl |
-| Network matrices (Ybus, Zbus) | Short-circuit analysis | n | Fault currents come from Zbus. | syl |
-| Short-circuit analysis | Protective relaying | n | Relay settings are chosen from fault current levels. | slides |
-| Power system stability | Load-frequency control | h | Frequency deviation follows the same swing dynamics. | assumed |
-| Transfer function and block diagrams | Time response and steady-state error | n | Response is computed from the transfer function. | syl |
-| Time response and steady-state error | Routh stability | n | Stability is the requirement that the response decays. | syl |
-| Routh stability | Root locus | n | The locus shows how closed-loop poles cross into instability. | syl |
-| Root locus | PID and compensation | n | Compensators are designed by moving the poles. | syl |
-| Frequency response (Bode, Nyquist) | PID and compensation | n | Lag and lead networks are designed on Bode plots. | syl |
-| Transfer function and block diagrams | Frequency response (Bode, Nyquist) | n | The Bode plot is the transfer function with s = jω. | syl |
-| PID and compensation | Drives and V/f control | h | A speed or current loop in a drive is a feedback controller. | assumed |
-| Transfer function and block diagrams | Load-frequency control | h | LFC is a feedback loop with a governor and turbine transfer function. | assumed |
-| Diode circuits | Controlled rectifiers | n | Controlled rectifiers are diode rectifiers with the switch timing controlled. | slides |
-| BJT and FET amplifiers | Power devices | h | MOSFET and IGBT behaviour builds on transistor operation. | assumed |
-| Op-amp circuits | PID and compensation | h | Analog PID controllers are op-amp circuits. | syl |
-| Boolean algebra and K-maps | Inverters and PWM | h | PWM generation uses digital logic and comparators. | assumed |
-| Controlled rectifiers | DC-DC converters | h | Both rely on switching and average-value analysis. | slides |
-| DC-DC converters | Inverters and PWM | h | An inverter uses the same switching and PWM ideas. | slides |
-| DC machines | Drives and V/f control | n | The DC drive module controls a DC motor's speed and torque. | slides |
-| Induction machine and torque-slip | Drives and V/f control | n | V/f control relies on the torque-slip relation. | slides |
-| Controlled rectifiers | Drives and V/f control | n | A converter-fed DC drive uses a controlled rectifier. | slides |
-| Analog meters and wattmeters | Instrument transformers | h | Instrument transformers extend the meter range. | syl |
-| Phasors and AC steady state | AC bridges | n | Bridge balance conditions are complex impedance equations. | syl |
+| # | From | To | Kind | Why (one sentence) | Src |
+|---|---|---|---|---|---|
+| 1 | Matrices and eigenvalues | Frequency response (Bode, Nyquist) | h | Poles are roots of a characteristic polynomial, found like eigenvalues. | assumed |
+| 2 | ODEs | Transient analysis (RLC) | n | An RLC transient is a second-order linear ODE with a forcing term. | syl |
+| 3 | ODEs | Time response and steady-state error | n | First- and second-order responses are the solutions of their ODEs. | syl |
+| 4 | Laplace transform | Transient analysis (RLC) | n | The syllabus solves RL, RC and RLC step and impulse responses with Laplace transforms. | syl |
+| 5 | Laplace transform | Transfer function and block diagrams | n | A transfer function is a ratio of Laplace transforms with zero initial conditions. | syl |
+| 6 | LTI systems and convolution | Transfer function and block diagrams | n | The transfer function is the Laplace transform of the impulse response. | assumed |
+| 7 | Laplace transform | Network functions | n | Driving-point and transfer functions are rational functions in s. | syl |
+| 8 | Fourier series | Power electronics: Controlled rectifiers | h | Output harmonics and ripple are found from a Fourier series. | assumed |
+| 9 | Fourier transform | Frequency response (Bode, Nyquist) | h | Frequency response is the transform evaluated on the jω axis. | assumed |
+| 10 | Phasors and AC steady state | Network theorems | n | AC network theorems are phasor versions of the DC ones. | syl |
+| 11 | Phasors and AC steady state | Three-phase systems | n | A balanced three-phase system is analysed one phase at a time as a phasor circuit. | syl |
+| 12 | Phasors and AC steady state | Transformer equivalent circuit | n | The equivalent circuit is solved with phasors and impedances. | assumed |
+| 13 | KVL, KCL and node/mesh analysis | Network theorems | n | Thevenin and superposition are derived from the circuit laws. | assumed |
+| 14 | Network theorems | Transformer equivalent circuit | h | Referring impedances across the transformer uses Thevenin-style reduction. | assumed |
+| 15 | Transient analysis (RLC) | Time response and steady-state error | n | Second-order control response is the same damped RLC behaviour with different names. | syl |
+| 16 | Network functions | Transfer function and block diagrams | n | Poles and zeros from network functions carry straight over to transfer functions. | syl |
+| 17 | Two-port networks | Line models (short, medium) | n | A transmission line is a two-port described by ABCD parameters. | syl |
+| 18 | Three-phase systems | Transformer: Three-phase transformers | n | Delta and star connections and line-phase relations come from three-phase circuits. | syl |
+| 19 | Three-phase systems | Synchronous machine | n | A synchronous generator is a balanced three-phase source. | assumed |
+| 20 | Three-phase systems | Per-unit system | n | Per-unit bases are defined with three-phase MVA and line voltage. | assumed |
+| 21 | Symmetrical components | Short-circuit analysis | n | Unbalanced faults are solved with sequence networks. | syl |
+| 22 | Symmetrical components | Protective relaying | h | Negative- and zero-sequence quantities detect unbalanced faults. | assumed |
+| 23 | Magnetically coupled circuits | Transformer equivalent circuit | n | A transformer is two magnetically coupled coils. | assumed |
+| 24 | Energy conversion and magnetic circuits | DC machines | n | Torque and emf equations come from energy conversion. | syl |
+| 25 | Energy conversion and magnetic circuits | Induction machine and torque-slip | n | Torque in the rotating-field machine is derived from energy conversion. | syl |
+| 26 | Transformer equivalent circuit | Induction machine and torque-slip | n | The induction machine equivalent circuit is a transformer with a rotating secondary. | assumed |
+| 27 | Transformer equivalent circuit | Per-unit system | h | Per-unit values make the transformer ratio disappear. | assumed |
+| 28 | Synchronous machine | Power system stability | n | The swing equation models the synchronous machine rotor. | syl |
+| 29 | Per-unit system | Load flow | n | Load flow is solved in per-unit on one base. | syl |
+| 30 | Per-unit system | Short-circuit analysis | n | Fault levels are computed in per-unit and converted back. | syl |
+| 31 | Transmission line parameters | Line models (short, medium) | n | The models are built from the line's R, L and C. | syl |
+| 32 | Line models (short, medium) | Load flow | n | Ybus is built from the line models. | syl |
+| 33 | Line models (short, medium) | Power system stability | n | Power transfer between machines depends on the line reactance. | syl |
+| 34 | Travelling waves and surges | Protective relaying | h | Surge arresters and relay timing rest on fast transient behaviour. | assumed |
+| 35 | Network graphs and matrices | Network matrices (Ybus, Zbus) | n | Ybus is the node admittance matrix from network theory. | syl |
+| 36 | Network matrices (Ybus, Zbus) | Load flow | n | The load-flow equations are written with Ybus. | syl |
+| 37 | Network matrices (Ybus, Zbus) | Short-circuit analysis | n | Fault currents come from Zbus. | syl |
+| 38 | Short-circuit analysis | Protective relaying | n | Relay settings are chosen from fault current levels. | slides |
+| 39 | Power system stability | Load-frequency control | h | Frequency deviation follows the same swing dynamics. | assumed |
+| 40 | Transfer function and block diagrams | Time response and steady-state error | n | Response is computed from the transfer function. | syl |
+| 41 | Time response and steady-state error | Routh stability | n | Stability is the requirement that the response decays. | syl |
+| 42 | Routh stability | Root locus | n | The locus shows how closed-loop poles cross into instability. | syl |
+| 43 | Root locus | PID and compensation | n | Compensators are designed by moving the poles. | syl |
+| 44 | Frequency response (Bode, Nyquist) | PID and compensation | n | Lag and lead networks are designed on Bode plots. | syl |
+| 45 | Transfer function and block diagrams | Frequency response (Bode, Nyquist) | n | The Bode plot is the transfer function with s = jω. | syl |
+| 46 | PID and compensation | Drives and V/f control | h | A speed or current loop in a drive is a feedback controller. | assumed |
+| 47 | Transfer function and block diagrams | Load-frequency control | h | LFC is a feedback loop with a governor and turbine transfer function. | assumed |
+| 48 | Diode circuits | Controlled rectifiers | n | Controlled rectifiers are diode rectifiers with the switch timing controlled. | slides |
+| 49 | BJT and FET amplifiers | Power devices | h | MOSFET and IGBT behaviour builds on transistor operation. | assumed |
+| 50 | Op-amp circuits | PID and compensation | h | Analog PID controllers are op-amp circuits. | syl |
+| 51 | Boolean algebra and K-maps | Inverters and PWM | h | PWM generation uses digital logic and comparators. | assumed |
+| 52 | Controlled rectifiers | DC-DC converters | h | Both rely on switching and average-value analysis. | slides |
+| 53 | DC-DC converters | Inverters and PWM | h | An inverter uses the same switching and PWM ideas. | slides |
+| 54 | DC machines | Drives and V/f control | n | The DC drive module controls a DC motor's speed and torque. | slides |
+| 55 | Induction machine and torque-slip | Drives and V/f control | n | V/f control relies on the torque-slip relation. | slides |
+| 56 | Controlled rectifiers | Drives and V/f control | n | A converter-fed DC drive uses a controlled rectifier. | slides |
+| 57 | Analog meters and wattmeters | Instrument transformers | h | Instrument transformers extend the meter range. | syl |
+| 58 | Phasors and AC steady state | AC bridges | n | Bridge balance conditions are complex impedance equations. | syl |
 
 ---
 
@@ -160,7 +160,7 @@ Lane is the row on the map. Semester is derived from the course. The `src` colum
 
 1. **Question 1 above** (where Laplace was first taught).
 2. **Sem 2 is guesswork.** Check every `assumed` row. If Signals and Systems or Basic Electrical Science teach something different, tell me, or send the slide titles.
-3. **Edge review.** Mark each row keep, change, or drop. Reply in any form, for example "drop edges 12 and 33, change 7 to helps".
+3. **Edge review.** Mark each row keep, change, or drop by its number. Any form works, for example "drop 12 and 33, change 7 to helps".
 4. **Anything missing.** What did you actually have to go back for in Sem 4 and 5? Those are the edges that matter most.
 5. **Notes.** Once the edges are agreed I write one short revision note per concept from your material. For notes I will read the relevant chapters of your notes, not only the headings.
 
