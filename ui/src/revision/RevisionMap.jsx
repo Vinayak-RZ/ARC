@@ -48,18 +48,20 @@ const KEYS = [
 
 /** Where the popover goes: beside the node, flipping to the other side when there is no room. */
 function placePopover({ sx, sy, r, width: maxW, minW = 440, size, reserveRight }) {
-  const gap = 16;
+  // Clear the node's label as well as the node itself.
+  const reach = Math.max(r, 62);
+  const gap = 14;
   const avail = size.w - reserveRight;
-  const right = avail - (sx + r + gap);
-  const left = sx - r - gap - 12;
+  const right = avail - (sx + reach + gap);
+  const left = sx - reach - gap - 12;
   let width;
   let x;
   if (right >= minW || right >= left) {
     width = Math.max(260, Math.min(maxW, right));
-    x = sx + r + gap;
+    x = sx + reach + gap;
   } else {
     width = Math.max(260, Math.min(maxW, left));
-    x = sx - r - gap - width;
+    x = sx - reach - gap - width;
   }
   x = Math.max(12, Math.min(x, Math.max(12, avail - width)));
   const top = Math.max(12, Math.min(sy - 56, size.h * 0.42));

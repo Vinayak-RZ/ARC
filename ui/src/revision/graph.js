@@ -414,7 +414,7 @@ export function layout(index) {
       };
       b.members.forEach(walk);
       const g = rowsFor(b.members, (id) => depthMap.get(id), 3);
-      return { ...b, ...g, bw: Math.max(230, g.w + BOX_PAD * 2), bh: BOX_HEAD + g.h + 12 };
+      return { ...b, ...g, bw: Math.max(280, g.w + BOX_PAD * 2), bh: BOX_HEAD + g.h + 12 };
     });
   const trunkW = Math.max(0, ...trunk.map((x) => x.w));
   const limit = Math.max(trunkW, 1360);
