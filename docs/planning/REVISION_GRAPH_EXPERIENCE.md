@@ -24,7 +24,7 @@ The point of revision is the **formulas**, so every concept opens on its rendere
 4. **Moves on.** Needs and Unlocks (folded in the box) jump to the next concept. Arrow keys do the same: up is a prerequisite, down is a dependant, left and right are neighbours.
 5. **Goes back.** Closing the box, clicking empty board or pressing Esc flies back to where they were.
 6. **Revises a path.** "Revise what this needs" lists the prerequisites earliest first. "Flip through" shows one concept at a time on a card. There are no ticks or scores.
-7. **Reports a mistake.** "Suggest a change" in the box, or click a link and suggest a change to it. Saved on this device and by the API.
+7. **Reports a mistake.** "Suggest a change" in the box, or click a link and suggest a change to it. Saved through the local API.
 
 ## Controls (plain words)
 
@@ -44,7 +44,7 @@ The point of revision is the **formulas**, so every concept opens on its rendere
 - **Nothing on the board that is not data.** No text appears on the canvas except labels and captions.
 - **Camera glides** and snaps instantly under reduced motion.
 - **Same data everywhere.** Map, outline and Learn subject pages read one payload.
-- **Stored on this device only:** the intro card dismissal, the semester you are in for the course lens, and feedback you send.
+- **Stored on this device only:** the intro card dismissal. Feedback you send goes to the local API.
 
 ## Dropped, and why
 
