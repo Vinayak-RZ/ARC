@@ -2639,6 +2639,8 @@ a { color: var(--ee-color-primary); }
   box-sizing: border-box;
 }
 .learn-header { width: 100%; }
+/* The title and the tab bar stay put while the content under them scrolls. */
+.learn-sticky { position: sticky; top: -24px; z-index: 60; margin-top: -24px; padding-top: 24px; background: var(--ee-color-canvas); padding-bottom: 8px; }
 .learn-achievements-strip {
   display: flex; align-items: center; gap: var(--ee-space-m); flex-wrap: wrap;
   padding: var(--ee-space-m); border: 1px solid var(--ee-color-hairline); border-radius: var(--ee-radius-xl);

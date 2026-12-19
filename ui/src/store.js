@@ -45,6 +45,8 @@ function bootRouteFromUrl() {
   return {
     view: normalizeView(view),
     learnSubjectId: view === "learn" ? q.get("subject") : null,
+    learnTab: view === "learn" && tab === "revision" ? "revision" : "semesters",
+    revisionFocus: view === "learn" ? q.get("focus") : null,
     studioTab,
     studioRunId: view === "studio" ? q.get("run") : null,
     studioLab: view === "studio" ? q.get("lab") : null,
@@ -57,6 +59,8 @@ export const useLayout = create((set) => ({
   currentRunId: _bootRoute.currentRunId ?? null,
   view: _bootRoute.view ?? "home",
   learnSubjectId: _bootRoute.learnSubjectId ?? null,
+  learnTab: _bootRoute.learnTab ?? "semesters",
+  revisionFocus: _bootRoute.revisionFocus ?? null,
   studioTab: _bootRoute.studioTab ?? "home",
   studioRunId: _bootRoute.studioRunId ?? null,
   studioLab: _bootRoute.studioLab ?? null,
@@ -100,6 +104,7 @@ export const useLayout = create((set) => ({
   setParametersStale: (parametersStale) => set({ parametersStale }),
   setView: (view) => set({ view: normalizeView(view) }),
   setLearnSubject: (learnSubjectId) => set({ learnSubjectId }),
+  setLearnTab: (learnTab, revisionFocus = null) => set({ learnTab, revisionFocus }),
   setStudio: ({ tab, lab, runId } = {}) =>
     set((s) => ({
       studioTab: tab != null ? tab : s.studioTab,

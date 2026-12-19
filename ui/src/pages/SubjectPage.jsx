@@ -138,6 +138,9 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
           {subject.code ? ` · ${subject.code}` : ""}
         </p>
         <h1>{subject.title}</h1>
+        <button type="button" className="rv-link" style={{ marginTop: 10 }} onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: `subject:${subject.id}` })}>
+          What this builds on
+        </button>
         <p className="home-lede">
           {(subject.notes || []).some((n) => n.available)
             ? "Study material available"
