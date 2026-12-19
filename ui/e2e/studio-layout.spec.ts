@@ -191,7 +191,9 @@ test("preset picker lists all five goldens and starts the chosen one", async ({ 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(await studioUrl(request));
   const select = page.getByLabel("Preset");
-  await expect(select.locator("option")).toHaveText([
+  // New goldens may be appended; the original five stay first.
+  const options = await select.locator("option").allTextContents();
+  expect(options.slice(0, 5)).toEqual([
     "PID · DC motor",
     "Unity first order",
     "Lead compensator",
@@ -277,4 +279,64 @@ test("an agent edit over REST reloads and re-simulates without the stale line", 
   await expect(page.locator(".react-flow__node", { hasText: "PID" })).toContainText("Kp 41", { timeout: 20_000 });
   await expect(page.getByTestId("cs-results-status")).toHaveText("Verified", { timeout: 120_000 });
   await expect(page.locator(".studio-results .cs-stale-banner")).toHaveCount(0);
+});
+
+const STALE = "Diagram changed since this run. Simulate to update.";
+
+test("selecting or moving a block does not mark results out of date; changing Kp does", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await studioUrl(request));
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Verified", { timeout: 120_000 });
+  const pid = page.locator(".react-flow__node", { hasText: "PID" });
+  await pid.click();
+  await page.waitForTimeout(800);
+  await expect(page.locator(".studio-results .cs-stale-banner")).toHaveCount(0);
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Verified");
+  const box = (await pid.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 32, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(1200);
+  await expect(page.locator(".studio-results .cs-stale-banner")).toHaveCount(0);
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Verified");
+  await page.getByLabel("Kp").fill("61");
+  await expect(page.locator(".studio-results .cs-stale-banner")).toHaveText(STALE);
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Unchecked");
+});
+
+test("results are visible on open without pressing Simulate, with exactly one simulate request", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const url = await studioUrl(request);
+  let sims = 0;
+  page.on("request", (q) => {
+    if (q.method() === "POST" && q.url().endsWith("/simulate")) sims += 1;
+  });
+  await page.goto(url);
+  await expect(page.locator(".studio-results-stage.is-step .studio-step-svg")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Verified", { timeout: 120_000 });
+  await page.waitForTimeout(2500);
+  expect(sims, "simulate requests on open").toBe(1);
+});
+
+test("Expand opens the plot large and Esc closes it", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await studioUrl(request));
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Verified", { timeout: 120_000 });
+  const small = (await page.locator(".studio-results-stage.is-aux .studio-export-plot-frame").boundingBox())!;
+  await page.getByRole("button", { name: "Expand plot" }).click();
+  const overlay = page.getByTestId("cs-expand-overlay");
+  await expect(overlay).toBeVisible();
+  const big = (await overlay.locator(".studio-export-plot-frame").boundingBox())!;
+  expect(big.width, "expanded plot is wider").toBeGreaterThan(small.width * 1.5);
+  await overlay.getByRole("tab", { name: "Nyquist" }).click();
+  await expect(overlay.getByRole("tab", { name: "Nyquist" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(overlay).toHaveCount(0);
+  await page.getByRole("button", { name: "Expand plot" }).click();
+  await overlay.getByRole("button", { name: "Close" }).click();
+  await expect(overlay).toHaveCount(0);
 });

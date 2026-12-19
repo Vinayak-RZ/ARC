@@ -172,7 +172,8 @@ test("inspector controls stay visible after Simulate", async ({ page, request })
   await page.waitForSelector(".studio-step-svg");
   await page.locator(".react-flow__node", { hasText: "PID" }).click();
   for (const name of ["Kp", "Ki", "Kd"]) await expect(page.getByLabel(name)).toBeInViewport();
-  await expect(page.getByRole("button", { name: "Pin" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Pin" })).toHaveCount(0);
+  await expect(page.getByPlaceholder("Ask or explain at this block")).toHaveCount(0);
 });
 
 test("low gain: phase margin is not defined", async ({ page, request }) => {
@@ -192,11 +193,11 @@ test("an inspector edit is not reverted when validation returns", async ({ page,
   await expect(page.locator(".react-flow__node", { hasText: "PID" })).toContainText("Kp 0.08");
 });
 
-test("first-order plant name stays inside its block", async ({ page, request }) => {
+test("first-order plant shows K/(tau s+1) inside its block", async ({ page, request }) => {
   await open(page, request, "unity_first_order", "First order");
   const res = await page.evaluate(() => {
     const node = document.querySelector(".react-flow__node-plant .studio-block, .studio-plant");
-    const label = node?.querySelector(".plant-label");
+    const label = node?.querySelector(".tf-frac");
     if (!node || !label) return null;
     const n = node.getBoundingClientRect();
     const l = label.getBoundingClientRect();
