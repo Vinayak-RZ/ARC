@@ -226,6 +226,7 @@ export function AppShell() {
       <LearnPage
         onOpenSubject={(sid) => navigate({ view: "learn", subject: sid })}
         onOpenAchievements={() => setAchievementsOpen(true)}
+        onNavigate={navigate}
       />
     );
   } else if (view === "learn" && learnSubjectId) {

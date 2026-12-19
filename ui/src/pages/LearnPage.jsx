@@ -1,9 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { BookMarked, Compass } from "lucide-react";
 import { MascotState } from "../components/MascotState.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { packLabel } from "../lib/packLabels.js";
 import { useCurriculum } from "../hooks/useLearn.js";
+import { useLayout } from "../store.js";
+
+const RevisionMap = lazy(() => import("../revision/RevisionMap.jsx").then((m) => ({ default: m.RevisionMap })));
+
+function useNarrow(px = 900) {
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(`(max-width: ${px}px)`).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${px}px)`);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [px]);
+  return narrow;
+}
 
 function Bone({ className = "" }) {
   return <div className={`learn-bone ${className}`} />;
@@ -102,8 +116,13 @@ function SubjectCard({ subj, onOpenSubject }) {
   );
 }
 
-export function LearnPage({ onOpenSubject, onOpenAchievements }) {
+export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
   const { data, error, loading, reload } = useCurriculum();
+  const tab = useLayout((s) => s.learnTab);
+  const focus = useLayout((s) => s.revisionFocus);
+  const narrow = useNarrow(900);
+  const [viewPref, setViewPref] = useState("map");
+  const viewMode = narrow ? "outline" : viewPref;
   const current = data?.current_semester ?? 5;
   const [sem, setSem] = useState(null);
   useEffect(() => {
@@ -137,7 +156,22 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
       />
 
       <div className="learn-toolbar">
+        <div className="rv-segmented" role="tablist" aria-label="Learn sections">
+          <button type="button" role="tab" aria-selected={tab !== "revision"} aria-pressed={tab !== "revision"} onClick={() => onNavigate?.({ view: "learn" })}>
+            Semesters
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "revision"} aria-pressed={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
+            Revision map
+          </button>
+        </div>
+        {tab === "revision" && !narrow ? (
+          <div className="rv-segmented" role="group" aria-label="View">
+            <button type="button" aria-pressed={viewMode === "map"} onClick={() => setViewPref("map")}>Map</button>
+            <button type="button" aria-pressed={viewMode === "outline"} onClick={() => setViewPref("outline")}>Outline</button>
+          </div>
+        ) : null}
 
+      {tab !== "revision" ? (
       <div
         className="learn-semester-rail"
         role="tablist"
@@ -169,10 +203,15 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
           </button>
         ))}
       </div>
+      ) : null}
 
       </div>
 
-      {!semester?.subjects?.length ? (
+      {tab === "revision" ? (
+        <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
+          <RevisionMap onNavigate={onNavigate} focus={focus} viewMode={viewMode} />
+        </Suspense>
+      ) : !semester?.subjects?.length ? (
         <p className="hint">No subjects listed for this semester.</p>
       ) : (
         <>
@@ -196,11 +235,13 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
         </>
       )}
 
+      {tab !== "revision" ? (
       <p className="learn-footer">
         <button type="button" className="rv-link" onClick={onOpenAchievements}>
           Achievements
         </button>
       </p>
+      ) : null}
     </div>
   );
 }
