@@ -122,7 +122,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
             className={sem === n ? "chip is-pressed" : "chip"}
             onClick={() => setSem(n)}
           >
-            S{n}
+            Sem {n}
             {n === current ? (
               <span className="learn-now" aria-hidden="true">
                 Now

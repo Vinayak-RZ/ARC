@@ -14,7 +14,7 @@ test.describe("Learn page", () => {
     const frame = page.locator("iframe.learn-notes-frame");
     await expect(frame).toBeVisible();
     const done = page.locator(".learn-outline li").first().locator('input[type="checkbox"]');
-    const hint = page.locator(".learn-subject-header .hint");
+    const hint = page.locator(".learn-subject-header .home-lede");
     const before = await hint.innerText();
     await done.click();
     await expect(hint).not.toHaveText(before, { timeout: 10000 });

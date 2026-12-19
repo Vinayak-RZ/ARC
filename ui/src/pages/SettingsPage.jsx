@@ -1,20 +1,71 @@
 import { useEffect, useState } from "react";
-import { Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { ArcMascot } from "../mascot/index.js";
 import { PageHeader } from "../components/PageHeader.jsx";
+import { useLayout } from "../store.js";
+import { applyTheme } from "../shell/theme.js";
 
 const TABS = [
+  { id: "appearance", label: "Appearance" },
   { id: "agents", label: "Agents" },
   { id: "engines", label: "Engines" },
   { id: "data", label: "Data" },
   { id: "about", label: "About" },
 ];
 
+/** What each engine unlocks and how to get it. Facts from docs/ARCHITECTURE.md and the install extras. */
+const ENGINE_HELP = [
+  { match: "numeric", unlocks: "Algebraic checks on every workflow.", fix: "" },
+  { match: "spice", unlocks: "Circuit transient and AC simulation checks. Also needs the ngspice program installed.", fix: "uv sync --extra sim" },
+  { match: "control", unlocks: "Step, Bode and margin checks in Control Studio.", fix: "uv sync --extra control" },
+  { match: "pandapower", unlocks: "Load flow and fault studies.", fix: "uv sync --extra power" },
+  { match: "matlab", unlocks: "Optional second opinion through Arc.", fix: "Needs a licensed MATLAB on this machine. Arc works without it." },
+  { match: "simulink", unlocks: "Optional plant models through Arc.", fix: "Needs the Simulink Agentic Toolkit. Arc works without it." },
+];
+
+function helpFor(name) {
+  const n = name.toLowerCase();
+  return ENGINE_HELP.find((h) => n.includes(h.match)) || { unlocks: "", fix: "" };
+}
+
+function SettingRow({ title, desc, children, stack = false }) {
+  return (
+    <div className={`rv-setting${stack ? " is-stack" : ""}`}>
+      <div className="rv-setting-copy">
+        <h3>{title}</h3>
+        {desc ? <p>{desc}</p> : null}
+      </div>
+      <div className="rv-setting-control">{children}</div>
+    </div>
+  );
+}
+
+function Command({ text }) {
+  const [done, setDone] = useState(false);
+  function copy() {
+    navigator.clipboard?.writeText(text);
+    setDone(true);
+    setTimeout(() => setDone(false), 1600);
+  }
+  return (
+    <div className="rv-command">
+      <code>{text}</code>
+      <button type="button" className="button-quiet settings-copy" onClick={copy} aria-label={`Copy ${text}`}>
+        {done ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+        {done ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
 export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
-  const [tab, setTab] = useState(initialTab === "appearance" ? "agents" : initialTab);
-  const [engines, setEngines] = useState([]);
+  const [tab, setTab] = useState(initialTab);
+  const [engines, setEngines] = useState(null);
   const [version, setVersion] = useState("");
   const [dataMsg, setDataMsg] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const themeMode = useLayout((s) => s.themeMode);
+  const setThemeMode = useLayout((s) => s.setThemeMode);
 
   useEffect(() => {
     if (initialTab) setTab(initialTab);
@@ -31,130 +82,184 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
   }, []);
 
   async function clearSamples() {
-    setDataMsg("");
+    setConfirmClear(false);
     const r = await fetch("/api/runs/samples", { method: "DELETE" });
     const body = await r.json();
-    setDataMsg(`Removed ${body.removed || 0} sample run(s).`);
+    setDataMsg(`Removed ${body.removed || 0} sample problem(s).`);
     onRunsChange?.();
   }
 
   async function reseedSamples() {
-    setDataMsg("Seeding…");
+    setDataMsg("Adding samples…");
     const r = await fetch("/api/runs/samples", { method: "POST" });
     const body = await r.json();
     if (!r.ok) {
-      setDataMsg(body.error || "Seed failed");
+      setDataMsg(body.error || "Could not add samples.");
       return;
     }
-    setDataMsg(`Seeded ${body.seeded || 0} sample run(s).`);
+    setDataMsg(`Added ${body.seeded || 0} sample problem(s).`);
     onRunsChange?.();
   }
 
-  function copy(text) {
-    navigator.clipboard?.writeText(text);
+  function pickTheme(mode) {
+    setThemeMode(mode);
+    applyTheme(mode);
   }
 
+  const ready = engines ? engines.filter((e) => e.available).length : 0;
+  const active = TABS.some((t) => t.id === tab) ? tab : "agents";
+
   return (
-    <div className="page-column settings-page settings-page-rail">
+    <div className="page-column settings-page rv-settings">
       <PageHeader
-        className="settings-hero"
         title="Settings"
-        lede="Local lab preferences. Nothing leaves this machine unless you copy it."
+        lede="Everything runs on this machine. Nothing leaves it unless you copy it."
         aside={<ArcMascot mode="ambient" size={48} label="Arc" />}
       />
-      <div className="settings-layout">
-        <nav className="settings-rail" aria-label="Settings sections">
+      <div className="rv-settings-layout">
+        <nav className="rv-settings-nav" aria-label="Settings sections">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
-              className="settings-rail-item"
-              aria-current={tab === t.id ? "page" : undefined}
+              className="rv-settings-nav-item"
+              aria-current={active === t.id ? "page" : undefined}
               onClick={() => setTab(t.id)}
             >
               {t.label}
             </button>
           ))}
         </nav>
-        <div className="settings-main">
-          {tab === "agents" ? (
-            <section className="settings-section card-surface">
-              <h2>Agents</h2>
-              <p className="hint">Connect a coding agent via MCP. Config stays on your machine.</p>
-              <div className="home-cli-wrap">
-                <pre className="home-cli">electrical-engineer mcp</pre>
-                <button type="button" className="button-quiet settings-copy" onClick={() => copy("electrical-engineer mcp")}>
-                  <Copy size={14} aria-hidden /> Copy
-                </button>
-              </div>
-              <div className="home-cli-wrap">
-                <pre className="home-cli">electrical-engineer hosts install --host all</pre>
-                <button
-                  type="button"
-                  className="button-quiet settings-copy"
-                  onClick={() => copy("electrical-engineer hosts install --host all")}
-                >
-                  <Copy size={14} aria-hidden /> Copy
-                </button>
-              </div>
-            </section>
-          ) : null}
-          {tab === "engines" ? (
-            <section className="settings-section card-surface">
-              <h2>Engines</h2>
-              <p className="hint">Live availability from this Python environment.</p>
-              <table className="settings-engine-table">
-                <thead>
-                  <tr>
-                    <th>Engine</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {engines.map((row) => (
-                    <tr key={row.name}>
-                      <td>{row.name}</td>
-                      <td>
-                        <span className={`engine-tag${row.available ? " is-on" : ""}`}>
-                          {row.available ? "Available" : row.detail || "Not installed"}
-                        </span>
-                      </td>
-                    </tr>
+
+        <div className="rv-settings-main">
+          {active === "appearance" ? (
+            <section aria-labelledby="set-appearance">
+              <h2 id="set-appearance">Appearance</h2>
+              <SettingRow title="Theme" desc="Light is the default. Dark suits late-night work.">
+                <div className="rv-seg" role="group" aria-label="Theme">
+                  {["light", "dark"].map((m) => (
+                    <button key={m} type="button" aria-pressed={themeMode === m} onClick={() => pickTheme(m)}>
+                      {m === "light" ? "Light" : "Dark"}
+                    </button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </SettingRow>
+              <SettingRow title="Keyboard" desc="Move without the mouse.">
+                <dl className="rv-keys">
+                  <div>
+                    <dt>Command palette</dt>
+                    <dd><kbd>Ctrl</kbd> <kbd>K</kbd></dd>
+                  </div>
+                  <div>
+                    <dt>Toggle sidebar</dt>
+                    <dd><kbd>Ctrl</kbd> <kbd>B</kbd></dd>
+                  </div>
+                  <div>
+                    <dt>Solve from Home</dt>
+                    <dd><kbd>Ctrl</kbd> <kbd>Enter</kbd></dd>
+                  </div>
+                </dl>
+              </SettingRow>
             </section>
           ) : null}
-          {tab === "data" ? (
-            <section className="settings-section card-surface">
-              <h2>Data</h2>
-              <p className="hint">Runs live under ./runs in the working directory.</p>
-              <div className="settings-data-actions">
-                <button type="button" className="button-secondary" onClick={clearSamples}>
-                  Clear samples
-                </button>
-                <button type="button" className="button-primary" onClick={reseedSamples}>
-                  Re-add samples
-                </button>
-              </div>
-              {dataMsg ? <p className="hint">{dataMsg}</p> : null}
+
+          {active === "agents" ? (
+            <section aria-labelledby="set-agents">
+              <h2 id="set-agents">Agents</h2>
+              <p className="rv-lede">
+                Cursor, Claude Code, Codex and ChatGPT desktop can run Arc's workflows over MCP. Arc cannot see whether one is
+                connected, so check inside the agent.
+              </p>
+              <SettingRow
+                stack
+                title="1. Install Arc's agent cards"
+                desc="Copies the specialist agent cards into the agent folders of your coursework project, never this repository."
+              >
+                <Command text="electrical-engineer hosts install --host all" />
+              </SettingRow>
+              <SettingRow
+                stack
+                title="2. Start the MCP server"
+                desc="Your agent starts this itself once it is configured. Run it by hand to check that it starts."
+              >
+                <Command text="electrical-engineer mcp" />
+              </SettingRow>
             </section>
           ) : null}
-          {tab === "about" ? (
-            <section className="settings-section card-surface">
-              <h2>About</h2>
-              <p className="hint">
-                Your Electrical Engineering Workspace · <strong>electrical-engineer {version || "…"}</strong>
+
+          {active === "engines" ? (
+            <section aria-labelledby="set-engines">
+              <h2 id="set-engines">Engines</h2>
+              <p className="rv-lede">
+                {engines === null
+                  ? "Checking this Python environment…"
+                  : `${ready} of ${engines.length} engines are ready. A result that needs a missing engine is marked Unchecked, never guessed.`}
               </p>
-              <p className="hint">
-                <a href="https://github.com/Vinayak-RZ/Electrical-Engineer" target="_blank" rel="noreferrer">
-                  Source on GitHub
+              {(engines || []).map((row) => {
+                const help = helpFor(row.name);
+                return (
+                  <SettingRow key={row.name} title={row.name} desc={help.unlocks}>
+                    <div className="rv-engine-state">
+                      <span className={`rv-status${row.available ? "" : " is-open"}`}>
+                        {row.available ? "Ready" : "Not installed"}
+                      </span>
+                      {!row.available && help.fix ? (
+                        help.fix.startsWith("uv ") ? <Command text={help.fix} /> : <span className="rv-row-meta">{help.fix}</span>
+                      ) : null}
+                    </div>
+                  </SettingRow>
+                );
+              })}
+            </section>
+          ) : null}
+
+          {active === "data" ? (
+            <section aria-labelledby="set-data">
+              <h2 id="set-data">Data</h2>
+              <SettingRow title="Where your work lives" desc="Every problem is saved as a folder you can open, copy or delete.">
+                <Command text="./runs" />
+              </SettingRow>
+              <SettingRow title="Sample problems" desc="Worked examples that fill an empty Home. Your own problems are never touched.">
+                <div className="rv-actions">
+                  <button type="button" className="button-secondary" onClick={reseedSamples}>
+                    Add samples
+                  </button>
+                  {confirmClear ? (
+                    <>
+                      <button type="button" className="button-primary" onClick={clearSamples}>
+                        Remove samples
+                      </button>
+                      <button type="button" className="button-quiet" onClick={() => setConfirmClear(false)}>
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="button-secondary" onClick={() => setConfirmClear(true)}>
+                      Clear samples
+                    </button>
+                  )}
+                </div>
+                {dataMsg ? <p className="rv-note" role="status">{dataMsg}</p> : null}
+              </SettingRow>
+            </section>
+          ) : null}
+
+          {active === "about" ? (
+            <section aria-labelledby="set-about">
+              <h2 id="set-about">About</h2>
+              <SettingRow title="Arc" desc="Your Electrical Engineering Workspace. Learn, solve, simulate and build.">
+                <span className="rv-row-meta">electrical-engineer {version || "…"}</span>
+              </SettingRow>
+              <SettingRow title="Source" desc="Apache-2.0. No commercial textbooks are shipped.">
+                <a className="rv-link" href="https://github.com/Vinayak-RZ/Electrical-Engineer" target="_blank" rel="noreferrer">
+                  GitHub
                 </a>
-                {" · "}
-                <a href="/api/frontier/scorecard" target="_blank" rel="noreferrer">
-                  Frontier scorecard (JSON)
+              </SettingRow>
+              <SettingRow title="Frontier scorecard" desc="What Arc can and cannot check today, as JSON.">
+                <a className="rv-link" href="/api/frontier/scorecard" target="_blank" rel="noreferrer">
+                  Open scorecard
                 </a>
-              </p>
+              </SettingRow>
             </section>
           ) : null}
         </div>
