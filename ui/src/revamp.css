@@ -636,3 +636,43 @@
 .learn-page .learn-code-label { font-size: 12px; }
 .learn-page .learn-source { margin-top: auto; font-size: 13px; }
 .learn-page .learn-group-label { font-size: 12px; margin-top: 8px; }
+
+/* ======== Modern pass (patterns: pill badge, display type, grid texture, framed product shots, mono figures) ======== */
+.rv-home { position: relative; isolation: isolate; }
+.rv-home::before {
+  content: ""; position: absolute; inset: -24px -32px auto -32px; height: 340px; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--ee-color-hairline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ee-color-hairline) 1px, transparent 1px);
+  background-size: 48px 48px; opacity: 0.55;
+  -webkit-mask-image: radial-gradient(ellipse 70% 100% at 50% 0%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 100% at 50% 0%, #000 20%, transparent 75%);
+}
+.rv-badge {
+  display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 10px; margin-bottom: 14px;
+  border: 1px solid var(--ee-color-hairline-strong); border-radius: 999px; background: var(--ee-color-surface-card);
+  font-size: 13px; color: var(--ee-color-body); text-decoration: none;
+}
+.rv-badge:hover { border-color: var(--ee-color-primary); }
+.rv-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ee-color-success, #1f8a5b); }
+.rv-badge-mono { font-family: var(--ee-font-mono, ui-monospace, monospace); font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--ee-color-primary-tint); color: var(--ee-color-primary-ink, var(--ee-color-primary)); }
+.rv-hero h1 { font-size: clamp(32px, 4.2vw, 44px); line-height: 1.05; letter-spacing: -0.04em; font-weight: 600; }
+.rv-hero .home-lede { font-size: 17px; line-height: 26px; margin-top: 12px; max-width: 56ch; }
+.rv-home .rv-composer { border-radius: 14px; padding: 6px; border-color: var(--ee-color-hairline-strong); }
+.rv-home .rv-composer-text { font-size: 16px; min-height: 84px; }
+.rv-home .rv-composer:focus-within { outline-width: 4px; }
+.rv-home .rv-shot { border-radius: 12px; }
+.rv-shot-img.is-window { position: relative; padding-top: 18px; background: var(--ee-color-surface-strong); }
+.rv-shot-img.is-window::before {
+  content: ""; position: absolute; left: 10px; top: 6px; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--ee-color-hairline-strong); box-shadow: 10px 0 0 var(--ee-color-hairline-strong), 20px 0 0 var(--ee-color-hairline-strong);
+}
+.rv-shot-img.is-window img { object-position: top left; }
+.rv-shot { transition: border-color 120ms, transform 120ms; }
+.rv-shot:hover:not(:disabled) { transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .rv-shot { transition: none; } .rv-shot:hover:not(:disabled) { transform: none; } }
+.rv-verify-count strong, .rv-subject-count, .rv-row .rv-row-meta { font-variant-numeric: tabular-nums; }
+.rv-verify-count strong { font-family: var(--ee-font-mono, ui-monospace, monospace); font-size: 28px; letter-spacing: -0.03em; }
+.rv-panel { border-radius: 12px; }
+.rv-home .rv-panel-head h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.rv-home .rv-try { margin-top: 12px; }

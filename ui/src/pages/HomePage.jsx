@@ -167,6 +167,11 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
   return (
     <div className="page-column rv-home">
       <header className="rv-hero">
+        <a className="rv-badge" href="?view=settings&tab=engines" onClick={(e) => { e.preventDefault(); onNavigate?.({ view: "settings", tab: "engines" }); }}>
+          <span className="rv-badge-dot" aria-hidden="true" />
+          <span>Runs on this machine</span>
+          <span className="rv-badge-mono">{engines ? `${ready}/${engines.length} engines` : "…"}</span>
+        </a>
         <h1>Your engineering workspace.</h1>
         <p className="home-lede">Learn, solve, simulate and build. Every number is checked, or says it is not.</p>
       </header>
@@ -327,7 +332,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
           {STUDIO_SHOTS.map((st) => (
             <li key={st.tab}>
               <button type="button" className="rv-shot" onClick={() => onNavigate?.({ view: "studio", tab: st.tab })}>
-                <span className="rv-shot-img">
+                <span className="rv-shot-img is-window">
                   <img src={`/studio-previews/${st.tab}.png`} alt="" decoding="async" />
                 </span>
                 <span className="rv-shot-title">{st.label}</span>
