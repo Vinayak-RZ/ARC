@@ -269,6 +269,66 @@ Circuit and Signals Studio are dense tools, so they use studio density: 32px con
 - The canvas is the only place the grid texture may fill the whole region.
 - Control and Digital Studio follow the same rules when they are finalized.
 
+### Graphs and maps (the revision map is the reference)
+
+The Learn revision map is the first graph surface. It went through seven visual rounds with the owner, and what survived is below. A new graph or diagram surface starts from these rules.
+
+![Revision map, full screen](images/revision-map/revision-map-full-screen.png)
+
+**Principles**
+
+1. **A tool, not a game.** Round nodes and a tactile camera are welcome. Levels, XP, mastered and shaky states, and a dark "arcade" board were tried and removed. The map states facts about the curriculum and keeps no score.
+2. **Same colours as the app.** The board is a white 12px surface with a faint dot grid. Stripes use the soft surface. Cobalt marks only the selected concept, the links traced from it, and the one active control. A warm "paper" board was tried and rejected because it fought the rest of the product.
+3. **Structure before physics.** Layout is deterministic: the same data always gives the same picture. A force simulation was tried first and rejected because concepts drifted into random clumps. The layout has vertical hierarchy only, never horizontal:
+   - Top: a shared trunk of full-width stripes (Foundations, Core ideas). Inside a stripe, concepts group by area under a captioned rule.
+   - Below: one box per area. All boxes in a row start on one line, rows wrap, each row is centred.
+   - Inside any group, rows follow prerequisite depth (a prerequisite is always above what depends on it) and are ordered to keep links short. A wide row wraps at 2 columns in the trunk and 3 in a box.
+4. **Calm by default.** At rest only short links between neighbours of the same area show. Hover draws nothing and shows no text. Selecting a concept traces what it builds on and leads to. "Show all links" is the opt-in for everything. Labels follow zoom: hubs always, the rest from about 58 percent zoom or when an area is focused. A one-time intro card explains the board and stays dismissed.
+5. **Click means go there.** Selecting a concept flies the camera to it at no less than 100 percent zoom and opens its box beside it, clear of the node label. Closing the box, clicking empty board or pressing Esc flies back to where the reader was. Area chips fly to that area's box and dim the others.
+6. **Words a student uses.** No graph jargon on a control. "Jump to area", "All courses", "Show all links", "Full screen". Controls that only matter when something is selected were removed rather than shown.
+7. **A button looks like a button.** An icon alone was not found. Full screen is a labelled, tinted button.
+8. **Full screen is the board.** It hides the toolbar and keeps only the area chips, with "Exit full screen" at the right end of that row.
+9. **The box leads with the formulas.** Revision means formulas, so the box opens on rendered formulas and key results (KaTeX), then Idea, Remember and Watch out, then actions, then the folded Needs and Unlocks lists.
+
+**Parts**
+
+| Part | Spec |
+|---|---|
+| Board | 12px surface, `--ee-color-surface-card`, 1.3px dots at 26px spacing, no shadow |
+| Stripe | full width, hairline top border, every second one `--ee-color-surface-soft`; label is 11px, 600, 0.06em, uppercase, with a numbered circle |
+| Group caption | 12px, 600, uppercase, area dot, count, and a 2px rule in the area hue at 55 percent |
+| Area box | 12px radius, 1px border and 5 percent fill in the area hue (translucent so links show through), title row 46px, minimum width 280px |
+| Concept node | circle, radius 15 to 29 by number of links (hubs are bigger), filled with the area hue, white line icon per area, label under it |
+| Selected node | 3px surface gap then a 2.5px cobalt ring, scale 1.14 |
+| Link | straight, 1px grey at rest, 2px cobalt when traced, arrowhead on the concept that depends on it. Solid means needs, dashed means also helps |
+| Area chip | 28px pill, dot, name, count; pressed fills with the area hue |
+| Legend | small surface, top right, two lines of text |
+| Box | 12px radius, no visible scrollbar, two columns when 520px or wider, one column below |
+
+Area hues (light): Mathematics `#6c5ba8`, Electronics `#1f8584`, Signals `#d9692f`, Circuits `#285fc5`, Control `#c2413b`, Machines `#3f8a4b`, Power systems `#c08a12`, Measurements `#59697c`, Power electronics `#8a5a3c`. Dark theme uses lighter tints of the same hues. Hue is a category, never a status.
+
+**Spacing:** column pitch 132px, row pitch 122px, gap between groups 52px, box padding 26px, stripe label row 52px. Change these in `LAYOUT` and `layout()` in `ui/src/revision/graph.js`, not per node.
+
+**How it got here** (so the same mistakes are not repeated)
+
+| Round | Change | Why |
+|---|---|---|
+| 1 | Cards in semester columns, side panel | Read as a poster. Semesters are not how a student thinks about a formula |
+| 2 | Round nodes, popover beside the node | The side panel only had content after a click |
+| 3 | Dark game board with levels and mastered or shaky states | Too gimmicky and generic. The mechanics were dropped, the feel kept |
+| 4 | Warm paper board, straight links, full screen | Palette did not match the product |
+| 5 | Knowledge-graph look: sized nodes, arrows, area chips, wide rounded popover | This is the look the owner chose to keep |
+| 6 | Vertical tiers, then area territories | Everything was thrown at the reader at once |
+| 7 | Structured grouped layout, design-system colours, plain-word controls, zoom to click | Physics scatter and jargon controls |
+
+**Don't, on a graph surface**
+
+- Don't draw anything on hover. Stray lines and reason text on the board were reported as a bug.
+- Don't leave text on the canvas. A link's reason belongs in its popover.
+- Don't use curved links, a horizontal hierarchy, a dark board, or per-user progress marks.
+- Don't hide the only way to leave a mode. Full screen always shows Exit.
+- Don't put a sticky bar over content without covering the page padding above it.
+
 ### Honesty rules
 
 - No control implies something that does not work. Home has no free-text problem box: the server maps keywords to canned recipes and ignores the numbers typed, so it would present wrong answers as solved. Add one only when an agent is connected.
@@ -284,6 +344,7 @@ Circuit and Signals Studio are dense tools, so they use studio density: 32px con
 - **Do** put a word next to every success, warning, and critical color.
 - **Do** keep the desk dense. 36px controls and 32px chips stay on wide screens.
 - **Do** make every control in one row the same height.
+- **Do** give a graph one deterministic, structured layout with vertical hierarchy and quiet defaults (see Graphs and maps).
 
 ### Don't:
 
@@ -293,3 +354,4 @@ Circuit and Signals Studio are dense tools, so they use studio density: 32px con
 - **Don't** ship navigation that only works with a pointer.
 - **Don't** use a side stripe wider than 1px as decoration. A 2px mark is only an active indicator.
 - **Don't** put a gradient on text, or a glass card behind a lesson.
+- **Don't** draw on a graph at hover, show scores or levels, or use a dark game board.
