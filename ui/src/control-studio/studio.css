@@ -1451,11 +1451,9 @@
   gap: var(--cs-space-2);
   flex: 0 0 auto;
 }
-.cs-ctl .studio-bar .cs-status-chip {
-  margin-left: auto;
-}
 .cs-ctl .studio-bar .cs-simulate-btn {
   flex: 0 0 auto;
+  margin-left: auto;
 }
 .cs-ctl .cs-btn {
   height: var(--cs-ctl-h);

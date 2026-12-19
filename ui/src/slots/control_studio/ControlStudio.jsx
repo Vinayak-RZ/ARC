@@ -427,6 +427,9 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       try {
         const data = JSON.parse(ev.data);
         if (data.type === "hello") return;
+        // Our own edits (diagram PUT, notes, undo) are applied from their HTTP responses. Reloading
+        // on their echo re-ran loadSession, and with it a second simulate, whenever the event beat the response.
+        if (data.last_op?.[0]?.author === "human") return;
         if ((data.revision || 0) > revision) {
           setFitBump((n) => n + 1);
           if (sseDebounce.current) clearTimeout(sseDebounce.current);
@@ -575,7 +578,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const agentActive =
     session?.presence?.agent_editing ||
     (session?.presence?.agent_editing_until_ms && session.presence.agent_editing_until_ms > Date.now());
-  const resultsStale = lastSimRevision != null && revision > lastSimRevision;
+  const resultsStale = !simRunning && lastSimRevision != null && revision > lastSimRevision;
   const presetFromLog = (session?.op_log || []).find((o) => o.op === "create" && PRESETS.some((p) => p.id === o.target))?.target;
   const presetId = presetFromLog || presetPick || "";
   const runStatus = simRunning ? "Checking" : results?.verified && !resultsStale ? "Verified" : "Unchecked";
@@ -674,7 +677,6 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         <StudioToolbar
           presetId={presetId}
           onPreset={choosePreset}
-          status={runStatus}
           resultsStale={resultsStale}
           zoomPct={zoomPct}
           onUndo={undo}

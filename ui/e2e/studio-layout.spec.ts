@@ -205,3 +205,37 @@ test("preset picker lists all five goldens and starts the chosen one", async ({ 
   await page.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120_000 });
   await expect(select).toHaveValue("lead_compensator");
 });
+
+test("one Simulate click sends exactly one simulate request and never shows the stale line", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await studioUrl(request));
+  await page.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120_000 });
+  await expect(page.getByTestId("cs-results-status")).toHaveText("Verified", { timeout: 120_000 });
+  await page.waitForTimeout(2000); // let the load-time simulate settle
+  // Delay the diagram PUT response so its SSE echo can arrive first (the race that caused a second simulate).
+  await page.route("**/diagram", async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    const resp = await route.fetch();
+    await new Promise((r) => setTimeout(r, 1000));
+    await route.fulfill({ response: resp });
+  });
+  let sims = 0;
+  page.on("request", (q) => {
+    if (q.method() === "POST" && q.url().endsWith("/simulate")) sims += 1;
+  });
+  await page.getByRole("button", { name: "Simulate" }).click();
+  const chip = page.getByTestId("cs-results-status");
+  await expect(page.getByTestId("cs-toolbar-status")).toHaveCount(0);
+  const seen = new Set<string>();
+  const until = Date.now() + 90_000;
+  let settled = 0;
+  while (Date.now() < until && settled < 12) {
+    const text = await chip.textContent();
+    seen.add(`${text}|stale=${await page.locator(".studio-results .cs-stale-banner").count()}`);
+    settled = text === "Verified" ? settled + 1 : 0; // keep watching a while after it settles
+    await page.waitForTimeout(150);
+  }
+  expect(sims, "simulate requests for one click").toBe(1);
+  expect([...seen].sort()).toEqual(["Checking|stale=0", "Verified|stale=0"]);
+});

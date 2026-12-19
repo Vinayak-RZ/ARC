@@ -11,7 +11,6 @@ export function StatusChip({ status, testId }) {
 export function StudioToolbar({
   presetId,
   onPreset,
-  status,
   resultsStale,
   zoomPct,
   onUndo,
@@ -61,7 +60,6 @@ export function StudioToolbar({
           +
         </button>
       </div>
-      <StatusChip status={status} testId="cs-toolbar-status" />
       <button
         type="button"
         className={`cs-btn cs-btn-primary cs-simulate-btn${resultsStale ? " is-stale" : ""}`}
