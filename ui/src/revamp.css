@@ -776,3 +776,23 @@
 .problems-table .subject-tag[data-subject="Signals"]::before { background: #0e8aa6; }
 .problems-table .subject-tag[data-subject="Machines"]::before { background: #a1342f; }
 .problems-table .subject-tag[data-subject="Measurements"]::before { background: #6b7a1a; }
+
+/* ======== System tokens (see docs/design/DESIGN.md, "Product surfaces") ======== */
+:root {
+  --rv-radius-surface: 12px;
+  --rv-radius-control: 10px;
+  --rv-radius-inset: 8px;
+  --rv-control-h: 36px;
+  --rv-page-gap: 20px;
+}
+.page-column { gap: var(--rv-page-gap); }
+.page-column .button-primary, .page-column .button-secondary, .page-column .button-compact {
+  min-height: var(--rv-control-h); border-radius: var(--rv-radius-control);
+}
+.rv-field, .rv-segmented, .rv-btn { border-radius: var(--rv-radius-control); }
+.library-domain-chips { gap: 8px; margin-bottom: 4px; }
+.library-domain-chips button, .gallery-filter-chip { min-height: 32px; border-radius: var(--rv-radius-control); }
+.rv-settings-head { margin-bottom: 4px; }
+.rv-settings-head h2 { margin-bottom: 6px; }
+.rv-settings-head p { margin-top: 0; font-size: 14px; line-height: 20px; }
+.rv-card, .rv-panel, .rv-books, .rv-books-empty, .learn-subject-card, .rv-studio, .library-form, .rv-shot, .problems-table { border-radius: var(--rv-radius-surface); }

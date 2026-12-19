@@ -13,7 +13,7 @@ Method: `.cursor/skills/product-thinking` (jobs, journeys, structure, heuristics
 ## Judgement
 
 - **Scene.** A student at a laptop in the evening with an assignment due, switching between light and dark. Restrained colour, cobalt as the only accent, calm and dense, like Linear or Hex.
-- **Job on Home.** "When I open Arc, I want to either resume the thing I was doing or start a new problem in one move, so I can get to a trusted number fast." Everything else on Home is secondary.
+- **Job on Home.** "When I open Arc, I want to either resume the thing I was doing or open a worked example in one move, so I can get to a trusted number fast." Everything else on Home is secondary.
 - **Job on Studios.** "When I know what I want to build or study, I want to see what each studio does and open it, so I do not open three to find the right one."
 - **Job on Settings.** "When a result says Unchecked, I want to see which engine is missing and how to fix it, so I can trust the next run." Agents setup is the second job.
 
@@ -21,10 +21,10 @@ Method: `.cursor/skills/product-thinking` (jobs, journeys, structure, heuristics
 
 | Surface | Before | After | Why |
 |---|---|---|---|
-| Home | Four identical action cards, a hidden Mode menu, a filler hero image | One composer (Solve is the only thing it does), example prompts under it, Continue working as the main list, a right rail with Studios and Verification readiness, subjects as a ranked list with workflow counts | One primary action. Removes the identical-card grid. Verification readiness is the product's differentiator and was buried in Settings. |
-| Studios | Four equal cards plus a tile pile | Build studios as full-width rows with preview, what it simulates, and Open. Study sims grouped by domain | Scannable, comparable, and honest about the two kinds of studio. |
+| Home | Four identical action cards, a hidden Mode menu, a filler hero image | Status pill and heading, worked-example cards with thumbnails, Continue working as the main list, a right rail of ranked subjects, a Build and simulate row of studio previews | One path in: resume or open an example. The free-text composer and the Verification panel were removed: the composer could not parse the numbers typed, and engine readiness lives in the pill and in Settings. |
+| Studios | Four equal cards plus a tile pile | Four build cards with a compact studio thumbnail and a tinted icon chip, then study topics grouped by domain | Scannable and visual without large images pushing content down. |
 | Settings | Tabs inside a card, bare tables | Settings rows (label and description left, control right). Engines show what each unlocks and how to install. Appearance added. Destructive Clear samples confirms | Standard settings pattern. Closes the loop from "Unchecked" to the fix. |
-| Shell, Learn, Problems, Library | Mixed | Same header, row, chip and empty-state vocabulary | One component vocabulary. |
+| Shell, Learn, Problems, Library | Mixed | One system: 12px surfaces, 10px controls at 36px, grid texture, monospace figures. Problems is the table reference | Defined in DESIGN.md, Product surfaces. |
 
 ## Not doing
 

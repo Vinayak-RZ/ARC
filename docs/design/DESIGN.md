@@ -49,6 +49,9 @@ typography:
 rounded:
   sm: "4px"
   md: "6px"
+  inset: "8px"
+  control: "10px"
+  surface: "12px"
   full: "999px"
 spacing:
   "1": "4px"
@@ -63,22 +66,22 @@ components:
   button-primary:
     backgroundColor: "{colors.cobalt}"
     textColor: "{colors.text-inverse}"
-    rounded: "{rounded.sm}"
-    padding: "0 12px"
-    height: "32px"
+    rounded: "{rounded.control}"
+    padding: "0 16px"
+    height: "36px"
   button-primary-hover:
     backgroundColor: "#1F4FA8"
     textColor: "{colors.text-inverse}"
   chip-selected:
     backgroundColor: "{colors.cobalt-50}"
     textColor: "{colors.cobalt-700}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
     padding: "0 12px"
     height: "28px"
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text-primary}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
     padding: "0 12px"
     height: "36px"
 ---
@@ -96,7 +99,7 @@ The system rejects consumer course sites with hero metrics, identical card grids
 **Key Characteristics:**
 
 - Cool-neutral surfaces, one cobalt accent
-- Sections, not floating cards
+- Sections, not floating cards (images are the one allowed exception, see Product surfaces)
 - One filled primary button in a region
 - Phone targets at 44px, desk controls stay compact
 - A word beside every colored state
@@ -174,19 +177,19 @@ Depth is tonal. Surfaces step from canvas to white to subtle gray. Sections have
 
 ### Buttons
 
-- **Shape:** 4px corners.
-- **Primary:** cobalt fill, inverse text, 32px tall on the desk. On a phone the lesson's main button grows to a 44px thumb target.
+- **Shape:** 10px corners (the control radius).
+- **Primary:** cobalt fill, inverse text, 36px tall on the desk, the same height as every field. On a phone the lesson's main button grows to a 44px thumb target.
 - **Hover / Focus:** fill deepens to `#2459C9`. Focus is a 2px cobalt ring.
 - **Secondary:** white, 1px line, ink text.
 
 ### Chips
 
-- **Style:** subtle gray fill, 4px corners, 28px on the desk.
+- **Style:** subtle gray fill, 10px corners, 32px on the desk. Non-interactive tags are pills (999px).
 - **State:** pressed chips use the cobalt tint, a cobalt-200 line, and cobalt ink. On a phone, chips are at least 44px tall.
 
 ### Cards / Containers
 
-- **Corner Style:** 6px for a section, 4px for an inset.
+- **Corner Style:** 12px for a surface, 8px for an inset (a thumbnail inside a card).
 - **Background:** white section on the canvas.
 - **Shadow Strategy:** none.
 - **Border:** 1px line.
@@ -194,7 +197,7 @@ Depth is tonal. Surfaces step from canvas to white to subtle gray. Sections have
 
 ### Inputs / Fields
 
-- **Style:** 36px, 1px line, 4px corners, white fill. 44px tall on a phone.
+- **Style:** 36px, 1px line, 10px corners, white fill. 44px tall on a phone.
 - **Focus:** cobalt line plus the focus ring.
 
 ### Navigation
@@ -206,18 +209,76 @@ Depth is tonal. Surfaces step from canvas to white to subtle gray. Sections have
 
 On the desk, the outline sticks beside the reading. On a phone it becomes one horizontal row of section links above the lesson, with the selected section on a cobalt tint. No side stripe.
 
-## 6. Do's and Don'ts
+## 6. Product surfaces (revision, Dec 2026)
+
+Home, Learn, Problems, Studios, Library and Settings share one vocabulary. A new page uses these parts and invents none.
+
+### Tokens
+
+| Token | Value | Use |
+|---|---|---|
+| `--rv-radius-surface` | 12px | panels, cards, tables, dialogs |
+| `--rv-radius-control` | 10px | fields, buttons, segmented groups, chips |
+| `--rv-radius-inset` | 8px | thumbnails and code blocks inside a surface |
+| `--rv-control-h` | 36px | every field, select, button and segmented group |
+| `--rv-page-gap` | 20px | vertical rhythm between regions of a page |
+
+These live in `ui/src/revamp.css`. Use them. Do not write a raw radius or height in a page.
+
+### Page frame
+
+- The top bar owns the page title. A page does not repeat it. Each page has one visually hidden `h1` (PageHeader).
+- Content starts 24px below the bar and fills the width. Home may add a visible display heading because it is the front door.
+- A faint 48px line grid fades out behind the top 220px of a page (340px on Home). It is the only texture. It never sits behind content that has to be read.
+
+### Toolbar
+
+One row: search field (flex, up to 420px), a segmented status control, selects, then the one primary action pushed to the end. Everything is 36px. The segmented control shows counts in tabular figures. The `/` key focuses search.
+
+### Table (Problems is the reference)
+
+- One rounded 12px table with a single sticky header, 44px tall, 12px labels.
+- Rows have 15px above and below (about 58px), 20px left padding, a hairline between rows and a soft hover.
+- Rows are grouped by time (Today, This week, Earlier). The group label is an 11px uppercase row with a monospace count. It is not a separate table.
+- Repeated runs of one problem collapse to one row with a ×N count.
+- Subject is a colored dot and a plain label. Status is the only filled badge: Verified (green tint) or Unchecked (amber tint). Both words always shown.
+
+### Cards and images
+
+- A card is a 12px surface with a hairline and no shadow. Hover changes the border to cobalt and lifts 2px. Reduced motion turns the lift off.
+- Studio cards show a compact thumbnail (184px wide, 16:11) of the real studio on the left. The icon sits in a 26px tinted chip beside the title, one hue per studio. Large images above a card were tried and rejected: they push content down and read as a marketing page.
+- Worked-example cards show the drawing at 2.4:1 over a title and subject.
+- Product screenshots may carry window dots when they stand alone (Home studio row).
+
+### Pills and badges
+
+- Status pill above a heading (Home): hairline pill, a dot, a label and a monospace figure. It states a fact about this machine.
+- Monospace (Geist Mono) for counts, course codes, engine counts and figures. Tabular numerals wherever numbers line up.
+
+### Settings and Library
+
+- Settings: left nav grouped Workspace, Connections, Product. Each section is a 12px card of rows (label and help on the left, control on the right). A copyable command is a 36px row with a Copy button.
+- Library: tabs, then the same toolbar. Books are rows in a 12px panel with an icon chip, kind and subject, and a chapter count. An empty list is a dashed 12px box with one action.
+
+### Honesty rules
+
+- No control implies something that does not work. Home has no free-text problem box: the server maps keywords to canned recipes and ignores the numbers typed, so it would present wrong answers as solved. Add one only when an agent is connected.
+- Status words are only Verified and Unchecked.
+- No workspaces, attachments, agent presence or global search UI until they exist.
+
+## 7. Do's and Don'ts
 
 ### Do:
 
 - **Do** keep cobalt as a trace, and save the solid fill for the one action.
 - **Do** give a phone its own arrangement: bottom navigation, 44px targets, one column.
 - **Do** put a word next to every success, warning, and critical color.
-- **Do** keep the desk dense. Compact 32px buttons and 28px chips stay on wide screens.
+- **Do** keep the desk dense. 36px controls and 32px chips stay on wide screens.
+- **Do** make every control in one row the same height.
 
 ### Don't:
 
-- **Don't** look like a consumer course site with hero metrics, identical card grids, and a lesson buried under marketing.
+- **Don't** look like a consumer course site with hero metrics, identical card grids, and a lesson buried under marketing. A row of example thumbnails is allowed because each one is a different real result.
 - **Don't** use dark dashboards with purple gradients, glass panels, and glow.
 - **Don't** squeeze a desktop table onto a phone until the words stack one letter wide.
 - **Don't** ship navigation that only works with a pointer.
