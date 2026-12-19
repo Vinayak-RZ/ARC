@@ -31,8 +31,8 @@ function Seg({ label, value, onChange, options }) {
 function Legend() {
   return (
     <div className="rm-legend" aria-hidden="true">
-      <span><i className="rm-lg-line" /> needs</span>
-      <span><i className="rm-lg-line is-dashed" /> helps</span>
+      <span><i className="rm-lg-line" /> is needed for</span>
+      <span><i className="rm-lg-line is-dashed" /> also helps</span>
     </div>
   );
 }
@@ -165,7 +165,8 @@ function MapInner({ index, data, onNavigate, focus }) {
         rf.fitView({ nodes: lensIds.map((id) => ({ id })), duration: 0, padding: 0.2, maxZoom: 1 });
       });
     } else if (index.byId.has(focus)) {
-      setTimeout(() => select(focus, { camera: true }), 150);
+      setTimeout(() => select(focus, { camera: true }), 450);
+      setTimeout(() => select(focus, { camera: true }), 1100);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus, index, ready0]);
@@ -373,21 +374,9 @@ function MapInner({ index, data, onNavigate, focus }) {
             </ul>
           ) : null}
         </div>
-        <Seg
-          label="Trace"
-          value={mode}
-          onChange={setMode}
-          options={[["needs", "Needs"], ["unlocks", "Unlocks"], ["both", "Both"]]}
-        />
-        <Seg
-          label="Depth"
-          value={depth}
-          onChange={setDepth}
-          options={[[1, "1 hop"], [2, "2 hops"], [Infinity, "All"]]}
-        />
         <label className="rm-select">
           <select aria-label="Course lens" value={lens} onChange={(e) => { setLens(e.target.value); setSel(null); }}>
-            <option value="">Course lens: off</option>
+            <option value="">All courses</option>
             {subjectsList.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.code} {s.title}
@@ -396,7 +385,7 @@ function MapInner({ index, data, onNavigate, focus }) {
           </select>
         </label>
         <button type="button" className="rm-seg-solo" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>
-          All links
+          Show all links
         </button>
         <button type="button" className="rm-icon" aria-label={full ? "Exit full screen" : "Full screen"} onClick={toggleFull}>
           {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -415,6 +404,16 @@ function MapInner({ index, data, onNavigate, focus }) {
           ))}
         </dl>
       ) : null}
+      <div className="rm-chips" role="group" aria-label="Areas">
+        <span className="rm-chips-label">Jump to area</span>
+        {areas.map((a) => (
+          <button key={a.id} type="button" className={`rm-chip lane-${a.id}`} aria-pressed={area === a.id} onClick={() => focusArea(area === a.id ? "" : a.id)}>
+            <i aria-hidden="true" />
+            {a.label}
+            <span>{a.count}</span>
+          </button>
+        ))}
+      </div>
       <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"} data-near={vp.zoom >= 0.72 || area ? "true" : "false"}>
         <ReactFlow
           nodes={nodes}
@@ -449,19 +448,27 @@ function MapInner({ index, data, onNavigate, focus }) {
           onNodeMouseLeave={() => setHoverNode(null)}
           proOptions={{ hideAttribution: true }}
         >
-          <Background gap={26} size={1.3} color="rgba(70,58,34,0.12)" />
+          <Background gap={26} size={1.3} color="rgba(27,36,48,0.14)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
 
-        <div className="rm-chips" role="group" aria-label="Areas">
-          {areas.map((a) => (
-            <button key={a.id} type="button" className={`rm-chip lane-${a.id}`} aria-pressed={area === a.id} onClick={() => focusArea(area === a.id ? "" : a.id)}>
-              <i aria-hidden="true" />
-              {a.label}
-              <span>{a.count}</span>
-            </button>
-          ))}
-        </div>
+        {sel?.kind === "concept" ? (
+          <div className="rm-trace" role="group" aria-label="Highlight for the selected concept">
+            <span className="rm-trace-label">Highlight</span>
+            <Seg
+              label="Direction"
+              value={mode}
+              onChange={setMode}
+              options={[["needs", "What it builds on"], ["unlocks", "What it leads to"], ["both", "Both"]]}
+            />
+            <Seg
+              label="Reach"
+              value={depth}
+              onChange={setDepth}
+              options={[[1, "Direct"], [2, "2 steps"], [Infinity, "All the way"]]}
+            />
+          </div>
+        ) : null}
         <Legend />
         {hint ? (
           <div className="rm-hint-card" role="note">

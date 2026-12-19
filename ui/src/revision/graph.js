@@ -296,6 +296,26 @@ export function levels(index) {
     yLevel.set(id, tierTops[ti] / LAYOUT.rowH + local.get(id));
   }
   const tierIdx = new Map([...tierOf].map(([id, t]) => [id, remap.get(t)]));
+  // Below the shared trunk every area starts on one line and runs down by its own prerequisite chain.
+  const SPLIT_T = 2;
+  const lowerIds = [...index.byId.keys()].filter((id) => tierIdx.get(id) >= SPLIT_T);
+  if (lowerIds.length && tierTops.length > SPLIT_T) {
+    const inLower = new Set(lowerIds);
+    const dep = new Map();
+    const walk = (id) => {
+      if (dep.has(id)) return dep.get(id);
+      dep.set(id, 0);
+      let d = 0;
+      for (const e of index.inn.get(id) || []) {
+        if (inLower.has(e.from) && index.byId.get(e.from).lane === index.byId.get(id).lane) d = Math.max(d, walk(e.from) + 1);
+      }
+      dep.set(id, d);
+      return d;
+    };
+    lowerIds.forEach(walk);
+    const base = tierTops[SPLIT_T] / LAYOUT.rowH + 0.7;
+    for (const id of lowerIds) yLevel.set(id, base + dep.get(id));
+  }
   return { yLevel, tierOf: tierIdx, tierTops: tierTops.map((v) => v), tierNames: names };
 }
 
