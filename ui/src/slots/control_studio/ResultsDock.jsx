@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Expand, X } from "lucide-react";
 import { marginLine } from "../../control-studio/marginFormat.js";
 import { StepChart } from "./StepChart.jsx";
 import { StatusChip } from "./StudioToolbar.jsx";
@@ -8,6 +10,26 @@ const PLOT_TABS = [
   { id: "rlocus", label: "Root locus" },
   { id: "nyquist", label: "Nyquist" },
 ];
+
+const EXPAND_TABS = [...PLOT_TABS, { id: "step", label: "Step response" }];
+
+function ExpandButton({ onClick, label, buttonRef }) {
+  return (
+    <button type="button" className="cs-tool-btn cs-expand-btn" onClick={onClick} ref={buttonRef} aria-label={label} title={label}>
+      <Expand size={14} strokeWidth={1.75} aria-hidden />
+      <span>Expand</span>
+    </button>
+  );
+}
+
+function PlotImage({ src, ts, theme, name }) {
+  if (!src) return <p className="cs-margins-hint">No plot.</p>;
+  return (
+    <div className="studio-export-plot-frame">
+      <img src={`${src}?t=${ts}&theme=${encodeURIComponent(theme)}`} alt={`${name} plot`} loading="eager" />
+    </div>
+  );
+}
 
 function splitValue(raw) {
   const s = String(raw ?? "—");
@@ -88,9 +110,40 @@ function useUiTheme() {
 export function ResultsDock({ results, stepData, margins, stale, status, sessionId, onResimulate, onSimulate }) {
   const [tab, setTab] = useState("bode");
   const [windowS, setWindowS] = useState("auto");
+  // Expanded view: which plot is open large (null = closed) and the element to portal it into.
+  const [expanded, setExpanded] = useState(null);
+  const [host, setHost] = useState(null);
+  const asideRef = useRef(null);
+  const returnFocus = useRef(null);
+  const closeRef = useRef(null);
   const uiTheme = useUiTheme();
   const ts = results?.ts || Date.now();
   const src = results ? results[tab] : null;
+
+  function openExpanded(id, trigger) {
+    returnFocus.current = trigger || null;
+    setHost(asideRef.current?.closest(".cs-ctl") || null);
+    setExpanded(id);
+  }
+
+  function closeExpanded() {
+    setExpanded(null);
+    returnFocus.current?.focus?.();
+  }
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    closeRef.current?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setExpanded(null);
+        returnFocus.current?.focus?.();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [expanded]);
 
   function pickWindow(choice) {
     setWindowS(choice);
@@ -107,7 +160,11 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
   }
 
   return (
-    <aside className={`studio-results${stale ? " is-stale" : ""}${results ? "" : " is-empty"}`} aria-label="Results">
+    <aside
+      ref={asideRef}
+      className={`studio-results${stale ? " is-stale" : ""}${results ? "" : " is-empty"}`}
+      aria-label="Results"
+    >
       <div className="studio-results-layout">
         <div className="studio-results-head">
           <h3>Results</h3>
@@ -133,7 +190,15 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
               <MarginsStrip margins={margins} stale={stale} />
               <div className="studio-results-stage is-step">
                 {stepData ? (
-                  <StepChart data={stepData} margins={margins} windowS={windowS} onWindowChange={pickWindow} />
+                  <StepChart
+                    data={stepData}
+                    margins={margins}
+                    windowS={windowS}
+                    onWindowChange={pickWindow}
+                    headActions={
+                      <ExpandButton label="Expand step response" onClick={(e) => openExpanded("step", e.currentTarget)} />
+                    }
+                  />
                 ) : (
                   <p className="cs-margins-hint">No step data.</p>
                 )}
@@ -154,19 +219,52 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
                       </button>
                     ))}
                   </div>
+                  <ExpandButton label="Expand plot" onClick={(e) => openExpanded(tab, e.currentTarget)} />
                 </div>
-                {src ? (
-                  <div className="studio-export-plot-frame">
-                    <img src={`${src}?t=${ts}&theme=${encodeURIComponent(uiTheme)}`} alt={`${tab} plot`} loading="eager" />
-                  </div>
-                ) : (
-                  <p className="cs-margins-hint">No plot.</p>
-                )}
+                <PlotImage src={src} ts={ts} theme={uiTheme} name={tab} />
               </div>
             </div>
           </div>
         )}
       </div>
+      {expanded && host
+        ? createPortal(
+            <div className="cs-expand-overlay" role="dialog" aria-modal="true" aria-label="Expanded plot" data-testid="cs-expand-overlay">
+              <div className="cs-expand-head">
+                <div className="studio-window-segment" role="tablist" aria-label="Plot">
+                  {EXPAND_TABS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={expanded === t.id}
+                      className={expanded === t.id ? "is-active" : ""}
+                      onClick={() => setExpanded(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="cs-tool-btn cs-expand-close" onClick={closeExpanded} ref={closeRef} aria-label="Close">
+                  <X size={14} strokeWidth={1.75} aria-hidden />
+                  <span>Close</span>
+                </button>
+              </div>
+              <div className={`cs-expand-body${expanded === "step" ? " studio-results-stage is-step" : ""}`}>
+                {expanded === "step" ? (
+                  stepData ? (
+                    <StepChart data={stepData} margins={margins} windowS={windowS} onWindowChange={pickWindow} />
+                  ) : (
+                    <p className="cs-margins-hint">No step data.</p>
+                  )
+                ) : (
+                  <PlotImage src={results?.[expanded]} ts={ts} theme={uiTheme} name={expanded} />
+                )}
+              </div>
+            </div>,
+            host,
+          )
+        : null}
     </aside>
   );
 }

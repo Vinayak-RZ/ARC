@@ -27,7 +27,7 @@ export function niceTicks(min, max, n = 5) {
   return out;
 }
 
-export function StepChart({ data, margins, onWindowChange, windowS, tabBar = null }) {
+export function StepChart({ data, margins, onWindowChange, windowS, tabBar = null, headActions = null }) {
   const [cursor, setCursor] = useState(null);
   const wrapRef = useRef(null);
   const plotRef = useRef(null);
@@ -147,6 +147,7 @@ export function StepChart({ data, margins, onWindowChange, windowS, tabBar = nul
               Not settled within {fmt(metrics.window_s || 10, 0)} s
             </span>
           ) : null}
+          {headActions}
           {summary ? (
             <span className="studio-settled-pill visually-hidden" role="status">
               {summary}
