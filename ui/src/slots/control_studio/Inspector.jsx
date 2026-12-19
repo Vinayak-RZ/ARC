@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 function Field({ label, type = "text", value, onChange, error }) {
   return (
     <label className={`studio-field${error ? " has-error" : ""}`}>
@@ -16,8 +14,7 @@ function Field({ label, type = "text", value, onChange, error }) {
   );
 }
 
-export function StudioInspector({ selected, blockIssues, onPatch, onComment, notes, floating = false }) {
-  const [comment, setComment] = useState("");
+export function StudioInspector({ selected, blockIssues, onPatch, floating = false }) {
   if (!selected) {
     if (floating) return null;
     return (
@@ -30,7 +27,6 @@ export function StudioInspector({ selected, blockIssues, onPatch, onComment, not
   const t = selected.data?.blockType;
   const p = selected.data?.params || {};
   const issues = blockIssues[selected.id] || [];
-  const blockNotes = (notes || []).filter((n) => n.block_id === selected.id);
 
   return (
     <aside className={`studio-inspector${floating ? " studio-inspector-float" : ""}`}>
@@ -74,35 +70,26 @@ export function StudioInspector({ selected, blockIssues, onPatch, onComment, not
           )}
         </>
       ) : null}
+      {t === "plant_first_order" ? (
+        <Field label="tau" type="number" value={p.tau ?? ""} onChange={(v) => onPatch({ tau: Number(v) })} />
+      ) : null}
+      {t === "plant_dc_motor"
+        ? ["J", "b", "K", "R", "L"].map((name) => (
+            <Field key={name} label={name} type="number" value={p[name] ?? ""} onChange={(v) => onPatch({ [name]: Number(v) })} />
+          ))
+        : null}
+      {t === "saturation" ? (
+        <>
+          <Field label="upper" type="number" value={p.upper ?? ""} onChange={(v) => onPatch({ upper: Number(v) })} />
+          <Field label="lower" type="number" value={p.lower ?? ""} onChange={(v) => onPatch({ lower: Number(v) })} />
+        </>
+      ) : null}
+      {t === "delay" ? (
+        <Field label="delay (s)" type="number" value={p.tau_s ?? ""} onChange={(v) => onPatch({ tau_s: Number(v) })} />
+      ) : null}
       {t === "sum" ? (
         <Field label="Signs" value={p.signs ?? "+-"} onChange={(v) => onPatch({ signs: v })} error={issues[0]?.message} />
       ) : null}
-      </div>
-      <div className="studio-comments">
-        {blockNotes.map((n) => (
-          <p key={n.id} className="studio-comment">
-            <span className={`studio-author-badge is-${n.author}`}>{n.author}</span> {n.text}
-          </p>
-        ))}
-        <div className="studio-comments-row">
-          <input
-            type="text"
-            aria-label="Pin comment"
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="Ask or explain at this block"
-          />
-          <button
-            type="button"
-            className="cs-btn cs-btn-secondary"
-            onClick={() => {
-              onComment(comment);
-              setComment("");
-            }}
-          >
-            Pin
-          </button>
-        </div>
       </div>
     </aside>
   );
