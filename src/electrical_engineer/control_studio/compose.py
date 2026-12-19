@@ -61,8 +61,9 @@ def _block_tf(block: dict[str, Any]):
         return control.tf([1.0, 0.0], [1.0])
     if btype == "delay":
         tau = float(p.get("tau_s") or p.get("tau") or 0.1)
-        # first-order Pade approx
-        return control.pade(tau, 1)
+        order = max(1, int(p.get("order") or 1))
+        num, den = control.pade(tau, order)
+        return control.tf(num, den)
     if btype == "state_space" and "A" in p and "B" in p and "C" in p and "D" in p:
         return control.ss(p["A"], p["B"], p["C"], p["D"])
     if btype == "sum":
@@ -184,7 +185,7 @@ def _unity_from_wired(diagram: dict[str, Any]):
     if feedback_id and feedback_id in by_id:
         fb_block = by_id[feedback_id]
         # Output tap from plant or scope path is unity feedback (sensor), not the plant TF again.
-        if fb_block["type"] in ("scope", "plant_dc_motor", "plant_first_order"):
+        if feedback_id in chain or fb_block["type"] in ("scope", "plant_dc_motor", "plant_first_order"):
             h = control.tf([1.0], [1.0])
         else:
             h = _block_tf(fb_block)

@@ -18,12 +18,9 @@ test("Control Studio step chart visible and block labels not clipped", async ({ 
   await page.goto(`${await studioUrl(request)}&tab=control`);
   await page.locator(".studio-results").waitFor();
   await page.locator(".cs-simulate-btn").click();
-  await page
-    .locator(".studio-results-stage .studio-step-svg, .studio-results-stage img")
-    .first()
-    .waitFor({ timeout: 120000 });
-  const stage = page.locator(".studio-results-stage").first();
-  const plot = page.locator(".studio-results-stage .studio-step-svg, .studio-results-stage img").first();
+  await page.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120000 });
+  const stage = page.locator(".studio-results-stage.is-step");
+  const plot = page.locator(".studio-results-stage.is-step .studio-step-svg");
   const plotBox = await plot.boundingBox();
   expect(plotBox?.height ?? 0).toBeGreaterThan(80);
   const stageBox = await stage.boundingBox();

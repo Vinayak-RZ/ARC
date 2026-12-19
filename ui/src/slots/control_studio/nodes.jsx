@@ -1,6 +1,7 @@
 import { Position } from "@xyflow/react";
 import { MessageSquare } from "lucide-react";
 import { InPort, OutPort } from "./ports.jsx";
+import { blockView, isWide } from "./blockExpr.js";
 
 function badge(data) {
   if (!data?.flashAuthor) return null;
@@ -29,12 +30,14 @@ function pinNote(data) {
   );
 }
 
-function shell(cls, selected, data, children, ports) {
+function shell(cls, selected, data, children, ports, caption = null, tip = undefined) {
   return (
     <div
       className={`studio-block ${cls}${selected ? " is-selected" : ""}${data?.highlight ? " is-highlight" : ""}`}
       style={{ zIndex: 2 }}
+      title={tip}
     >
+      {caption ? <span className="studio-block-caption">{caption}</span> : null}
       {badge(data)}
       {pinNote(data)}
       {ports}
@@ -74,16 +77,62 @@ export function SumNode({ data, selected }) {
   );
 }
 
-export function GainNode({ data, selected }) {
-  const k = data?.params?.k ?? data?.params?.gain ?? 1;
+// One body for every block that has a transfer function or parameters: stacked fraction, or lines.
+function ExprBody({ view }) {
+  const long = (t) => String(t).length > 9;
+  return (
+    <>
+      {view.frac ? (
+        <div className="tf-frac">
+          <span className={`tf-num${long(view.frac.num) ? " is-long" : ""}`}>{view.frac.num}</span>
+          <span className="tf-line" />
+          <span className={`tf-den${long(view.frac.den) ? " is-long" : ""}`}>{view.frac.den}</span>
+        </div>
+      ) : null}
+      {view.expo ? (
+        <span className="tf-exp">
+          e<sup>{view.expo}</sup>
+        </span>
+      ) : null}
+      {view.lines?.length ? (
+        <>
+          {view.lines.map((l) => (
+            <span key={l} className="studio-param-line">
+              {l}
+            </span>
+          ))}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function viewOf(data) {
+  return blockView(data?.blockType, data?.params, data?.rawLabel);
+}
+
+function exprBlock(cls, selected, data, ports) {
+  const view = viewOf(data);
+  const framed = Boolean(view.frac || view.expo);
   return shell(
+    isWide(view) ? `${cls} is-wide` : cls,
+    selected,
+    data,
+    <>
+      {framed ? null : <span className="studio-block-kind">{view.title}</span>}
+      <ExprBody view={view} />
+    </>,
+    ports,
+    framed ? view.title : null,
+    `${view.title}: ${view.tip}`,
+  );
+}
+
+export function GainNode({ data, selected }) {
+  return exprBlock(
     "studio-gain",
     selected,
     data,
-  <>
-      <span className="studio-block-kind">Gain</span>
-      <span className="studio-param-line">k = {k}</span>
-  </>,
     <>
       <InPort id="in" />
       <OutPort id="out" />
@@ -91,26 +140,11 @@ export function GainNode({ data, selected }) {
   );
 }
 
-function tfFrac(tf) {
-  const raw = String(tf || "1/(s+1)");
-  if (raw.includes("/")) {
-    const [num, den] = raw.split("/");
-    return { num: num.replace(/[()]/g, "").trim(), den: den.replace(/[()]/g, "").trim() };
-  }
-  return { num: raw, den: "1" };
-}
-
 export function TfNode({ data, selected }) {
-  const { num, den } = tfFrac(data?.params?.tf);
-  return shell(
+  return exprBlock(
     "studio-tf",
     selected,
     data,
-    <div className="tf-frac">
-      <span className="tf-num">{num}</span>
-      <span className="tf-line" />
-      <span className="tf-den">{den}</span>
-    </div>,
     <>
       <InPort id="in" />
       <OutPort id="out" />
@@ -138,16 +172,7 @@ export function PidNode({ data, selected }) {
 }
 
 export function SourceNode({ data, selected }) {
-  return shell(
-    "studio-source",
-    selected,
-    data,
-    <>
-      <span className="studio-block-icon">▸</span>
-      <span>{data?.label || data?.blockType}</span>
-    </>,
-    <OutPort id="out" />,
-  );
+  return exprBlock("studio-source", selected, data, <OutPort id="out" />);
 }
 
 export function ScopeNode({ data, selected }) {
@@ -166,15 +191,10 @@ export function ScopeNode({ data, selected }) {
 }
 
 export function PlantNode({ data, selected }) {
-  return shell(
+  return exprBlock(
     "studio-plant",
     selected,
     data,
-    <>
-      {/* a two-line name ("First-order plant") has no room for the icon inside the 56 px block */}
-      {(data?.label || data?.blockType || "").length <= 12 ? <span className="studio-block-icon">⚙</span> : null}
-      <span className="plant-label">{data?.label || data?.blockType}</span>
-    </>,
     <>
       <InPort id="in" />
       <OutPort id="out" />
@@ -184,14 +204,10 @@ export function PlantNode({ data, selected }) {
 }
 
 export function GenericNode({ data, selected }) {
-  return shell(
+  return exprBlock(
     "studio-generic",
     selected,
     data,
-    <>
-      <span>{data?.label || data?.blockType}</span>
-      {data?.paramLine ? <span className="studio-param-line">{data.paramLine}</span> : null}
-    </>,
     <>
       <InPort id="in" />
       <OutPort id="out" />

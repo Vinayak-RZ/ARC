@@ -18,14 +18,16 @@ def test_pid_golden_bbox_fits_viewport_at_min_zoom() -> None:
     min_x = min(_block_span(b)[0] for b in blocks)
     max_x = max(_block_span(b)[1] for b in blocks)
     width = max_x - min_x
-    # 1280×800 shell: icon palette 56px, inspector 248px → ~720px canvas (see studio.css grid).
-    canvas_w = 720.0
-    pad_frac = 0.10
-    usable = canvas_w * (1.0 - 2.0 * pad_frac)
-    fit_zoom = usable / width if width > 0 else 1.0
+    # 1280px viewport, three-column Control Studio (studio.css, .cs-ctl wide grid): the app nav takes
+    # ~54px, the palette 168px and the results column max(440px, 36%). The inspector is a strip under
+    # the canvas, so it does not take width from it.
+    studio_w = 1280.0 - 54.0
+    results_w = max(440.0, 0.36 * studio_w)
+    canvas_w = studio_w - 168.0 - results_w
+    # FitViewOnChange clamps fitView zoom to [0.85, 1.25], so the diagram is drawn at 0.85 at least.
+    min_fit_zoom = 0.85
     assert width > 0
     assert min_x >= ORIGIN_X - 4
-    assert fit_zoom >= 0.35, f"diagram needs zoom {fit_zoom:.2f} below fitView minZoom"
-    assert width * fit_zoom <= usable + 8, (
-        f"diagram width {width:.0f}px at fit zoom {fit_zoom:.2f} exceeds usable canvas {usable:.0f}px"
+    assert width * min_fit_zoom <= canvas_w, (
+        f"diagram width {width:.0f}px at zoom {min_fit_zoom} exceeds the {canvas_w:.0f}px canvas"
     )
