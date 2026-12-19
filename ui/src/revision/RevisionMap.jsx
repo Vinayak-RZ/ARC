@@ -441,6 +441,12 @@ function MapInner({ index, data, onNavigate, focus }) {
             <span>{a.count}</span>
           </button>
         ))}
+        {full ? (
+          <button type="button" className="rm-btn rm-fs rm-fs-exit" onClick={toggleFull}>
+            <Minimize2 size={15} aria-hidden />
+            Exit full screen
+          </button>
+        ) : null}
       </div>
       <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"} data-near={vp.zoom >= 0.58 || area ? "true" : "false"}>
         <ReactFlow

@@ -305,3 +305,8 @@
 .rm-btn.rm-fs { height: 36px; border-radius: var(--rv-r-control, 10px); border-color: var(--ee-color-primary); color: var(--ee-color-primary-ink); background: var(--ee-color-primary-tint); font-weight: 600; }
 .rm-btn.rm-fs:hover { background: var(--ee-color-primary); color: var(--ee-color-on-primary); }
 .rm-area-label { white-space: nowrap; }
+
+/* Full screen: the board gets the whole window. Only the area chips stay, with the exit button on their right. */
+.rm-root.is-full .rm-toolbar, .rm-root.is-full .rm-keys { display: none; }
+.rm-root.is-full .rm-chips { margin: 0 0 12px; }
+.rm-root.is-full .rm-chips .rm-fs-exit { margin-left: auto; }
