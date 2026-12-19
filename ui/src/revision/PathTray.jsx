@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronRight, Layers, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Layers, X } from "lucide-react";
 import { estimateMinutes } from "./graph.js";
 import { FormulaList } from "./Formulas.jsx";
 
@@ -10,17 +10,38 @@ const SECTIONS = [
   ["watch", "Watch out"],
 ];
 
-function FlipCards({ index, id, conf, onSolid, onShaky, onBack, position, total }) {
-  const c = index.byId.get(id);
+/** One concept at a time, one card per section, then on to the next concept in the path. */
+function FlipCards({ index, ids, onBack, onSelect }) {
+  const [at, setAt] = useState(0);
   const [step, setStep] = useState(0);
-  useEffect(() => setStep(0), [id]);
+  const id = ids[at];
+  const c = index.byId.get(id);
+  useEffect(() => {
+    onSelect(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
   const [key, label] = SECTIONS[step];
-  const last = step === SECTIONS.length - 1;
+  const first = at === 0 && step === 0;
+  const last = at === ids.length - 1 && step === SECTIONS.length - 1;
+  function next() {
+    if (step < SECTIONS.length - 1) setStep(step + 1);
+    else if (at < ids.length - 1) {
+      setAt(at + 1);
+      setStep(0);
+    }
+  }
+  function prev() {
+    if (step > 0) setStep(step - 1);
+    else if (at > 0) {
+      setAt(at - 1);
+      setStep(SECTIONS.length - 1);
+    }
+  }
   return (
     <div className="rm-flip" data-testid="rm-flip">
       <div className="rm-flip-head">
         <span className="rm-eyebrow">
-          {position} of {total}
+          {at + 1} of {ids.length}
         </span>
         <button type="button" className="rm-link-btn" onClick={onBack}>
           Back to list
@@ -32,52 +53,23 @@ function FlipCards({ index, id, conf, onSolid, onShaky, onBack, position, total 
         {key === "formulas" ? <FormulaList formulas={c.formulas} large /> : <p>{c[key]}</p>}
       </div>
       <div className="rm-flip-actions">
-        {!last ? (
-          <button type="button" className="rm-btn is-primary" onClick={() => setStep(step + 1)}>
-            Next <ChevronRight size={14} aria-hidden />
-          </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="rm-btn is-primary"
-              onClick={() => {
-                onSolid(id);
-              }}
-            >
-              <Check size={14} aria-hidden /> Got it
-            </button>
-            <button
-              type="button"
-              className="rm-btn"
-              onClick={() => {
-                onShaky(id);
-              }}
-            >
-              Still shaky
-            </button>
-          </>
-        )}
+        <button type="button" className="rm-btn" onClick={prev} disabled={first}>
+          <ChevronLeft size={14} aria-hidden /> Back
+        </button>
+        <button type="button" className="rm-btn is-primary" onClick={next} disabled={last}>
+          Next <ChevronRight size={14} aria-hidden />
+        </button>
       </div>
-      <p className="rm-hint">{conf.map[id] === "solid" ? "Already marked solid." : ""}</p>
     </div>
   );
 }
 
-/** Ordered revision path to one target. Ticking marks a concept Solid. */
-export function PathTray({ index, target, ids, conf, onSelect, onClose }) {
+/** Ordered revision path to one target: what to look at first, in order. */
+export function PathTray({ index, target, ids, onSelect, onClose }) {
   const [cards, setCards] = useState(false);
-  const [skipped, setSkipped] = useState(() => new Set());
   const t = index.byId.get(target);
-  const todo = ids.filter((id) => conf.map[id] !== "solid");
-  const done = ids.length - todo.length;
-  const minutes = useMemo(() => estimateMinutes(index, todo), [index, todo]);
-  const next = todo.find((id) => !skipped.has(id)) || null;
-  const position = next ? ids.indexOf(next) + 1 : ids.length;
-  useEffect(() => {
-    if (!next) setCards(false);
-  }, [next]);
-  useEffect(() => setSkipped(new Set()), [target]);
+  const minutes = useMemo(() => estimateMinutes(index, ids), [index, ids]);
+  useEffect(() => setCards(false), [target]);
   return (
     <aside className="rm-tray" aria-label="Revision path" data-testid="rm-tray">
       <div className="rm-tray-head">
@@ -91,45 +83,21 @@ export function PathTray({ index, target, ids, conf, onSelect, onClose }) {
       </div>
       {!ids.length ? (
         <p className="rm-empty">A starting point. Nothing earlier is needed.</p>
-      ) : !todo.length ? (
-        <p className="rm-ready" role="status">
-          Ready for {t.title}. Everything it needs is marked solid.
-        </p>
-      ) : cards && next ? (
-        <FlipCards
-          index={index}
-          id={next}
-          conf={conf}
-          onSolid={(id) => conf.set(id, "solid")}
-          onShaky={(id) => {
-            conf.set(id, "shaky");
-            setSkipped((p) => new Set(p).add(id));
-          }}
-          onBack={() => setCards(false)}
-          position={position}
-          total={ids.length}
-        />
+      ) : cards ? (
+        <FlipCards index={index} ids={ids} onBack={() => setCards(false)} onSelect={onSelect} />
       ) : (
         <>
           <p className="rm-tray-meta">
-            {todo.length} to go{done ? `, ${done} done` : ""}. About {minutes} min.
+            {ids.length} concepts, earliest first. About {minutes} min.
           </p>
           <ol className="rm-steps">
             {ids.map((id, i) => {
               const c = index.byId.get(id);
-              const solid = conf.map[id] === "solid";
               return (
-                <li key={id} className={solid ? "is-done" : id === next ? "is-next" : ""}>
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={solid}
-                    aria-label={`Mark ${c.title} solid`}
-                    className="rm-check"
-                    onClick={() => conf.set(id, solid ? null : "solid")}
-                  >
-                    {solid ? <Check size={12} strokeWidth={3} aria-hidden /> : <span>{i + 1}</span>}
-                  </button>
+                <li key={id}>
+                  <span className="rm-check" aria-hidden="true">
+                    {i + 1}
+                  </span>
                   <button type="button" className="rm-step-title" onClick={() => onSelect(id)}>
                     {c.title}
                   </button>

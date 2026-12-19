@@ -35,14 +35,6 @@ test.describe("Revision map", () => {
     await expect(page.locator(".rm-panel")).toHaveCount(0);
   });
 
-  test("mastering a concept raises the progress count", async ({ page }) => {
-    await page.goto(`${BASE}/?view=learn&tab=revision&focus=laplace`, { waitUntil: "networkidle" });
-    await expect(page.getByText("0 / 53")).toBeVisible({ timeout: 20000 });
-    await page.getByRole("button", { name: "Mastered" }).click();
-    await expect(page.getByText("1 / 53")).toBeVisible();
-    await expect(page.locator('[data-concept="laplace"]')).toHaveClass(/is-solid/);
-  });
-
   test("tracing dims unrelated concepts", async ({ page }) => {
     await page.goto(`${BASE}/?view=learn&tab=revision&focus=laplace`, { waitUntil: "networkidle" });
     await expect(page.locator('[data-concept="laplace"].is-selected')).toBeVisible({ timeout: 20000 });
@@ -50,29 +42,39 @@ test.describe("Revision map", () => {
     await expect(page.locator('[data-concept="boolean"]')).toHaveClass(/is-dim/);
   });
 
-  test("revision path lists prerequisites earliest first and ticking marks solid", async ({ page }) => {
+  test("revision path lists prerequisites earliest first", async ({ page }) => {
     await page.goto(`${BASE}/?view=learn&tab=revision&focus=compensation`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Revise what this needs" }).click();
     const tray = page.getByTestId("rm-tray");
     await expect(tray).toBeVisible();
     const rows = tray.locator("ol li");
     await expect(rows.first()).toContainText("Differential equations");
-    const n = await rows.count();
-    expect(n).toBeGreaterThan(5);
-    await rows.first().getByRole("checkbox").click();
-    await expect(rows.first()).toHaveClass(/is-done/);
-    await expect(page.locator('[data-concept="odes"]')).toHaveClass(/is-solid/);
+    expect(await rows.count()).toBeGreaterThan(5);
+    await expect(page.locator('[data-concept="odes"] .rm-orb-step')).toHaveText("1");
+    await tray.getByRole("button", { name: "Flip through" }).click();
+    await expect(tray.getByTestId("rm-flip")).toBeVisible();
+    await tray.getByRole("button", { name: "Next" }).click();
+    await expect(tray.getByText("The idea")).toBeVisible();
   });
 
-  test("shaky concept appears in weak spots with its dependants", async ({ page }) => {
-    await page.goto(`${BASE}/?view=learn&tab=revision&focus=laplace`, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Shaky" }).first().click();
-    await expect(page.locator('[data-concept="laplace"]')).toHaveClass(/is-shaky/);
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: /Level \d/ }).click();
-    const home = page.getByTestId("rm-panel-home");
-    await expect(home.getByText("Laplace transform")).toBeVisible();
-    await expect(home.getByText(/later concepts? needs? it/)).toBeVisible();
+  test("links are straight and only the nearest ones show until you ask for all", async ({ page }) => {
+    await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
+    await expect(page.locator(".rm-orb-node").first()).toBeVisible({ timeout: 20000 });
+    const rest = await page.locator(".react-flow__edge-path.rm-edge").count();
+    expect(rest).toBeGreaterThan(0);
+    const d = await page.locator(".react-flow__edge-path.rm-edge").first().getAttribute("d");
+    expect(d).toMatch(/^M [\d.\-]+ [\d.\-]+ L /);
+    await page.getByRole("button", { name: "All links" }).click();
+    expect(await page.locator(".react-flow__edge-path.rm-edge").count()).toBeGreaterThan(rest);
+  });
+
+  test("full screen button puts the map on its own", async ({ page }) => {
+    await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Full screen" }).click();
+    await expect(page.getByRole("button", { name: "Exit full screen" })).toBeVisible();
+    expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+    await page.getByRole("button", { name: "Exit full screen" }).click();
+    await expect(page.getByRole("button", { name: "Full screen" })).toBeVisible();
   });
 
   test("search finds a concept and selects it", async ({ page }) => {

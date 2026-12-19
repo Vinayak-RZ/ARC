@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import "./revision.css";
-import { readyConcepts, rescuePath, searchConcepts } from "./graph.js";
+import { rescuePath, searchConcepts } from "./graph.js";
 import { ConceptPanel, EdgePanel, PanelHome } from "./RevisionPanel.jsx";
 import { PathTray } from "./PathTray.jsx";
-import { useConfidence } from "./useRevision.js";
 
 /** The same graph as a list. Phone layout, keyboard route, and the accessible alternative. */
 export function Outline({ index, data, onNavigate, focus }) {
-  const conf = useConfidence();
   const [sel, setSel] = useState(null);
   const [q, setQ] = useState("");
   const [pathTarget, setPathTarget] = useState(null);
-  const ready = useMemo(() => readyConcepts(index, conf.solid), [index, conf.solid]);
   const hits = useMemo(() => new Set(searchConcepts(index, q, 50)), [index, q]);
   const pathIds = useMemo(() => (pathTarget ? rescuePath(index, pathTarget) : []), [index, pathTarget]);
 
@@ -62,7 +59,6 @@ export function Outline({ index, data, onNavigate, focus }) {
                   </h3>
                   <ul>
                     {list.map((c) => {
-                      const level = conf.map[c.id];
                       return (
                         <li key={c.id}>
                           <button
@@ -73,13 +69,6 @@ export function Outline({ index, data, onNavigate, focus }) {
                           >
                             <span className={`rm-dot lane-${c.lane}`} aria-hidden="true" />
                             <span className="rm-outline-title">{c.title}</span>
-                            {level === "solid" ? (
-                              <span className="rm-mark-dot is-solid" aria-label="Solid"><Check size={9} strokeWidth={3} aria-hidden /></span>
-                            ) : level === "shaky" ? (
-                              <span className="rm-mark-dot is-shaky" aria-label="Shaky" />
-                            ) : ready.has(c.id) ? (
-                              <span className="rm-mark-dot is-ready" aria-label="Ready to learn" />
-                            ) : null}
                           </button>
                         </li>
                       );
@@ -97,7 +86,6 @@ export function Outline({ index, data, onNavigate, focus }) {
               index={index}
               target={pathTarget}
               ids={pathIds}
-              conf={conf}
               onSelect={(id) => setSel({ kind: "concept", id })}
               onClose={() => setPathTarget(null)}
             />
@@ -107,7 +95,6 @@ export function Outline({ index, data, onNavigate, focus }) {
             <ConceptPanel
               index={index}
               id={sel.id}
-              conf={conf}
               onSelect={(id) => setSel({ kind: "concept", id })}
               onSelectEdge={(e) => setSel({ kind: "edge", edge: e })}
               onRescue={setPathTarget}
@@ -122,7 +109,7 @@ export function Outline({ index, data, onNavigate, focus }) {
               onClose={() => setSel(null)}
             />
           ) : (
-            <PanelHome index={index} conf={conf} onSelect={(id) => setSel({ kind: "concept", id })} onRescue={setPathTarget} />
+            <PanelHome index={index} />
           )}
           </div>
         </aside>

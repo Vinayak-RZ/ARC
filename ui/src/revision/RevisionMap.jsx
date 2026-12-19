@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
-import { HelpCircle, Search, Trophy } from "lucide-react";
+import { HelpCircle, Maximize2, Minimize2, Search } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./revision.css";
 import { MascotState } from "../components/MascotState.jsx";
-import { edgeKey, layout as computeLayout, neighbour, openConcepts, rescuePath, searchConcepts, subjectLens, trace } from "./graph.js";
+import { edgeKey, layout as computeLayout, neighbour, rescuePath, searchConcepts, subjectLens, trace } from "./graph.js";
 import { edgeTypes, nodeTypes } from "./RevisionNodes.jsx";
-import { ConceptPanel, EdgePanel, PanelHome } from "./RevisionPanel.jsx";
+import { ConceptPanel, EdgePanel } from "./RevisionPanel.jsx";
 import { PathTray } from "./PathTray.jsx";
-import { useConfidence, useRevisionGraph } from "./useRevision.js";
+import { useRevisionGraph } from "./useRevision.js";
 import { Outline } from "./Outline.jsx";
 
 const FAR_ZOOM = 0.52;
 const POP_W = 400;
 const EDGE_POP_W = 330;
 const TRAY_W = 332;
-const STEP_XP = 5;
 
 function Seg({ label, value, onChange, options }) {
   return (
@@ -34,9 +33,6 @@ function Legend() {
     <div className="rm-legend" aria-hidden="true">
       <span><i className="rm-lg-line" /> needs</span>
       <span><i className="rm-lg-line is-dashed" /> helps</span>
-      <span><i className="rm-lg-orb is-ready" /> ready</span>
-      <span><i className="rm-lg-orb is-shaky" /> shaky</span>
-      <span><i className="rm-lg-orb is-solid" /> mastered</span>
     </div>
   );
 }
@@ -45,8 +41,7 @@ const KEYS = [
   ["/", "Search"],
   ["Arrow keys", "Move along links (left = needs, right = unlocks)"],
   ["Enter", "Open the revision path"],
-  ["s", "Mark shaky"],
-  ["d", "Mark mastered"],
+  ["f", "Full screen"],
   ["r", "Revision path"],
   ["Esc", "Clear"],
 ];
@@ -65,7 +60,6 @@ function placePopover({ sx, sy, r, width, size, reserveRight }) {
 function MapInner({ index, data, onNavigate, focus }) {
   const rf = useReactFlow();
   const vp = useViewport();
-  const conf = useConfidence();
   const [sel, setSel] = useState(null); // {kind:"concept", id} | {kind:"edge", edge, at}
   const [mode, setMode] = useState("both");
   const [depth, setDepth] = useState(Infinity);
@@ -74,11 +68,14 @@ function MapInner({ index, data, onNavigate, focus }) {
   const [hoverEdge, setHoverEdge] = useState(null);
   const [q, setQ] = useState("");
   const [help, setHelp] = useState(false);
-  const [hud, setHud] = useState(false);
+  const [hoverNode, setHoverNode] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  const [full, setFull] = useState(false);
   const [ready0, setReady0] = useState(false);
   const [size, setSize] = useState({ w: 1000, h: 640 });
   const searchRef = useRef(null);
   const canvasRef = useRef(null);
+  const rootRef = useRef(null);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -103,7 +100,23 @@ function MapInner({ index, data, onNavigate, focus }) {
 
   const pathIds = useMemo(() => (pathTarget ? rescuePath(index, pathTarget) : []), [index, pathTarget]);
   const stepOf = useMemo(() => new Map(pathIds.map((id, i) => [id, i + 1])), [pathIds]);
-  const open = useMemo(() => openConcepts(index, conf.solid), [index, conf.solid]);
+  const hoverTrace = useMemo(
+    () => (hoverNode && !selectedId ? trace(index, hoverNode, "both", { depth: 1 }) : null),
+    [index, hoverNode, selectedId],
+  );
+
+  // Full screen for just the map section.
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === rootRef.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const toggleFull = useCallback(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else el.requestFullscreen?.().catch(() => {});
+  }, []);
 
   const select = useCallback(
     (id, { camera = false } = {}) => {
@@ -173,20 +186,26 @@ function MapInner({ index, data, onNavigate, focus }) {
           concept: c,
           state: {
             selected: c.id === selectedId,
-            dim: dimmed(c.id),
+            dim: dimmed(c.id) || (!active && Boolean(hoverTrace) && !hoverTrace.nodes.has(c.id)),
+            hover: Boolean(hoverTrace?.nodes.has(c.id)),
             up: Boolean(active?.up?.has(c.id)),
             down: Boolean(active?.down?.has(c.id)),
-            shaky: conf.shaky.has(c.id),
-            solid: conf.solid.has(c.id),
-            open: open.has(c.id),
             step: stepOf.get(c.id) || 0,
           },
         },
       };
     });
-    const es = index.edges.map((e) => {
+    const restVisible = (e) =>
+      e.kind === "needs" && lay.nodes.get(e.to).depth - lay.nodes.get(e.from).depth === 1;
+    const es = index.edges.filter((e) => {
       const k = edgeKey(e);
-      const traced = Boolean(active) && active.edges.has(k) && active.nodes.has(e.from) && active.nodes.has(e.to);
+      if (active) return active.edges.has(k) && active.nodes.has(e.from) && active.nodes.has(e.to);
+      if (hoverTrace) return hoverTrace.edges.has(k) || showAll || restVisible(e);
+      return showAll || restVisible(e);
+    }).map((e) => {
+      const k = edgeKey(e);
+      const traced =
+        (Boolean(active) && active.edges.has(k)) || (!active && Boolean(hoverTrace) && hoverTrace.edges.has(k));
       const isSel = sel?.kind === "edge" && edgeKey(sel.edge) === k;
       const from = index.byId.get(e.from);
       return {
@@ -201,15 +220,14 @@ function MapInner({ index, data, onNavigate, focus }) {
           why: e.why,
           traced,
           flow: traced && Boolean(selectedId),
-          learned: conf.solid.has(e.from) && conf.solid.has(e.to),
-          dim: Boolean(active) && !traced,
+          dim: Boolean(hoverTrace) && !traced,
           selected: isSel,
           showReason: isSel || hoverEdge === k,
         },
       };
     });
     return { nodes: [...bands, ...conceptNodes], edges: es };
-  }, [index, lay, active, selectedId, sel, conf.shaky, conf.solid, open, stepOf, hoverEdge]);
+  }, [index, lay, active, selectedId, sel, stepOf, hoverEdge, hoverTrace, showAll]);
 
   const results = useMemo(() => searchConcepts(index, q), [index, q]);
 
@@ -228,29 +246,22 @@ function MapInner({ index, data, onNavigate, focus }) {
         setPathTarget(null);
         setLens("");
         setHelp(false);
-        setHud(false);
+      } else if (e.key === "f") {
+        toggleFull();
       } else if (e.key === "?") {
         setHelp((h) => !h);
       } else if (selectedId && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
         e.preventDefault();
         const n = neighbour(index, lay, selectedId, e.key);
         if (n) select(n, { camera: true });
-      } else if (selectedId && e.key === "s") {
-        conf.set(selectedId, conf.map[selectedId] === "shaky" ? null : "shaky");
-      } else if (selectedId && e.key === "d") {
-        conf.set(selectedId, conf.map[selectedId] === "solid" ? null : "solid");
       } else if (selectedId && (e.key === "r" || e.key === "Enter")) {
         setPathTarget(selectedId);
       }
     },
-    [index, lay, selectedId, select, conf],
+    [index, lay, selectedId, select, toggleFull],
   );
 
   const subjectsList = data.subjects;
-  const total = index.byId.size;
-  const mastered = conf.solid.size;
-  const level = 1 + Math.floor(mastered / STEP_XP);
-  const toNext = STEP_XP - (mastered % STEP_XP);
 
   // Popover placement, in canvas pixels.
   const pop = useMemo(() => {
@@ -274,7 +285,7 @@ function MapInner({ index, data, onNavigate, focus }) {
   }, [sel, lay, vp.x, vp.y, vp.zoom, size, pathTarget]);
 
   return (
-    <div className="rm-root is-game" onKeyDown={onKeyDown} data-testid="rm-root">
+    <div className={`rm-root is-game${full ? " is-full" : ""}`} ref={rootRef} onKeyDown={onKeyDown} data-testid="rm-root">
       <div className="rm-toolbar">
         <div className="rm-search">
           <Search size={14} aria-hidden />
@@ -336,6 +347,12 @@ function MapInner({ index, data, onNavigate, focus }) {
             ))}
           </select>
         </label>
+        <button type="button" className="rm-seg-solo" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>
+          All links
+        </button>
+        <button type="button" className="rm-icon" aria-label={full ? "Exit full screen" : "Full screen"} onClick={toggleFull}>
+          {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>
         <button type="button" className="rm-icon" aria-label="Keyboard shortcuts" aria-pressed={help} onClick={() => setHelp((h) => !h)}>
           <HelpCircle size={16} />
         </button>
@@ -363,10 +380,10 @@ function MapInner({ index, data, onNavigate, focus }) {
           maxZoom={1.6}
           panOnScroll
           zoomOnScroll={false}
-          defaultViewport={{ x: 12, y: 66, zoom: 0.7 }}
+          defaultViewport={{ x: 12, y: 14, zoom: 0.7 }}
           onInit={(inst) => {
             const w = canvasRef.current?.clientWidth || 1000;
-            inst.setViewport({ x: 12, y: 66, zoom: Math.max(0.62, Math.min(0.9, (w - 24) / lay.width)) });
+            inst.setViewport({ x: 12, y: 14, zoom: Math.max(0.62, Math.min(0.9, (w - 24) / lay.width)) });
             setReady0(true);
           }}
           onNodeClick={(_, n) => {
@@ -379,43 +396,14 @@ function MapInner({ index, data, onNavigate, focus }) {
           }}
           onEdgeMouseEnter={(_, e) => setHoverEdge(e.id)}
           onEdgeMouseLeave={() => setHoverEdge(null)}
-          onPaneClick={() => {
-            setSel(null);
-            setHud(false);
-          }}
+          onPaneClick={() => setSel(null)}
+          onNodeMouseEnter={(_, n) => n.type === "concept" && setHoverNode(n.id)}
+          onNodeMouseLeave={() => setHoverNode(null)}
           proOptions={{ hideAttribution: true }}
         >
-          <Background gap={22} size={1.2} color="rgba(255,255,255,0.07)" />
+          <Background gap={26} size={1.3} color="rgba(233,225,207,0.08)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
-
-        <div className="rm-hud">
-          <button type="button" className="rm-hud-btn" aria-expanded={hud} onClick={() => setHud((v) => !v)}>
-            <Trophy size={16} aria-hidden />
-            <span className="rm-hud-level">Level {level}</span>
-            <span className="rm-hud-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={mastered} aria-label="Concepts mastered">
-              <i style={{ width: `${(mastered / total) * 100}%` }} />
-            </span>
-            <span className="rm-hud-count">{mastered} / {total}</span>
-          </button>
-          <span className="rm-hud-hint">{mastered ? `${toNext} more to level ${level + 1}` : "Mark concepts mastered to level up"}</span>
-          {hud ? (
-            <div className="rm-hud-menu">
-              <PanelHome
-                index={index}
-                conf={conf}
-                onSelect={(id) => {
-                  setHud(false);
-                  select(id, { camera: true });
-                }}
-                onRescue={(id) => {
-                  setHud(false);
-                  setPathTarget(id);
-                }}
-              />
-            </div>
-          ) : null}
-        </div>
 
         <Legend />
 
@@ -430,7 +418,6 @@ function MapInner({ index, data, onNavigate, focus }) {
               <ConceptPanel
                 index={index}
                 id={sel.id}
-                conf={conf}
                 onSelect={(id) => select(id, { camera: true })}
                 onSelectEdge={(e) => setSel({ kind: "edge", edge: e, at: { x: pop.left + 40, y: pop.top + 80 } })}
                 onRescue={(id) => setPathTarget(id)}
@@ -454,7 +441,6 @@ function MapInner({ index, data, onNavigate, focus }) {
               index={index}
               target={pathTarget}
               ids={pathIds}
-              conf={conf}
               onSelect={(id) => select(id, { camera: true })}
               onClose={() => setPathTarget(null)}
             />

@@ -226,6 +226,12 @@ export function neighbour(index, layout, id, key) {
   return next ? next.id : null;
 }
 
+function hashOf(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i += 1) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h;
+}
+
 /** Longest chain of prerequisites below each concept: roots are 0. */
 export function depths(index) {
   const memo = new Map();
@@ -273,8 +279,9 @@ export function layout(index) {
     for (const [d, cell] of cells) {
       const off = ((rows - cell.length) * L.rowH) / 2;
       cell.forEach((c, i) => {
-        const x = L.gutter + d * L.colW + (L.colW - L.nodeW) / 2;
-        const ny = y + L.bandPad + off + i * L.rowH;
+        const hs = hashOf(c.id);
+        const x = L.gutter + d * L.colW + (L.colW - L.nodeW) / 2 + ((hs % 21) - 10);
+        const ny = y + L.bandPad + off + i * L.rowH + (((hs >> 5) % 17) - 8);
         nodes.set(c.id, { x, y: ny, w: L.nodeW, h: L.nodeH, cx: x + L.nodeW / 2, cy: ny + L.orb / 2, depth: d, lane: lane.id });
       });
     }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, BookOpen, Flag, Check, Route, X, MessageSquarePlus } from "lucide-react";
-import { readyConcepts, rescuePath, weakSpots } from "./graph.js";
+import { ArrowRight, BookOpen, Route, X, MessageSquarePlus } from "lucide-react";
+import { rescuePath } from "./graph.js";
 import { sendFeedback } from "./useRevision.js";
 import { FormulaList } from "./Formulas.jsx";
 
@@ -157,7 +157,6 @@ function LinkRow({ index, edge, side, onSelect, onSelectEdge }) {
 export function ConceptPanel({
   index,
   id,
-  conf,
   onSelect,
   onSelectEdge,
   onRescue,
@@ -170,7 +169,6 @@ export function ConceptPanel({
   const subj = index.subjects.get(c.subject);
   const needs = index.inn.get(id) || [];
   const unlocks = index.out.get(id) || [];
-  const level = conf.map[id] || null;
   const studio = STUDIO_LINKS[id];
   return (
     <div className="rm-panel-body" data-testid="rm-concept-panel">
@@ -184,24 +182,6 @@ export function ConceptPanel({
         </button>
       </div>
       <h2 className="rm-concept-title">{c.title}</h2>
-      <div className="rm-conf" role="group" aria-label="How well do you know this">
-        <button
-          type="button"
-          aria-pressed={level === "shaky"}
-          className={level === "shaky" ? "is-shaky" : ""}
-          onClick={() => conf.set(id, level === "shaky" ? null : "shaky")}
-        >
-          <Flag size={14} aria-hidden /> Shaky
-        </button>
-        <button
-          type="button"
-          aria-pressed={level === "solid"}
-          className={level === "solid" ? "is-solid" : ""}
-          onClick={() => conf.set(id, level === "solid" ? null : "solid")}
-        >
-          <Check size={14} aria-hidden /> Mastered
-        </button>
-      </div>
       <section aria-label="Formulas" className="rm-formula-block">
         <h3 className="rm-h3">Formulas and key results</h3>
         <FormulaList formulas={c.formulas} />
@@ -311,63 +291,13 @@ export function EdgePanel({ index, edge, onSelect, onClose }) {
   );
 }
 
-export function PanelHome({ index, conf, onSelect, onRescue }) {
-  const weak = useMemo(() => weakSpots(index, conf.shaky).slice(0, 5), [index, conf.shaky]);
-  const ready = useMemo(() => [...readyConcepts(index, conf.solid)].slice(0, 5), [index, conf.solid]);
-  const total = index.byId.size;
+export function PanelHome({ index }) {
   return (
     <div className="rm-panel-body" data-testid="rm-panel-home">
       <h2 className="rm-concept-title">Pick a concept</h2>
       <p className="rm-hint">
-        Select any node to see its formulas, what it needs and what it unlocks. Mark concepts Solid or Shaky and the map
-        learns what to revise first.
-      </p>
-      <h3 className="rm-h3">Weak spots</h3>
-      {weak.length ? (
-        <ul className="rm-links">
-          {weak.map((w) => {
-            const c = index.byId.get(w.id);
-            return (
-              <li key={w.id} className="rm-link-row">
-                <button type="button" className="rm-node-link" onClick={() => onSelect(w.id)}>
-                  <span className="rm-mark-dot is-shaky" aria-hidden="true" />
-                  <span className="rm-link-title">{c.title}</span>
-                  <span className="rm-link-sem">{w.dependants} later</span>
-                </button>
-                <button type="button" className="rm-why" onClick={() => onRescue(w.id)}>
-                  {w.dependants
-                    ? `Shaky, and ${w.dependants} later ${w.dependants === 1 ? "concept needs" : "concepts need"} it. Revise it first.`
-                    : "Shaky. Nothing else depends on it."}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="rm-empty">Nothing marked shaky. Mark a concept to see it here, ranked by how much rests on it.</p>
-      )}
-      <h3 className="rm-h3">Ready to learn</h3>
-      {ready.length ? (
-        <ul className="rm-links">
-          {ready.map((id) => (
-            <li key={id} className="rm-link-row">
-              <button type="button" className="rm-node-link" onClick={() => onSelect(id)}>
-                <span className="rm-mark-dot is-ready" aria-hidden="true" />
-                <span className="rm-link-title">{index.byId.get(id).title}</span>
-                <span className="rm-link-sem">{index.subjects.get(index.byId.get(id).subject)?.code}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="rm-empty">
-          {conf.solid.size
-            ? "Nothing new is unlocked yet."
-            : "A concept shows here once everything it needs is marked Solid."}
-        </p>
-      )}
-      <p className="rm-hint rm-count">
-        {conf.solid.size} solid · {conf.shaky.size} shaky · {total} concepts
+        Select any concept to see its formulas and key results, what it needs and what it unlocks.
+        {" "}{index.byId.size} concepts across {index.lanes.size} areas.
       </p>
     </div>
   );
