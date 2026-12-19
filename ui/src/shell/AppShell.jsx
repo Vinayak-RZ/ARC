@@ -33,14 +33,16 @@ function readUrlState() {
   const subject = q.get("subject");
   const tab = q.get("tab");
   const lab = q.get("lab");
+  const focus = q.get("focus");
   const studioRun = view === "studio" ? runParam : null;
-  return { view, problem, subject, tab, lab, studioRun };
+  return { view, problem, subject, tab, lab, focus, studioRun };
 }
 
 export function AppShell() {
   const view = useLayout((s) => s.view);
   const id = useLayout((s) => s.currentRunId);
   const learnSubjectId = useLayout((s) => s.learnSubjectId);
+  const setLearnTab = useLayout((s) => s.setLearnTab);
   const setView = useLayout((s) => s.setView);
   const setRun = useLayout((s) => s.setRun);
   const clearRun = useLayout((s) => s.clearRun);
@@ -57,7 +59,7 @@ export function AppShell() {
   });
 
   const applyRoute = useCallback(
-    ({ view: nextView, runId, subject, tab, lab }, { push = true } = {}) => {
+    ({ view: nextView, runId, subject, tab, lab, focus }, { push = true } = {}) => {
       const url = new URL(window.location.href);
       if (runId) {
         setRun(runId);
@@ -113,11 +115,20 @@ export function AppShell() {
           url.searchParams.delete("tab");
           url.searchParams.delete("lab");
         }
+        if (v === "learn" && tab === "revision" && !subject) {
+          setLearnTab("revision", focus || null);
+          url.searchParams.set("tab", "revision");
+          if (focus) url.searchParams.set("focus", focus);
+          else url.searchParams.delete("focus");
+        } else {
+          setLearnTab("semesters", null);
+          url.searchParams.delete("focus");
+        }
       }
       if (push) window.history.pushState({}, "", url);
       else window.history.replaceState({}, "", url);
     },
-    [clearRun, setLearnSubject, setRun, setStudio, setStudioRunId, setView],
+    [clearRun, setLearnSubject, setLearnTab, setRun, setStudio, setStudioRunId, setView],
   );
 
   const navigate = useCallback((opts) => applyRoute(opts, { push: true }), [applyRoute]);
@@ -126,11 +137,12 @@ export function AppShell() {
     const mode = getStoredTheme();
     setThemeMode(mode);
     applyTheme(mode);
-    const { view: v, problem, subject, tab, lab, studioRun } = readUrlState();
+    const { view: v, problem, subject, tab, lab, focus, studioRun } = readUrlState();
     if (problem) setRun(problem);
     else if (v) {
       setView(v);
       if (v === "learn" && subject) setLearnSubject(subject);
+      if (v === "learn" && tab === "revision") setLearnTab("revision", focus || null);
       if (v === "studio") {
         const session = new URLSearchParams(window.location.search).get("session");
         setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });
@@ -156,7 +168,7 @@ export function AppShell() {
       if (idleId != null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
       if (timeoutId != null) clearTimeout(timeoutId);
     };
-  }, [setLearnSubject, setRun, setStudio, setStudioRunId, setThemeMode, setView]);
+  }, [setLearnSubject, setLearnTab, setRun, setStudio, setStudioRunId, setThemeMode, setView]);
 
   useEffect(() => {
     const preference = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -174,13 +186,14 @@ export function AppShell() {
 
   useEffect(() => {
     function onPop() {
-      const { view: v, problem, subject, tab, lab, studioRun } = readUrlState();
+      const { view: v, problem, subject, tab, lab, focus, studioRun } = readUrlState();
       if (problem) {
         setRun(problem);
       } else {
         clearRun();
         setView(v || "home");
         setLearnSubject(v === "learn" ? subject || null : null);
+        setLearnTab(v === "learn" && tab === "revision" ? "revision" : "semesters", v === "learn" ? focus || null : null);
         if (v === "studio") {
           const session = new URLSearchParams(window.location.search).get("session");
           setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });
@@ -193,7 +206,7 @@ export function AppShell() {
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [clearRun, setLearnSubject, setRun, setStudio, setStudioRunId, setView]);
+  }, [clearRun, setLearnSubject, setLearnTab, setRun, setStudio, setStudioRunId, setView]);
 
   const openProblem = (runId) => navigate({ view: "problems", runId });
   const runMeta = id ? runs.find((r) => r.id === id) || { id, title: data?.title, modified_at: data?.modified_at } : null;
