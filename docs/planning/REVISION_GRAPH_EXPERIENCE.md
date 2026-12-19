@@ -90,3 +90,51 @@ Each suggestion is appended to a local `revision_feedback.jsonl` file with a tim
 1. **Name.** "Revision map" is plain and clear. Alternatives: "Prerequisite map", "Knowledge map". Recommendation: keep Revision map.
 2. **Time estimate.** About 12 min per path is computed from note length, not from how long you actually take. Fine for a guide. Say if you would rather omit it.
 3. **Fun beyond this.** A once-a-day "Revise one" card on Home, picking your shakiest concept, is tempting but not in this plan. It is a one-day add after the map exists.
+
+---
+
+## Library decision (2026-12-19)
+
+**Use React Flow (`@xyflow/react`, already installed and used by the Control, Digital and Circuit studios) for the canvas. Write the graph logic and the visuals ourselves.**
+
+| Piece | Library or ours | Why |
+|---|---|---|
+| Pan, zoom, pinch, fit-to-view, viewport animation, minimap, node focus and hit testing | React Flow | These are weeks of edge cases (touch, trackpads, wheel acceleration, focus). Not what makes this product special. |
+| Node look (cards, state rings, ready pulse) | Ours, as React Flow custom nodes | Nodes are plain React and CSS, so they match the design system. |
+| Edge look (metro-style routing, flow pulse, hover reason) | Ours, as a custom edge | React Flow only supplies the SVG slot and the geometry helpers. |
+| Layout | Ours, fixed from semester and lane | The data is curated and small (about 60 nodes). A layout engine would move nodes between runs and break the "same place every time" memory that makes a map learnable. |
+| Trace, depth, rescue path, weak spots | Ours, pure functions with tests | The product logic. Easy to test, no UI needed. |
+| Semantic zoom | Ours, reading React Flow's zoom value | A threshold switch between subject cards and concept cards. |
+
+**Alternatives considered**
+
+| Option | Verdict |
+|---|---|
+| From scratch on SVG with `d3-zoom` | Doable (about 300 lines for the basics), but we would own touch behaviour, keyboard focus and fit-to-view forever. Saves one dependency we already have. No. |
+| Cytoscape.js | Strong for analysis graphs. Node styling is limited to its own style sheet, so cards with text and state rings are awkward. No. |
+| Sigma.js (WebGL) | Built for thousands of nodes. We have sixty, and it cannot draw rich cards. No. |
+| ELK or dagre layout | Useful for graphs nobody curated. Ours is curated, so a fixed layout is better. Revisit only if students add their own concepts (P2). |
+| A game or canvas engine (PixiJS) | Gives particles and glow we have said we do not want, and loses text selection, accessibility and our CSS. No. |
+
+**Known limits of React Flow here, and what we do about them**
+
+- Nodes are DOM elements, so 60 is fine and 600 would not be. Not a concern at this size.
+- Its built-in edges are plain curves. We write the metro-style edge ourselves, about 40 lines.
+- It has no built-in "dim everything else". We set a class on each node and edge from the trace result.
+
+## Visual references
+
+Real graphs that already solved "many things depend on many things" and still look good, and what we borrow:
+
+| Reference | What it does well | What we take |
+|---|---|---|
+| **Civilization tech tree** | Era columns, branches by theme, locked, available and researched states. | Semester columns with a quiet header. A "Ready" state for a concept whose prerequisites are all Solid. |
+| **Path of Exile passive tree** | Your allocated path is visibly solid, hovering a distant node previews the route to it. | Hover a concept to preview the path from where you are strong to it. Solid concepts and their connecting edges draw filled. |
+| **Subway maps (Tube, Tokyo)** | Lines in colour, edges only run horizontal, vertical or at 45 degrees, rounded corners, interchanges are marked. | Each lane is a "line" with its own colour. Edges use rounded orthogonal routing (React Flow smooth-step with a corner radius) instead of curves. A concept used by many lanes gets an interchange mark. |
+| **Factorio and Satisfactory tech and recipe views** | Dense but readable, because rows and columns are rigid. | Fixed grid, nothing floats. |
+| **Obsidian graph view** | Feels alive and explorable. | Not copied. Force layouts feel good for five seconds and are useless for finding things. |
+| **Duolingo path, Khan Academy mastery map** | Mastery shown as a ring or fill on the node. | Node state ring: empty (unmarked), amber (shaky), filled (solid). |
+
+**Fog of war.** The "I am in Sem 5" control borrows from strategy games: semesters you have not reached are faded and drawn as terrain, not removed.
+
+**Kept flat.** DESIGN.md rules out glow and neon, so the game feel comes from state, motion and structure (rings, fills, pulses on the edge, glide), not from effects.
