@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { CommandPalette } from "./CommandPalette.jsx";
+import { PageLoading } from "../components/PageLoading.jsx";
 import { MobileNav } from "./MobileNav.jsx";
 import { Sidebar } from "./Sidebar.jsx";
 import { AppTopBar } from "./AppTopBar.jsx";
@@ -20,8 +21,8 @@ import { AchievementsPanel } from "../components/AchievementsPanel.jsx";
 import { UnlockToast } from "../components/UnlockToast.jsx";
 import { renderSlot } from "../slots/registry.js";
 
-function WorkspaceFallback() {
-  return <LearnSkeleton />;
+function WorkspaceFallback({ view }) {
+  return view === "learn" ? <LearnSkeleton /> : <PageLoading label="Loading page" />;
 }
 
 function readUrlState() {
@@ -231,13 +232,13 @@ export function AppShell() {
         onReload={reload}
         onOpenProblem={openProblem}
         onTryExample={() => navigate({ view: "home" })}
-        onNewProblem={() => navigate({ view: "home" })}
+        
         seeding={seeding}
       />
     );
   } else if (view === "problems" && id) {
     workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} onNavigate={navigate} />;
-  } else if (view === "workspaces") workspace = <WorkspacesPage />;
+  } else if (view === "workspaces") workspace = <WorkspacesPage onNavigate={navigate} />;
   else if (view === "studio") workspace = <StudioPage onNavigate={navigate} />;
   else if (view === "gallery") workspace = renderSlot("visual.gallery");
   else if (view === "library") workspace = renderSlot("rag.inventory");
@@ -251,7 +252,7 @@ export function AppShell() {
       <div className="product-main">
         <AppTopBar onNavigate={navigate} runMeta={runMeta} />
         <main id="workspace" className="workspace product-workspace">
-          <Suspense fallback={<WorkspaceFallback />}>{workspace}</Suspense>
+          <Suspense fallback={<WorkspaceFallback view={view} />}>{workspace}</Suspense>
         </main>
       </div>
       <MobileNav onNavigate={navigate} />

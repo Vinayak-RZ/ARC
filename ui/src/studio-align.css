@@ -1,0 +1,52 @@
+/* Studio alignment: Circuit and Signals follow the product system (docs/design/DESIGN.md, Product surfaces).
+   Studio density: 32px controls, 10px control radius, 12px surfaces, one chevron, Unchecked/Verified words. */
+:root { --rv-studio-control-h: 32px; }
+
+/* ---- shared field look ---- */
+.cs-studio-v2.cs-studio-v2 select,
+.ss-studio.ss-studio select {
+  appearance: none; -webkit-appearance: none;
+  height: var(--rv-studio-control-h); padding: 0 30px 0 10px;
+  border: 1px solid var(--ee-color-hairline-strong); border-radius: var(--rv-radius-control);
+  background-color: var(--ee-color-surface-card); color: var(--ee-color-ink); font: inherit; font-size: 13px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2359697c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center;
+}
+.cs-studio-v2.cs-studio-v2 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.ss-studio.ss-studio input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  height: var(--rv-studio-control-h); padding: 0 10px; box-sizing: border-box;
+  border: 1px solid var(--ee-color-hairline-strong); border-radius: var(--rv-radius-control);
+  background-color: var(--ee-color-surface-card); color: var(--ee-color-ink); font-size: 13px;
+}
+.cs-studio-v2.cs-studio-v2 select:hover, .ss-studio.ss-studio select:hover,
+.cs-studio-v2.cs-studio-v2 input:hover, .ss-studio.ss-studio input:hover { border-color: var(--ee-border-input-hover); }
+.cs-studio-v2.cs-studio-v2 select:focus-visible, .ss-studio.ss-studio select:focus-visible,
+.cs-studio-v2.cs-studio-v2 input:focus-visible, .ss-studio.ss-studio input:focus-visible {
+  outline: 2px solid var(--ee-color-primary); outline-offset: 0; border-color: var(--ee-color-primary);
+}
+
+/* ---- buttons ---- */
+.cs-studio-v2.cs-studio-v2 .cs-btn-tool, .cs-studio-v2.cs-studio-v2 .cs-zoom-fit,
+.ss-studio.ss-studio .ss-button {
+  min-height: var(--rv-studio-control-h); border-radius: var(--rv-radius-control);
+}
+.ss-studio.ss-studio .ss-tab { min-height: var(--rv-studio-control-h); border-radius: var(--rv-radius-control); }
+.ss-studio.ss-studio .ss-units button, .ss-studio.ss-studio .ss-segment button { min-height: 26px; border-radius: 8px; }
+.ss-studio.ss-studio .ss-units { border-radius: var(--rv-radius-control); }
+
+/* ---- Signals: results as a flat surface, not a loud blue box ---- */
+.ss-studio.ss-studio .ss-results {
+  border: 1px solid var(--ee-color-hairline); border-radius: var(--rv-radius-surface);
+  background: var(--ee-color-surface-card); box-shadow: none;
+}
+.ss-studio.ss-studio .ss-results-title { color: var(--ee-color-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; }
+.ss-studio.ss-studio .ss-chip { font-size: 12px; padding: 2px 8px; font-weight: 500; }
+.ss-studio.ss-studio .ss-chip.is-unchecked { background: var(--ee-semantic-warn-tint); color: var(--ee-semantic-warn-text); }
+.ss-studio.ss-studio .ss-group { border-radius: var(--rv-radius-surface); }
+.ss-studio.ss-studio .ss-group legend { font-size: 11px; letter-spacing: 0.06em; color: var(--ee-color-muted); }
+.ss-studio.ss-studio .ss-formula, .ss-studio.ss-studio [class*="formula"] { border-radius: var(--rv-radius-surface); }
+.ss-studio.ss-studio .ss-readout-value, .ss-studio.ss-studio .ss-results strong { font-variant-numeric: tabular-nums; }
+
+/* ---- Circuit: panels and dock ---- */
+.cs-studio-v2.cs-studio-v2 .cs-dock-tab { border-radius: 0; }
+.cs-studio-v2.cs-studio-v2 .cs-measure-card, .cs-studio-v2.cs-studio-v2 [class*="measured"] { border-radius: var(--rv-radius-surface); }

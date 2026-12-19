@@ -76,7 +76,7 @@ export function VerificationStrip({
   return (
     <div className="verification-strip verification-ok" role="status">
       <CheckCircle2 size={16} strokeWidth={1.5} className="verification-icon" aria-hidden="true" />
-      <span className="checked-tag status-tag">Checked</span>
+      <span className="checked-tag status-tag">Verified</span>
       <span className="verification-body">
         {note || "Numeric check passed."} Checked {relativeTimeShort(modifiedAt)}.
       </span>

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { BookMarked, Compass } from "lucide-react";
-import { useCurriculum, useAchievements } from "../hooks/useLearn.js";
 import { MascotState } from "../components/MascotState.jsx";
-import { ArcMascot } from "../mascot/index.js";
+import { PageHeader } from "../components/PageHeader.jsx";
 import { packLabel } from "../lib/packLabels.js";
+import { useCurriculum } from "../hooks/useLearn.js";
 
 function Bone({ className = "" }) {
   return <div className={`learn-bone ${className}`} />;
@@ -44,9 +44,66 @@ export function LearnSkeleton() {
   );
 }
 
+function SubjectCard({ subj, onOpenSubject }) {
+  return (
+    <button
+      key={subj.id}
+      type="button"
+      className="learn-subject-card"
+      onClick={() => onOpenSubject(subj.id)}
+    >
+      <span className="learn-code-label">
+        {subj.code || "No course code"}
+      </span>
+      <strong className="learn-subject-title">{subj.title}</strong>
+      {subj.pack ? <span className="tag">{packLabel(subj.pack)}</span> : null}
+      {(() => {
+        const resources = (subj.notes || []).filter((n) => n.available).length;
+        return (
+          <span className={resources ? "learn-source provided" : "learn-source inferred"}>
+            {resources ? (
+              <>
+                <BookMarked size={14} strokeWidth={1.5} aria-hidden /> {resources} study{" "}
+                {resources === 1 ? "resource" : "resources"}
+              </>
+            ) : (
+              <>
+                <Compass size={14} strokeWidth={1.5} aria-hidden />{" "}
+                {subj.source === "provided" ? "Syllabus only" : "Inferred syllabus"}
+              </>
+            )}
+          </span>
+        );
+      })()}
+      {subj.progress?.done > 0 ? (
+      <div className="learn-progress">
+        <div
+          className="learn-progress-bar"
+          role="progressbar"
+          aria-valuenow={subj.progress?.done || 0}
+          aria-valuemin={0}
+          aria-valuemax={subj.progress?.total || 0}
+        >
+          <span
+            style={{
+              width:
+                subj.progress?.total > 0
+                  ? `${(100 * subj.progress.done) / subj.progress.total}%`
+                  : "0%",
+            }}
+          />
+        </div>
+        <span className="hint">
+          {`${subj.progress?.done || 0} / ${subj.progress.total} topics`}
+        </span>
+      </div>
+      ) : null}
+    </button>
+  );
+}
+
 export function LearnPage({ onOpenSubject, onOpenAchievements }) {
   const { data, error, loading, reload } = useCurriculum();
-  const { data: ach } = useAchievements();
   const current = data?.current_semester ?? 5;
   const [sem, setSem] = useState(null);
   useEffect(() => {
@@ -56,11 +113,6 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
     () => (data?.semesters || []).find((s) => s.n === sem) || null,
     [data, sem],
   );
-  const recentBadges = useMemo(() => {
-    const list = (ach?.achievements || []).filter((a) => a.unlocked_at);
-    list.sort((a, b) => String(b.unlocked_at).localeCompare(String(a.unlocked_at)));
-    return list.slice(0, 4);
-  }, [ach]);
 
   if (loading) {
     return <LearnSkeleton />;
@@ -73,31 +125,18 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
     );
   }
 
+  const hasMaterial = (subj) => (subj.notes || []).some((n) => n.available);
+  const withMaterial = (semester?.subjects || []).filter(hasMaterial);
+  const syllabusOnly = (semester?.subjects || []).filter((x) => !hasMaterial(x));
+
   return (
     <div className="page-column learn-page">
-      <header className="page-header page-header-row learn-header">
-        <div className="page-header-copy">
-          <p className="home-lede">Your degree, semester by semester</p>
-        </div>
-        <ArcMascot className="page-mascot" size={48} mode="ambient" live label="" />
-      </header>
+      <PageHeader
+        className="learn-header"
+        title="Learn"
+      />
 
-      <section className="learn-achievements-strip" aria-label="Recent achievements">
-        {recentBadges.length ? (
-          <ul className="learn-badge-row">
-            {recentBadges.map((b) => (
-              <li key={b.id} className="learn-badge">
-                <span className="learn-badge-title">{b.title}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="hint">Solve a problem or mark a topic done to unlock achievements.</p>
-        )}
-        <button type="button" className="button-secondary" onClick={onOpenAchievements}>
-          View all
-        </button>
-      </section>
+      <div className="learn-toolbar">
 
       <div
         className="learn-semester-rail"
@@ -121,7 +160,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
             className={sem === n ? "chip is-pressed" : "chip"}
             onClick={() => setSem(n)}
           >
-            S{n}
+            Sem {n}
             {n === current ? (
               <span className="learn-now" aria-hidden="true">
                 Now
@@ -131,60 +170,37 @@ export function LearnPage({ onOpenSubject, onOpenAchievements }) {
         ))}
       </div>
 
+      </div>
+
       {!semester?.subjects?.length ? (
         <p className="hint">No subjects listed for this semester.</p>
       ) : (
-        <div className="learn-subject-grid">
-          {semester.subjects.map((subj) => (
-            <button
-              key={subj.id}
-              type="button"
-              className="learn-subject-card"
-              onClick={() => onOpenSubject(subj.id)}
-            >
-              <span className="learn-code-label">
-                {subj.code || "No course code"}
-              </span>
-              <strong className="learn-subject-title">{subj.title}</strong>
-              {subj.pack ? <span className="tag">{packLabel(subj.pack)}</span> : null}
-              <span className={subj.source === "provided" ? "learn-source provided" : "learn-source inferred"}>
-                {subj.source === "provided" ? (
-                  <>
-                    <BookMarked size={14} strokeWidth={1.5} aria-hidden /> Your notes
-                  </>
-                ) : (
-                  <>
-                    <Compass size={14} strokeWidth={1.5} aria-hidden /> Inferred syllabus
-                  </>
-                )}
-              </span>
-              <div className="learn-progress">
-                <div
-                  className="learn-progress-bar"
-                  role="progressbar"
-                  aria-valuenow={subj.progress?.done || 0}
-                  aria-valuemin={0}
-                  aria-valuemax={subj.progress?.total || 0}
-                >
-                  <span
-                    style={{
-                      width:
-                        subj.progress?.total > 0
-                          ? `${(100 * subj.progress.done) / subj.progress.total}%`
-                          : "0%",
-                    }}
-                  />
-                </div>
-                <span className="hint">
-                  {subj.progress?.total
-                    ? `${subj.progress?.done || 0} / ${subj.progress.total} topics`
-                    : "Not started"}
-                </span>
+        <>
+          {withMaterial.length ? (
+            <div className="learn-subject-grid">
+              {withMaterial.map((subj) => (
+                <SubjectCard key={subj.id} subj={subj} onOpenSubject={onOpenSubject} />
+              ))}
+            </div>
+          ) : null}
+          {syllabusOnly.length ? (
+            <section className="learn-muted-group" aria-label="Syllabus only">
+              <h2 className="learn-group-label">Syllabus only</h2>
+              <div className="learn-subject-grid">
+                {syllabusOnly.map((subj) => (
+                  <SubjectCard key={subj.id} subj={subj} onOpenSubject={onOpenSubject} />
+                ))}
               </div>
-            </button>
-          ))}
-        </div>
+            </section>
+          ) : null}
+        </>
       )}
+
+      <p className="learn-footer">
+        <button type="button" className="rv-link" onClick={onOpenAchievements}>
+          Achievements
+        </button>
+      </p>
     </div>
   );
 }

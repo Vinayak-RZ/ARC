@@ -4,7 +4,6 @@ import {
   BookOpen,
   Bot,
   FlaskConical,
-  FolderKanban,
   FolderOpen,
   GraduationCap,
   Home,
@@ -26,7 +25,6 @@ const SIDEBAR_TRANSITION_MS = 180;
 const NAV = [
   { id: "home", label: "Home", keys: "G H", Icon: Home },
   { id: "learn", label: "Learn", keys: "G E", Icon: GraduationCap },
-  { id: "workspaces", label: "Workspaces", keys: "G W", Icon: FolderKanban },
   { id: "problems", label: "Problems", keys: "G P", Icon: FolderOpen },
   { id: "studio", label: "Studios", keys: "G S", Icon: SlidersHorizontal },
   { id: "agents", label: "Agents", keys: "G A", Icon: Bot },

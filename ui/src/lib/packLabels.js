@@ -14,8 +14,9 @@ export function packLabel(id) {
   if (!id) return "";
   const key = String(id);
   if (PACK_LABELS[key]) return PACK_LABELS[key];
+  const ACRONYMS = new Set(["nec", "ieee", "ac", "dc", "lv", "hv", "ev", "rms", "pwm"]);
   return key
     .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .map((w, i) => (ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : i === 0 ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase()))
     .join(" ");
 }

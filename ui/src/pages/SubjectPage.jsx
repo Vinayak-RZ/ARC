@@ -133,22 +133,17 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
   return (
     <div className="page-column learn-subject-page">
       <header className="page-header learn-subject-header">
-        <nav className="page-crumb" aria-label="Breadcrumb">
-          <button type="button" className="breadcrumb-link" onClick={onBack}>
-            Learn
-          </button>
-          <span className="breadcrumb-sep" aria-hidden>
-            /
-          </span>
-          <span>S{subject.semester}</span>
-          <span className="breadcrumb-sep" aria-hidden>
-            /
-          </span>
-          <span className="breadcrumb-current">{subject.code || subject.title}</span>
-        </nav>
+        <p className="page-eyebrow">
+          Semester {subject.semester}
+          {subject.code ? ` · ${subject.code}` : ""}
+        </p>
         <h1>{subject.title}</h1>
         <p className="home-lede">
-          {subject.source === "provided" ? "Your notes" : "Inferred syllabus"}
+          {(subject.notes || []).some((n) => n.available)
+            ? "Study material available"
+            : subject.source === "provided"
+              ? "Syllabus only"
+              : "Inferred syllabus"}
           {" · "}
           {subject.progress?.total
             ? `${subject.progress?.done || 0} / ${subject.progress.total} topics`
@@ -156,28 +151,30 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
         </p>
       </header>
 
-      <div className="learn-subject-layout">
-        <aside className="learn-outline" aria-label="Topics">
-          <ol>
-            {(subject.topics || []).map((t) => (
-              <li key={t.id} className={t.id === topicId ? "is-active" : undefined}>
-                <div className="learn-topic-row">
-                  <label className="learn-topic-check">
-                    <input
-                      type="checkbox"
-                      checked={!!t.done}
-                      onChange={(e) => toggleDone(t, e.target.checked)}
-                    />
-                    <span className="visually-hidden">Done</span>
-                  </label>
-                  <button type="button" className="learn-outline-topic" onClick={() => setTopicId(t.id)}>
-                    {t.title}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </aside>
+      <div className={subject.topics?.length ? "learn-subject-layout" : "learn-subject-layout is-single"}>
+        {subject.topics?.length ? (
+          <aside className="learn-outline" aria-label="Topics">
+            <ol>
+              {(subject.topics || []).map((t) => (
+                <li key={t.id} className={t.id === topicId ? "is-active" : undefined}>
+                  <div className="learn-topic-row">
+                    <label className="learn-topic-check">
+                      <input
+                        type="checkbox"
+                        checked={!!t.done}
+                        onChange={(e) => toggleDone(t, e.target.checked)}
+                      />
+                      <span className="visually-hidden">Done</span>
+                    </label>
+                    <button type="button" className="learn-outline-topic" onClick={() => setTopicId(t.id)}>
+                      {t.title}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        ) : null}
 
         <div className="learn-subject-main">
           <div className="tabs" role="tablist">

@@ -213,7 +213,7 @@ export function Readouts({ readouts }) {
               className={`ss-chip ${pending ? "is-pending" : verified ? "is-verified" : "is-unchecked"}`}
               title={pending ? "Checking…" : verified ? `Matches ${c.solver}` : c?.reason || "Not checked by a solver"}
             >
-              {pending ? "checking" : verified ? "Verified" : "unchecked"}
+              {pending ? "Checking" : verified ? "Verified" : "Unchecked"}
             </span>
           </div>
         );
@@ -240,7 +240,7 @@ export function ViewLayout({ formula, children, inspector, readouts, note }) {
           <h3 className="ss-results-title">
             Results
             <span className="ss-results-key">
-              <span className="ss-chip is-verified">Verified</span> = a solver agrees
+              Each value is tagged once a solver cross-checks it
             </span>
           </h3>
           <Readouts readouts={readouts} />

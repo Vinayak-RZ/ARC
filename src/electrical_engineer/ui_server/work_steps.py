@@ -259,7 +259,12 @@ def _drive(problem: dict[str, Any], result: dict[str, Any], evid: dict[str, Any]
 
 def _generic(evid: dict[str, Any]) -> list[dict[str, str]]:
     value = evid.get("value")
-    result = "Pending verification" if evid.get("unchecked") else f"Value = {_num(value)}"
+    if evid.get("unchecked"):
+        result = "Pending verification"
+    elif value is None:
+        result = "Numeric check passed. No single value was reported."
+    else:
+        result = f"Value = {_num(value)}"
     return [{"title": "Solve", "result": result, "author": "Engine"}]
 
 

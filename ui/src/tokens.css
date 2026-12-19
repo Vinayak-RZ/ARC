@@ -159,7 +159,7 @@ body { margin: 0; background: var(--ee-color-canvas); height: 100dvh; overflow: 
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -687,7 +687,7 @@ body { margin: 0; background: var(--ee-color-canvas); height: 100dvh; overflow: 
   color: var(--ee-color-ink);
   font-size: 11px;
 }
-.part-node .part-ref { font-size: 10px; font-weight: 600; }
+.part-node .part-ref { font-size: 11px; font-weight: 600; }
 .junction-node {
   width: 10px;
   height: 10px;
@@ -909,7 +909,7 @@ textarea::placeholder {
   background: var(--ee-color-surface-soft);
   border: 1px solid var(--ee-color-hairline);
   border-radius: var(--ee-radius-xl);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
   font-size: 13px;
   color: var(--ee-color-ink);
 }
@@ -1139,7 +1139,7 @@ textarea::placeholder {
 .card h1 { font-size: 28px; letter-spacing: -0.03em; }
 .card h2 { font-size: var(--ee-type-title); }
 .number-display {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
   font-size: 14px;
   color: var(--ee-color-body);
   white-space: pre-wrap;
@@ -1171,7 +1171,7 @@ textarea::placeholder {
 }
 .asset-title { font-weight: 600; font-size: var(--ee-type-body); }
 .asset-row .hint {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
   font-size: 11px;
   color: var(--ee-color-muted);
 }
@@ -1214,7 +1214,7 @@ a { color: var(--ee-color-primary); }
 .obs-excerpt dt { color: var(--ee-color-muted); font-size: var(--ee-type-caption); }
 .obs-excerpt dd { margin: 0; font-size: var(--ee-type-caption); }
 .obs-excerpt code {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
   font-size: 12px;
 }
 .trace-list {
@@ -1646,7 +1646,7 @@ a { color: var(--ee-color-primary); }
   background: var(--ee-color-surface-card);
 }
 .tabular-nums { font-variant-numeric: tabular-nums; }
-.trace-diagnostics-pre { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; }
+.trace-diagnostics-pre { font-family: "Geist Mono", "JetBrains Mono", ui-monospace, monospace; font-size: 11px; }
 .brand-monogram {
   width: 28px;
   height: 28px;
@@ -2122,7 +2122,7 @@ a { color: var(--ee-color-primary); }
 }
 .subject-chip-muted {
   display: inline-block;
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ee-color-muted);
@@ -3724,7 +3724,8 @@ a { color: var(--ee-color-primary); }
     grid-template-columns: 1fr;
     padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   }
-  .product-sidebar { display: none; }
+  .product-sidebar,
+  .product-sidebar.product-icon-rail { display: none; }
   .app-topbar { padding: 0 12px; }
   .mobile-bottom-nav {
     display: grid;
@@ -3750,7 +3751,7 @@ a { color: var(--ee-color-primary); }
     background: transparent;
     color: var(--ee-color-muted);
     font: inherit;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.2;
     cursor: pointer;
   }

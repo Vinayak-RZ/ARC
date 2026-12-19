@@ -1,7 +1,6 @@
 import {
   BookOpen,
   Bot,
-  FolderKanban,
   GraduationCap,
   Home,
   ListChecks,
@@ -17,7 +16,6 @@ import { ArcMascot } from "../mascot/index.js";
 const PRIMARY = [
   { id: "home", label: "Home", icon: Home },
   { id: "learn", label: "Learn", icon: GraduationCap },
-  { id: "workspaces", label: "Workspaces", icon: FolderKanban },
   { id: "problems", label: "Problems", icon: ListChecks },
   { id: "studio", label: "Studios", icon: Workflow },
   { id: "agents", label: "Agents", icon: Bot },

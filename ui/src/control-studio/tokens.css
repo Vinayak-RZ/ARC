@@ -1,5 +1,6 @@
 /* Cobalt UI tokens scoped to Control Studio — swap-friendly when shell tokens land. */
-.cs-app {
+.cs-app,
+.ds-app {
   --cs-canvas: var(--ee-color-canvas, #fafaf9);
   --cs-surface: var(--ee-color-surface-card, #ffffff);
   --cs-surface-subtle: var(--ee-color-surface-soft, #f5f5f4);
@@ -7,14 +8,14 @@
   --cs-border: var(--ee-color-hairline, #e4e4e2);
   --cs-border-strong: var(--ee-color-hairline-strong, #d4d4d1);
   --cs-text: var(--ee-color-ink, #202020);
-  --cs-wire: #1a1a18;
-  --cs-text-secondary: #5f5f5c;
-  --cs-text-muted: #70706c;
+  --cs-wire: var(--ee-color-ink, #1b2430);
+  --cs-text-secondary: var(--ee-color-body, #465568);
+  --cs-text-muted: var(--ee-color-muted, #59697c);
   --cs-text-inverse: #ffffff;
   --cs-accent: var(--ee-color-primary, #2f6feb);
   --cs-accent-hover: var(--ee-color-primary-active, #2459c9);
-  --cs-accent-50: #eef3fe;
-  --cs-accent-700: #1d47a3;
+  --cs-accent-50: var(--ee-color-primary-tint, #e8efff);
+  --cs-accent-700: var(--ee-color-primary-ink, #1d47a3);
   --cs-copper: var(--ee-color-copper, #e07a3f);
   --cs-pid: var(--ee-color-copper, #e07a3f);
   --cs-source: var(--ee-color-primary-ink, #1d47a3);

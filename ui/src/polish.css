@@ -1,0 +1,171 @@
+/* Arc UI polish layer. Loaded after tokens.css; uses only --ee-* tokens.
+   Holds the cross-page fixes from the UI audit so tokens.css stays the single token source. */
+
+/* ---- Loading (view-agnostic, replaces blank panes and the wrong skeleton) ---- */
+.page-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ee-space-m);
+  padding: var(--ee-space-m);
+  min-height: 0;
+  height: 100%;
+}
+.page-loading-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ee-space-s);
+}
+.page-loading-bone {
+  display: block;
+  height: 28px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--ee-color-surface-strong), var(--ee-color-hairline), var(--ee-color-surface-strong));
+  background-size: 200% 100%;
+  animation: ee-shimmer 1.2s ease-in-out infinite;
+}
+.page-loading-bone.is-end { margin-left: auto; }
+.page-loading-body { flex: 1; min-height: 200px; display: flex; }
+.page-loading-bone.is-block { flex: 1; height: auto; border-radius: var(--ee-radius-xl); opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  .page-loading-bone { animation: none; }
+}
+
+/* ---- Problems: one aligned grid for every time group ---- */
+.problems-table { table-layout: fixed; }
+.problems-table .col-title { width: auto; }
+.problems-table .col-subject { width: 190px; }
+.problems-table .col-status { width: 120px; }
+.problems-table .col-made { width: 100px; }
+.problems-table .col-updated { width: 120px; }
+.problems-table .col-actions { width: 48px; }
+.problems-table td,
+.problems-table th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.problems-row-title { max-width: 100%; display: inline-flex; align-items: center; gap: 8px; }
+.problems-repeat {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--ee-radius-pill);
+  background: var(--ee-color-surface-soft);
+  color: var(--ee-color-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* ---- Circuit Studio: part labels never wrap, dock leaves the canvas room ---- */
+.cs-studio-v2.cs-studio-v2 { --cs-dock-h: clamp(240px, 36vh, 420px); }
+.cs-studio-v2 .part-node.is-schematic .part-labels { width: max-content; white-space: nowrap; }
+
+/* Actions cell must stay a table cell, or row borders stop short of the header. */
+.problems-table td.problems-row-actions { display: table-cell; text-align: right; }
+
+/* ---- React Flow chrome follows the shell theme (controls were white in dark) ---- */
+.react-flow .react-flow__controls { box-shadow: none; border: 1px solid var(--ee-color-hairline); border-radius: 6px; overflow: hidden; }
+.react-flow .react-flow__controls-button {
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  border-bottom: 1px solid var(--ee-color-hairline);
+}
+.react-flow .react-flow__controls-button:hover { background: var(--ee-color-surface-soft); }
+.react-flow .react-flow__controls-button svg { fill: currentColor; }
+.react-flow .react-flow__minimap { background: var(--ee-color-surface-card); border: 1px solid var(--ee-color-hairline); }
+.react-flow__attribution { display: none; }
+
+/* ---- Learn: an empty topic list explains itself ---- */
+.learn-outline-empty { margin: 0; padding: 4px 8px; color: var(--ee-color-muted); font-size: 13px; line-height: 1.5; }
+
+/* ---- Control Studio: the pre-simulation dock is an inviting empty state, not a blank half-page ---- */
+.cs-app .studio-results.is-empty .studio-results-stage { display: flex; flex: 1; }
+.cs-app .studio-results.is-empty .studio-results-placeholder {
+  flex: 1;
+  margin: 8px 0;
+  padding: 40px 16px;
+  border: 1px dashed var(--ee-color-hairline-strong);
+  border-radius: var(--ee-radius-xl);
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-muted);
+  font-size: 14px;
+}
+
+/* ---- One page header: eyebrow + h1 + lede, same rhythm on every page ---- */
+.page-eyebrow,
+.problem-header .problem-eyebrow {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ee-color-muted);
+}
+.product-workspace .page-header { gap: 4px; }
+.product-workspace .page-header-row { align-items: center; }
+.product-workspace .page-header-copy h1 { font-size: var(--ee-type-display); line-height: 1.25; }
+.product-workspace .page-header-copy .home-lede { margin-top: 2px; }
+.product-workspace .problem-header .page-header-row { align-items: flex-start; }
+
+/* ---- Home: flat sections per DESIGN.md (6px, no shadow), hint under the title ---- */
+.home-action { border-radius: var(--ee-radius-xl); box-shadow: none; transition: border-color 120ms ease, background 120ms ease; }
+.home-action:hover { border-color: var(--ee-color-primary); background: var(--ee-color-primary-tint); }
+.home-action-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.home-action-title svg { transition: transform 120ms ease; }
+.home-action:hover .home-action-title svg { transform: translateX(2px); }
+
+/* ---- Settings: command rows read as a code block with a real button ---- */
+.home-cli-wrap { display: flex; align-items: stretch; gap: var(--ee-space-s); margin-top: var(--ee-space-s); }
+.home-cli-wrap .home-cli { flex: 1; margin: 0; min-width: 0; overflow-x: auto; }
+.settings-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  align-self: center;
+  padding: 0 12px;
+  border: 1px solid var(--ee-border-input);
+  border-radius: 4px;
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.settings-copy:hover { background: var(--ee-color-surface-soft); border-color: var(--ee-border-input-hover); }
+
+/* ---- Studios share one toolbar rhythm: 46px bars, controls pushed to the trailing edge ---- */
+.ss-studio .ss-toolbar { flex-wrap: nowrap; gap: var(--ee-space-s); }
+.ss-studio .ss-tab { padding: 6px 9px; }
+.ss-studio .ss-toolbar .ss-units { margin-left: auto; }
+.ss-studio .ss-toolbar .ss-agent-note:not(.is-visible) { display: none; }
+
+/* ---- Studios hub: four featured canvases in one row, syllabus as discrete tiles (no gray hole) ---- */
+@media (min-width: 1100px) {
+  .product-workspace .studio-showcase-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.studio-showcase-preview { aspect-ratio: 16 / 10; background: var(--ee-color-surface-soft); }
+.studio-showcase-preview img { object-position: top left; }
+.studio-showcase-card { transition: border-color 120ms ease, transform 120ms ease; }
+.studio-showcase-card:hover { transform: translateY(-1px); box-shadow: none; }
+.studio-syllabus-grid {
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: none;
+}
+.studio-syllabus-tile {
+  min-height: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: var(--ee-radius-xl);
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.studio-syllabus-tile:hover,
+.studio-syllabus-tile:focus-visible { border-color: var(--ee-color-primary); }
+.studio-syllabus-tile:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 2px; }
+.studio-home-stack { gap: var(--ee-space-xl); }
+@media (min-width: 960px) and (max-width: 1099px) {
+  .product-workspace .studio-showcase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Light-theme preview screenshots sit softer on a dark canvas. */
+[data-theme="dark"] .studio-showcase-preview img { filter: brightness(0.88) saturate(0.95); }

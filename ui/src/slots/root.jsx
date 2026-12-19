@@ -19,7 +19,7 @@ const SignalsStudio = lazy(() =>
 function slot(Component) {
   return function LazySlot(props) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<PageLoading label="Opening studio" />}>
         <Component {...props} />
       </Suspense>
     );
@@ -28,6 +28,7 @@ function slot(Component) {
 import { buildAnswerRows, verificationNote } from "../formatAnswer.js";
 import { AnswerLine, VerificationStrip } from "../components/AnswerLine.jsx";
 import { MascotState } from "../components/MascotState.jsx";
+import { PageLoading } from "../components/PageLoading.jsx";
 import { displayTitle } from "../runDisplay.js";
 import { useRun } from "../hooks/useRun.js";
 import { useLayout } from "../store.js";
@@ -105,7 +106,9 @@ function Result({ id }) {
           </span>
         </p>
       ) : needsReview ? null : (
-        <p className="answer-line">Working…</p>
+        <p className="answer-line">
+          {state === "Working" ? "Working…" : "Verified. This run reports no single value; see Work for the steps."}
+        </p>
       )}
       {!error ? (
         <VerificationStrip

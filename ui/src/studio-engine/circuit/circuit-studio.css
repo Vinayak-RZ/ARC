@@ -5,7 +5,7 @@
   --cs-toolbar-h: 46px;
   --cs-dock-h: 420px;
   --cs-dock-collapsed-h: 40px;
-  --cs-grid-line: #eef2f6;
+  --cs-grid-line: color-mix(in srgb, var(--ee-color-hairline) 55%, transparent);
   display: grid;
   grid-template-rows: minmax(0, 1fr) var(--cs-dock-h);
   grid-template-columns: minmax(0, 1fr);

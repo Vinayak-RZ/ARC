@@ -33,7 +33,7 @@ test.describe("Circuit sandbox", () => {
     expect(Number.isFinite(v)).toBeTruthy();
     expect(Math.abs(v - 11.63) / 11.63).toBeLessThan(0.005);
     await expect(page.getByTestId("measured-t-peak")).toContainText("3.628");
-    await expect(page.locator(".cs-unverified-pill")).toContainText("Unverified");
+    await expect(page.locator(".cs-unverified-pill")).toContainText("Unchecked");
     expect(await circuitLayoutProblem(page)).toBeNull();
     expect(await svgAxisOverlapProblem(page, ".studio-circuit-results .se-waveform")).toBeNull();
   });
@@ -66,7 +66,10 @@ test.describe("Circuit sandbox", () => {
     await page.getByRole("button", { name: "Redo" }).click();
     await expect(page.locator(".react-flow__node")).toHaveCount(before + 1);
 
-    const dockH = await page.locator(".cs-studio-v2 .studio-circuit-results").evaluate((el) => el.getBoundingClientRect().height);
-    expect(dockH).toBeGreaterThanOrEqual(380);
+    // The results dock stays one bar until the first run; opening a tab gives it room.
+    const dock = page.locator(".cs-studio-v2 .studio-circuit-results");
+    expect(await dock.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(60);
+    await page.getByRole("tab", { name: "Waveforms" }).click();
+    await expect.poll(() => dock.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(240);
   });
 });

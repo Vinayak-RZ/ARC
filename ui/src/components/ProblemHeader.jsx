@@ -16,15 +16,6 @@ export function ProblemHeader({ runMeta, data, onNavigate, onRunAgain, runAgainP
 
   return (
     <header className="page-header problem-header">
-      <nav className="page-crumb" aria-label="Breadcrumb">
-        <button type="button" className="breadcrumb-link" onClick={() => go({ view: "problems" })}>
-          Problems
-        </button>
-        <span className="breadcrumb-sep" aria-hidden>
-          /
-        </span>
-        <span className="breadcrumb-current">{title}</span>
-      </nav>
       <div className="page-header-row">
         <div className="page-header-copy">
           <p className="problem-eyebrow">{String(subject).toUpperCase()}</p>

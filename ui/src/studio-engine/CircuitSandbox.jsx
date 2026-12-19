@@ -48,6 +48,7 @@ import { CircuitHeaderControls, defaultTitleForPreset } from "./circuit/CircuitH
 import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
 import "./circuit/circuit-studio.css";
+import "../studio-align.css";
 
 const EDGE_STYLE = { stroke: "var(--ee-color-ink)", strokeWidth: 1.85 };
 /** offset:0 — RF defaults to 20px which leaves a visible stub/gap at every terminal. */
@@ -170,7 +171,7 @@ function writeStoredMeta(key, meta) {
 function FitViewOnChange({ signal }) {
   const { fitView } = useReactFlow();
   useEffect(() => {
-    const id = requestAnimationFrame(() => fitView({ padding: 0.2, duration: 0 }));
+    const id = requestAnimationFrame(() => fitView({ padding: 0.26, duration: 0 }));
     return () => cancelAnimationFrame(id);
   }, [signal, fitView]);
   return null;
@@ -210,7 +211,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [studyParams, setStudyParams] = useState(() => (studyKind ? defaultsFor(studyKind) : {}));
   const [studyErr, setStudyErr] = useState("");
   const [toolMode, setToolMode] = useState("select");
-  const [dockCollapsed, setDockCollapsed] = useState(false);
+  // Collapsed until the first run: before that the panel is one sentence and the canvas is the job.
+  const [dockCollapsed, setDockCollapsed] = useState(true);
   const [dockTab, setDockTab] = useState("waveforms");
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
@@ -233,7 +235,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     if (!el) return undefined;
     const fit = () => {
       if (el.clientWidth < 40 || el.clientHeight < 40) return;
-      fitView({ padding: 0.14, duration: 0 });
+      fitView({ padding: 0.26, duration: 0 });
     };
     const id = requestAnimationFrame(fit);
     const obs = new ResizeObserver(fit);
@@ -894,7 +896,10 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   async function runSimulate(graphOverride = null, options = {}) {
     const silent = Boolean(options.silent);
     const token = (simToken.current += 1);
-    if (!silent) setSimBusy(true);
+    if (!silent) {
+      setSimBusy(true);
+      setDockCollapsed(false);
+    }
     setMsg("");
     const graph =
       graphOverride && typeof graphOverride === "object" && graphOverride.schema
