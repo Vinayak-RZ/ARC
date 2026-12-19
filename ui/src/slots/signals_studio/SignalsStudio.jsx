@@ -9,6 +9,7 @@ import { SamplingView } from "./SamplingView.jsx";
 import { FiltersView } from "./FiltersView.jsx";
 import { DiscreteView } from "./DiscreteView.jsx";
 import "./signals-studio.css";
+import "../../studio-align.css";
 
 /** Views in tab order. */
 export const VIEWS = [

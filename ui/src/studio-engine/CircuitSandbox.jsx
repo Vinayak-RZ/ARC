@@ -48,6 +48,7 @@ import { CircuitHeaderControls, defaultTitleForPreset } from "./circuit/CircuitH
 import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
 import "./circuit/circuit-studio.css";
+import "../studio-align.css";
 
 const EDGE_STYLE = { stroke: "var(--ee-color-ink)", strokeWidth: 1.85 };
 /** offset:0 — RF defaults to 20px which leaves a visible stub/gap at every terminal. */

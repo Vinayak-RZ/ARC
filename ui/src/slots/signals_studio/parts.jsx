@@ -213,7 +213,7 @@ export function Readouts({ readouts }) {
               className={`ss-chip ${pending ? "is-pending" : verified ? "is-verified" : "is-unchecked"}`}
               title={pending ? "Checking…" : verified ? `Matches ${c.solver}` : c?.reason || "Not checked by a solver"}
             >
-              {pending ? "checking" : verified ? "Verified" : "unchecked"}
+              {pending ? "Checking" : verified ? "Verified" : "Unchecked"}
             </span>
           </div>
         );

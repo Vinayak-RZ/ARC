@@ -260,6 +260,15 @@ One row: search field (flex, up to 420px), a segmented status control, selects, 
 - Settings: left nav grouped Workspace, Connections, Product. Each section is a 12px card of rows (label and help on the left, control on the right). A copyable command is a 36px row with a Copy button.
 - Library: tabs, then the same toolbar. Books are rows in a 12px panel with an icon chip, kind and subject, and a chapter count. An empty list is a dashed 12px box with one action.
 
+### Studios
+
+Circuit and Signals Studio are dense tools, so they use studio density: 32px controls instead of 36px, with the same 10px control radius, 12px surfaces and the same chevron on every select. Rules:
+
+- One stylesheet, `ui/src/studio-align.css`, loaded by both studios, holds the shared field, select and button look. Studio CSS does not restyle a field again.
+- Results are a flat hairline surface, never a filled cobalt box. Status chips use the product words: Verified, Unchecked, Checking.
+- The canvas is the only place the grid texture may fill the whole region.
+- Control and Digital Studio follow the same rules when they are finalized.
+
 ### Honesty rules
 
 - No control implies something that does not work. Home has no free-text problem box: the server maps keywords to canned recipes and ignores the numbers typed, so it would present wrong answers as solved. Add one only when an agent is connected.
