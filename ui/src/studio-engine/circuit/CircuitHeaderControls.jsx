@@ -207,11 +207,12 @@ export function CircuitHeaderControls({
               type="button"
               className="cs-simulate-btn studio-circuit-simulate-btn"
               data-testid="run-simulation"
+              aria-label={simBusy ? "Simulating" : "Run simulation"}
               disabled={simBusy}
               onClick={onRun}
             >
               <Play size={13} strokeWidth={2} aria-hidden fill="currentColor" />
-              {simBusy ? "Simulating…" : "Run simulation"}
+              <span className="cs-run-label">{simBusy ? "Simulating…" : "Run simulation"}</span>
             </button>
             <button
               type="button"

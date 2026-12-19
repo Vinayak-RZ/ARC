@@ -6,7 +6,6 @@ import {
   Cpu,
   Gauge,
   Magnet,
-  Paperclip,
   RadioTower,
   Sigma,
   SlidersHorizontal,
@@ -30,13 +29,6 @@ const SUBJECT_META = [
   { id: "measurements", label: "Measurements", Icon: Gauge },
   { id: "em", label: "EM fields", Icon: Magnet },
   { id: "maths", label: "Maths for EE", Icon: Sigma },
-];
-
-const STUDIO_LINKS = [
-  { tab: "circuits", label: "Circuit", note: "Place parts, wire, simulate" },
-  { tab: "control", label: "Control", note: "Step, Bode, margins" },
-  { tab: "digital", label: "Digital", note: "State machines, K-maps" },
-  { tab: "signals", label: "Signals", note: "Convolution, Fourier, s-plane" },
 ];
 
 const COMPOSER_PLACEHOLDER = "Describe a problem, for example: find Vout for a 10 V source across 2k and 3k in series";
@@ -76,9 +68,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
   const [prompt, setPrompt] = useState("");
   const [subject, setSubject] = useState("circuits");
   const [busy, setBusy] = useState(false);
-  const [attachNote, setAttachNote] = useState("");
   const areaRef = useRef(null);
-  const fileRef = useRef(null);
 
   const recent = useMemo(() => {
     const sorted = [...runs].sort((a, b) => Number(b.modified_at || 0) - Number(a.modified_at || 0));
@@ -161,26 +151,14 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") askProblem(e);
   }
 
-  function onAttach(ev) {
-    const file = ev.target.files?.[0];
-    ev.target.value = "";
-    if (!file) return;
-    setAttachNote(
-      `${file.name} was not attached. Paste the problem here, or open Library to ingest a PDF you have the right to use.`,
-    );
-  }
-
+  const topSubjects = [...subjects].sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 5);
   const subjectLabel = subjects.find((s) => s.id === subject)?.label || "Circuits";
   const ready = engines ? engines.filter((e) => e.available).length : 0;
   const missing = engines ? engines.filter((e) => !e.available) : [];
 
   return (
     <div className="page-column rv-home">
-      <header className="rv-hero">
-        <p className="page-eyebrow">Electrical Engineering</p>
-        <h1>Your engineering workspace.</h1>
-        <p className="home-lede">Learn, solve, simulate and build. Every number is checked or says it is not.</p>
-      </header>
+      <h1 className="visually-hidden">Your engineering workspace.</h1>
 
       <form className="rv-composer" onSubmit={askProblem}>
         <label className="visually-hidden" htmlFor="home-prompt">
@@ -197,11 +175,6 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
           rows={2}
         />
         <div className="rv-composer-bar">
-          <input ref={fileRef} type="file" className="visually-hidden" aria-label="Attach a file" tabIndex={-1} onChange={onAttach} />
-          <button type="button" className="rv-chip" onClick={() => fileRef.current?.click()}>
-            <Paperclip size={14} strokeWidth={1.5} aria-hidden />
-            Attach
-          </button>
           {prompt.trim() ? (
             <span className="rv-chip is-static" title="Detected from your text">
               <Sparkles size={14} strokeWidth={1.5} aria-hidden />
@@ -222,7 +195,6 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
             <ArrowRight size={16} strokeWidth={1.75} aria-hidden />
           </button>
         </div>
-        {attachNote ? <p className="rv-note">{attachNote}</p> : null}
       </form>
 
       {examples.length ? (
@@ -260,7 +232,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
                       {run.sample ? <span className="sample-badge">Sample</span> : null}
                     </span>
                     <span className="rv-row-meta">
-                      {run.subject || subjectTag(run)} · {relativeTime(run.modified_at)}
+                      {subjectTag(run)} · {relativeTime(run.modified_at)}
                     </span>
                   </span>
                   <span className={run.unchecked ? "rv-status is-open" : "rv-status"}>
@@ -273,22 +245,22 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         </section>
 
         <aside className="rv-rail" aria-label="Quick access">
-          <section className="rv-panel" aria-labelledby="studios-heading">
+          <section className="rv-panel" aria-labelledby="subjects-heading">
             <div className="rv-panel-head">
-              <h2 id="studios-heading">Studios</h2>
-              <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "studio" })}>
-                All studios
+              <h2 id="subjects-heading">Subjects</h2>
+              <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn" })}>
+                All subjects
               </button>
             </div>
             <ul className="rv-rows is-tight">
-              {STUDIO_LINKS.map((s) => (
-                <li key={s.tab}>
-                  <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "studio", tab: s.tab })}>
+              {topSubjects.map(({ id, label, count, Icon }) => (
+                <li key={id}>
+                  <button type="button" className="rv-row" onClick={() => onNavigate?.(SUBJECT_ROUTE[id] || { view: "learn" })}>
+                    <Icon size={16} strokeWidth={1.5} aria-hidden className="rv-row-icon" />
                     <span className="rv-row-main">
-                      <span className="rv-row-title">{s.label}</span>
-                      <span className="rv-row-meta">{s.note}</span>
+                      <span className="rv-row-title">{label}</span>
                     </span>
-                    <ArrowRight size={14} aria-hidden className="rv-row-go" />
+                    {count ? <span className="rv-row-meta">{count} workflows</span> : null}
                   </button>
                 </li>
               ))}
@@ -323,25 +295,6 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         </aside>
       </div>
 
-      <section className="rv-subjects" aria-labelledby="subjects-heading">
-        <div className="rv-panel-head">
-          <h2 id="subjects-heading">Start from a subject</h2>
-          <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn" })}>
-            Open Learn
-          </button>
-        </div>
-        <ul className="rv-subject-list">
-          {subjects.map(({ id, label, count, Icon }) => (
-            <li key={id}>
-              <button type="button" className="rv-subject" onClick={() => onNavigate?.(SUBJECT_ROUTE[id] || { view: "learn" })}>
-                <Icon size={16} strokeWidth={1.5} aria-hidden />
-                <span className="rv-subject-name">{label}</span>
-                {count ? <span className="rv-subject-count">{count} workflows</span> : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

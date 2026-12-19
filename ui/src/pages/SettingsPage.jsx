@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
-import { Bot, Check, Copy, Cpu, Database, Info, Palette } from "lucide-react";
+import { Bot, Check, Copy, Cpu, Database, Info, Keyboard, Palette } from "lucide-react";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { useLayout } from "../store.js";
 import { applyTheme } from "../shell/theme.js";
 
 const TABS = [
-  { id: "appearance", label: "Appearance", Icon: Palette, desc: "Theme and keyboard shortcuts." },
+  { id: "appearance", label: "Appearance", Icon: Palette, desc: "How Arc looks on this machine." },
+  { id: "shortcuts", label: "Shortcuts", Icon: Keyboard, desc: "Move around without the mouse." },
   { id: "agents", label: "Agents", Icon: Bot, desc: "Let Cursor, Claude Code, Codex or ChatGPT desktop run Arc's workflows over MCP." },
   { id: "engines", label: "Engines", Icon: Cpu, desc: "A result that needs a missing engine is marked Unchecked, never guessed." },
   { id: "data", label: "Data", Icon: Database, desc: "Everything runs on this machine. Nothing leaves it unless you copy it." },
   { id: "about", label: "About", Icon: Info, desc: "Version, source and scorecard." },
 ];
 const GROUPS = [
-  { label: "Workspace", ids: ["appearance", "data"] },
+  { label: "Workspace", ids: ["appearance", "shortcuts", "data"] },
   { label: "Connections", ids: ["agents", "engines"] },
   { label: "Product", ids: ["about"] },
 ];
@@ -175,6 +176,11 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
                   ))}
                 </div>
               </SettingRow>
+            </div>
+          ) : null}
+
+          {active === "shortcuts" ? (
+            <div className="rv-card">
               <SettingRow title="Command palette" desc="Jump to any page, problem or studio.">
                 <span className="rv-keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
               </SettingRow>

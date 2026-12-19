@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, AudioWaveform, Binary, CircuitBoard, SlidersHorizontal } from "lucide-react";
 import { useLayout } from "../store.js";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { renderSlot } from "../slots/registry.js";
@@ -31,12 +31,17 @@ const BUILD_TAGS = {
   signals: ["Convolution", "Fourier series", "s-plane", "Aliasing"],
 };
 
+const BUILD_ICON = { circuits: CircuitBoard, control: SlidersHorizontal, digital: Binary, signals: AudioWaveform };
+
 function BuildStudio({ studio, onOpen }) {
   return (
     <article className="rv-studio">
-      <button type="button" className="rv-studio-preview" onClick={onOpen} tabIndex={-1} aria-hidden="true">
-        {studio.preview ? <img src={studio.preview} alt="" decoding="async" /> : null}
-      </button>
+      <span className="rv-studio-glyph" aria-hidden="true">
+        {(() => {
+          const Icon = BUILD_ICON[studio.tab] || CircuitBoard;
+          return <Icon size={26} strokeWidth={1.5} />;
+        })()}
+      </span>
       <div className="rv-studio-body">
         <h3>{studio.title}</h3>
         <p>{studio.blurb}</p>
@@ -115,7 +120,6 @@ export function StudioPage({ onNavigate }) {
         <PageHeader
           className="studio-home-header"
           title="Studios"
-          lede="Build on a canvas, or study one topic and sweep its parameters."
         />
       ) : null}
 
@@ -124,7 +128,6 @@ export function StudioPage({ onNavigate }) {
           <section aria-labelledby="studio-build-heading">
             <div className="rv-panel-head">
               <h2 id="studio-build-heading">Build</h2>
-              <span className="rv-row-meta">Canvases you edit. Results update when you simulate.</span>
             </div>
             <div className="rv-studio-list">
               {PRIMARY.map((w) => (
@@ -135,7 +138,6 @@ export function StudioPage({ onNavigate }) {
           <section aria-labelledby="studio-study-heading">
             <div className="rv-panel-head">
               <h2 id="studio-study-heading">Study a topic</h2>
-              <span className="rv-row-meta">One figure per topic. Change a parameter and read the result.</span>
             </div>
             <div className="rv-group-grid">
               {GROUPS.map((g) => (

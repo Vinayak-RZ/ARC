@@ -160,7 +160,10 @@ export function CircuitDock({
                 role="tab"
                 className="cs-dock-tab"
                 aria-selected={tab === id}
-                onClick={() => onTab(id)}
+                onClick={() => {
+                  onTab(id);
+                  if (collapsed) onToggle();
+                }}
               >
                 {name}
               </button>
@@ -178,7 +181,7 @@ export function CircuitDock({
           ) : (
             <span className="cs-unverified-pill">
               <Info size={13} strokeWidth={1.75} aria-hidden />
-              Unverified
+              Unchecked
             </span>
           )}
           <button

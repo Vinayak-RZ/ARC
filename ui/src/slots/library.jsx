@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MascotState } from "../components/MascotState.jsx";
 import { packLabel } from "../lib/packLabels.js";
+import { PageHeader } from "../components/PageHeader.jsx";
 
 const DOMAINS = [
   "circuits",
@@ -420,11 +421,8 @@ function BooksTab() {
 export function Library() {
   const [tab, setTab] = useState("reference");
   return (
-    <section className="page-column library" aria-labelledby="library-title">
-      <header className="page-header">
-        <h1 id="library-title">Library</h1>
-        <p className="home-lede">NEC/IEEE tables on this machine, plus books you add.</p>
-      </header>
+    <section className="page-column library" aria-label="Library">
+      <PageHeader title="Library" />
       <div className="settings-tabs tabs-underline" role="tablist">
         <button type="button" role="tab" className="tab-underline" aria-selected={tab === "reference"} onClick={() => setTab("reference")}>
           Reference

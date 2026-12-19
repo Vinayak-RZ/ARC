@@ -33,7 +33,7 @@ test.describe("Circuit sandbox", () => {
     expect(Number.isFinite(v)).toBeTruthy();
     expect(Math.abs(v - 11.63) / 11.63).toBeLessThan(0.005);
     await expect(page.getByTestId("measured-t-peak")).toContainText("3.628");
-    await expect(page.locator(".cs-unverified-pill")).toContainText("Unverified");
+    await expect(page.locator(".cs-unverified-pill")).toContainText("Unchecked");
     expect(await circuitLayoutProblem(page)).toBeNull();
     expect(await svgAxisOverlapProblem(page, ".studio-circuit-results .se-waveform")).toBeNull();
   });

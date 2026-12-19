@@ -18,15 +18,28 @@ const SUBJECT_TAGS = {
 };
 
 export function subjectTag(run) {
-  if (run?.subject) return run.subject;
   const recipe = String(run?.recipe_id || "").trim();
+  // The server sometimes fills subject with the workflow id ("Series Rlc Transient"); that is not a subject.
+  const leaked = run?.subject && recipe && String(run.subject).toLowerCase().replace(/[_\s]+/g, "-") === recipe.toLowerCase();
+  if (run?.subject && !leaked) return run.subject;
   if (recipe && SUBJECT_TAGS[recipe]) return SUBJECT_TAGS[recipe];
   if (recipe.includes("control")) return "Control";
   if (recipe.includes("power")) return "Power";
   if (recipe.includes("circuit")) return "Circuits";
   if (recipe.includes("signal")) return "Signals";
   if (String(run?.id || "").startsWith("cs-")) return "Control";
-  return recipe ? recipe.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "General";
+  const r = recipe.toLowerCase();
+  const RULES = [
+    ["Control", /control|bode|pid|lti|step|nyquist|routh/],
+    ["Power electronics", /rectifier|buck|boost|inverter|converter|dcdc/],
+    ["Power", /power|smib|swing|fault|dispatch|agc|relay|load-?flow/],
+    ["Signals", /signal|fft|fourier|convol|sampling|alias/],
+    ["Measurements", /bridge|meter|measure/],
+    ["Machines", /machine|transformer|induction|motor|dc-drive/],
+    ["Circuits", /circuit|rlc|divider|thevenin|spice|op-?amp|transient|netlist|photo/],
+  ];
+  const hit = RULES.find(([, re]) => re.test(r));
+  return hit ? hit[0] : "General";
 }
 
 export function displayTitle(run) {

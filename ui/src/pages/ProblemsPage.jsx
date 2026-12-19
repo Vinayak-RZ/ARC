@@ -7,16 +7,9 @@ import { PageHeader } from "../components/PageHeader.jsx";
 
 const STATUS_CHIPS = [
   { id: "all", label: "All" },
-  { id: "checked", label: "Checked" },
+  { id: "checked", label: "Verified" },
   { id: "unchecked", label: "Unchecked" },
 ];
-
-function timeGroup(ts) {
-  const delta = Date.now() / 1000 - Number(ts || 0);
-  if (delta < 86400) return "Today";
-  if (delta < 86400 * 7) return "This week";
-  return "Earlier";
-}
 
 function titleCaseSubject(s) {
   if (!s) return "Unknown";
@@ -61,7 +54,7 @@ export function ProblemsPage({
     [runs],
   );
   const subjects = useMemo(() => {
-    const set = new Set(runs.map((r) => r.subject || subjectTag(r)).filter(Boolean));
+    const set = new Set(runs.map((r) => subjectTag(r)).filter(Boolean));
     return ["all", ...[...set].sort()];
   }, [runs]);
   const madeByOptions = useMemo(() => {
@@ -75,28 +68,26 @@ export function ProblemsPage({
       if (q && !title.includes(q) && !String(run.id).includes(q)) return false;
       if (status === "checked" && run.unchecked) return false;
       if (status === "unchecked" && !run.unchecked) return false;
-      const subj = run.subject || subjectTag(run);
+      const subj = subjectTag(run);
       if (subjectFilter !== "all" && subj !== subjectFilter) return false;
       const made = run.made_by || "Agent";
       if (madeByFilter !== "all" && made !== madeByFilter) return false;
       return true;
     });
   }, [runs, query, status, subjectFilter, madeByFilter]);
-  const groups = useMemo(() => {
+  // One row per problem (title + subject), newest run first. The row shows the latest run's
+  // status and a ×N count; opening it opens the latest run.
+  const rows = useMemo(() => {
     const m = new Map();
-    // Same title + subject + status inside one time group is one row ("×N"); newest first, so the
-    // first run seen is the one to open.
-    const newestFirst = [...filtered].sort((a, b) => Number(b.modified_at || 0) - Number(a.modified_at || 0));
+    const newestFirst = [...filtered].sort((x, y) => Number(y.modified_at || 0) - Number(x.modified_at || 0));
     for (const run of newestFirst) {
-      const g = timeGroup(run.modified_at);
-      if (!m.has(g)) m.set(g, new Map());
-      const key = [displayTitle(run), run.subject || subjectTag(run), run.unchecked].join("|");
-      const rows = m.get(g);
-      if (rows.has(key)) rows.get(key).repeats += 1;
-      else rows.set(key, { run, repeats: 1 });
+      const key = [displayTitle(run), subjectTag(run)].join("|");
+      if (m.has(key)) m.get(key).repeats += 1;
+      else m.set(key, { run, repeats: 1 });
     }
-    return [...m.entries()].map(([g, rows]) => [g, [...rows.values()]]);
+    return [...m.values()];
   }, [filtered]);
+  const showMadeBy = madeByOptions.length > 2;
 
   if (loading) {
     return (
@@ -158,14 +149,6 @@ export function ProblemsPage({
     <div className="page-column problems-page">
       <PageHeader
         title="Problems"
-        lede="Every saved run in this lab, checked and unchecked."
-        actions={
-          onNewProblem ? (
-            <button type="button" className="button-primary button-compact" onClick={onNewProblem}>
-              New problem
-            </button>
-          ) : null
-        }
       />
       <div className="problems-toolbar">
         <div className="problems-search-wrap">
@@ -214,6 +197,7 @@ export function ProblemsPage({
             ))}
           </select>
         </label>
+        {showMadeBy ? (
         <label className="problems-select-label">
           <span className="hint">Made by</span>
           <select
@@ -229,75 +213,72 @@ export function ProblemsPage({
             ))}
           </select>
         </label>
+        ) : null}
+        {onNewProblem ? (
+          <button type="button" className="button-primary button-compact problems-new" onClick={onNewProblem}>
+            New problem
+          </button>
+        ) : null}
       </div>
-      {groups.map(([label, items]) => (
-        <section key={label} className="problems-group">
-          <h2 className="run-group-title">{label}</h2>
-          <table className="problems-table">
-            <colgroup>
-              <col className="col-title" />
-              <col className="col-subject" />
-              <col className="col-status" />
-              <col className="col-made" />
-              <col className="col-updated" />
-              <col className="col-actions" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Subject</th>
-                <th>Status</th>
-                <th>Made by</th>
-                <th>Updated</th>
-                <th className="problems-actions-col">
-                  <span className="visually-hidden">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map(({ run, repeats }) => (
-                <tr key={run.id} className="problems-row">
-                  <td>
-                    <button
-                      type="button"
-                      className="problems-row-title"
-                      onClick={() => onOpenProblem(run.id)}
-                    >
-                      {displayTitle(run)}
-                      {run.sample ? <span className="sample-badge">Sample</span> : null}
-                      {repeats > 1 ? (
-                        <span className="problems-repeat" title={`${repeats} runs of this problem; opens the latest`}>
-                          ×{repeats}
-                        </span>
-                      ) : null}
-                    </button>
-                  </td>
-                  <td>
-                    <span className="subject-tag">{titleCaseSubject(run.subject || subjectTag(run))}</span>
-                  </td>
-                  <td>
-                    <span className={run.unchecked ? "status-badge unchecked" : "status-badge checked"}>
-                      {run.unchecked ? "Unchecked" : "Checked"}
+      <table className="problems-table">
+        <colgroup>
+          <col className="col-title" />
+          <col className="col-subject" />
+          <col className="col-status" />
+          {showMadeBy ? <col className="col-made" /> : null}
+          <col className="col-updated" />
+          <col className="col-actions" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Subject</th>
+            <th>Status</th>
+            {showMadeBy ? <th>Made by</th> : null}
+            <th>Updated</th>
+            <th className="problems-actions-col">
+              <span className="visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ run, repeats }) => (
+            <tr key={run.id} className="problems-row">
+              <td>
+                <button type="button" className="problems-row-title" onClick={() => onOpenProblem(run.id)}>
+                  {displayTitle(run)}
+                  {run.sample ? <span className="sample-badge">Sample</span> : null}
+                  {repeats > 1 ? (
+                    <span className="problems-repeat" title={`${repeats} runs of this problem; opens the latest`}>
+                      ×{repeats}
                     </span>
-                  </td>
-                  <td className="hint">{run.made_by || "Agent"}</td>
-                  <td className="hint">{relativeTime(run.modified_at)}</td>
-                  <td className="problems-row-actions">
-                    <button
-                      type="button"
-                      className="row-action-quiet"
-                      aria-label={`Open ${displayTitle(run)}`}
-                      onClick={() => onOpenProblem(run.id)}
-                    >
-                      <ArrowUpRight size={16} strokeWidth={1.5} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
+                  ) : null}
+                </button>
+              </td>
+              <td>
+                <span className="subject-tag">{titleCaseSubject(subjectTag(run))}</span>
+              </td>
+              <td>
+                <span className={run.unchecked ? "status-badge unchecked" : "status-badge checked"}>
+                  {run.unchecked ? "Unchecked" : "Verified"}
+                </span>
+              </td>
+              {showMadeBy ? <td className="hint">{run.made_by || "Agent"}</td> : null}
+              <td className="hint">{relativeTime(run.modified_at)}</td>
+              <td className="problems-row-actions">
+                <button
+                  type="button"
+                  className="row-action-quiet"
+                  aria-label={`Open ${displayTitle(run)}`}
+                  onClick={() => onOpenProblem(run.id)}
+                >
+                  <ArrowUpRight size={16} strokeWidth={1.5} />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

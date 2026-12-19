@@ -9,7 +9,7 @@ test.describe("Home packs", () => {
     await page.reload();
     await expect(page.getByRole("heading", { name: "Your engineering workspace." })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Continue working" })).toBeVisible();
-    await page.getByRole("button", { name: "Workspaces", exact: true }).first().click();
+    await page.goto(`${BASE}/?view=workspaces`);
     await expect(page.getByRole("heading", { name: "Workspaces" })).toBeVisible();
     await expect(page.getByText(/No workspaces yet/)).toBeVisible();
   });

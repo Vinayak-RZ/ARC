@@ -210,7 +210,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [studyParams, setStudyParams] = useState(() => (studyKind ? defaultsFor(studyKind) : {}));
   const [studyErr, setStudyErr] = useState("");
   const [toolMode, setToolMode] = useState("select");
-  const [dockCollapsed, setDockCollapsed] = useState(false);
+  // Collapsed until the first run: before that the panel is one sentence and the canvas is the job.
+  const [dockCollapsed, setDockCollapsed] = useState(true);
   const [dockTab, setDockTab] = useState("waveforms");
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
@@ -894,7 +895,10 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   async function runSimulate(graphOverride = null, options = {}) {
     const silent = Boolean(options.silent);
     const token = (simToken.current += 1);
-    if (!silent) setSimBusy(true);
+    if (!silent) {
+      setSimBusy(true);
+      setDockCollapsed(false);
+    }
     setMsg("");
     const graph =
       graphOverride && typeof graphOverride === "object" && graphOverride.schema

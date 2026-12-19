@@ -24,12 +24,12 @@ test.describe("product navigation", () => {
 
   test("browser back returns to previous view", async ({ page }) => {
     await page.goto(`${BASE}/?view=home`);
-    await page.getByRole("button", { name: "Workspaces", exact: true }).first().click();
-    await expect(page).toHaveURL(/view=workspaces/);
+    await page.getByRole("button", { name: "Problems", exact: true }).first().click();
+    await expect(page).toHaveURL(/view=problems/);
     await page.getByRole("button", { name: "Library", exact: true }).first().click();
     await expect(page).toHaveURL(/view=library/);
     await page.goBack();
-    await expect(page).toHaveURL(/view=workspaces/);
+    await expect(page).toHaveURL(/view=problems/);
   });
 
   test("sidebar collapsed by default on fresh profile", async ({ page }) => {

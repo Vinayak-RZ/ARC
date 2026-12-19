@@ -107,7 +107,7 @@ function Result({ id }) {
         </p>
       ) : needsReview ? null : (
         <p className="answer-line">
-          {state === "Working" ? "Working…" : "Checked. This run reports no single value; see Work for the steps."}
+          {state === "Working" ? "Working…" : "Verified. This run reports no single value; see Work for the steps."}
         </p>
       )}
       {!error ? (

@@ -480,3 +480,43 @@
 .rv-theme-label svg { color: var(--ee-color-primary); }
 @media (prefers-reduced-motion: reduce) { .rv-theme-art { transition: none; } }
 .learn-toolbar .learn-badge-row { display: none; }
+
+/* Review fixes */
+.rv-home .rv-composer { margin-top: 0; }
+.rv-row-icon { color: var(--ee-color-muted); flex: none; }
+@media (max-width: 720px) { .rv-shortcut { display: none; } }
+.gallery-filter-chip[aria-pressed="true"] { background: var(--ee-color-surface-strong); border-color: var(--ee-color-hairline-strong); color: var(--ee-color-ink); font-weight: 600; }
+.problems-table thead th { position: sticky; top: 0; z-index: 1; background: var(--ee-color-surface-soft); }
+.rv-studio { grid-template-columns: 56px minmax(0, 1fr); align-items: start; }
+.rv-studio-glyph { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--ee-radius-xl); background: var(--ee-color-primary-tint); color: var(--ee-color-primary); }
+@media (max-width: 520px) { .rv-studio { grid-template-columns: 56px minmax(0, 1fr); } }
+.learn-muted-group { display: flex; flex-direction: column; gap: 10px; margin-top: var(--ee-space-s); }
+.learn-group-label { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ee-color-muted); }
+.learn-muted-group .learn-subject-card { background: transparent; }
+.learn-muted-group .learn-subject-title { font-weight: 500; color: var(--ee-color-body); }
+.learn-footer { margin: 0; }
+
+/* Circuit Studio on a phone: tools wrap instead of falling off the edge; Run is icon-only */
+@media (max-width: 900px) {
+  .cs-studio-v2.cs-studio-v2 .cs-toolbar { height: auto; min-height: var(--cs-toolbar-h); flex-wrap: wrap; padding: 6px 12px; gap: 6px 8px; }
+}
+@media (max-width: 640px) {
+  .cs-run-label { display: none; }
+  .cs-simulate-btn.studio-circuit-simulate-btn { padding-inline: 10px; }
+  .cs-studio-v2.cs-studio-v2 .cs-dock-header { flex-wrap: nowrap; gap: 8px; }
+  .cs-studio-v2.cs-studio-v2 .cs-dock-tabs { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+  .cs-studio-v2.cs-studio-v2 .cs-dock-status { flex: none; gap: 6px; }
+  .cs-studio-v2.cs-studio-v2 .cs-dock-status > span:not([class]) { display: none; }
+}
+@media (max-width: 819px) {
+  .rv-settings-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .rv-settings-nav::-webkit-scrollbar { display: none; }
+  .rv-settings-group { flex: none; }
+}
+.problems-toolbar .problems-new { margin-left: auto; align-self: center; }
+@media (max-width: 900px) {
+  .cs-studio-v2.cs-studio-v2.is-dock-collapsed { grid-template-rows: auto minmax(360px, 1fr) auto var(--cs-dock-collapsed-h); }
+}
+@media (max-width: 640px) {
+  #arc-topbar-center .cs-save-pill { display: none; }
+}
