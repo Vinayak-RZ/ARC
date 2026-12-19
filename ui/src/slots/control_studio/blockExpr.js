@@ -74,9 +74,34 @@ function dcMotorFraction(p) {
  * view: { title, frac?: {num, den}, lines?: string[], expo?: string, tip: string }
  * Title is the short kind label; frac/lines/expo are the content shown inside the block.
  */
-export function blockView(type, params, label) {
+const SHORT_KIND = {
+  transfer_function: "G(s)",
+  plant_first_order: "Plant",
+  plant_dc_motor: "DC motor",
+  plant_agc_area: "AGC area",
+  lead: "Lead",
+  lag: "Lag",
+  lead_lag: "Lead-lag",
+  integrator: "Integrator",
+  derivative: "Derivative",
+  delay: "Delay",
+  saturation: "Saturation",
+  gain: "Gain",
+  step: "Step",
+  ramp: "Ramp",
+  sine: "Sine",
+};
+
+// The block's own label when it has a real one, else a short kind name.
+export function blockTitle(type, rawLabel) {
+  const l = String(rawLabel || "").trim();
+  if (l && l !== type && !l.includes("_")) return l;
+  return SHORT_KIND[type] || String(type || "").replace(/^plant_/, "").replace(/_/g, " ");
+}
+
+export function blockView(type, params, rawLabel) {
   const p = params || {};
-  const title = label || type;
+  const title = blockTitle(type, rawLabel);
   switch (type) {
     case "transfer_function": {
       const frac = tfFraction(p.tf);
@@ -146,8 +171,13 @@ export function blockView(type, params, label) {
         lines: [`A ${fmtNum(p.amplitude ?? 1)}`, `${fmtNum(p.frequency_hz ?? 1)} Hz`],
         tip: `Sine, amplitude ${fmtNum(p.amplitude ?? 1)}, ${fmtNum(p.frequency_hz ?? 1)} Hz`,
       };
+    case "plant_agc_area": {
+      const lines = p.area != null ? [`Area ${p.area}`] : [];
+      return { title, lines, tip: p.area != null ? `AGC area ${p.area}` : title };
+    }
     default: {
-      const first = Object.entries(p).find(([, v]) => typeof v === "number" || typeof v === "string");
+      const skip = new Set(["case", "unit", "order"]);
+      const first = Object.entries(p).find(([k, v]) => !skip.has(k) && (typeof v === "number" || typeof v === "string"));
       return { title, lines: first ? [`${first[0]} ${first[1]}`] : [], tip: title };
     }
   }
@@ -156,5 +186,6 @@ export function blockView(type, params, label) {
 // Blocks whose text does not fit the 72 px slot grow to 96 px, centred on the slot (see .is-wide).
 export function isWide(view) {
   const texts = [view.frac?.num, view.frac?.den, ...(view.lines || []), view.expo].filter(Boolean);
+  if (!view.frac && !view.expo && String(view.title).length > 7) return true;
   return texts.some((t) => String(t).length > 7);
 }

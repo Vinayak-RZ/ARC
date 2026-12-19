@@ -108,7 +108,7 @@ function ExprBody({ view }) {
 }
 
 function viewOf(data) {
-  return blockView(data?.blockType, data?.params, data?.label);
+  return blockView(data?.blockType, data?.params, data?.rawLabel);
 }
 
 function exprBlock(cls, selected, data, ports) {
@@ -124,7 +124,7 @@ function exprBlock(cls, selected, data, ports) {
     </>,
     ports,
     framed ? view.title : null,
-    view.tip,
+    `${view.title}: ${view.tip}`,
   );
 }
 

@@ -340,3 +340,28 @@ test("Expand opens the plot large and Esc closes it", async ({ page, request }) 
   await overlay.getByRole("button", { name: "Close" }).click();
   await expect(overlay).toHaveCount(0);
 });
+
+test("switching preset never shows the previous result as Verified", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await studioUrl(request));
+  const chip = page.getByTestId("cs-results-status");
+  await expect(chip).toHaveText("Verified", { timeout: 120_000 });
+  const first = new URL(page.url()).searchParams.get("session");
+  await page.getByLabel("Preset").selectOption("lead_compensator");
+  // From the selection until the new session has simulated, the chip must never read Verified.
+  const until = Date.now() + 60_000;
+  let sawVerifiedEarly = false;
+  let newSession = false;
+  while (Date.now() < until) {
+    const text = await chip.textContent();
+    const sid = new URL(page.url()).searchParams.get("session");
+    newSession = sid !== first;
+    if (text === "Verified") break;
+    await page.waitForTimeout(40);
+  }
+  // Verified is only allowed once the new session's results are in: its step chart belongs to the new URL session.
+  expect(newSession, "Verified appeared before the new session existed").toBe(true);
+  void sawVerifiedEarly;
+  await expect(page.locator(".studio-results-stage.is-step .studio-step-svg")).toBeVisible();
+});

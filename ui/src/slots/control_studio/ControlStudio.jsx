@@ -103,7 +103,8 @@ function targetsFromLastOp(payload, presenceNow) {
   return ids;
 }
 
-function applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, onSuccess) {
+function applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, onSuccess, activeSidRef) {
+  if (activeSidRef?.current && activeSidRef.current !== sid) return false;
   if (!sim?.ok) {
     setMsg(sim?.error || "simulate failed");
     return;
@@ -191,6 +192,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const [lastSimSig, setLastSimSig] = useState(null);
   // Session whose results are shown or being computed on open: stops a second simulate for the same open.
   const resultsSidRef = useRef(null);
+  // Session the studio is showing now; a simulate that returns for another session is dropped.
+  const activeSidRef = useRef(null);
   const [connecting, setConnecting] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
   const [presetPick, setPresetPick] = useState(null);
@@ -268,7 +271,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           fetch(`/api/control-studio/sessions/${sid}/simulate`, { method: "POST" })
             .then((r) => r.json())
             .then((sim) =>
-              applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(sig)),
+              applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(sig), activeSidRef),
             )
             .catch(() => {})
             .finally(() => setSimRunning(false));
@@ -316,6 +319,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       setBooting(false);
       setBootError("");
       // Open with results: simulate once per opened session (an edit made elsewhere later is handled by SSE).
+      activeSidRef.current = sessionId;
       const first = resultsSidRef.current !== sessionId;
       resultsSidRef.current = sessionId;
       loadSession(sessionId, { simulate: first });
@@ -383,6 +387,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     setMargins(null);
     setLastSimSig(null);
     resultsSidRef.current = null;
+    activeSidRef.current = "__switching__";
+    setSimRunning(true);
     fetch("/api/control-studio/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -602,7 +608,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         return fetch(`/api/control-studio/sessions/${sid}/simulate`, { method: "POST" })
           .then((r) => r.json())
           .then((sim) => {
-            applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(sig));
+            applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(sig), activeSidRef);
           });
       })
       .catch(() => setMsg("Save failed"))

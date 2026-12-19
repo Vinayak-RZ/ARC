@@ -2000,3 +2000,17 @@
   max-width: 96px;
   margin-left: -12px;
 }
+
+/* Block titles: normal case (they can hold maths such as 1/s), inside the block's own width. */
+.cs-ctl .studio-block-caption,
+.cs-ctl .studio-block-kind {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.cs-ctl .studio-block-caption {
+  left: 0;
+  right: 0;
+  transform: none;
+  max-width: none;
+  text-align: center;
+}

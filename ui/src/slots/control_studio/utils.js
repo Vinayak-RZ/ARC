@@ -52,6 +52,7 @@ export function diagramToFlow(diagram, { issuesByBlock = {}, notes = [], highlig
       blockId: b.id,
       blockType: b.type,
       label: humanBlockLabel(b.type, b.label),
+      rawLabel: b.label || "",
       params: b.params || {},
       paramLine: paramLine(b.params),
       issues: issuesByBlock[b.id] || [],
