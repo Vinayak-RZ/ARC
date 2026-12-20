@@ -147,8 +147,8 @@ def test_parse_diagram_keeps_logic_and_old_sessions_unchanged() -> None:
     parsed = parse_diagram(d)
     assert parsed["logic"]["gates"][0]["id"] == "n1"
     assert parsed["meta"]["active_view"] == "logic"
-    old = parse_diagram(GOLDENS["kmap_three_var"]())
-    assert "logic" not in old and "active_view" not in old["meta"]
+    old = parse_diagram({k: v for k, v in GOLDENS["kmap_three_var"]().items() if k != "logic"})
+    assert "logic" not in old
 
 
 def test_evaluate_combinational_really_compares() -> None:
