@@ -45,12 +45,12 @@ const ICONS = {
 // Section order and membership. Anything the server adds that is not listed lands in "Other".
 const SECTIONS = [
   { label: "Sources", types: ["step", "ramp", "sine"] },
+  { label: "Junctions", types: ["sum"] },
   { label: "Controllers", types: ["gain", "pid", "lead", "lag", "lead_lag"] },
   { label: "Linear", types: ["transfer_function", "integrator", "derivative", "delay"] },
-  { label: "Nonlinear", types: ["saturation"] },
   { label: "Plants", types: ["plant_dc_motor", "plant_first_order", "plant_agc_area"] },
+  { label: "Nonlinear", types: ["saturation"] },
   { label: "Sinks", types: ["scope"] },
-  { label: "Junctions", types: ["sum"] },
 ];
 
 export function StudioPalette({ groups, onDragStart }) {

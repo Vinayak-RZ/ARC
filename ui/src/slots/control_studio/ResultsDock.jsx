@@ -85,14 +85,15 @@ function MarginsStrip({ margins, stale }) {
           </div>
         );
       })}
-      {margins?.error_constants ? (
-        <p className="studio-margin-meta">
-          Step error {Number(margins.error_constants.ess_step).toPrecision(3)}
-          {margins.routh ? `, Routh ${margins.routh.stable ? "stable" : "unstable"}` : ""}
-        </p>
-      ) : null}
     </dl>
   );
+}
+
+function marginNote(margins) {
+  if (!margins?.error_constants) return "";
+  return `Step error ${Number(margins.error_constants.ess_step).toPrecision(3)}${
+    margins.routh ? `, Routh ${margins.routh.stable ? "stable" : "unstable"}` : ""
+  }`;
 }
 
 function useUiTheme() {
@@ -168,6 +169,7 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
       <div className="studio-results-layout">
         <div className="studio-results-head">
           <h3>Results</h3>
+          <span className="studio-results-note">{marginNote(margins)}</span>
           <StatusChip status={status} testId="cs-results-status" />
         </div>
         {!results ? (

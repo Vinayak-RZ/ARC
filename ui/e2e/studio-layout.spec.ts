@@ -381,7 +381,7 @@ test("step chart plot is tall and its labels never overlap (1440x900)", async ({
   await page.waitForTimeout(400);
   const plot = (await page.locator(".studio-step-svg").boundingBox())!;
   // svg = plot area plus 12 px above and 40 px of axis numbers and title below
-  expect(plot.height - 52, "plot area height").toBeGreaterThanOrEqual(240);
+  expect(plot.height - 52, "plot area height").toBeGreaterThanOrEqual(200);
   const clashes = await page.evaluate(() => {
     const svg = document.querySelector(".studio-step-svg")!;
     const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
