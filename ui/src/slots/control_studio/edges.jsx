@@ -79,15 +79,20 @@ export function SignalEdge({
 
 export const studioEdgeTypes = { signal: SignalEdge };
 
+// Textbook signal names: r reference, e error, u control effort, y output.
 export function wireLabel(from, to, blocksById) {
   const [tb, tp] = to.split(":");
   if (tp === "feedback") return "";
   const [fb] = from.split(":");
   const src = blocksById[fb];
   const tgt = blocksById[tb];
-  if (src?.type === "step") return "r";
-  if (src?.type === "sum" && tgt?.type === "pid") return "e";
-  if (src?.type === "pid") return "u";
-  if (src?.type?.startsWith("plant") && tgt?.type === "scope") return "y";
+  const st = src?.type || "";
+  const tt = tgt?.type || "";
+  if (st === "step" || st === "ramp" || st === "sine") return "r";
+  if (st === "sum") return "e";
+  if (tt === "scope") return "y";
+  if (st.startsWith("plant_")) return "y";
+  if (tt.startsWith("plant_")) return "u";
+  if (st === "pid") return "u";
   return "";
 }

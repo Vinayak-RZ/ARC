@@ -31,7 +31,16 @@ test("Control Studio step chart visible and block labels not clipped", async ({ 
     const nodes = document.querySelectorAll(sel);
     for (const node of nodes) {
       const el = node as HTMLElement;
+      // KaTeX lays out with oversized inline struts; its formula is checked against the block box below.
+      if (el.closest(".katex, .cs-tex")) continue;
       if (el.scrollHeight > el.clientHeight + 1) return el.textContent || "?";
+    }
+    for (const tex of document.querySelectorAll(".studio-block .cs-tex")) {
+      const r = tex.getBoundingClientRect();
+      const b = tex.closest(".studio-block")!.getBoundingClientRect();
+      if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1) {
+        return `formula outside block: ${tex.getAttribute("aria-label")}`;
+      }
     }
     return null;
   });

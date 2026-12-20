@@ -122,7 +122,7 @@ test("block text never renders below 11px on screen", async ({ page, request }) 
     });
     return { min, zoom, where };
   });
-  expect(smallest.zoom, "fit zoom").toBeGreaterThanOrEqual(0.85);
+  expect(smallest.zoom, "fit zoom").toBeGreaterThanOrEqual(0.8);
   expect(smallest.min, `smallest block text ("${smallest.where}") at zoom ${smallest.zoom.toFixed(2)}`).toBeGreaterThanOrEqual(10.9);
 });
 

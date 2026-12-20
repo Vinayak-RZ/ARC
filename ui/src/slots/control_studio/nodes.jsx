@@ -48,15 +48,15 @@ function shell(cls, selected, data, children, ports, tip = undefined) {
   );
 }
 
-const STEP_GLYPH = (
-  <svg className="studio-block-glyph" width="14" height="14" viewBox="0 0 14 14" aria-hidden>
-    <path d="M1.5 11.5H6.5V3H12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+const STEP_GLYPH_BIG = (
+  <svg className="studio-block-glyph studio-glyph-big" width="22" height="22" viewBox="0 0 14 14" aria-hidden>
+    <path d="M1.5 11.5H6.5V3H12.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />
   </svg>
 );
-const SCOPE_GLYPH = (
-  <svg className="studio-block-glyph" width="16" height="14" viewBox="0 0 16 14" aria-hidden>
-    <rect x="1" y="1.5" width="14" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-    <path d="M3.5 9.5L6 5.5L8.5 8.5L10.5 4.5L12.5 7" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />
+const SCOPE_GLYPH_BIG = (
+  <svg className="studio-block-glyph studio-glyph-big" width="34" height="28" viewBox="0 0 16 14" aria-hidden>
+    <rect x="1" y="1.5" width="14" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="0.9" />
+    <path d="M3.5 9.5L6 5.5L8.5 8.5L10.5 4.5L12.5 7" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinejoin="round" strokeLinecap="round" />
   </svg>
 );
 
@@ -136,7 +136,7 @@ function viewOf(data) {
   return blockView(data?.blockType, data?.params, data?.rawLabel);
 }
 
-function exprBlock(cls, selected, data, ports, glyph = null) {
+function exprBlock(cls, selected, data, ports, glyph = null, lead = null) {
   const view = viewOf(data);
   const tex = useMemo(() => blockTex(data?.blockType, data?.params), [data?.blockType, data?.params]);
   return shell(
@@ -149,7 +149,14 @@ function exprBlock(cls, selected, data, ports, glyph = null) {
         {view.title}
       </span>
       <div className="studio-block-math">
-        <ExprBody view={view} tex={tex} />
+        {lead ? (
+          <span className="studio-glyph-row">
+            {lead}
+            <ExprBody view={view} tex={tex} />
+          </span>
+        ) : (
+          <ExprBody view={view} tex={tex} />
+        )}
       </div>
     </>,
     ports,
@@ -211,7 +218,7 @@ export function PidNode({ data, selected }) {
 }
 
 export function SourceNode({ data, selected }) {
-  return exprBlock("studio-source", selected, data, <OutPort id="out" />, data?.blockType === "step" ? STEP_GLYPH : null);
+  return exprBlock("studio-source", selected, data, <OutPort id="out" />, null, data?.blockType === "step" ? STEP_GLYPH_BIG : null);
 }
 
 export function ScopeNode({ data, selected }) {
@@ -219,10 +226,10 @@ export function ScopeNode({ data, selected }) {
     "studio-scope",
     selected,
     data,
-    <span className="studio-block-kind studio-scope-title">
-      {SCOPE_GLYPH}
-      Scope
-    </span>,
+    <>
+      <span className="studio-block-kind">Scope</span>
+      <div className="studio-block-math">{SCOPE_GLYPH_BIG}</div>
+    </>,
     <InPort id="in" />,
   );
 }

@@ -883,8 +883,8 @@
 .studio-block {
   position: relative;
   overflow: visible;
-  width: 72px;
-  min-width: 72px;
+  width: 88px;
+  min-width: 88px;
   max-width: 120px;
   height: auto;
   min-height: 48px;
@@ -930,9 +930,9 @@
 }
 
 .studio-pid.studio-block {
-  width: 148px;
-  min-width: 148px;
-  max-width: 148px;
+  width: 176px;
+  min-width: 176px;
+  max-width: 176px;
   height: 44px;
   min-height: 44px;
   max-height: 44px;
@@ -951,9 +951,9 @@
   width: 56px;
   min-width: 56px;
   max-width: 56px;
-  height: 56px;
-  min-height: 56px;
-  max-height: 56px;
+  height: 72px;
+  min-height: 72px;
+  max-height: 72px;
   overflow: visible;
   border-radius: 50%;
   border-width: 2px;
@@ -1830,8 +1830,8 @@
   border-color: var(--ee-color-hairline-strong, var(--cs-border-strong));
 }
 .cs-ctl .studio-block:not(.studio-sum):not(.studio-pid) {
-  height: 56px;
-  max-height: 56px;
+  height: 72px;
+  max-height: 72px;
 }
 .cs-ctl .studio-block:not(.studio-sum):not(.studio-pid) .studio-block-body {
   height: 100%;
@@ -1995,10 +1995,10 @@
 
 /* A block with a long expression grows into the wire gap on both sides; its slot in the layout stays 72 px. */
 .cs-ctl .studio-block.is-wide:not(.studio-sum):not(.studio-pid) {
-  width: 96px;
-  min-width: 96px;
-  max-width: 96px;
-  margin-left: -12px;
+  width: 104px;
+  min-width: 104px;
+  max-width: 104px;
+  margin-left: -8px;
 }
 
 /* Block titles: normal case (they can hold maths such as 1/s), inside the block's own width. */
@@ -2072,8 +2072,8 @@
   column-gap: 4px;
 }
 .cs-ctl .studio-margin .num {
-  font-size: 18px;
-  line-height: 24px;
+  font-size: 16px;
+  line-height: 22px;
   font-weight: 600;
 }
 .cs-ctl .studio-margin .unit {
@@ -2314,9 +2314,9 @@
     0 0 0 4px var(--cs-accent);
 }
 .cs-ctl .studio-pid.studio-block {
-  height: 56px;
-  min-height: 56px;
-  max-height: 56px;
+  height: 72px;
+  min-height: 72px;
+  max-height: 72px;
 }
 .cs-ctl .studio-block:not(.studio-sum) .studio-block-body {
   display: flex;
@@ -2327,7 +2327,7 @@
   height: 100%;
   min-height: 0;
   box-sizing: border-box;
-  padding: 4px 8px 3px;
+  padding: 6px 8px 4px;
   overflow: hidden;
 }
 .cs-ctl .studio-block-kind {
@@ -2336,8 +2336,8 @@
   gap: 4px;
   flex: 0 0 auto;
   max-width: 100%;
-  font-size: 13px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 18px;
   font-weight: 600;
   color: var(--cs-text-muted);
   text-transform: none;
@@ -2360,7 +2360,7 @@
 .cs-ctl .studio-block .tf-frac.is-tex {
   display: block;
   width: auto;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1;
 }
 .cs-ctl .studio-block .cs-tex {
@@ -2374,7 +2374,7 @@
   white-space: nowrap;
 }
 .cs-ctl .studio-block .studio-param-line {
-  font-size: 14px;
+  font-size: 16px;
   line-height: 16px;
   font-weight: 500;
   white-space: nowrap;
@@ -2383,8 +2383,8 @@
   line-height: 1;
 }
 .cs-ctl .studio-pid-line {
-  font-size: 13px;
-  line-height: 16px;
+  font-size: 16px;
+  line-height: 20px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2401,7 +2401,7 @@
   padding: 4px 8px;
 }
 .cs-ctl .studio-scope-title {
-  font-size: 13px;
+  font-size: 14px;
   gap: 6px;
   color: var(--cs-text);
 }
@@ -2427,7 +2427,7 @@
 .cs-ctl .studio-sum-circle {
   position: absolute;
   left: 10px;
-  top: 10px;
+  top: 18px;
   width: 36px;
   height: 36px;
   box-sizing: border-box;
@@ -2462,7 +2462,7 @@
   right: 10px;
 }
 .cs-ctl .studio-sum .studio-port-col-bottom {
-  bottom: 10px;
+  bottom: 18px;
 }
 .cs-ctl .studio-port-sign {
   font-size: 13px;
@@ -2532,7 +2532,7 @@
   border-radius: 4px;
   background: var(--cs-surface);
   color: var(--cs-text);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 400;
   line-height: 1;
 }
@@ -2611,5 +2611,25 @@
   background: var(--cs-surface-subtle);
 }
 .cs-ctl .studio-block .tf-frac.is-tex.is-expo {
-  font-size: 18px;
+  font-size: 20px;
+}
+
+.cs-ctl .studio-block-math .studio-glyph-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--cs-text);
+}
+.cs-ctl .studio-block-math .studio-glyph-big {
+  color: var(--cs-text-secondary);
+}
+.cs-ctl .studio-block.studio-scope .studio-block-body {
+  justify-content: flex-start;
+  padding: 6px 8px 4px;
+}
+.cs-ctl .studio-sum-icon {
+  display: block;
+  height: 20px;
+  line-height: 20px;
 }

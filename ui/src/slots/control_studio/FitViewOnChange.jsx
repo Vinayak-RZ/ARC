@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { useNodesInitialized, useReactFlow, useUpdateNodeInternals } from "@xyflow/react";
 
-const MIN_ZOOM = 0.85;
+const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 1.25;
 
 export function useFitContent() {
@@ -10,7 +10,7 @@ export function useFitContent() {
     (duration = 0) => {
       const edgeCount = getEdges().length;
       if (edgeCount < 1) return;
-      fitView({ padding: 0.12, duration, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, includeHiddenNodes: false });
+      fitView({ padding: 0.05, duration, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, includeHiddenNodes: false });
     },
     [fitView, getEdges],
   );
