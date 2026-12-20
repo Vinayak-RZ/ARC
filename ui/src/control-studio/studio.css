@@ -2014,3 +2014,602 @@
   max-width: none;
   text-align: center;
 }
+
+/* =====================================================================
+   Control Studio polish: results column, step chart (all scoped to .cs-ctl)
+   ===================================================================== */
+.cs-ctl .studio-results-layout {
+  container-type: inline-size;
+  container-name: csres;
+  gap: 12px;
+  padding: 12px 16px 16px;
+}
+.cs-ctl .studio-results-head h3 {
+  font-size: 15px;
+}
+
+/* Margin tiles: label, value, one short caption. 2x2 in a narrow column, one row of four when wide. */
+.cs-ctl .studio-margins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@container csres (min-width: 440px) {
+  .cs-ctl .studio-margins {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.cs-ctl .studio-margin .studio-margin-meta {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  -webkit-line-clamp: unset;
+}
+.cs-ctl .studio-margin {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 8px 10px 8px;
+  border: 1px solid var(--cs-border);
+  border-radius: 10px;
+  background: var(--cs-surface);
+}
+.cs-ctl .studio-margin dt {
+  font: 500 11px/14px var(--cs-font);
+  color: var(--cs-text-muted);
+}
+.cs-ctl .studio-margin dt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cs-ctl .studio-margin dd {
+  margin: 2px 0 0;
+  white-space: normal;
+  min-width: 0;
+  flex-wrap: wrap;
+  column-gap: 4px;
+}
+.cs-ctl .studio-margin .num {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.cs-ctl .studio-margin .unit {
+  font-size: 12px;
+  color: var(--cs-text-muted);
+}
+.cs-ctl .studio-margin .is-textual {
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cs-ctl .studio-margin .studio-margin-meta {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Cards: step response and the second plot get real height. */
+.cs-ctl .studio-results-stage {
+  padding: 10px 12px 8px;
+  border: 1px solid var(--cs-border);
+  border-radius: 12px;
+}
+.cs-ctl .studio-results-stage.is-step {
+  flex: 1.2 1 396px;
+  min-height: 396px;
+}
+.cs-ctl .studio-results-stage.is-aux {
+  flex: 1 1 200px;
+  min-height: 190px;
+}
+.cs-ctl .cs-expand-body.studio-results-stage {
+  min-height: 0;
+  flex: 1 1 0;
+}
+.cs-ctl .studio-step-chart-head-unified {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 10px;
+  height: auto;
+  min-height: var(--cs-ctl-h);
+  margin-bottom: 2px;
+}
+.cs-ctl .studio-step-chart-head-right {
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.cs-ctl .cs-card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cs-text);
+  white-space: nowrap;
+}
+.cs-ctl .studio-step-chart-head-right .cs-expand-btn,
+.cs-ctl .studio-results-chart-head .cs-expand-btn {
+  height: var(--cs-ctl-h);
+}
+.cs-ctl .studio-results-stage.is-aux .studio-results-chart-head {
+  margin-bottom: 8px;
+}
+
+/* Metrics sit above the plot, in tabular figures. */
+.cs-ctl .cs-step-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 22px;
+  padding: 6px 0 8px;
+}
+.cs-ctl .cs-step-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.cs-ctl .cs-step-metric-label {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  color: var(--cs-text-muted);
+  white-space: nowrap;
+}
+.cs-ctl .cs-step-metric-value {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--cs-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cs-ctl .studio-unsettled-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ee-semantic-warn-tint);
+  color: var(--ee-semantic-warn-text);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+/* The plot itself: curve, setpoint, a quiet band, nothing else. */
+.cs-ctl .studio-step-plot {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 296px;
+  overflow: hidden;
+}
+.cs-ctl .studio-step-plot .studio-step-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+.cs-ctl .studio-step-svg text {
+  font-size: 11px;
+  fill: var(--cs-text-muted);
+}
+.cs-ctl .studio-step-svg text.studio-step-tick {
+  fill: var(--cs-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.cs-ctl .studio-step-svg text.studio-step-axis {
+  fill: var(--cs-text-muted);
+}
+.cs-ctl .studio-step-grid {
+  stroke: var(--cs-border);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.cs-ctl .studio-step-band {
+  fill: var(--cs-accent);
+  fill-opacity: 0.09;
+  stroke: none;
+}
+.cs-ctl .studio-step-setpoint {
+  stroke: var(--cs-text-muted);
+  stroke-width: 1;
+}
+.cs-ctl .studio-step-final {
+  stroke: var(--cs-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 1 3;
+}
+.cs-ctl .studio-step-settle {
+  stroke: var(--cs-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 1 3;
+}
+.cs-ctl .studio-step-line {
+  stroke: var(--cs-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.cs-ctl .studio-step-peak {
+  fill: var(--cs-accent);
+  stroke: var(--cs-surface);
+  stroke-width: 1.5;
+}
+.cs-ctl .studio-step-svg text.studio-step-ref-label,
+.cs-ctl .studio-step-svg text.studio-step-settle-label,
+.cs-ctl .studio-step-svg text.studio-step-peak-label {
+  font-size: 11px;
+  fill: var(--cs-text-muted);
+  paint-order: stroke fill;
+  stroke: var(--cs-surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.cs-ctl .studio-step-svg text.studio-step-peak-label {
+  font-weight: 600;
+  fill: var(--cs-accent-700);
+}
+[data-theme="dark"] .cs-ctl .studio-step-svg text.studio-step-peak-label {
+  fill: var(--cs-accent);
+}
+.cs-ctl .studio-step-cursor {
+  stroke: var(--cs-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: none;
+}
+.cs-ctl .studio-step-cursor-dot {
+  fill: var(--cs-accent);
+  stroke: var(--cs-surface);
+  stroke-width: 1.5;
+}
+.cs-ctl .studio-step-tip {
+  fill: var(--cs-surface);
+  stroke: var(--cs-border-strong);
+  stroke-width: 1;
+}
+.cs-ctl .studio-step-svg text.studio-step-readout {
+  fill: var(--cs-text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.cs-ctl .studio-window-segment button {
+  padding: 0 11px;
+}
+.cs-ctl .studio-window-segment button.is-active {
+  background: var(--cs-accent-50);
+  color: var(--cs-accent-700);
+  font-weight: 600;
+}
+
+/* =====================================================================
+   Control Studio polish: block diagram canvas (scoped to .cs-ctl)
+   ===================================================================== */
+.cs-ctl .studio-canvas {
+  --cs-dot: var(--cs-border-strong);
+}
+
+/* Blocks: white card, hairline, title inside the top, maths centred below. */
+.cs-ctl .studio-block {
+  border: 1px solid var(--ee-color-hairline-strong, var(--cs-border-strong));
+  border-radius: 10px;
+  background: var(--cs-surface);
+  box-shadow: 0 1px 2px rgba(20, 24, 31, 0.05);
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.cs-ctl .studio-block:hover {
+  border-color: color-mix(in srgb, var(--cs-text) 42%, var(--cs-border-strong));
+}
+.cs-ctl .studio-block.is-selected,
+.cs-ctl .studio-block.is-selected:hover {
+  outline: none;
+  border-color: var(--cs-accent);
+  box-shadow:
+    0 0 0 2px var(--cs-surface),
+    0 0 0 4px var(--cs-accent);
+}
+.cs-ctl .studio-pid.studio-block {
+  height: 56px;
+  min-height: 56px;
+  max-height: 56px;
+}
+.cs-ctl .studio-block:not(.studio-sum) .studio-block-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 4px 8px 3px;
+  overflow: hidden;
+}
+.cs-ctl .studio-block-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--cs-text-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.cs-ctl .studio-block-glyph {
+  flex: none;
+  color: var(--cs-text-muted);
+}
+.cs-ctl .studio-block-math {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--cs-text);
+}
+.cs-ctl .studio-block .tf-frac.is-tex {
+  display: block;
+  width: auto;
+  font-size: 15px;
+  line-height: 1;
+}
+.cs-ctl .studio-block .cs-tex {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--cs-text);
+}
+.cs-ctl .studio-block .cs-tex .katex {
+  font-size: 1em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.cs-ctl .studio-block .studio-param-line {
+  font-size: 14px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cs-ctl .studio-block .studio-param-line.is-tex {
+  line-height: 1;
+}
+.cs-ctl .studio-pid-line {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cs-ctl .studio-pid-k {
+  font-weight: 500;
+  color: var(--cs-text-muted);
+}
+.cs-ctl .studio-pid-sep {
+  color: var(--cs-text-muted);
+}
+.cs-ctl .studio-block.studio-scope .studio-block-body {
+  justify-content: center;
+  padding: 4px 8px;
+}
+.cs-ctl .studio-scope-title {
+  font-size: 13px;
+  gap: 6px;
+  color: var(--cs-text);
+}
+.cs-ctl .studio-scope-title .studio-block-glyph {
+  color: var(--cs-text-secondary);
+}
+
+/* Sum junction: a clean 36 px circle in the 56 px slot; the signs sit at the input ports. */
+.cs-ctl .studio-sum.studio-block,
+.cs-ctl .studio-sum.studio-block:hover,
+.cs-ctl .studio-sum.studio-block.is-selected {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.cs-ctl .studio-sum .studio-block-body {
+  position: relative;
+  display: block;
+  padding: 0;
+}
+.cs-ctl .studio-sum-circle {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ee-color-hairline-strong, var(--cs-border-strong));
+  border-radius: 50%;
+  background: var(--cs-surface);
+  box-shadow: 0 1px 2px rgba(20, 24, 31, 0.05);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.cs-ctl .studio-sum:hover .studio-sum-circle {
+  border-color: color-mix(in srgb, var(--cs-text) 42%, var(--cs-border-strong));
+}
+.cs-ctl .studio-sum.is-selected .studio-sum-circle {
+  border-color: var(--cs-accent);
+  box-shadow:
+    0 0 0 2px var(--cs-surface),
+    0 0 0 4px var(--cs-accent);
+}
+.cs-ctl .studio-sum-icon {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--cs-text-secondary);
+}
+.cs-ctl .studio-sum .studio-port-col-left {
+  left: 10px;
+}
+.cs-ctl .studio-sum .studio-port-out:not(.is-tap) {
+  right: 10px;
+}
+.cs-ctl .studio-sum .studio-port-col-bottom {
+  bottom: 10px;
+}
+.cs-ctl .studio-port-sign {
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+}
+.cs-ctl .studio-port-col-left .studio-port-sign {
+  left: -19px;
+  top: -18px;
+  transform: none;
+}
+.cs-ctl .studio-port-col-bottom .studio-port-sign {
+  left: 8px;
+  top: 7px;
+  bottom: auto;
+  transform: none;
+}
+
+/* Ports: small neutral dots that appear when you are about to use them. */
+.cs-ctl .studio-port-handle {
+  width: 8px !important;
+  height: 8px !important;
+  border: 1px solid var(--ee-color-hairline-strong, var(--cs-border-strong)) !important;
+  background: var(--cs-surface) !important;
+  box-shadow: none;
+  opacity: 0;
+  transition: opacity 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+.cs-ctl .react-flow__node:hover .studio-port-handle,
+.cs-ctl .studio-block.is-selected .studio-port-handle,
+.cs-ctl .studio-canvas.is-connecting .studio-port-handle,
+.cs-ctl .studio-port-handle:hover,
+.cs-ctl .studio-port-handle.connectingfrom,
+.cs-ctl .studio-port-handle.connectingto {
+  opacity: 1;
+}
+.cs-ctl .studio-port-handle:hover {
+  width: 8px !important;
+  height: 8px !important;
+  border-color: var(--cs-accent) !important;
+  box-shadow: 0 0 0 3px var(--cs-accent-50);
+}
+.cs-ctl .studio-port-handle.is-tap {
+  border-color: var(--ee-color-hairline-strong, var(--cs-border-strong)) !important;
+}
+.cs-ctl .studio-canvas.is-connecting .studio-port-handle.source {
+  opacity: 0.6;
+}
+.cs-ctl .studio-canvas.is-connecting .studio-port-handle.target {
+  opacity: 1;
+  border-color: var(--cs-accent) !important;
+  box-shadow: 0 0 0 3px var(--cs-accent-50);
+}
+
+/* Wires and signal labels. */
+.cs-ctl .studio-canvas .react-flow__edge.selected .react-flow__edge-path,
+.cs-ctl .studio-canvas .react-flow__edge:focus .react-flow__edge-path {
+  stroke: var(--cs-accent) !important;
+  stroke-width: 2px !important;
+}
+.cs-ctl .studio-branch-dot {
+  fill: var(--cs-wire);
+}
+.cs-ctl .studio-edge-signal {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+}
+.cs-ctl .studio-edge-signal .cs-tex .katex {
+  font-size: 1.05em;
+}
+
+/* Wiring hint: a quiet chip, dismissed once and remembered. */
+.cs-ctl .studio-wire-hint {
+  left: 14px;
+  bottom: 14px;
+  padding: 4px 6px 4px 12px;
+  gap: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--cs-border);
+  background: var(--cs-surface);
+  color: var(--cs-text-secondary);
+  font-size: 12px;
+  line-height: 20px;
+  box-shadow: 0 1px 2px rgba(20, 24, 31, 0.06);
+}
+.cs-ctl .studio-wire-hint-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cs-text-muted);
+  cursor: pointer;
+}
+.cs-ctl .studio-wire-hint-close:hover {
+  background: var(--cs-surface-subtle);
+  color: var(--cs-text);
+}
+
+/* Palette: grouped sections, 32 px rows. */
+.cs-ctl .studio-palette-sections {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+.cs-ctl .studio-palette-section-label {
+  margin: 0 0 2px;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--cs-text-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.cs-ctl .studio-palette-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.cs-ctl .studio-palette-row {
+  height: 32px;
+  gap: 10px;
+  padding: 0 8px;
+  transition: background-color 100ms ease;
+}
+.cs-ctl .studio-palette-row svg {
+  flex: none;
+  color: var(--cs-text-secondary);
+}
+.cs-ctl .studio-palette-row:hover {
+  background: var(--cs-surface-subtle);
+}
+.cs-ctl .studio-block .tf-frac.is-tex.is-expo {
+  font-size: 18px;
+}

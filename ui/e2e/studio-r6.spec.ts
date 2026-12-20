@@ -138,7 +138,9 @@ for (const theme of ["light", "dark"]) {
     await page.getByRole("button", { name: "Simulate" }).click();
     await page.waitForSelector(".studio-step-svg");
     await page.getByRole("button", { name: "30 s" }).click();
-    await expect(page.locator(".studio-step-axis").first()).toContainText("30 s window");
+    // The window is shown by the segmented control, not repeated in the axis title.
+    await expect(page.getByRole("button", { name: "30 s" })).toHaveClass(/is-active/);
+    await expect(page.locator(".studio-step-axis").first()).toContainText("Time (s)");
     const info = await page.evaluate(() => {
       const fs = (el: Element) => getComputedStyle(el).fontSize;
       const tab = document.querySelector("[aria-label='Second plot'] button")!;

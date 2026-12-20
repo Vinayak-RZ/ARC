@@ -12,6 +12,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { X } from "lucide-react";
 import { StudioPalette } from "./Palette.jsx";
 import { StudioInspector } from "./Inspector.jsx";
 import { ResultsDock } from "./ResultsDock.jsx";
@@ -198,7 +199,21 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const [simRunning, setSimRunning] = useState(false);
   const [presetPick, setPresetPick] = useState(null);
   const [bootPreset, setBootPreset] = useState(PRESETS[0]);
-  const [wireHintOpen, setWireHintOpen] = useState(true);
+  const [wireHintOpen, setWireHintOpen] = useState(() => {
+    try {
+      return localStorage.getItem("arc.control.wireHintDismissed") !== "1";
+    } catch {
+      return true;
+    }
+  });
+  const dismissWireHint = () => {
+    setWireHintOpen(false);
+    try {
+      localStorage.setItem("arc.control.wireHintDismissed", "1");
+    } catch {
+      /* private mode: the chip simply returns next visit */
+    }
+  };
   const [fitBump, setFitBump] = useState(0);
   // Bumped whenever the node objects are replaced from the diagram; see FitViewOnChange.
   const [nodesEpoch, setNodesEpoch] = useState(0);
@@ -789,9 +804,9 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         <div className={`studio-canvas${connecting ? " is-connecting" : ""}`}>
           {wireHintOpen ? (
             <p className="studio-wire-hint">
-              Drag a port onto another port. Click a wire, then Delete, to remove it.
-              <button type="button" className="text-link" onClick={() => setWireHintOpen(false)}>
-                Dismiss
+              <span>Drag a port onto another port. Click a wire, then Delete, to remove it.</span>
+              <button type="button" className="studio-wire-hint-close" onClick={dismissWireHint} aria-label="Dismiss hint">
+                <X size={13} strokeWidth={2} aria-hidden />
               </button>
             </p>
           ) : null}
@@ -830,7 +845,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
               defaultEdgeOptions={{
                 type: "signal",
                 zIndex: 0,
-                markerEnd: { type: MarkerType.ArrowClosed, color: "currentColor", width: 14, height: 14 },
+                markerEnd: { type: MarkerType.ArrowClosed, color: "currentColor", width: 11, height: 11 },
               }}
               minZoom={0.2}
               maxZoom={1.25}

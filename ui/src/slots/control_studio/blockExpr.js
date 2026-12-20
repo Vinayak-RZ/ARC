@@ -25,6 +25,31 @@ export function polyStr(coeffs, digits = 3) {
   return parts.length ? parts.join("+").replace(/\+-/g, "−") : "0";
 }
 
+function termTex(c, pow, digits) {
+  const n = Number(c);
+  if (!Number.isFinite(n) || n === 0) return null;
+  if (pow === 0) return fmtNum(n, digits);
+  const sym = pow === 1 ? "s" : `s^{${pow}}`;
+  return n === 1 ? sym : `${fmtNum(n, digits)}${sym}`;
+}
+
+// TeX twin of polyStr: [0.2, 1] is 0.2s+1.
+export function polyTex(coeffs, digits = 3) {
+  const top = coeffs.length - 1;
+  const parts = coeffs.map((c, i) => termTex(c, top - i, digits)).filter(Boolean);
+  return parts.length ? parts.join("+").replace(/\+-/g, "-") : "0";
+}
+
+// A user-typed expression ("s*(s+1)", "s^2+12*s+20") as TeX. Anything odd just renders as typed.
+export function exprTex(raw) {
+  return String(raw)
+    .replace(/\s+/g, "")
+    .replace(/\*\*(\d+)/g, "^{$1}")
+    .replace(/\^(\d+)/g, "^{$1}")
+    .replace(/(\d)\*(?=\d)/g, "$1\\cdot ")
+    .replace(/\*/g, "");
+}
+
 function stripOuter(raw) {
   let s = String(raw).trim();
   while (s.startsWith("(") && s.endsWith(")")) {
@@ -55,7 +80,8 @@ export function tfFraction(tf) {
   return { num: pretty(stripOuter(raw.slice(0, at))), den: pretty(stripOuter(raw.slice(at + 1))) };
 }
 
-function dcMotorFraction(p) {
+function dcMotorFraction(p, tex = false) {
+  const P = tex ? polyTex : polyStr;
   const J = Number(p.J ?? 0.01);
   const b = Number(p.b ?? 0.1);
   const K = Number(p.K ?? 0.01);
@@ -66,7 +92,7 @@ function dcMotorFraction(p) {
   // K / (LJ s² + (Lb+RJ) s + (Rb+K²)), divided through by LJ so the denominator is monic.
   return {
     num: fmtNum(K / a2, 2),
-    den: polyStr([1, (L * b + R * J) / a2, (R * b + K * K) / a2], 2),
+    den: P([1, (L * b + R * J) / a2, (R * b + K * K) / a2], 2),
   };
 }
 
@@ -188,4 +214,57 @@ export function isWide(view) {
   const texts = [view.frac?.num, view.frac?.den, ...(view.lines || []), view.expo].filter(Boolean);
   if (!view.frac && !view.expo && String(view.title).length > 7) return true;
   return texts.some((t) => String(t).length > 7);
+}
+
+// TeX for what blockView shows: { frac:{num,den}, expo, lines:[...] } with TeX strings, or null when
+// a block has nothing typeset (the caller then falls back to the plain text in blockView).
+export function blockTex(type, params) {
+  const p = params || {};
+  switch (type) {
+    case "transfer_function": {
+      const raw = String(p.tf || "1/(s+1)");
+      const at = raw.indexOf("/");
+      if (at < 0) return { frac: { num: exprTex(stripOuter(raw)), den: "1" } };
+      return { frac: { num: exprTex(stripOuter(raw.slice(0, at))), den: exprTex(stripOuter(raw.slice(at + 1))) } };
+    }
+    case "gain":
+      return { lines: [`K = ${fmtNum(p.k ?? p.gain ?? 1)}`] };
+    case "plant_first_order":
+      return { frac: { num: fmtNum(Number(p.k ?? 1)), den: polyTex([Number(p.tau ?? 1), 1]) } };
+    case "plant_dc_motor":
+      return { frac: dcMotorFraction(p, true) };
+    case "lead": {
+      const a = Number(p.alpha ?? 2);
+      const t = Number(p.tau ?? 0.1);
+      return { frac: { num: polyTex([a * t, 1]), den: polyTex([t, 1]) } };
+    }
+    case "lag": {
+      const b = Number(p.beta ?? 5);
+      const t = Number(p.tau ?? 1);
+      return { frac: { num: polyTex([t, 1]), den: polyTex([b * t, 1]) } };
+    }
+    case "lead_lag":
+      return {
+        lines: [
+          `\\alpha = ${fmtNum(p.alpha ?? 2)},\\ \\beta = ${fmtNum(p.beta ?? 5)}`,
+          `\\tau = ${fmtNum(p.tau ?? 0.1)},\\ \\tau_l = ${fmtNum(p.tau_lag ?? 1)}`,
+        ],
+      };
+    case "integrator":
+      return { frac: { num: "1", den: "s" } };
+    case "derivative":
+      return { lines: ["s"] };
+    case "delay":
+      return { expo: `-${fmtNum(p.tau_s ?? p.tau ?? 0.1)}s` };
+    case "saturation":
+      return { lines: [`[${fmtNum(p.lower ?? -1)},\\ ${fmtNum(p.upper ?? 1)}]`] };
+    case "step":
+      return { lines: [`A = ${fmtNum(p.amplitude ?? 1)}`] };
+    case "ramp":
+      return { lines: [`m = ${fmtNum(p.slope ?? 1)}`] };
+    case "sine":
+      return { lines: [`A = ${fmtNum(p.amplitude ?? 1)}`, `${fmtNum(p.frequency_hz ?? 1)}\\,\\mathrm{Hz}`] };
+    default:
+      return null;
+  }
 }

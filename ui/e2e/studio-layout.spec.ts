@@ -111,7 +111,10 @@ test("block text never renders below 11px on screen", async ({ page, request }) 
     document.querySelectorAll(".studio-block *").forEach((el) => {
       const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim());
       if (!hasText) return;
-      const px = parseFloat(getComputedStyle(el).fontSize) * zoom;
+      // Typeset maths: sub/superscripts are smaller by design, so measure the formula's own size.
+      if (el.closest(".katex-mathml")) return;
+      const root = el.closest(".katex");
+      const px = parseFloat(getComputedStyle(root ?? el).fontSize) * zoom;
       if (px < min) {
         min = px;
         where = (el.textContent || "").trim().slice(0, 30);
@@ -366,4 +369,28 @@ test("switching preset never shows the previous result as Verified", async ({ pa
   expect(newSession, "Verified appeared before the new session existed").toBe(true);
   void sawVerifiedEarly;
   await expect(page.locator(".studio-results-stage.is-step .studio-step-svg")).toBeVisible();
+});
+
+
+test("step chart plot is tall and its labels never overlap (1440x900)", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await studioUrl(request));
+  await page.locator(".cs-simulate-btn").click();
+  await page.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120000 });
+  await page.waitForTimeout(400);
+  const plot = (await page.locator(".studio-step-svg").boundingBox())!;
+  // svg = plot area plus 12 px above and 40 px of axis numbers and title below
+  expect(plot.height - 52, "plot area height").toBeGreaterThanOrEqual(240);
+  const clashes = await page.evaluate(() => {
+    const svg = document.querySelector(".studio-step-svg")!;
+    const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const texts = [...svg.querySelectorAll("text")].map((n) => ({ t: n.textContent, r: n.getBoundingClientRect() }));
+    const out: string[] = [];
+    for (let i = 0; i < texts.length; i += 1)
+      for (let j = i + 1; j < texts.length; j += 1)
+        if (hit(texts[i].r, texts[j].r)) out.push(`"${texts[i].t}" overlaps "${texts[j].t}"`);
+    return out;
+  });
+  expect(clashes).toEqual([]);
 });

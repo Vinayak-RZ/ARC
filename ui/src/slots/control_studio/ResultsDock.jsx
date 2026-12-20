@@ -253,7 +253,7 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
               <div className={`cs-expand-body${expanded === "step" ? " studio-results-stage is-step" : ""}`}>
                 {expanded === "step" ? (
                   stepData ? (
-                    <StepChart data={stepData} margins={margins} windowS={windowS} onWindowChange={pickWindow} />
+                    <StepChart data={stepData} margins={margins} windowS={windowS} onWindowChange={pickWindow} title={null} />
                   ) : (
                     <p className="cs-margins-hint">No step data.</p>
                   )
