@@ -191,7 +191,9 @@ test("preset picker lists all five goldens and starts the chosen one", async ({ 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(await studioUrl(request));
   const select = page.getByLabel("Preset");
-  // New goldens may be appended; the original five stay first.
+  // New goldens may be appended; the original five stay first. allTextContents() does not wait,
+  // so wait for the toolbar to render its options first.
+  await expect(select.locator("option").first()).toBeAttached({ timeout: 60_000 });
   const options = await select.locator("option").allTextContents();
   expect(options.slice(0, 5)).toEqual([
     "PID · DC motor",
