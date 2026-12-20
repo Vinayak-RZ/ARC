@@ -678,7 +678,6 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
                 <button type="button" className="cs-btn cs-btn-secondary" onClick={buildFromKmap} title="Turn the minimised K-map expression into gates">
                   Build from K-map
                 </button>
-                <StatusChip status={timing.status} testId="toolbar-status" />
               </>
             ) : (
               <>

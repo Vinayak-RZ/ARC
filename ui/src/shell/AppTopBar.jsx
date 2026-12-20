@@ -81,7 +81,7 @@ export function AppTopBar({ onNavigate, runMeta }) {
     const workspaceTitle =
       studioTab === "labs"
         ? LAB_REGISTRY.find((l) => l.id === studioLab)?.title || studioLab || "Lab"
-        : STUDIO_WORKSPACES.find((w) => w.tab === studioTab)?.title || studioTab;
+        : STUDIO_WORKSPACES.find((w) => w.tab === (studioTab === "timing" ? "digital" : studioTab))?.title || studioTab;
     if (inWorkspace) {
       crumb = (
         <Crumb>

@@ -1,7 +1,7 @@
 /* Digital Studio: Logic & timing view. Tokens only; 32px controls per DESIGN.md Studios. */
 
 .ds-app.digital-studio.is-logic {
-  grid-template-rows: 44px minmax(300px, 1fr) minmax(280px, 40vh);
+  grid-template-rows: 44px minmax(300px, 1fr) minmax(300px, 44vh);
 }
 
 .digital-studio .ds-preset-field {
@@ -143,22 +143,68 @@
   position: absolute;
   left: 50%;
   top: 100%;
+  z-index: 2;
   transform: translateX(-50%);
-  margin-top: 2px;
+  margin-top: 1px;
+  padding: 0 4px;
+  line-height: 15px;
+  border-radius: 4px;
+  background: var(--ee-color-canvas);
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ee-color-body);
+}
+.ds-gate-type {
+  font-weight: 500;
   color: var(--ee-color-muted);
 }
 .ds-arrival {
   position: absolute;
-  left: 50%;
+  right: -8px;
   bottom: 100%;
-  transform: translateX(-50%);
+  z-index: 2;
   margin-bottom: 2px;
+  padding: 0 6px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 999px;
+  background: var(--ee-color-surface-card);
   white-space: nowrap;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 10px;
+  font-size: 10.5px;
+  line-height: 14px;
   color: var(--ee-color-body);
+}
+.ds-port-node .ds-arrival {
+  right: 50%;
+  transform: translateX(50%);
+}
+.ds-gate-node.is-critical .ds-arrival,
+.ds-port-node.is-critical .ds-arrival {
+  border-color: var(--ee-color-accent);
+  color: var(--ee-color-primary-ink);
+}
+/* connection pins: tiny filled dots exactly on the lead ends; only real bubbles are hollow */
+.ds-logic-canvas .react-flow__handle.ds-pin {
+  width: 6px;
+  height: 6px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--ee-color-muted);
+  opacity: 0.9;
+}
+.ds-logic-canvas .react-flow__handle.ds-pin::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.ds-logic-canvas .react-flow__handle.ds-pin:hover,
+.ds-logic-canvas .react-flow__handle.ds-pin.connectingto,
+.ds-logic-canvas .react-flow__handle.ds-pin.connectingfrom {
+  background: var(--ee-color-primary);
+  box-shadow: 0 0 0 4px var(--ee-color-primary-tint);
 }
 .ds-port-node {
   position: relative;
@@ -202,13 +248,17 @@
 }
 .ds-timing-grid {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
+}
+.ds-timing-plot {
+  min-width: 0;
 }
 .ds-stat-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: auto auto auto;
+  justify-content: space-between;
   gap: 8px 12px;
   margin: 0 0 10px;
   padding: 10px 12px;
@@ -217,6 +267,7 @@
   background: var(--ee-color-surface-soft);
 }
 .ds-stat-list dt {
+  white-space: nowrap;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -289,11 +340,13 @@
 }
 
 /* waveform */
-.ds-wave {
+.ds-wave-wrap {
   width: 100%;
-  height: auto;
-  min-width: 640px;
+  min-width: 0;
+}
+.ds-wave {
   display: block;
+  max-width: 100%;
 }
 .ds-wave.is-stale {
   opacity: 0.45;
@@ -302,39 +355,68 @@
   stroke: var(--ee-color-hairline);
   stroke-width: 1;
 }
+.ds-wave-sep {
+  stroke: var(--ee-color-hairline-strong, var(--ee-color-hairline));
+  stroke-width: 1;
+}
 .ds-wave-axis {
   stroke: var(--ee-color-muted);
   stroke-width: 1;
 }
-.ds-wave-tick,
-.ds-wave-label {
+.ds-wave-tick {
   fill: var(--ee-color-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
 .ds-wave-label {
   fill: var(--ee-color-ink);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
 .ds-wave-trace {
   fill: none;
-  stroke: var(--ee-color-primary);
+  stroke: var(--ee-color-body);
   stroke-width: 1.75;
   stroke-linejoin: round;
+}
+.ds-wave-fill {
+  fill: color-mix(in srgb, var(--ee-color-body) 14%, transparent);
 }
 .ds-wave-row.is-gate .ds-wave-trace {
   stroke: var(--ee-color-muted);
 }
+.ds-wave-row.is-gate .ds-wave-fill {
+  fill: color-mix(in srgb, var(--ee-color-muted) 14%, transparent);
+}
+.ds-wave-row.is-output .ds-wave-trace {
+  stroke: var(--ee-color-accent);
+  stroke-width: 2.75;
+}
+.ds-wave-row.is-output .ds-wave-fill {
+  fill: color-mix(in srgb, var(--ee-color-accent) 16%, transparent);
+}
 .ds-wave-glitch {
-  fill: color-mix(in srgb, var(--ee-semantic-down) 22%, transparent);
+  fill: color-mix(in srgb, var(--ee-semantic-down) 24%, transparent);
   stroke: var(--ee-semantic-down);
   stroke-width: 1;
 }
+.ds-wave-glitch-tag {
+  fill: var(--ee-semantic-down);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
 .ds-wave-toggle {
   stroke: var(--ee-color-muted);
-  stroke-width: 1;
-  stroke-dasharray: 2 3;
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+}
+.ds-wave-marker-label {
+  fill: var(--ee-color-body);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
 .ds-wave-crit {
   stroke: var(--ee-color-accent);
@@ -342,9 +424,10 @@
   stroke-dasharray: 5 3;
 }
 .ds-wave-crit-label {
-  fill: var(--ee-color-accent);
-  font-size: 10px;
+  fill: var(--ee-color-primary-ink);
+  font-size: 12px;
   font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
 
 /* hazards */
@@ -360,6 +443,27 @@
   font-size: 13px;
   font-weight: 500;
 }
+.ds-hazards {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.ds-hazard-plot {
+  min-width: 0;
+}
+.ds-hazard-explain {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--ee-color-body);
+}
+.ds-hazard-row .cs-btn {
+  white-space: nowrap;
+}
+.ds-hazard-row.is-selected {
+  border-color: var(--ee-color-primary);
+  background: var(--ee-color-primary-tint);
+}
 .ds-hazard-list {
   list-style: none;
   margin: 0;
@@ -370,9 +474,9 @@
 }
 .ds-hazard-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--ee-color-hairline);
   border-radius: 12px;

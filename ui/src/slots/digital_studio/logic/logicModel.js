@@ -171,3 +171,78 @@ export function logicToFlow(logic, analysis, selectedId) {
   }
   return { nodes, edges };
 }
+
+/** Gate ids in topological order (inputs first), for ordering waveform rows. */
+export function topoOrder(logic) {
+  const gates = logic?.gates || [];
+  const ids = new Set(gates.map((g) => g.id));
+  const done = new Set();
+  const order = [];
+  let guard = gates.length + 1;
+  while (order.length < gates.length && guard > 0) {
+    guard -= 1;
+    for (const g of gates) {
+      if (done.has(g.id)) continue;
+      if ((g.inputs || []).every((s) => !ids.has(s) || done.has(s))) {
+        done.add(g.id);
+        order.push(g.id);
+      }
+    }
+  }
+  return order;
+}
+
+/** Parse a product term such as "AB'C" into {var: 0|1} using the known variable names. */
+function parseTerm(term, vars) {
+  const names = [...vars].sort((a, b) => b.length - a.length);
+  const lits = {};
+  let i = 0;
+  const t = String(term).replace(/[\s*&.]/g, "");
+  while (i < t.length) {
+    const v = names.find((n) => t.startsWith(n, i));
+    if (!v) return null;
+    i += v.length;
+    let val = 1;
+    while (t[i] === "'" || t[i] === "\u2019") {
+      val = 1 - val;
+      i += 1;
+    }
+    lits[v] = val;
+  }
+  return lits;
+}
+
+function termCovers(term, vars, minterm) {
+  const lits = parseTerm(term, vars);
+  if (!lits) return false;
+  return Object.entries(lits).every(([v, val]) => {
+    const bit = (minterm >> (vars.length - 1 - vars.indexOf(v))) & 1;
+    return bit === val;
+  });
+}
+
+/** One-line K-map style explanation for a static-1 hazard, derived from the hazard data. */
+export function explainHazard(h, truth) {
+  const [m1, m2] = h?.minterms || [];
+  if (m1 == null || m2 == null) return "";
+  let line = `Minterms ${m1} and ${m2} are adjacent`;
+  const vars = truth?.vars || [];
+  const terms = String(truth?.expr?.[h.output] || "")
+    .split("+")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const t1 = terms.find((t) => termCovers(t, vars, m1));
+  const t2 = terms.find((t) => termCovers(t, vars, m2));
+  line += t1 && t2 && t1 !== t2 ? ` but covered by different terms (${t1}, ${t2}).` : " but no single term covers both.";
+  if (h.fix_term) line += ` The consensus term ${h.fix_term} covers both.`;
+  return line;
+}
+
+/** "F stays 1 when B changes (A=1, C=1)" */
+export function describeHold(h) {
+  const fixed = Object.entries(h?.fixed || {})
+    .map(([k, v]) => `${k}=${v}`)
+    .join(", ");
+  const level = h?.kind === "static-0" ? 0 : 1;
+  return `${h.output} stays ${level} when ${h.changing} changes${fixed ? ` (${fixed})` : ""}`;
+}

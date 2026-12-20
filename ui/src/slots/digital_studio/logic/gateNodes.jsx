@@ -12,6 +12,11 @@ const OR_BODY = "M6 4 C26 4 44 10 52 22 C44 34 26 40 6 40 C13 30 13 14 6 4 Z";
 const TRI_BODY = "M8 5 L50 22 L8 39 Z";
 const XOR_EXTRA = "M1 4 C8 14 8 30 1 40";
 
+/** Input lead height: spread over the gate body (y 4..40) so wires arrive horizontally. */
+export function pinY(k, n) {
+  return n === 1 ? H / 2 : 4 + (36 * (k + 1)) / (n + 1);
+}
+
 function bodyFor(type) {
   switch (type) {
     case "AND":
@@ -35,7 +40,7 @@ export function GateSymbol({ type, fanin = 2 }) {
   const pinFrom = bubble ? tip + 8 : tip;
   const stubs = [];
   for (let k = 0; k < fanin; k += 1) {
-    const y = ((k + 1) / (fanin + 1)) * H;
+    const y = pinY(k, fanin);
     stubs.push(<line key={k} x1="0" y1={y} x2={b.shift ? b.stub + 3 : b.stub} y2={y} />);
   }
   return (
@@ -76,15 +81,15 @@ function GateNodeInner({ data, selected }) {
           id={`in-${k}`}
           type="target"
           position={Position.Left}
-          className="ds-handle"
-          style={{ top: `${((k + 1) / (n + 1)) * 100}%` }}
+          className="ds-pin"
+          style={{ top: pinY(k, n) }}
           isConnectableStart={false}
         />
       ))}
       <GateSymbol type={data.gtype} fanin={n} />
-      <Handle id="out" type="source" position={Position.Right} className="ds-handle" style={{ top: "50%" }} />
+      <Handle id="out" type="source" position={Position.Right} className="ds-pin" style={{ top: H / 2 }} />
       <span className="ds-gate-id">
-        {data.id} · {data.gtype}
+        {data.id} <span className="ds-gate-type">{data.gtype}</span>
       </span>
     </div>
   );
@@ -97,7 +102,7 @@ function InputNodeInner({ data, selected }) {
   return (
     <div className={cls} data-testid={`input-${data.id}`}>
       <span>{data.id}</span>
-      <Handle id="out" type="source" position={Position.Right} className="ds-handle" />
+      <Handle id="out" type="source" position={Position.Right} className="ds-pin" />
     </div>
   );
 }
@@ -109,7 +114,7 @@ function OutputNodeInner({ data, selected }) {
   return (
     <div className={cls} data-testid={`output-${data.id}`}>
       <ArrivalTag value={data.arrival} />
-      <Handle id="in" type="target" position={Position.Left} className="ds-handle" isConnectableStart={false} />
+      <Handle id="in" type="target" position={Position.Left} className="ds-pin" isConnectableStart={false} />
       <span>{data.id}</span>
     </div>
   );

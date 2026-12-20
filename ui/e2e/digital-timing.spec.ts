@@ -22,7 +22,9 @@ test("hazard_static1 opens in Logic & timing with a glitch on F", async ({ page,
   await expect(page.getByTestId("critical-path")).toContainText("F");
   await expect(page.getByTestId("timing-waveform")).toBeVisible();
   await expect(page.getByTestId("critical-marker")).toBeVisible();
-  // Default stimulus is not the hazard row: replay it from the Hazards tab.
+  // The example opens on its first hazard, so the glitch is already visible on the Timing tab.
+  await expect(page.getByTestId("glitch-F").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("logic-status")).toHaveCount(1);
   await page.getByRole("tab", { name: /Hazards/ }).click();
   const row = page.getByTestId("hazard-row").first();
   await expect(row).toContainText("static-1");
@@ -41,7 +43,8 @@ test("Add consensus term removes the glitch", async ({ page, request }) => {
   await expect(page.getByTestId("glitch-F").first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole("tab", { name: /Hazards/ }).click();
   await page.getByRole("button", { name: "Add consensus term" }).click();
-  await expect(page.getByTestId("hazard-notice")).toContainText("glitch gone", { timeout: 30_000 });
+  await expect(page.getByTestId("hazard-notice")).toContainText("Glitch gone: F stays 1 when B changes (A=1, C=1)", { timeout: 30_000 });
+  await expect(page.getByTestId("glitch-F")).toHaveCount(0);
   await page.getByRole("tab", { name: "Timing" }).click();
   await expect(page.getByTestId("glitch-F")).toHaveCount(0);
   await expect(page.getByTestId("logic-status")).toHaveText("Verified");

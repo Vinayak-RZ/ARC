@@ -11,7 +11,7 @@ import { logicNodeTypes } from "./gateNodes.jsx";
 import { GateSymbol } from "./gateNodes.jsx";
 import { HazardPanel } from "./HazardPanel.jsx";
 import { LogicInspector } from "./LogicInspector.jsx";
-import { StatusChip } from "./StatusChip.jsx";
+import { StatusChip, statusTitle } from "./StatusChip.jsx";
 import { TimingWaveform } from "./TimingWaveform.jsx";
 import {
   GATE_TYPES,
@@ -23,6 +23,7 @@ import {
   logicToFlow,
   maxFanin,
   nextId,
+  topoOrder,
   removeNodes,
   wouldLoop,
 } from "./logicModel.js";
@@ -34,13 +35,29 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [dockTab, setDockTab] = useState("timing");
-  const { analysis, stim, setStim, pending, status, error, notice } = timing;
+  const { analysis, stim, setStim, pending, status, error, notice, fixedHazard } = timing;
+  const [pickedKey, setPickedKey] = useState(null);
+  const fitRef = useRef(null);
+  const skipFit = useRef(false);
 
   const flow = useMemo(() => logicToFlow(logic, analysis, selectedId), [logic, analysis, selectedId]);
   useEffect(() => {
     setNodes(flow.nodes);
     setEdges(flow.edges);
   }, [flow, setNodes, setEdges]);
+
+  const idSig = useMemo(
+    () => [...logic.inputs, ...logic.gates, ...logic.outputs].map((n) => n.id).sort().join("|"),
+    [logic],
+  );
+  useEffect(() => {
+    if (skipFit.current) {
+      skipFit.current = false;
+      return undefined;
+    }
+    const t = setTimeout(() => fitRef.current?.(), 60);
+    return () => clearTimeout(t);
+  }, [idSig]);
 
   const selected = useMemo(() => {
     if (!selectedId) return null;
@@ -62,6 +79,7 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
         return;
       }
       onMessage("");
+      skipFit.current = true;
       const id = nextId(logic, kind);
       const n = list.length;
       commit((l) => {
@@ -185,8 +203,13 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
   const stale = pending && !!analysis;
   const inputIds = logic.inputs.map((n) => n.id);
   const exprs = analysis?.truth?.expr || {};
+  const order = useMemo(() => topoOrder(logic), [logic]);
+  const toggle = stim.toggle
+    ? { input: stim.toggle, dir: stim.initial[stim.toggle] ? "\u2193" : "\u2191", at: stim.at_ns }
+    : null;
+  const hazKey = (h) => `${h.output}|${h.kind}|${h.changing}|${JSON.stringify(h.fixed)}`;
+  const selectedHazard = hazards.find((h) => hazKey(h) === pickedKey) || hazards[0] || null;
   const empty = !logic.inputs.length && !logic.gates.length && !logic.outputs.length;
-  const fitRef = useRef(null);
 
   return (
     <>
@@ -247,10 +270,10 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
           snapGrid={[GRID, GRID]}
           connectionLineType={ConnectionLineType.SmoothStep}
           fitView
-          fitViewOptions={{ padding: 0.2, maxZoom: 1.1 }}
+          fitViewOptions={{ padding: 0.25, maxZoom: 1.1 }}
           proOptions={{ hideAttribution: true }}
           onInit={(inst) => {
-            fitRef.current = () => inst.fitView({ padding: 0.2 });
+            fitRef.current = () => inst.fitView({ padding: 0.25, maxZoom: 1.1 });
           }}
         >
           <Background gap={GRID} />
@@ -276,7 +299,7 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
             </button>
           ))}
           <span className="ds-dock-spacer" />
-          <StatusChip status={status} testId="logic-status" />
+          <StatusChip status={status} testId="logic-status" title={statusTitle(status, inputIds.length)} />
         </div>
         <div className="ds-dock-body">
           {error ? (
@@ -285,7 +308,7 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
             </p>
           ) : null}
 
-          {notice ? (
+          {notice && dockTab === "hazards" ? (
             <p className="ds-hazard-notice" role="status" data-testid="hazard-notice">
               {notice}
             </p>
@@ -360,7 +383,8 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
                   waveforms={analysis.waveforms}
                   glitches={analysis.glitches || []}
                   criticalDelay={crit?.delay_ns}
-                  toggleAt={stim.at_ns}
+                  toggle={toggle}
+                  order={order}
                   stale={stale}
                 />
               </div>
@@ -372,10 +396,16 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
 
           {dockTab === "hazards" ? (
             <HazardPanel
+              logic={logic}
+              analysis={analysis}
               hazards={hazards}
+              selected={selectedHazard}
+              fixed={fixedHazard}
               stale={stale}
-              onReplay={(h) => {
-                setDockTab("timing");
+              toggle={toggle}
+              order={order}
+              onSelect={(h) => {
+                setPickedKey(hazKey(h));
                 timing.replayHazard(h);
               }}
               onFix={timing.addConsensus}

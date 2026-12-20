@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { analysisStatus } from "./StatusChip.jsx";
-import { localIssue } from "./logicModel.js";
+import { describeHold, localIssue } from "./logicModel.js";
 import { analyzeTiming, fixHazard } from "./timingApi.js";
 
 const DEFAULT_STIM = { initial: {}, toggle: null, at_ns: 10 };
@@ -17,6 +17,8 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
   const [notice, setNotice] = useState("");
   const seq = useRef(0);
   const pendingFix = useRef(null);
+  const autoStim = useRef(true); // until the user (or a hazard replay) picks a stimulus
+  const [fixedHazard, setFixedHazard] = useState(null);
 
   const inputs = logic?.inputs || [];
   const effStim = useMemo(() => {
@@ -31,6 +33,8 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
   useEffect(() => {
     seq.current += 1;
     pendingFix.current = null;
+    autoStim.current = true;
+    setFixedHazard(null);
     setAnalysis(null);
     setError("");
     setNotice("");
@@ -63,7 +67,15 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
           if (pf) {
             pendingFix.current = null;
             const gone = !(d.glitches || []).some((g) => g.signal === pf.output);
-            setNotice(gone ? "Hazard removed: glitch gone" : `A glitch is still visible on ${pf.output}.`);
+            setNotice(
+              gone ? `Glitch gone: ${describeHold(pf.hazard)}` : `A glitch is still visible on ${pf.output}.`,
+            );
+            if (gone) setFixedHazard(pf.hazard);
+          } else if (autoStim.current) {
+            // First look at an example with hazards: open on the first hazard so the glitch is visible.
+            autoStim.current = false;
+            const h = (d.hazards || [])[0];
+            if (h) replayRef.current?.(h, true);
           }
         })
         .catch((e) => {
@@ -81,9 +93,12 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
   }, [active, logic, stimKey, issue]);
 
   /** Point the stimulus at a hazard (its recorded starting row, changing input flipped). */
+  const replayRef = useRef(null);
   const replayHazard = useCallback(
     (h) => {
+      autoStim.current = false;
       setNotice("");
+      setFixedHazard(null);
       const initial = { ...(h.initial || h.fixed || {}) };
       for (const n of inputs) if (initial[n.id] == null) initial[n.id] = n.id === h.changing ? 1 : 0;
       setStim({ initial, toggle: h.changing, at_ns: stim.at_ns });
@@ -91,12 +106,14 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
     [inputs, stim.at_ns],
   );
 
+  replayRef.current = replayHazard;
+
   const addConsensus = useCallback(
     async (h) => {
       setNotice("");
       try {
         const d = await fixHazard(logic, h);
-        pendingFix.current = { output: h.output };
+        pendingFix.current = { output: h.output, hazard: h };
         commit(() => d.logic, "fix_hazard");
       } catch (e) {
         setNotice(e.message || String(e));
@@ -107,11 +124,15 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
 
   return {
     stim: effStim,
-    setStim,
+    setStim: (f) => {
+      autoStim.current = false;
+      setStim(f);
+    },
     analysis,
     error,
     pending,
     notice,
+    fixedHazard,
     status: analysisStatus({ pending, analysis }),
     replayHazard,
     addConsensus,
