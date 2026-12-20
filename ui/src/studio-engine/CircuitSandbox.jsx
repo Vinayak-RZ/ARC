@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useResizable } from "../shell/useResizable.js";
+import { Splitter } from "../shell/Splitter.jsx";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -223,6 +225,15 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [saveState, setSaveState] = useState("saved");
   const titleTouched = useRef(Boolean(readStoredMeta(storageKey).docTitle));
   const wrapRef = useRef(null);
+  const studioRef = useRef(null);
+  const inspectorSplit = useResizable({
+    key: "circuit.inspector", cssVar: "--cs-inspector-w", axis: "x", defaultPx: 296, minPx: 240, maxPx: 560,
+    side: "end", containerRef: studioRef, minOtherPx: 360,
+  });
+  const dockSplit = useResizable({
+    key: "circuit.dock", cssVar: "--cs-dock-h", axis: "y", defaultPx: 420, minPx: 240, maxPx: 760,
+    side: "end", containerRef: studioRef, minOtherPx: 280, enabled: !dockCollapsed,
+  });
   const { screenToFlowPosition, fitView } = useReactFlow();
   const peMode = Boolean(studyKind);
 
