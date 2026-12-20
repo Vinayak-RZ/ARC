@@ -1307,6 +1307,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       />
       <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
         <div
+          ref={studioRef}
           className={`cs-studio-v2 studio-circuit-app${dockCollapsed ? " is-dock-collapsed" : ""}${
             toolMode === "wire" ? " is-wire-mode" : ""
           }`}
@@ -1368,6 +1369,12 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
               displayMeta={displayMeta}
               onDisplayMeta={onDisplayMeta}
             />
+            <Splitter
+              resizable={inspectorSplit}
+              label="Resize inspector"
+              media="(min-width: 901px)"
+              frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--cs-inspector-w)" }}
+            />
           </div>
           <CircuitDock
             collapsed={dockCollapsed}
@@ -1378,6 +1385,12 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             sim={sim}
             labVerify={labVerify}
             simError={sim && !sim.ok ? sim.error || msg : null}
+          />
+          <Splitter
+            resizable={dockSplit}
+            label="Resize waveform dock"
+            media="(min-width: 901px)"
+            frameStyle={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "var(--cs-dock-h)" }}
           />
         </div>
         {collabDrawer}
