@@ -84,7 +84,11 @@ def create_session(
         "last_sim_revision": None,
         "last_sim": None,
     }
-    if diagram.get("fsm", {}).get("states") or diagram.get("combinational", {}).get("minterms"):
+    if (
+        diagram.get("fsm", {}).get("states")
+        or diagram.get("combinational", {}).get("minterms")
+        or diagram.get("logic")
+    ):
         payload["undo_stack"] = [json.loads(json.dumps(diagram))]
     _append_op(
         payload,

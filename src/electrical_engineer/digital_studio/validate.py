@@ -14,6 +14,8 @@ def validate(diagram: dict[str, Any]) -> dict[str, Any]:
     warnings: list[str] = []
     states = d["fsm"]["states"]
     transitions = d["fsm"]["transitions"]
+    if not states and d.get("logic"):
+        return {"ok": True, "errors": [], "warnings": ["no FSM states (logic & timing mode)"]}
     if not states:
         # Combinational-only sessions are allowed
         if d["meta"].get("active_panel") in ("kmap", "truth") or d["combinational"]["minterms"]:

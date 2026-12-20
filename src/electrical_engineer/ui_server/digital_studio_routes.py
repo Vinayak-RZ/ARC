@@ -13,6 +13,7 @@ from electrical_engineer.digital_studio.library import PALETTE, PALETTE_GROUPS
 from electrical_engineer.digital_studio.minimize import minimize_diagram
 from electrical_engineer.digital_studio.schema import StudioError
 from electrical_engineer.digital_studio.simulate import simulate_sequence
+from electrical_engineer.digital_studio import timing as timing_mod
 from electrical_engineer.digital_studio.sync import fsm_from_table, table_from_fsm
 from electrical_engineer.digital_studio.validate import validate
 from electrical_engineer.ui_server.studio_events import sse_stream
@@ -22,6 +23,51 @@ def register_digital_studio_routes(app: FastAPI, *, root: Path) -> None:
     @app.get("/api/digital-studio/palette")
     def ds_palette() -> dict:
         return {"palette": PALETTE, "groups": PALETTE_GROUPS, "templates": GOLDEN_TEMPLATES}
+
+    async def _json_body(request: Request) -> dict:
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = None
+        if not isinstance(body, dict):
+            raise StudioError("body must be an object")
+        return body
+
+    @app.post("/api/digital-studio/timing/analyze")
+    async def ds_timing_analyze(request: Request) -> dict:
+        try:
+            body = await _json_body(request)
+            return timing_mod.analyze(body.get("logic"), body.get("stimulus"))
+        except (StudioError, ValueError, TypeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
+    @app.post("/api/digital-studio/timing/fix-hazard")
+    async def ds_timing_fix_hazard(request: Request) -> dict:
+        try:
+            body = await _json_body(request)
+            hazard = body.get("hazard")
+            if not isinstance(hazard, dict):
+                raise StudioError("hazard must be an object")
+            logic, added = timing_mod.fix_hazard(body.get("logic"), hazard)
+            return {"ok": True, "logic": logic, "added_gate": added}
+        except (StudioError, ValueError, TypeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
+    @app.post("/api/digital-studio/timing/from-sop")
+    async def ds_timing_from_sop(request: Request) -> dict:
+        try:
+            body = await _json_body(request)
+            outs = body.get("outputs")
+            if not isinstance(outs, dict) or not isinstance(body.get("vars"), list):
+                raise StudioError("vars (list) and outputs (object) required")
+            logic = timing_mod.from_sop(
+                [str(v) for v in body["vars"]],
+                {str(k): str(v) for k, v in outs.items()},
+                float(body.get("tpd_ns") or timing_mod.DEFAULT_TPD_NS),
+            )
+            return {"ok": True, "logic": logic}
+        except (StudioError, ValueError, TypeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
 
     @app.get("/api/digital-studio/sessions")
     def ds_list() -> dict:
