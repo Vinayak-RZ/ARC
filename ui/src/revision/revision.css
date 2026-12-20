@@ -58,7 +58,7 @@
 .rm-keys kbd { font: 600 12px var(--ee-font-mono, ui-monospace, monospace); padding: 1px 6px; border: 1px solid var(--ee-color-hairline-strong); border-radius: 5px; background: var(--ee-color-surface-soft); color: var(--ee-color-ink); }
 
 /* ---- body ---- */
-.rm-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--rv-panel-w); gap: 16px; min-height: 0; flex: 1; align-items: stretch; }
+.rm-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--rv-panel-w); gap: 16px; min-height: 0; flex: 1; align-items: stretch; }
 .rm-canvas { position: relative; min-height: 560px; height: clamp(520px, calc(100vh - 270px), 880px); border: 1px solid var(--ee-color-hairline); border-radius: var(--rv-r-surface); background: var(--ee-color-surface-card); overflow: hidden; }
 .rm-canvas .react-flow { background: transparent; }
 .rm-canvas .react-flow__controls { box-shadow: none; border: 1px solid var(--ee-color-hairline-strong); border-radius: 10px; overflow: hidden; }
