@@ -18,12 +18,9 @@ test("Control Studio step chart visible and block labels not clipped", async ({ 
   await page.goto(`${await studioUrl(request)}&tab=control`);
   await page.locator(".studio-results").waitFor();
   await page.locator(".cs-simulate-btn").click();
-  await page
-    .locator(".studio-results-stage .studio-step-svg, .studio-results-stage img")
-    .first()
-    .waitFor({ timeout: 120000 });
-  const stage = page.locator(".studio-results-stage").first();
-  const plot = page.locator(".studio-results-stage .studio-step-svg, .studio-results-stage img").first();
+  await page.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120000 });
+  const stage = page.locator(".studio-results-stage.is-step");
+  const plot = page.locator(".studio-results-stage.is-step .studio-step-svg");
   const plotBox = await plot.boundingBox();
   expect(plotBox?.height ?? 0).toBeGreaterThan(80);
   const stageBox = await stage.boundingBox();
@@ -34,7 +31,16 @@ test("Control Studio step chart visible and block labels not clipped", async ({ 
     const nodes = document.querySelectorAll(sel);
     for (const node of nodes) {
       const el = node as HTMLElement;
+      // KaTeX lays out with oversized inline struts; its formula is checked against the block box below.
+      if (el.closest(".katex, .cs-tex")) continue;
       if (el.scrollHeight > el.clientHeight + 1) return el.textContent || "?";
+    }
+    for (const tex of document.querySelectorAll(".studio-block .cs-tex")) {
+      const r = tex.getBoundingClientRect();
+      const b = tex.closest(".studio-block")!.getBoundingClientRect();
+      if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1) {
+        return `formula outside block: ${tex.getAttribute("aria-label")}`;
+      }
     }
     return null;
   });

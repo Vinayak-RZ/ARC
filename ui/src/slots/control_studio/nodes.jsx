@@ -1,6 +1,9 @@
+import { useMemo } from "react";
 import { Position } from "@xyflow/react";
 import { MessageSquare } from "lucide-react";
 import { InPort, OutPort } from "./ports.jsx";
+import { blockTex, blockView, isWide } from "./blockExpr.js";
+import { Tex, canRender } from "./Tex.jsx";
 
 function badge(data) {
   if (!data?.flashAuthor) return null;
@@ -29,11 +32,12 @@ function pinNote(data) {
   );
 }
 
-function shell(cls, selected, data, children, ports) {
+function shell(cls, selected, data, children, ports, tip = undefined) {
   return (
     <div
       className={`studio-block ${cls}${selected ? " is-selected" : ""}${data?.highlight ? " is-highlight" : ""}`}
       style={{ zIndex: 2 }}
+      title={tip}
     >
       {badge(data)}
       {pinNote(data)}
@@ -44,6 +48,18 @@ function shell(cls, selected, data, children, ports) {
   );
 }
 
+const STEP_GLYPH_BIG = (
+  <svg className="studio-block-glyph studio-glyph-big" width="22" height="22" viewBox="0 0 14 14" aria-hidden>
+    <path d="M1.5 11.5H6.5V3H12.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />
+  </svg>
+);
+const SCOPE_GLYPH_BIG = (
+  <svg className="studio-block-glyph studio-glyph-big" width="34" height="28" viewBox="0 0 16 14" aria-hidden>
+    <rect x="1" y="1.5" width="14" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="0.9" />
+    <path d="M3.5 9.5L6 5.5L8.5 8.5L10.5 4.5L12.5 7" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinejoin="round" strokeLinecap="round" />
+  </svg>
+);
+
 export function SumNode({ data, selected }) {
   const signs = String(data?.params?.signs || "+-");
   const neg = signs.includes("-");
@@ -51,39 +67,108 @@ export function SumNode({ data, selected }) {
     "studio-sum",
     selected,
     data,
-    <>
-      <span className="studio-sum-icon" aria-hidden>
-        Σ
-      </span>
-      <span className="studio-sum-sign studio-sum-sign-plus" aria-hidden>
-        +
-      </span>
-      <span className="studio-sum-sign studio-sum-sign-minus" aria-hidden>
-        {neg ? "−" : "+"}
-      </span>
-    </>,
+    <span className="studio-sum-circle" aria-hidden>
+      <span className="studio-sum-icon">Σ</span>
+    </span>,
     <>
       <div className="studio-port-col studio-port-col-left">
-        <InPort id="in1" />
+        <InPort id="in1" sign="+" />
       </div>
       <div className="studio-port-col studio-port-col-bottom">
-        <InPort id="feedback" position={Position.Bottom} />
+        <InPort id="feedback" position={Position.Bottom} sign={neg ? "−" : "+"} />
       </div>
       <OutPort id="out" />
     </>,
   );
 }
 
-export function GainNode({ data, selected }) {
-  const k = data?.params?.k ?? data?.params?.gain ?? 1;
+// One body for every block that has a transfer function or parameters: typeset maths, or the
+// plain stacked fraction / lines if KaTeX cannot parse the source.
+function ExprBody({ view, tex }) {
+  const fracTex = tex?.frac ? `\\dfrac{${tex.frac.num}}{${tex.frac.den}}` : null;
+  const expoTex = tex?.expo ? `e^{${tex.expo}}` : null;
+  const lineTex = tex?.lines;
+  const long = (t) => String(t).length > 9;
+  return (
+    <>
+      {view.frac ? (
+        fracTex && canRender(fracTex) ? (
+          <div className="tf-frac is-tex">
+            <Tex tex={fracTex} plain={`${view.frac.num} / ${view.frac.den}`} />
+          </div>
+        ) : (
+          <div className="tf-frac">
+            <span className={`tf-num${long(view.frac.num) ? " is-long" : ""}`}>{view.frac.num}</span>
+            <span className="tf-line" />
+            <span className={`tf-den${long(view.frac.den) ? " is-long" : ""}`}>{view.frac.den}</span>
+          </div>
+        )
+      ) : null}
+      {view.expo ? (
+        expoTex && canRender(expoTex) ? (
+          <div className="tf-frac is-tex is-expo">
+            <Tex tex={expoTex} plain={`e^(${view.expo})`} />
+          </div>
+        ) : (
+          <span className="tf-exp">
+            e<sup>{view.expo}</sup>
+          </span>
+        )
+      ) : null}
+      {view.lines?.length
+        ? view.lines.map((l, i) =>
+            lineTex?.[i] && canRender(lineTex[i]) ? (
+              <span key={l} className="studio-param-line is-tex">
+                <Tex tex={lineTex[i]} plain={l} />
+              </span>
+            ) : (
+              <span key={l} className="studio-param-line">
+                {l}
+              </span>
+            ),
+          )
+        : null}
+    </>
+  );
+}
+
+function viewOf(data) {
+  return blockView(data?.blockType, data?.params, data?.rawLabel);
+}
+
+function exprBlock(cls, selected, data, ports, glyph = null, lead = null) {
+  const view = viewOf(data);
+  const tex = useMemo(() => blockTex(data?.blockType, data?.params), [data?.blockType, data?.params]);
   return shell(
+    isWide(view) ? `${cls} is-wide` : cls,
+    selected,
+    data,
+    <>
+      <span className="studio-block-kind">
+        {glyph}
+        {view.title}
+      </span>
+      <div className="studio-block-math">
+        {lead ? (
+          <span className="studio-glyph-row">
+            {lead}
+            <ExprBody view={view} tex={tex} />
+          </span>
+        ) : (
+          <ExprBody view={view} tex={tex} />
+        )}
+      </div>
+    </>,
+    ports,
+    `${view.title}: ${view.tip}`,
+  );
+}
+
+export function GainNode({ data, selected }) {
+  return exprBlock(
     "studio-gain",
     selected,
     data,
-  <>
-      <span className="studio-block-kind">Gain</span>
-      <span className="studio-param-line">k = {k}</span>
-  </>,
     <>
       <InPort id="in" />
       <OutPort id="out" />
@@ -91,26 +176,11 @@ export function GainNode({ data, selected }) {
   );
 }
 
-function tfFrac(tf) {
-  const raw = String(tf || "1/(s+1)");
-  if (raw.includes("/")) {
-    const [num, den] = raw.split("/");
-    return { num: num.replace(/[()]/g, "").trim(), den: den.replace(/[()]/g, "").trim() };
-  }
-  return { num: raw, den: "1" };
-}
-
 export function TfNode({ data, selected }) {
-  const { num, den } = tfFrac(data?.params?.tf);
-  return shell(
+  return exprBlock(
     "studio-tf",
     selected,
     data,
-    <div className="tf-frac">
-      <span className="tf-num">{num}</span>
-      <span className="tf-line" />
-      <span className="tf-den">{den}</span>
-    </div>,
     <>
       <InPort id="in" />
       <OutPort id="out" />
@@ -126,9 +196,19 @@ export function PidNode({ data, selected }) {
     data,
     <>
       <span className="studio-block-kind">PID</span>
-      <span className="studio-pid-line">
-        Kp {p.kp ?? 0} · Ki {p.ki ?? 0} · Kd {p.kd ?? 0}
-      </span>
+      <div className="studio-block-math">
+        <span className="studio-pid-line">
+          <span className="studio-pid-k">Kp</span> {p.kp ?? 0}
+          <span className="studio-pid-sep" aria-hidden>
+            {" · "}
+          </span>
+          <span className="studio-pid-k">Ki</span> {p.ki ?? 0}
+          <span className="studio-pid-sep" aria-hidden>
+            {" · "}
+          </span>
+          <span className="studio-pid-k">Kd</span> {p.kd ?? 0}
+        </span>
+      </div>
     </>,
     <>
       <InPort id="in" />
@@ -138,16 +218,7 @@ export function PidNode({ data, selected }) {
 }
 
 export function SourceNode({ data, selected }) {
-  return shell(
-    "studio-source",
-    selected,
-    data,
-    <>
-      <span className="studio-block-icon">▸</span>
-      <span>{data?.label || data?.blockType}</span>
-    </>,
-    <OutPort id="out" />,
-  );
+  return exprBlock("studio-source", selected, data, <OutPort id="out" />, null, data?.blockType === "step" ? STEP_GLYPH_BIG : null);
 }
 
 export function ScopeNode({ data, selected }) {
@@ -156,25 +227,18 @@ export function ScopeNode({ data, selected }) {
     selected,
     data,
     <>
-      <span className="scope-glyph" aria-hidden>
-        ◔
-      </span>
-      <span className="scope-title">Scope</span>
+      <span className="studio-block-kind">Scope</span>
+      <div className="studio-block-math">{SCOPE_GLYPH_BIG}</div>
     </>,
     <InPort id="in" />,
   );
 }
 
 export function PlantNode({ data, selected }) {
-  return shell(
+  return exprBlock(
     "studio-plant",
     selected,
     data,
-    <>
-      {/* a two-line name ("First-order plant") has no room for the icon inside the 56 px block */}
-      {(data?.label || data?.blockType || "").length <= 12 ? <span className="studio-block-icon">⚙</span> : null}
-      <span className="plant-label">{data?.label || data?.blockType}</span>
-    </>,
     <>
       <InPort id="in" />
       <OutPort id="out" />
@@ -184,14 +248,10 @@ export function PlantNode({ data, selected }) {
 }
 
 export function GenericNode({ data, selected }) {
-  return shell(
+  return exprBlock(
     "studio-generic",
     selected,
     data,
-    <>
-      <span>{data?.label || data?.blockType}</span>
-      {data?.paramLine ? <span className="studio-param-line">{data.paramLine}</span> : null}
-    </>,
     <>
       <InPort id="in" />
       <OutPort id="out" />

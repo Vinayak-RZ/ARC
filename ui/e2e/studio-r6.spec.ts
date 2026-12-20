@@ -38,7 +38,7 @@ for (const width of [1280, 1440]) {
     await assertEdgePaths(page, wires);
     await page.getByRole("button", { name: "Simulate" }).click();
     await expect(
-      page.locator(".studio-step-svg, .studio-results-stage .studio-step-svg, .studio-results-stage img"),
+      page.locator(".studio-results-stage.is-step .studio-step-svg"),
     ).toBeVisible({ timeout: 120_000 });
     await assertEdgePaths(page, wires);
     // wires must stay put: no flicker over a short idle window
@@ -123,12 +123,12 @@ test("step chart has ticks, size and one header row", async ({ page, request }) 
     const t = [...document.querySelectorAll(".studio-step-svg text.studio-step-tick")].map((n) => n.textContent ?? "");
     return { w: svg.width, h: svg.height, nums: t.filter((s) => /^-?\d+(\.\d+)?$/.test(s.trim())).length };
   });
-  expect(info.w).toBeGreaterThanOrEqual(560);
+  expect(info.w).toBeGreaterThanOrEqual(380); // results column is ~441-576px wide, minus padding
   expect(info.h).toBeGreaterThanOrEqual(160);
   expect(info.nums, "tick labels").toBeGreaterThanOrEqual(6);
-  const tabsTop = (await page.getByRole("tab", { name: "Step" }).boundingBox())!.y;
-  const winTop = (await page.getByRole("button", { name: "Auto" }).boundingBox())!.y;
-  expect(Math.abs(tabsTop - winTop), "tabs and window control share one row").toBeLessThan(12);
+  const firstTop = (await page.getByRole("button", { name: "10 s" }).boundingBox())!.y;
+  const lastTop = (await page.getByRole("button", { name: "Auto" }).boundingBox())!.y;
+  expect(Math.abs(firstTop - lastTop), "window control is one row").toBeLessThan(4);
 });
 
 for (const theme of ["light", "dark"]) {
@@ -138,10 +138,12 @@ for (const theme of ["light", "dark"]) {
     await page.getByRole("button", { name: "Simulate" }).click();
     await page.waitForSelector(".studio-step-svg");
     await page.getByRole("button", { name: "30 s" }).click();
-    await expect(page.locator(".studio-step-axis").first()).toContainText("30 s window");
+    // The window is shown by the segmented control, not repeated in the axis title.
+    await expect(page.getByRole("button", { name: "30 s" })).toHaveClass(/is-active/);
+    await expect(page.locator(".studio-step-axis").first()).toContainText("Time (s)");
     const info = await page.evaluate(() => {
       const fs = (el: Element) => getComputedStyle(el).fontSize;
-      const tab = document.querySelector(".studio-results-tabs button")!;
+      const tab = document.querySelector("[aria-label='Second plot'] button")!;
       const win = document.querySelector(".studio-window-segment button")!;
       const svg = document.querySelector(".studio-step-svg")!.getBoundingClientRect();
       const plot = document.querySelector(".studio-step-plot")!.getBoundingClientRect();
@@ -151,7 +153,7 @@ for (const theme of ["light", "dark"]) {
       const tickBottom = Math.max(...ticks.map((r) => r.bottom));
       return {
         tabFs: fs(tab), winFs: fs(win),
-        tabH: tab.getBoundingClientRect().height, winH: win.parentElement!.getBoundingClientRect().height,
+        tabH: tab.parentElement!.getBoundingClientRect().height, winH: win.parentElement!.getBoundingClientRect().height,
         winColor: getComputedStyle(document.querySelector(".studio-window-segment button:not(.is-active)")!).color,
         titleBottomInSvg: svg.bottom - tb.bottom, titleBottomInPlot: plot.bottom - tb.bottom,
         titleAboveTicks: tb.top - tickBottom,
@@ -172,7 +174,8 @@ test("inspector controls stay visible after Simulate", async ({ page, request })
   await page.waitForSelector(".studio-step-svg");
   await page.locator(".react-flow__node", { hasText: "PID" }).click();
   for (const name of ["Kp", "Ki", "Kd"]) await expect(page.getByLabel(name)).toBeInViewport();
-  await expect(page.getByRole("button", { name: "Pin" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Pin" })).toHaveCount(0);
+  await expect(page.getByPlaceholder("Ask or explain at this block")).toHaveCount(0);
 });
 
 test("low gain: phase margin is not defined", async ({ page, request }) => {
@@ -192,11 +195,11 @@ test("an inspector edit is not reverted when validation returns", async ({ page,
   await expect(page.locator(".react-flow__node", { hasText: "PID" })).toContainText("Kp 0.08");
 });
 
-test("first-order plant name stays inside its block", async ({ page, request }) => {
+test("first-order plant shows K/(tau s+1) inside its block", async ({ page, request }) => {
   await open(page, request, "unity_first_order", "First order");
   const res = await page.evaluate(() => {
     const node = document.querySelector(".react-flow__node-plant .studio-block, .studio-plant");
-    const label = node?.querySelector(".plant-label");
+    const label = node?.querySelector(".tf-frac");
     if (!node || !label) return null;
     const n = node.getBoundingClientRect();
     const l = label.getBoundingClientRect();

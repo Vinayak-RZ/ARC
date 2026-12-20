@@ -12,14 +12,23 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { X } from "lucide-react";
 import { StudioPalette } from "./Palette.jsx";
 import { StudioInspector } from "./Inspector.jsx";
 import { ResultsDock } from "./ResultsDock.jsx";
 import { studioNodeTypes } from "./nodes.jsx";
 import { studioEdgeTypes } from "./edges.jsx";
 import { FitViewOnChange } from "./FitViewOnChange.jsx";
-import { diagramToFlow, flowToDiagram, humanBlockLabel, issuesByBlock } from "./utils.js";
+import {
+  diagramToFlow,
+  flowSignature,
+  flowToDiagram,
+  humanBlockLabel,
+  issuesByBlock,
+  semanticSignature,
+} from "./utils.js";
 import { StudioToolbar } from "./StudioToolbar.jsx";
+import { PRESETS, runVerified } from "./presets.js";
 import { MascotState } from "../../components/MascotState.jsx";
 import { LabProvenanceBar } from "../../components/LabProvenanceBar.jsx";
 import { LabVerifyPanel } from "../../components/LabVerifyPanel.jsx";
@@ -95,7 +104,8 @@ function targetsFromLastOp(payload, presenceNow) {
   return ids;
 }
 
-function applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, onSuccess) {
+function applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, onSuccess, activeSidRef) {
+  if (activeSidRef?.current && activeSidRef.current !== sid) return false;
   if (!sim?.ok) {
     setMsg(sim?.error || "simulate failed");
     return;
@@ -111,6 +121,7 @@ function applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMs
     bode: `/api/control-studio/sessions/${sid}/plot/bode`,
     rlocus: `/api/control-studio/sessions/${sid}/plot/root_locus`,
     nyquist: `/api/control-studio/sessions/${sid}/plot/nyquist`,
+    verified: runVerified(sim),
   });
   setMargins({ ...(an && typeof an === "object" ? an : {}), routh: sim.routh, error_constants: sim.error_constants });
   if (sim.step_series) setStepData?.(sim.step_series);
@@ -154,14 +165,6 @@ function CanvasDrop({ children, onDropBlock }) {
   );
 }
 
-const GOLDEN_TEMPLATES = [
-  {
-    id: "pid_dc_motor",
-    title: "PID · DC motor",
-    blurb: "Summing junction, PID, DC motor plant, and scope — the default simulate loop.",
-  },
-];
-
 function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const [session, setSession] = useState(null);
   const [groups, setGroups] = useState([]);
@@ -175,10 +178,42 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const [results, setResults] = useState(null);
   const [stepData, setStepData] = useState(null);
   const [margins, setMargins] = useState(null);
-  const [revision, setRevision] = useState(0);
-  const [lastSimRevision, setLastSimRevision] = useState(null);
+  const [revision, setRevisionState] = useState(0);
+  // Latest revision this tab has applied, readable from event handlers without waiting for a render.
+  const revisionRef = useRef(0);
+  const setRevision = useCallback((n) => {
+    revisionRef.current = n;
+    setRevisionState(n);
+  }, []);
+  // This tab's own writes in flight, and the highest SSE revision seen meanwhile (see beginWrite).
+  const writesInFlight = useRef(0);
+  const pendingEventRev = useRef(0);
+  const pendingEventAuthor = useRef(null);
+  // Signature of the diagram the shown results were computed from (see semanticSignature).
+  const [lastSimSig, setLastSimSig] = useState(null);
+  // Session whose results are shown or being computed on open: stops a second simulate for the same open.
+  const resultsSidRef = useRef(null);
+  // Session the studio is showing now; a simulate that returns for another session is dropped.
+  const activeSidRef = useRef(null);
   const [connecting, setConnecting] = useState(false);
-  const [wireHintOpen, setWireHintOpen] = useState(true);
+  const [simRunning, setSimRunning] = useState(false);
+  const [presetPick, setPresetPick] = useState(null);
+  const [bootPreset, setBootPreset] = useState(PRESETS[0]);
+  const [wireHintOpen, setWireHintOpen] = useState(() => {
+    try {
+      return localStorage.getItem("arc.control.wireHintDismissed") !== "1";
+    } catch {
+      return true;
+    }
+  });
+  const dismissWireHint = () => {
+    setWireHintOpen(false);
+    try {
+      localStorage.setItem("arc.control.wireHintDismissed", "1");
+    } catch {
+      /* private mode: the chip simply returns next visit */
+    }
+  };
   const [fitBump, setFitBump] = useState(0);
   // Bumped whenever the node objects are replaced from the diagram; see FitViewOnChange.
   const [nodesEpoch, setNodesEpoch] = useState(0);
@@ -238,20 +273,23 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   );
 
   const loadSession = useCallback(
-    (sid) => {
+    (sid, { simulate = true } = {}) => {
       fetch(`/api/control-studio/sessions/${sid}`)
         .then((r) => (r.ok ? r.json() : Promise.reject()))
         .then((payload) => {
           paint(payload);
           refreshValidation(sid);
+          // An edit made elsewhere: show it and mark the results out of date; the user re-simulates.
+          if (!simulate) return;
+          const sig = semanticSignature(payload.diagram);
+          setSimRunning(true);
           fetch(`/api/control-studio/sessions/${sid}/simulate`, { method: "POST" })
             .then((r) => r.json())
             .then((sim) =>
-              applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () =>
-                setLastSimRevision(payload.revision || 0),
-              ),
+              applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(sig), activeSidRef),
             )
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => setSimRunning(false));
         })
         .catch(() => setMsg("Session load failed"));
     },
@@ -275,7 +313,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     return () => {
       cancelled = true;
     };
-  }, [linkedRunId, lastSimRevision, revision]);
+  }, [linkedRunId, lastSimSig, revision]);
 
   async function refreshLinkedLab() {
     if (!linkedRunId) return;
@@ -295,7 +333,11 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     if (sessionId) {
       setBooting(false);
       setBootError("");
-      loadSession(sessionId);
+      // Open with results: simulate once per opened session (an edit made elsewhere later is handled by SSE).
+      activeSidRef.current = sessionId;
+      const first = resultsSidRef.current !== sessionId;
+      resultsSidRef.current = sessionId;
+      loadSession(sessionId, { simulate: first });
       return undefined;
     }
     if (!autoBoot && bootKey === 0) {
@@ -315,7 +357,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     fetch("/api/control-studio/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "PID · DC motor", golden: "pid_dc_motor" }),
+      body: JSON.stringify({ title: bootPreset.title, golden: bootPreset.id }),
     })
       .then((r) => r.json())
       .then((p) => {
@@ -323,19 +365,9 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         const url = new URL(window.location.href);
         url.searchParams.set("session", p.session_id);
         window.history.replaceState({}, "", url);
+        setPresetPick(bootPreset.id);
+        // The sessionId effect loads this session and runs the first simulate.
         onSession?.(p.session_id);
-        paint(p);
-        refreshValidation(p.session_id);
-        setBooting(false);
-        fetch(`/api/control-studio/sessions/${p.session_id}/simulate`, { method: "POST" })
-          .then((r) => r.json())
-          .then((sim) => {
-            if (cancelled) return;
-            applySimAndAnalyze(p.session_id, sim, setResults, setMargins, setStepData, setMsg, () =>
-              setLastSimRevision(p.revision || 0),
-            );
-          })
-          .catch(() => {});
         return null;
       })
       .catch(() => {
@@ -350,11 +382,42 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [sessionId, loadSession, onSession, paint, refreshValidation, bootKey, autoBoot]);
+  }, [sessionId, loadSession, onSession, paint, refreshValidation, bootKey, autoBoot, bootPreset]);
 
-  function startTemplate() {
+  function startTemplate(preset = PRESETS[0]) {
+    setBootPreset(preset);
     setBootError("");
     setBootKey((k) => k + 1);
+  }
+
+  // Preset picker: start that golden through the same session-start path, then let the
+  // sessionId effect load it and run the first simulate.
+  function choosePreset(id) {
+    const preset = PRESETS.find((p) => p.id === id);
+    if (!preset) return;
+    setPresetPick(id);
+    setSelectedId(null);
+    setResults(null);
+    setStepData(null);
+    setMargins(null);
+    setLastSimSig(null);
+    resultsSidRef.current = null;
+    activeSidRef.current = "__switching__";
+    setSimRunning(true);
+    fetch("/api/control-studio/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: preset.title, golden: preset.id }),
+    })
+      .then((r) => r.json())
+      .then((p) => {
+        if (!p?.session_id) throw new Error("no session");
+        const url = new URL(window.location.href);
+        url.searchParams.set("session", p.session_id);
+        window.history.replaceState({}, "", url);
+        onSession?.(p.session_id);
+      })
+      .catch(() => setMsg("Could not start preset"));
   }
 
   const resyncFlowFromDiagram = useCallback(
@@ -389,6 +452,32 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     };
   }, [selectedId]);
 
+  const reloadFromEvent = useCallback(
+    (sid, author = null) => {
+      setFitBump((n) => n + 1);
+      if (sseDebounce.current) clearTimeout(sseDebounce.current);
+      // Another tab's edit: show it and mark results out of date. Agent edits re-simulate as before.
+      sseDebounce.current = setTimeout(() => loadSession(sid, { simulate: author !== "human" }), 250);
+    },
+    [loadSession],
+  );
+
+  // Bracket a local write: beginWrite() before the request, the returned end(rev) when it settles.
+  // rev is the revision from the response (or null). { reloaded: true } means the caller reloads the
+  // whole session itself, so a held event is moot.
+  const beginWrite = useCallback(() => {
+    writesInFlight.current += 1;
+    return (rev = null, { reloaded = false } = {}) => {
+      writesInFlight.current = Math.max(0, writesInFlight.current - 1);
+      if (writesInFlight.current > 0) return;
+      const seen = pendingEventRev.current;
+      pendingEventRev.current = 0;
+      if (!reloaded && seen > Math.max(revisionRef.current, rev || 0) && session?.session_id) {
+        reloadFromEvent(session.session_id, pendingEventAuthor.current);
+      }
+    };
+  }, [reloadFromEvent, session?.session_id]);
+
   useEffect(() => {
     if (!session?.session_id) return undefined;
     const sid = session.session_id;
@@ -397,11 +486,16 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       try {
         const data = JSON.parse(ev.data);
         if (data.type === "hello") return;
-        if ((data.revision || 0) > revision) {
-          setFitBump((n) => n + 1);
-          if (sseDebounce.current) clearTimeout(sseDebounce.current);
-          sseDebounce.current = setTimeout(() => loadSession(sid), 250);
+        const evRev = data.revision || 0;
+        const evAuthor = data.last_op?.[0]?.author || null;
+        // While this tab has a write in flight, its own echo can arrive before the HTTP response.
+        // Hold the event; endWrite decides whether it was an echo or a real external edit.
+        if (writesInFlight.current > 0) {
+          pendingEventRev.current = Math.max(pendingEventRev.current, evRev);
+          pendingEventAuthor.current = evAuthor;
+          return;
         }
+        if (evRev > revisionRef.current) reloadFromEvent(sid, evAuthor);
       } catch {
         /* ignore */
       }
@@ -410,13 +504,14 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       es.close();
       if (sseDebounce.current) clearTimeout(sseDebounce.current);
     };
-  }, [session?.session_id, revision, loadSession]);
+  }, [session?.session_id, reloadFromEvent]);
 
   const persist = useCallback(
     (diagram, meta = {}) => {
       const { op = "edit", target = null, detail = null } = typeof meta === "string" ? { op: meta } : meta;
       const sid = session?.session_id;
       if (!sid) return;
+      const end = beginWrite();
       fetch(`/api/control-studio/sessions/${sid}/diagram`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -425,16 +520,20 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         .then((r) => r.json())
         .then((out) => {
           diagramBase.current = out.diagram;
-          const nextRev = out.revision || revision + 1;
+          const nextRev = out.revision || revisionRef.current + 1;
           setRevision(nextRev);
+          end(nextRev);
           // Keep session.diagram current: the resync effect rebuilds nodes from it whenever
           // validation changes, so a stale copy would revert the edit that was just saved.
           setSession((prev) => (prev ? { ...prev, diagram: out.diagram, revision: nextRev } : prev));
           refreshValidation(sid);
         })
-        .catch(() => setMsg("Save failed"));
+        .catch(() => {
+          end();
+          setMsg("Save failed");
+        });
     },
-    [session?.session_id, revision, refreshValidation],
+    [session?.session_id, refreshValidation, beginWrite, setRevision],
   );
 
   const onConnect = useCallback(
@@ -452,6 +551,13 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   );
 
   const onNodeDragStop = useCallback(() => {
+    // A plain click also ends a "drag"; only save when a block really moved.
+    const before = Object.fromEntries((diagramBase.current?.blocks || []).map((b) => [b.id, b]));
+    const moved = nodes.some((n) => {
+      const b = before[n.id];
+      return !b || Math.abs((b.x || 0) - n.position.x) > 0.5 || Math.abs((b.y || 0) - n.position.y) > 0.5;
+    });
+    if (!moved) return;
     persist(flowToDiagram(nodes, edges, diagramBase.current), { op: "move" });
   }, [nodes, edges, persist]);
 
@@ -491,6 +597,17 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     const sid = session?.session_id;
     if (!sid) return;
     const diagram = flowToDiagram(nodes, edges, diagramBase.current);
+    const sig = flowSignature(nodes, edges);
+    resultsSidRef.current = sid;
+    setSimRunning(true);
+    const end = beginWrite();
+    let ended = false;
+    const endOnce = (rev) => {
+      if (!ended) {
+        ended = true;
+        end(rev);
+      }
+    };
     fetch(`/api/control-studio/sessions/${sid}/diagram`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -499,22 +616,34 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
       .then((r) => r.json())
         .then((out) => {
         diagramBase.current = out.diagram;
-        const simRev = out.revision || revision;
+        const simRev = out.revision || revisionRef.current;
         setRevision(simRev);
+        endOnce(simRev);
         setSession((prev) => (prev ? { ...prev, diagram: out.diagram, revision: simRev } : prev));
         return fetch(`/api/control-studio/sessions/${sid}/simulate`, { method: "POST" })
           .then((r) => r.json())
           .then((sim) => {
-            applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimRevision(simRev));
+            applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(sig), activeSidRef);
           });
       })
-      .catch(() => setMsg("Save failed"));
+      .catch(() => setMsg("Save failed"))
+      .finally(() => {
+        endOnce();
+        setSimRunning(false);
+      });
   }
 
   function undo() {
+    if (!session?.session_id) return;
+    const end = beginWrite();
     fetch(`/api/control-studio/sessions/${session.session_id}/undo`, { method: "POST", body: "{}" })
       .then((r) => r.json())
-      .then(() => loadSession(session.session_id));
+      .then(() => {
+        end(null, { reloaded: true });
+        // History changes mark the results out of date; the user decides when to simulate.
+        loadSession(session.session_id, { simulate: false });
+      })
+      .catch(() => end());
   }
 
   const selected = useMemo(() => nodes.find((n) => n.id === selectedId) ?? null, [nodes, selectedId]);
@@ -531,28 +660,49 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     });
   }
 
-  function pinComment(text) {
-    if (!selected || !text.trim()) return;
-    fetch(`/api/control-studio/sessions/${session.session_id}/notes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ block_id: selected.id, text, author: "human" }),
-    }).then(() => loadSession(session.session_id));
-  }
-
   const agentActive =
     session?.presence?.agent_editing ||
     (session?.presence?.agent_editing_until_ms && session.presence.agent_editing_until_ms > Date.now());
-  const resultsStale = lastSimRevision != null && revision > lastSimRevision;
+  const currentSig = useMemo(() => flowSignature(nodes, edges), [nodes, edges]);
+  const resultsStale = !simRunning && lastSimSig != null && currentSig !== lastSimSig;
+  const presetFromLog = (session?.op_log || []).find((o) => o.op === "create" && PRESETS.some((p) => p.id === o.target))?.target;
+  const presetId = presetFromLog || presetPick || "";
+  const runStatus = simRunning ? "Checking" : results?.verified && !resultsStale ? "Verified" : "Unchecked";
   const narrowViewport = useNarrowViewport();
   const inspectorFloating = Boolean(selected) && narrowViewport;
 
   function redo() {
+    if (!session?.session_id) return;
+    const end = beginWrite();
     fetch(`/api/control-studio/sessions/${session.session_id}/redo`, { method: "POST", body: "{}" })
       .then((r) => r.json())
-      .then(() => loadSession(session.session_id))
-      .catch(() => {});
+      .then(() => {
+        end(null, { reloaded: true });
+        loadSession(session.session_id, { simulate: false });
+      })
+      .catch(() => end());
   }
+
+  // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo; left alone while typing in a field.
+  const historyRef = useRef({ undo: () => {}, redo: () => {} });
+  historyRef.current = { undo, redo };
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const tag = String(e.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        historyRef.current.undo();
+      } else if ((k === "z" && e.shiftKey) || k === "y") {
+        e.preventDefault();
+        historyRef.current.redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (!sessionId && !session && !booting && bootKey === 0) {
     return (
@@ -560,8 +710,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         <h2>Control block diagrams</h2>
         <p className="hint">Start a session, wire blocks, then simulate step response and margins.</p>
         <div className="studio-pick-list">
-          {GOLDEN_TEMPLATES.map((t) => (
-            <button key={t.id} type="button" className="studio-pick-row" onClick={startTemplate}>
+          {PRESETS.map((t) => (
+            <button key={t.id} type="button" className="studio-pick-row" onClick={() => startTemplate(t)}>
               <strong>{t.title}</strong>
               <span className="hint">{t.blurb}</span>
             </button>
@@ -633,28 +783,30 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         </div>
       ) : null}
     <section
-      className={`cs-app control-studio studio${selected ? " has-selection" : ""}`}
+      className={`cs-app control-studio cs-ctl studio${selected ? " has-selection" : ""}`}
     >
       <ReactFlowProvider>
         <StudioToolbar
-          title={session?.diagram?.title}
+          presetId={presetId}
+          onPreset={choosePreset}
           resultsStale={resultsStale}
+          simRunning={simRunning}
           zoomPct={zoomPct}
           onUndo={undo}
           onRedo={redo}
-          canRedo={false}
           onSimulate={runSim}
           onFit={() => fitRef.current?.()}
           onZoomIn={() => zoomApi.current.in?.()}
           onZoomOut={() => zoomApi.current.out?.()}
         />
         <StudioPalette groups={groups} onDragStart={(item) => placeBlock(item)} />
+        <div className="cs-canvas-col">
         <div className={`studio-canvas${connecting ? " is-connecting" : ""}`}>
           {wireHintOpen ? (
             <p className="studio-wire-hint">
-              Drag a port onto another port. Click a wire, then Delete, to remove it.
-              <button type="button" className="text-link" onClick={() => setWireHintOpen(false)}>
-                Dismiss
+              <span>Drag a port onto another port. Click a wire, then Delete, to remove it.</span>
+              <button type="button" className="studio-wire-hint-close" onClick={dismissWireHint} aria-label="Dismiss hint">
+                <X size={13} strokeWidth={2} aria-hidden />
               </button>
             </p>
           ) : null}
@@ -693,7 +845,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
               defaultEdgeOptions={{
                 type: "signal",
                 zIndex: 0,
-                markerEnd: { type: MarkerType.ArrowClosed, color: "currentColor", width: 14, height: 14 },
+                markerEnd: { type: MarkerType.ArrowClosed, color: "currentColor", width: 11, height: 11 },
               }}
               minZoom={0.2}
               maxZoom={1.25}
@@ -715,15 +867,16 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           selected={selected}
           blockIssues={blockIssues}
           onPatch={patchSelected}
-          onComment={pinComment}
-          notes={session?.diagram?.notes}
           floating={inspectorFloating}
         />
+        </div>
         <ResultsDock
           results={results}
           stepData={stepData}
           margins={margins}
           stale={resultsStale}
+          status={runStatus}
+          onSimulate={runSim}
           sessionId={session?.session_id}
           onResimulate={(sim) => {
             if (!sim?.ok) {
@@ -733,7 +886,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
             const an = sim.analyze?.ok ? sim.analyze : sim.analyze || sim;
             setMargins(an);
             if (sim.step_series) setStepData(sim.step_series);
-            setResults((prev) => ({ ...prev, ts: Date.now() }));
+            setResults((prev) => ({ ...prev, ts: Date.now(), verified: runVerified(sim) }));
             setMsg("");
           }}
         />

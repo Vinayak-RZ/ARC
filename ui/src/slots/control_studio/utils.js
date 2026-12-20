@@ -52,6 +52,7 @@ export function diagramToFlow(diagram, { issuesByBlock = {}, notes = [], highlig
       blockId: b.id,
       blockType: b.type,
       label: humanBlockLabel(b.type, b.label),
+      rawLabel: b.label || "",
       params: b.params || {},
       paramLine: paramLine(b.params),
       issues: issuesByBlock[b.id] || [],
@@ -119,4 +120,42 @@ export function issuesByBlock(validation) {
     map[bid].push(item);
   }
   return map;
+}
+
+function stableStringify(v) {
+  if (Array.isArray(v)) return `[${v.map(stableStringify).join(",")}]`;
+  if (v && typeof v === "object") {
+    return `{${Object.keys(v)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableStringify(v[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(v ?? null);
+}
+
+function withPort(ref, fallback) {
+  const s = String(ref ?? "");
+  return s.includes(":") ? s : `${s}:${fallback}`;
+}
+
+// What a simulation depends on: block id, type and parameters, and which port feeds which.
+// Positions, labels, notes, wire ids and selection are left out on purpose.
+export function semanticSignature(diagram) {
+  const blocks = (diagram?.blocks || [])
+    .map((b) => ({ id: String(b.id), type: String(b.type), params: b.params || {} }))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const wires = (diagram?.wires || [])
+    .map((w) => `${withPort(w.from, "out")}>${withPort(w.to, "in")}`)
+    .sort();
+  return stableStringify({ blocks, wires });
+}
+
+export function flowSignature(nodes, edges) {
+  return semanticSignature({
+    blocks: nodes.map((n) => ({ id: n.id, type: n.data?.blockType || "gain", params: n.data?.params || {} })),
+    wires: edges.map((e) => ({
+      from: `${e.source}:${e.sourceHandle || "out"}`,
+      to: `${e.target}:${e.targetHandle || "in"}`,
+    })),
+  });
 }

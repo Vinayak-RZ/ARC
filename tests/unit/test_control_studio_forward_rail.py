@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from electrical_engineer.control_studio.goldens import pid_dc_motor
+from itertools import pairwise
+
+import pytest
+
+from electrical_engineer.control_studio.goldens import GOLDENS, pid_dc_motor
 from electrical_engineer.control_studio.layout import BLOCK_H, PID_W, layout_chain
 
 
@@ -38,3 +42,18 @@ def test_pid_to_motor_horizontal_gap() -> None:
     motor = by_id["motor"]
     gap = float(motor["x"]) - float(pid["x"]) - PID_W
     assert gap >= 40, f"PID→motor gap {gap} px < 40"
+
+
+@pytest.mark.parametrize("name", ["p_second_order", "pi_dc_motor", "lag_compensator", "type1_integrator", "delay_pade"])
+def test_new_goldens_share_rail_with_gaps(name: str) -> None:
+    diagram = layout_chain(GOLDENS[name]())
+    blocks = sorted(diagram["blocks"], key=lambda b: b["x"])
+    assert len({round(_port_center_y(b), 6) for b in blocks}) == 1
+    by_id = {b["id"]: b for b in blocks}
+    for wire in diagram["wires"]:
+        if wire["to"].endswith(":feedback"):
+            continue
+        src, dst = by_id[wire["from"].split(":")[0]], by_id[wire["to"].split(":")[0]]
+        assert dst["x"] > src["x"]
+    for a, b in pairwise(blocks):
+        assert b["x"] - a["x"] >= 72 + 40 - 1e-6 or a["type"] == "sum"
