@@ -34,9 +34,8 @@ def table_from_fsm(diagram: dict[str, Any]) -> dict[str, Any]:
             if hit:
                 out = hit["output"]
                 if machine == "moore":
-                    # Moore row output is next-state output when known
-                    next_st = next((x for x in d["fsm"]["states"] if x["id"] == hit["next"]), None)
-                    out = (next_st or {}).get("output")
+                    # Moore output belongs to the present state
+                    out = s.get("output")
                 rows.append(
                     {
                         "state": s["id"],

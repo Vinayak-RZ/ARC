@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from electrical_engineer.digital_studio import session as session_mod
 from electrical_engineer.digital_studio.goldens import GOLDEN_TEMPLATES
+from electrical_engineer.digital_studio.design import design_fsm
 from electrical_engineer.digital_studio.library import PALETTE, PALETTE_GROUPS
 from electrical_engineer.digital_studio.minimize import minimize_diagram
 from electrical_engineer.digital_studio.schema import StudioError
@@ -155,6 +156,21 @@ def register_digital_studio_routes(app: FastAPI, *, root: Path) -> None:
         try:
             payload = session_mod.load_session(session_id, root)
             return minimize_diagram(payload["diagram"])
+        except StudioError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
+    @app.post("/api/digital-studio/sessions/{session_id}/design")
+    async def ds_design(session_id: str, request: Request) -> dict:
+        try:
+            body = {}
+            try:
+                body = await request.json()
+            except Exception:  # noqa: BLE001
+                body = {}
+            if not isinstance(body, dict):
+                body = {}
+            payload = session_mod.load_session(session_id, root)
+            return design_fsm(payload["diagram"], str(body.get("encoding") or "binary"))
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
 
