@@ -16,6 +16,8 @@ import { studioNodeTypes } from "./nodes.jsx";
 import { cellIndex, diagramToFlow, flowToDiagram, grayCodes, kmapAxes } from "./utils.js";
 import "../../control-studio/studio.css";
 import "../../digital-studio/studio.css";
+import { useResizable } from "../../shell/useResizable.js";
+import { Splitter } from "../../shell/Splitter.jsx";
 
 const GRID = 16;
 
@@ -31,6 +33,15 @@ function nextStateId(states) {
 }
 
 export function DigitalStudio({ autoBoot = false }) {
+  const layoutRef = useRef(null);
+  const paletteSplit = useResizable({
+    key: "digital.palette", cssVar: "--ds-palette-w", axis: "x", defaultPx: 220, minPx: 160, maxPx: 420,
+    side: "start", containerRef: layoutRef, minOtherPx: 360,
+  });
+  const dockSplit = useResizable({
+    key: "digital.dock", cssVar: "--ds-dock-h", axis: "y", defaultPx: 260, minPx: 160, maxPx: 640,
+    side: "end", containerRef: layoutRef, minOtherPx: 44 + 280,
+  });
   const [templates, setTemplates] = useState([]);
   const [session, setSession] = useState(null);
   const [booting, setBooting] = useState(false);
@@ -504,7 +515,7 @@ export function DigitalStudio({ autoBoot = false }) {
   const statesEmpty = !(session?.diagram?.fsm?.states || []).length;
 
   return (
-    <section className="ds-app digital-studio studio">
+    <section ref={layoutRef} className="ds-app digital-studio studio">
       <ReactFlowProvider>
         <header className="studio-bar" aria-label="Digital Studio toolbar">
           <div className="studio-bar-title">
@@ -991,6 +1002,8 @@ export function DigitalStudio({ autoBoot = false }) {
             </div>
           ) : null}
         </div>
+        <Splitter resizable={paletteSplit} label="Resize palette" area="palette" media="(min-width: 600px)" />
+        <Splitter resizable={dockSplit} label="Resize results panel" area="dock" media="(min-width: 600px)" />
       </ReactFlowProvider>
     </section>
   );
