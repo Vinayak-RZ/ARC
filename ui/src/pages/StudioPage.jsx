@@ -22,7 +22,7 @@ const GROUPS = [
   { title: "Power electronics", tabs: ["dcdc", "rectifier", "inverter"] },
   { title: "Power systems and machines", tabs: ["power", "machine"] },
   { title: "Measurement and fields", tabs: ["bridge", "meter", "smith"] },
-  { title: "Circuits and logic", tabs: ["circuit", "timing"] },
+  { title: "Circuits and logic", tabs: ["circuit"] },
 ];
 const BUILD_TAGS = {
   circuits: ["Place and wire", "Transient", "AC sweep"],
@@ -221,8 +221,15 @@ export function StudioPage({ onNavigate }) {
         <div className="studio-workspace-pane studio-circuits">{renderSlot("signals.studio")}</div>
       ) : null}
 
-      {["machine", "power", "smith", "bridge", "circuit", "timing", "meter"].includes(tab) ? (
-        <SyllabusStudio kind={tab === "timing" ? "digital" : tab} />
+      {/* Gate timing card retired: old `timing` links open Digital Studio in Logic & timing. */}
+      {tab === "timing" ? (
+        <div className="studio-workspace-pane">
+          {renderSlot("digital.studio", { autoBoot: true, initialGolden: "hazard_static1", urlTab: "timing" })}
+        </div>
+      ) : null}
+
+      {["machine", "power", "smith", "bridge", "circuit", "meter"].includes(tab) ? (
+        <SyllabusStudio kind={tab} />
       ) : null}
     </div>
   );

@@ -19,7 +19,6 @@ const TABS = [
   ["smith", "smith.png", true],
   ["bridge", "bridge.png", true],
   ["circuit", "circuit.png", true],
-  ["timing", "timing.png", true],
   ["meter", "meter.png", true],
 ];
 

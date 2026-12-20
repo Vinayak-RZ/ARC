@@ -14,8 +14,20 @@ import "@xyflow/react/dist/style.css";
 import { MascotState } from "../../components/MascotState.jsx";
 import { studioNodeTypes } from "./nodes.jsx";
 import { cellIndex, diagramToFlow, flowToDiagram, grayCodes, kmapAxes } from "./utils.js";
+import { LogicView } from "./logic/LogicView.jsx";
+import { StatusChip } from "./logic/StatusChip.jsx";
+import { EMPTY_LOGIC } from "./logic/logicModel.js";
+import { fromSop } from "./logic/timingApi.js";
+import { useLogicTiming } from "./logic/useLogicTiming.js";
 import "../../control-studio/studio.css";
 import "../../digital-studio/studio.css";
+import "../../digital-studio/logic.css";
+
+const LOGIC_GOLDENS = [
+  { id: "hazard_static1", title: "Static-1 hazard (AB' + BC)" },
+  { id: "full_adder_carry", title: "Full adder carry and sum" },
+  { id: "ripple_carry_2bit", title: "2-bit ripple-carry adder" },
+];
 
 const GRID = 16;
 
@@ -30,7 +42,7 @@ function nextStateId(states) {
   return id;
 }
 
-export function DigitalStudio({ autoBoot = false }) {
+export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "digital" }) {
   const [templates, setTemplates] = useState([]);
   const [session, setSession] = useState(null);
   const [booting, setBooting] = useState(false);
@@ -50,12 +62,65 @@ export function DigitalStudio({ autoBoot = false }) {
   const [selectedStateId, setSelectedStateId] = useState(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState(null);
   const [connecting, setConnecting] = useState(false);
+  const [activeView, setActiveView] = useState("fsm");
+  const [logic, setLogic] = useState(EMPTY_LOGIC);
+  const [goldenId, setGoldenId] = useState("");
+  const [logicMsg, setLogicMsg] = useState("");
+  const logicRef = useRef(EMPTY_LOGIC);
+  const diagramRef = useRef(null);
+  const putChain = useRef(Promise.resolve());
+  const sessionIdRef = useRef(null);
   const playRef = useRef(null);
   const fitRef = useRef(null);
   const sessionId = session?.session_id;
   const revision = session?.revision ?? 0;
   const lastSimRev = session?.last_sim_revision;
   const resultsStale = simResult && lastSimRev != null && revision > lastSimRev;
+
+  sessionIdRef.current = sessionId;
+
+  const applyLogic = useCallback((p) => {
+    const next = p?.diagram?.logic || EMPTY_LOGIC;
+    logicRef.current = next;
+    setLogic(next);
+    setActiveView(p?.diagram?.meta?.active_view === "logic" ? "logic" : "fsm");
+    setGoldenId((cur) => cur || String(p?.diagram?.id || "").replace(/^golden-/, "").replace(/-/g, "_"));
+    diagramRef.current = p?.diagram || null;
+  }, []);
+
+  const commitLogic = useCallback((fn, op = "edit_logic") => {
+    const next = fn(logicRef.current);
+    logicRef.current = next;
+    setLogic(next);
+    setLogicMsg("");
+    putChain.current = putChain.current.then(() => {
+      const base = diagramRef.current;
+      if (!base || !sessionIdRef.current) return null;
+      const diagram = { ...base, logic: logicRef.current, meta: { ...base.meta, active_view: "logic" } };
+      return fetch(`/api/digital-studio/sessions/${sessionIdRef.current}/diagram`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ diagram, author: "human", op }),
+      })
+        .then((r) => r.json())
+        .then((p) => {
+          if (p.error) {
+            setLogicMsg(`Not saved yet: ${p.error}`);
+            return;
+          }
+          diagramRef.current = p.diagram;
+          setSession((cur) => (cur ? { ...cur, revision: p.revision, diagram: p.diagram } : cur));
+        })
+        .catch(() => setLogicMsg("Not saved yet: the studio server did not answer."));
+    });
+  }, []);
+
+  const timing = useLogicTiming({
+    logic,
+    active: activeView === "logic" && !!sessionId,
+    resetKey: sessionId,
+    commit: commitLogic,
+  });
 
   const activeState =
     playIdx >= 0 && simResult?.trace?.[playIdx]
@@ -80,6 +145,7 @@ export function DigitalStudio({ autoBoot = false }) {
         .then((p) => {
           if (p.error) throw new Error(p.error);
           setSession(p);
+          applyLogic(p);
           setMachineType(p.diagram?.meta?.machine_type || "moore");
           setInputString(p.diagram?.meta?.sim_example || "1011");
           const panel = p.diagram?.meta?.active_panel;
@@ -89,7 +155,7 @@ export function DigitalStudio({ autoBoot = false }) {
           if (p.last_sim) setSimResult(p.last_sim);
           return p;
         }),
-    [paint],
+    [paint, applyLogic],
   );
 
   useEffect(() => {
@@ -114,24 +180,30 @@ export function DigitalStudio({ autoBoot = false }) {
     fetch("/api/digital-studio/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "Sequence detector 101", golden: "sequence_detector_101" }),
+      body: JSON.stringify(
+        initialGolden
+          ? { title: "Digital Studio", golden: initialGolden }
+          : { title: "Sequence detector 101", golden: "sequence_detector_101" },
+      ),
     })
       .then((r) => r.json())
       .then((p) => {
         if (p.error) throw new Error(p.error);
         const url = new URL(window.location.href);
         url.searchParams.set("view", "studio");
-        url.searchParams.set("tab", "digital");
+        url.searchParams.set("tab", urlTab);
         url.searchParams.set("session", p.session_id);
         window.history.replaceState({}, "", url.toString());
         setSession(p);
+        applyLogic(p);
+        setGoldenId(initialGolden || "sequence_detector_101");
         setMachineType(p.diagram?.meta?.machine_type || "moore");
         setInputString(p.diagram?.meta?.sim_example || "1011");
         paint(p.diagram, null);
       })
       .catch((e) => setBootError(String(e.message || e)))
       .finally(() => setBooting(false));
-  }, [autoBoot, bootKey, loadSession, paint]);
+  }, [autoBoot, bootKey, loadSession, paint, applyLogic, initialGolden, urlTab]);
 
   useEffect(() => {
     if (!session?.diagram) return;
@@ -166,14 +238,17 @@ export function DigitalStudio({ autoBoot = false }) {
           setCapMessage(p.error);
           return;
         }
+        diagramRef.current = p.diagram;
         setSession((s) => ({ ...s, ...p, diagram: p.diagram, revision: p.revision }));
         paint(p.diagram, activeState);
       });
   }
 
   function startTemplate(e) {
-    const id = e.currentTarget.dataset.id;
-    const title = e.currentTarget.dataset.title || "Digital Studio";
+    openGolden(e.currentTarget.dataset.id, e.currentTarget.dataset.title || "Digital Studio");
+  }
+
+  function openGolden(id, title) {
     setBooting(true);
     setBootError("");
     fetch("/api/digital-studio/sessions", {
@@ -186,14 +261,18 @@ export function DigitalStudio({ autoBoot = false }) {
         if (p.error) throw new Error(p.error);
         const url = new URL(window.location.href);
         url.searchParams.set("view", "studio");
-        url.searchParams.set("tab", "digital");
+        url.searchParams.set("tab", urlTab);
         url.searchParams.set("session", p.session_id);
         window.history.replaceState({}, "", url.toString());
         setSession(p);
+        applyLogic(p);
+        setGoldenId(id);
+        setLogicMsg("");
         setMachineType(p.diagram?.meta?.machine_type || "moore");
         setInputString(p.diagram?.meta?.sim_example || "");
         paint(p.diagram, null);
         setSimResult(null);
+        setMinimizeResult(null);
       })
       .catch((err) => setBootError(String(err.message || err)))
       .finally(() => setBooting(false));
@@ -365,6 +444,36 @@ export function DigitalStudio({ autoBoot = false }) {
     persistDiagram(diagram, "set_machine_type");
   }
 
+  function switchView(view) {
+    if (view === activeView || !diagramRef.current) return;
+    setActiveView(view);
+    persistDiagram({ ...diagramRef.current, meta: { ...diagramRef.current.meta, active_view: view } }, "set_view");
+  }
+
+  function buildFromKmap() {
+    if (!sessionId) return;
+    setLogicMsg("");
+    fetch(`/api/digital-studio/sessions/${sessionId}/minimize`, { method: "POST" })
+      .then((r) => r.json())
+      .then((d) => {
+        setMinimizeResult(d);
+        const n = session?.diagram?.combinational?.n_vars || 3;
+        const vars = "ABCD".slice(0, n).split("");
+        if (!d?.sop || d.sop === "0" || d.sop === "1") {
+          throw new Error("Paint some K-map cells first; the minimised expression is constant.");
+        }
+        return fromSop(vars, { F: d.sop }, 2);
+      })
+      .then((r) => {
+        setActiveView("logic");
+        commitLogic(() => r.logic, "from_kmap");
+      })
+      .catch((e) => {
+        setLogicMsg(String(e.message || e));
+        setActiveView("logic");
+      });
+  }
+
   function runValidate() {
     if (!sessionId) return;
     fetch(`/api/digital-studio/sessions/${sessionId}/validate`, { method: "POST" })
@@ -501,14 +610,46 @@ export function DigitalStudio({ autoBoot = false }) {
     );
   }
 
+  const presetList = [...templates, ...LOGIC_GOLDENS.filter((g) => !templates.some((t) => t.id === g.id))];
   const statesEmpty = !(session?.diagram?.fsm?.states || []).length;
 
   return (
-    <section className="ds-app digital-studio studio">
+    <section className={`ds-app digital-studio studio${activeView === "logic" ? " is-logic" : ""}`}>
       <ReactFlowProvider>
         <header className="studio-bar" aria-label="Digital Studio toolbar">
           <div className="studio-bar-title">
-            <strong className="studio-bar-heading">State machine</strong>
+            <label className="ds-preset-field">
+              <span className="hint">Example</span>
+              <select
+                className="ds-preset-select"
+                aria-label="Preset"
+                value={goldenId}
+                onChange={(e) => {
+                  const g = presetList.find((p) => p.id === e.target.value);
+                  if (g) openGolden(g.id, g.title);
+                }}
+              >
+                {goldenId ? null : (
+                  <option value="" disabled>
+                    Choose
+                  </option>
+                )}
+                {presetList.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="studio-segment" role="group" aria-label="View">
+              <button type="button" className={activeView === "fsm" ? "is-active" : ""} aria-pressed={activeView === "fsm"} onClick={() => switchView("fsm")}>
+                State machine
+              </button>
+              <button type="button" className={activeView === "logic" ? "is-active" : ""} aria-pressed={activeView === "logic"} onClick={() => switchView("logic")}>
+                Logic &amp; timing
+              </button>
+            </div>
+            {activeView === "fsm" ? (
             <div className="studio-segment" role="group" aria-label="Machine type">
               <button type="button" className={machineType === "moore" ? "is-active" : ""} aria-pressed={machineType === "moore"} onClick={() => setMachine("moore")}>
                 Moore
@@ -517,9 +658,30 @@ export function DigitalStudio({ autoBoot = false }) {
                 Mealy
               </button>
             </div>
-            {resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
+            ) : null}
+            {activeView === "fsm" && resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
           </div>
           <div className="studio-bar-actions">
+            {activeView === "logic" ? (
+              <>
+                <button
+                  type="button"
+                  className="cs-btn cs-btn-secondary"
+                  onClick={() =>
+                    fetch(`/api/digital-studio/sessions/${sessionId}/undo`, { method: "POST", body: "{}" }).then(() =>
+                      loadSession(sessionId),
+                    )
+                  }
+                >
+                  Undo
+                </button>
+                <button type="button" className="cs-btn cs-btn-secondary" onClick={buildFromKmap} title="Turn the minimised K-map expression into gates">
+                  Build from K-map
+                </button>
+                <StatusChip status={timing.status} testId="toolbar-status" />
+              </>
+            ) : (
+              <>
             <button
               type="button"
               className="cs-btn cs-btn-secondary"
@@ -544,8 +706,15 @@ export function DigitalStudio({ autoBoot = false }) {
             >
               {resultsStale ? "Simulate again" : "Simulate"}
             </button>
+              </>
+            )}
           </div>
         </header>
+
+        {activeView === "logic" ? (
+          <LogicView logic={logic} commit={commitLogic} timing={timing} message={logicMsg} onMessage={setLogicMsg} />
+        ) : (
+          <>
 
         <aside className="ds-palette" aria-label="Palette">
           <button type="button" className="cs-btn cs-btn-secondary ds-palette-add" onClick={addState}>
@@ -809,6 +978,9 @@ export function DigitalStudio({ autoBoot = false }) {
                     </Fragment>
                   ))}
                 </div>
+                <button type="button" className="cs-btn cs-btn-secondary ds-kmap-build" onClick={buildFromKmap}>
+                  Build gates from K-map
+                </button>
                 {minimizeResult?.sop ? (
                   <p className="ds-results">
                     SOP: <span className="ds-sop">{minimizeResult.sop}</span> · literals{" "}
@@ -905,6 +1077,12 @@ export function DigitalStudio({ autoBoot = false }) {
                 ) : null}
                 {simResult?.ok ? (
                   <>
+                    <div className="ds-sim-status">
+                      <StatusChip
+                        status={simResult.ok && !simResult.unchecked && !resultsStale ? "Verified" : "Unchecked"}
+                        testId="sim-status"
+                      />
+                    </div>
                     <div className="ds-sim-summary">
                       <div>
                         <span className="hint">Output</span>
@@ -991,6 +1169,8 @@ export function DigitalStudio({ autoBoot = false }) {
             </div>
           ) : null}
         </div>
+          </>
+        )}
       </ReactFlowProvider>
     </section>
   );

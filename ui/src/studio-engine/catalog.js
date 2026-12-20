@@ -86,13 +86,6 @@ export const STUDIO_WORKSPACES = [
     preview: "/studio-previews/circuit.png",
   },
   {
-    id: "digital-timing",
-    title: "Gate timing",
-    blurb: "A short AND, OR, NOT chain and its timing strip, beside Digital Studio.",
-    tab: "timing",
-    preview: "/studio-previews/timing.png",
-  },
-  {
     id: "meter",
     title: "Meter extension",
     blurb: "Ammeter shunt and voltmeter multiplier.",
