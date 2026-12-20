@@ -1,8 +1,9 @@
+import { LogIn, LogOut } from "lucide-react";
+import { CanvasHint } from "../CanvasHint.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   ConnectionLineType,
-  Controls,
   ReactFlow,
   useEdgesState,
   useNodesState,
@@ -11,7 +12,6 @@ import { logicNodeTypes } from "./gateNodes.jsx";
 import { GateSymbol } from "./gateNodes.jsx";
 import { HazardPanel } from "./HazardPanel.jsx";
 import { LogicInspector } from "./LogicInspector.jsx";
-import { StatusChip, statusTitle } from "./StatusChip.jsx";
 import { TimingWaveform } from "./TimingWaveform.jsx";
 import {
   GATE_TYPES,
@@ -30,12 +30,12 @@ import {
 
 const GRID = 16;
 
-export function LogicView({ logic, commit, timing, onMessage, message }) {
+export function LogicView({ logic, commit, timing, onMessage, message, caption }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [dockTab, setDockTab] = useState("timing");
-  const { analysis, stim, setStim, pending, status, error, notice, fixedHazard } = timing;
+  const { analysis, stim, setStim, pending, error, notice, fixedHazard } = timing;
   const [pickedKey, setPickedKey] = useState(null);
   const fitRef = useRef(null);
   const skipFit = useRef(false);
@@ -213,45 +213,67 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
 
   return (
     <>
-      <aside className="ds-palette" aria-label="Logic palette">
-        <p className="ds-inspector-title ds-palette-heading">Gates</p>
-        <div className="ds-gate-palette">
-          {GATE_TYPES.map((t) => (
-            <button
-              key={t}
-              type="button"
-              className="ds-gate-btn"
-              aria-label={`Add ${t} gate`}
-              title={`Add ${t} gate`}
-              onClick={() => addNode("gate", t)}
-            >
-              <GateSymbol type={t} fanin={isUnary(t) ? 1 : 2} />
-              <span>{t}</span>
-            </button>
-          ))}
+      <aside className="studio-palette-pane ds-palette" aria-label="Logic palette">
+        <div className="studio-palette-sections">
+          <section className="studio-palette-section" aria-label="Gates">
+            <h4 className="studio-palette-section-label">Gates</h4>
+            <div className="ds-gate-palette">
+              {GATE_TYPES.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className="ds-gate-btn"
+                  aria-label={`Add ${t} gate`}
+                  title={`Add ${t} gate`}
+                  onClick={() => addNode("gate", t)}
+                >
+                  <GateSymbol type={t} fanin={isUnary(t) ? 1 : 2} />
+                  <span>{t}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="studio-palette-section" aria-label="Ports">
+            <h4 className="studio-palette-section-label">Ports</h4>
+            <ul className="studio-palette-rows">
+              <li>
+                <button type="button" className="studio-palette-row" aria-label="Add input" onClick={() => addNode("input")}>
+                  <LogIn size={16} strokeWidth={1.6} aria-hidden />
+                  <span>Input</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" className="studio-palette-row" aria-label="Add output" onClick={() => addNode("output")}>
+                  <LogOut size={16} strokeWidth={1.6} aria-hidden />
+                  <span>Output</span>
+                </button>
+              </li>
+            </ul>
+          </section>
+          {message ? (
+            <p className="hint ds-error-hint" role="status">
+              {message}
+            </p>
+          ) : null}
+          <LogicInspector selected={selected} onChange={updateSelected} onDelete={deleteSelected} />
         </div>
-        <div className="ds-port-palette">
-          <button type="button" className="cs-btn cs-btn-secondary" onClick={() => addNode("input")}>
-            Add input
-          </button>
-          <button type="button" className="cs-btn cs-btn-secondary" onClick={() => addNode("output")}>
-            Add output
-          </button>
-        </div>
-        {message ? (
-          <p className="hint ds-error-hint" role="status">
-            {message}
-          </p>
-        ) : null}
-        <LogicInspector selected={selected} onChange={updateSelected} onDelete={deleteSelected} />
       </aside>
 
       <div className="ds-canvas ds-logic-canvas" data-testid="logic-canvas">
+        {caption ? (
+          <p className="ds-caption" data-testid="example-summary" title={caption}>
+            {caption}
+          </p>
+        ) : null}
+        <CanvasHint storageKey="arc.digital.logicHintDismissed">
+          Drag from a pin onto another pin. Select a gate to change its type or delay.
+        </CanvasHint>
         {empty ? (
           <div className="ds-empty-canvas">
-            <p className="hint">Add an input, a gate and an output, then drag between the blue ports.</p>
+            <p className="hint">Add an input, a gate and an output, then wire them together.</p>
           </div>
         ) : null}
+        <div className="ds-canvas-flow">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -269,6 +291,8 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
           snapToGrid
           snapGrid={[GRID, GRID]}
           connectionLineType={ConnectionLineType.SmoothStep}
+          minZoom={0.2}
+          maxZoom={1.5}
           fitView
           fitViewOptions={{ padding: 0.25, maxZoom: 1.1 }}
           proOptions={{ hideAttribution: true }}
@@ -276,30 +300,32 @@ export function LogicView({ logic, commit, timing, onMessage, message }) {
             fitRef.current = () => inst.fitView({ padding: 0.25, maxZoom: 1.1 });
           }}
         >
-          <Background gap={GRID} />
-          <Controls showInteractive={false} />
+          <Background gap={8} color="var(--cs-border)" size={1} />
+          <Background gap={32} color="var(--cs-border-strong)" size={1} offset={0} />
         </ReactFlow>
+        </div>
       </div>
 
       <div className="ds-dock ds-logic-dock">
-        <div className="ds-dock-tabs" role="tablist">
-          {[
-            ["timing", "Timing"],
-            ["hazards", `Hazards${analysis ? ` (${hazards.length})` : ""}`],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={dockTab === id}
-              className={dockTab === id ? "is-active" : ""}
-              onClick={() => setDockTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-          <span className="ds-dock-spacer" />
-          <StatusChip status={status} testId="logic-status" title={statusTitle(status, inputIds.length)} />
+        <div className="ds-dock-head">
+          <h3 className="ds-dock-title">Results</h3>
+          <div className="ds-dock-tabs" role="tablist">
+            {[
+              ["timing", "Timing"],
+              ["hazards", `Hazards${analysis ? ` (${hazards.length})` : ""}`],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={dockTab === id}
+                className={dockTab === id ? "is-active" : ""}
+                onClick={() => setDockTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="ds-dock-body">
           {error ? (

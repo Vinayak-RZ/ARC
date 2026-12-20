@@ -3,17 +3,19 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
-  Controls,
-  MarkerType,
   useEdgesState,
   useNodesState,
   ConnectionLineType,
   ConnectionMode,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { ArrowRight, ArrowRightToLine, CircleDot } from "lucide-react";
 import { MascotState } from "../../components/MascotState.jsx";
+import { CanvasHint } from "./CanvasHint.jsx";
+import { DigitalToolbar } from "./DigitalToolbar.jsx";
+import { studioEdgeTypes } from "./edges.jsx";
 import { studioNodeTypes } from "./nodes.jsx";
-import { cellIndex, diagramToFlow, flowToDiagram, grayCodes, kmapAxes } from "./utils.js";
+import { allTokens, cellIndex, diagramToFlow, examplesFor, flowToDiagram, grayCodes, kmapAxes } from "./utils.js";
 import { LogicView } from "./logic/LogicView.jsx";
 import { StatusChip } from "./logic/StatusChip.jsx";
 import { EMPTY_LOGIC } from "./logic/logicModel.js";
@@ -23,10 +25,11 @@ import "../../control-studio/studio.css";
 import "../../digital-studio/studio.css";
 import "../../digital-studio/logic.css";
 
+// Used only until the server's palette lists them; each carries view: "logic".
 const LOGIC_GOLDENS = [
-  { id: "hazard_static1", title: "Static-1 hazard (AB' + BC)" },
-  { id: "full_adder_carry", title: "Full adder carry and sum" },
-  { id: "ripple_carry_2bit", title: "2-bit ripple-carry adder" },
+  { id: "hazard_static1", title: "Static-1 hazard (AB' + BC)", view: "logic" },
+  { id: "full_adder_carry", title: "Full adder carry and sum", view: "logic" },
+  { id: "ripple_carry_2bit", title: "2-bit ripple-carry adder", view: "logic" },
 ];
 
 const GRID = 16;
@@ -65,6 +68,8 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   const [activeView, setActiveView] = useState("fsm");
   const [logic, setLogic] = useState(EMPTY_LOGIC);
   const [goldenId, setGoldenId] = useState("");
+  const [simRunning, setSimRunning] = useState(false);
+  const [hintReopen, setHintReopen] = useState(0);
   const [logicMsg, setLogicMsg] = useState("");
   const logicRef = useRef(EMPTY_LOGIC);
   const diagramRef = useRef(null);
@@ -84,7 +89,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     logicRef.current = next;
     setLogic(next);
     setActiveView(p?.diagram?.meta?.active_view === "logic" ? "logic" : "fsm");
-    setGoldenId((cur) => cur || String(p?.diagram?.id || "").replace(/^golden-/, "").replace(/-/g, "_"));
+    setGoldenId((cur) => cur || p?.diagram?.meta?.golden_id || new URLSearchParams(window.location.search).get("golden") || "");
     diagramRef.current = p?.diagram || null;
   }, []);
 
@@ -193,6 +198,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
         url.searchParams.set("view", "studio");
         url.searchParams.set("tab", urlTab);
         url.searchParams.set("session", p.session_id);
+        url.searchParams.set("golden", initialGolden || "sequence_detector_101");
         window.history.replaceState({}, "", url.toString());
         setSession(p);
         applyLogic(p);
@@ -204,6 +210,14 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       .catch((e) => setBootError(String(e.message || e)))
       .finally(() => setBooting(false));
   }, [autoBoot, bootKey, loadSession, paint, applyLogic, initialGolden, urlTab]);
+
+  // A session opened by link may not say which example it came from: fall back on its title.
+  useEffect(() => {
+    if (!templates.length || !session?.diagram || templates.some((t) => t.id === goldenId)) return;
+    const title = String(session.diagram.title || "").toLowerCase();
+    const hit = templates.find((t) => t.id === title) || templates.find((t) => t.title.toLowerCase() === title);
+    if (hit) setGoldenId(hit.id);
+  }, [templates, session?.diagram, goldenId]);
 
   useEffect(() => {
     if (!session?.diagram) return;
@@ -248,7 +262,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     openGolden(e.currentTarget.dataset.id, e.currentTarget.dataset.title || "Digital Studio");
   }
 
-  function openGolden(id, title) {
+  function openGolden(id, title, section = {}) {
     setBooting(true);
     setBootError("");
     fetch("/api/digital-studio/sessions", {
@@ -263,22 +277,29 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
         url.searchParams.set("view", "studio");
         url.searchParams.set("tab", urlTab);
         url.searchParams.set("session", p.session_id);
+        url.searchParams.set("golden", id);
         window.history.replaceState({}, "", url.toString());
         setSession(p);
         applyLogic(p);
         setGoldenId(id);
         setLogicMsg("");
-        setMachineType(p.diagram?.meta?.machine_type || "moore");
+        setMachineType(section.machine || p.diagram?.meta?.machine_type || "moore");
+        if (section.view) setActiveView(section.view);
         setInputString(p.diagram?.meta?.sim_example || "");
         paint(p.diagram, null);
         setSimResult(null);
         setMinimizeResult(null);
+        setValidateMsg(null);
+        setPlayIdx(-1);
+        setPlaying(false);
+        setSelectedStateId(null);
+        setSelectedEdgeId(null);
       })
       .catch((err) => setBootError(String(err.message || err)))
       .finally(() => setBooting(false));
   }
 
-  function addState() {
+  function addState(opts = {}) {
     const diagram = session?.diagram;
     if (!diagram) return;
     if ((diagram.fsm?.states || []).length >= 16) {
@@ -286,18 +307,20 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       return;
     }
     const id = nextStateId(diagram.fsm.states || []);
+    const existing = diagram.fsm.states || [];
+    const makeInitial = opts.initial || !existing.some((s) => s.initial);
     const next = {
       ...diagram,
       fsm: {
         ...diagram.fsm,
         states: [
-          ...(diagram.fsm.states || []),
+          ...existing.map((s) => (opts.initial ? { ...s, initial: false } : s)),
           {
             id,
             label: id,
-            output: "0",
-            initial: !(diagram.fsm.states || []).some((s) => s.initial),
-            x: 80 + (diagram.fsm.states || []).length * 40,
+            output: "0".repeat(Math.max(1, (diagram.outputs || []).length)),
+            initial: makeInitial,
+            x: 80 + existing.length * 40,
             y: 120,
           },
         ],
@@ -314,9 +337,11 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       setCapMessage("At most 32 transitions.");
       return;
     }
-    const dup = (diagram.fsm.transitions || []).some(
-      (t) => t.from === conn.source && t.to === conn.target && String(t.input) === "0",
+    const used = new Set(
+      (diagram.fsm.transitions || []).filter((t) => t.from === conn.source).map((t) => String(t.input)),
     );
+    const tokens = allTokens((diagram.inputs || ["x"]).length);
+    const pick = tokens.find((tk) => !used.has(tk)) || tokens[0];
     const tid = `t${Date.now().toString(36)}`;
     const next = {
       ...diagram,
@@ -328,8 +353,8 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
             id: tid,
             from: conn.source,
             to: conn.target,
-            input: dup ? "1" : "0",
-            output: machineType === "mealy" ? "0" : null,
+            input: pick,
+            output: machineType === "mealy" ? "0".repeat(Math.max(1, (diagram.outputs || []).length)) : null,
             sourceHandle: conn.sourceHandle || null,
             targetHandle: conn.targetHandle || null,
           },
@@ -346,8 +371,9 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     if (!diagram || !edgeId) return;
     const transitions = (diagram.fsm?.transitions || []).map((t) => {
       if (t.id !== edgeId) return t;
-      const nextIn = String(t.input) === "0" ? "1" : "0";
-      if (machineType === "mealy") {
+      const tokens = allTokens((diagram.inputs || ["x"]).length);
+      const nextIn = tokens[(tokens.indexOf(String(t.input)) + 1) % tokens.length];
+      if (machineType === "mealy" && tokens.length === 2 && (diagram.outputs || ["z"]).length <= 1) {
         // cycle 0/0 → 0/1 → 1/0 → 1/1
         const a = String(t.input || "0");
         const b = String(t.output || "0");
@@ -427,8 +453,13 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   }
 
   function setMachine(nextType) {
-    if (!session?.diagram || nextType === machineType) return;
-    if (!window.confirm(`Switch to ${nextType}? Transition outputs may be cleared.`)) return;
+    if (!session?.diagram || (nextType === machineType && activeView === "fsm")) return;
+    const first = examplesFor(presetList, "fsm", nextType)[0];
+    if (first) {
+      openGolden(first.id, first.title, { view: "fsm", machine: nextType });
+      return;
+    }
+    // No example of that type is published: convert the open machine in place.
     const diagram = {
       ...session.diagram,
       meta: { ...session.diagram.meta, machine_type: nextType },
@@ -446,6 +477,12 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
 
   function switchView(view) {
     if (view === activeView || !diagramRef.current) return;
+    const machine = examplesFor(presetList, "fsm", machineType).length ? machineType : "moore";
+    const first = (view === "logic" ? examplesFor(presetList, "logic") : examplesFor(presetList, "fsm", machine))[0];
+    if (first) {
+      openGolden(first.id, first.title, { view, machine: view === "fsm" ? machine : undefined });
+      return;
+    }
     setActiveView(view);
     persistDiagram({ ...diagramRef.current, meta: { ...diagramRef.current.meta, active_view: view } }, "set_view");
   }
@@ -493,6 +530,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
 
   function runSimulate() {
     if (!sessionId) return;
+    setSimRunning(true);
     fetch(`/api/digital-studio/sessions/${sessionId}/simulate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -512,7 +550,15 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
               }
             : s,
         );
-      });
+      })
+      .finally(() => setSimRunning(false));
+  }
+
+  function undoRedo(kind) {
+    if (!sessionId) return;
+    fetch(`/api/digital-studio/sessions/${sessionId}/${kind}`, { method: "POST", body: "{}" })
+      .then(() => loadSession(sessionId))
+      .catch(() => {});
   }
 
   function toggleMinterm(idx) {
@@ -611,563 +657,542 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   }
 
   const presetList = [...templates, ...LOGIC_GOLDENS.filter((g) => !templates.some((t) => t.id === g.id))];
+  const sectionOptions = examplesFor(presetList, activeView, machineType);
+  const currentExample = presetList.find((p) => p.id === goldenId);
+  const summary = currentExample ? currentExample.summary || currentExample.blurb || "" : "";
   const statesEmpty = !(session?.diagram?.fsm?.states || []).length;
+  const diagram = session?.diagram;
+  const inputNames = diagram?.inputs?.length ? diagram.inputs : ["x"];
+  const outputNames = diagram?.outputs?.length ? diagram.outputs : ["z"];
+  const nBits = inputNames.length;
+  const trace = simResult?.trace || [];
+  const outWidth = trace.length ? String(trace[0].output ?? "").length : 1;
+  const splitOut = outputNames.length > 1 && outWidth === outputNames.length;
+  const taken = playIdx >= 0 ? trace[playIdx] : null;
+  const selState = (diagram?.fsm?.states || []).find((s) => s.id === selectedStateId);
+  const selEdge = (diagram?.fsm?.transitions || []).find((t) => t.id === selectedEdgeId);
+
+  const cleanInput = (v) =>
+    nBits === 1 ? v.replace(/[^01]/g, "") : v.replace(/[^01 ]/g, "").replace(/ {2,}/g, " ").replace(/^ /, "");
+  const appendToken = (tk) => setInputString((s) => (nBits === 1 || !s.trim() ? `${s.trim()}${tk}` : `${s.trim()} ${tk}`));
+  const dropToken = () =>
+    setInputString((s) => (nBits === 1 ? s.slice(0, -1) : s.trim().split(/\s+/).slice(0, -1).join(" ")));
+  const cellButton = (key, value, i, high) => (
+    <button
+      key={key}
+      type="button"
+      className={`ds-timing-cell${high ? " is-high" : ""}${playIdx === i ? " is-current" : ""}`}
+      onClick={() => {
+        setPlaying(false);
+        setPlayIdx(i);
+      }}
+    >
+      {value}
+    </button>
+  );
+  const dockTabs = [
+    ["table", "Transition table"],
+    ["truth", "Truth table"],
+    ["kmap", "K-map"],
+    ["sim", "Sim"],
+  ];
+  const simStatus = simResult?.ok
+    ? simResult.ok && !simResult.unchecked && !resultsStale
+      ? "Verified"
+      : "Unchecked"
+    : "Idle";
 
   return (
-    <section className={`ds-app digital-studio studio${activeView === "logic" ? " is-logic" : ""}`}>
+    <section className={`ds-app digital-studio studio cs-ctl${activeView === "logic" ? " is-logic" : ""}`}>
       <ReactFlowProvider>
-        <header className="studio-bar" aria-label="Digital Studio toolbar">
-          <div className="studio-bar-title">
-            <label className="ds-preset-field">
-              <span className="hint">Example</span>
-              <select
-                className="ds-preset-select"
-                aria-label="Preset"
-                value={goldenId}
-                onChange={(e) => {
-                  const g = presetList.find((p) => p.id === e.target.value);
-                  if (g) openGolden(g.id, g.title);
-                }}
-              >
-                {goldenId ? null : (
-                  <option value="" disabled>
-                    Choose
-                  </option>
-                )}
-                {presetList.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="studio-segment" role="group" aria-label="View">
-              <button type="button" className={activeView === "fsm" ? "is-active" : ""} aria-pressed={activeView === "fsm"} onClick={() => switchView("fsm")}>
-                State machine
-              </button>
-              <button type="button" className={activeView === "logic" ? "is-active" : ""} aria-pressed={activeView === "logic"} onClick={() => switchView("logic")}>
-                Logic &amp; timing
-              </button>
-            </div>
-            {activeView === "fsm" ? (
-            <div className="studio-segment" role="group" aria-label="Machine type">
-              <button type="button" className={machineType === "moore" ? "is-active" : ""} aria-pressed={machineType === "moore"} onClick={() => setMachine("moore")}>
-                Moore
-              </button>
-              <button type="button" className={machineType === "mealy" ? "is-active" : ""} aria-pressed={machineType === "mealy"} onClick={() => setMachine("mealy")}>
-                Mealy
-              </button>
-            </div>
-            ) : null}
-            {activeView === "fsm" && resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
-          </div>
-          <div className="studio-bar-actions">
-            {activeView === "logic" ? (
-              <>
-                <button
-                  type="button"
-                  className="cs-btn cs-btn-secondary"
-                  onClick={() =>
-                    fetch(`/api/digital-studio/sessions/${sessionId}/undo`, { method: "POST", body: "{}" }).then(() =>
-                      loadSession(sessionId),
-                    )
-                  }
-                >
-                  Undo
-                </button>
-                <button type="button" className="cs-btn cs-btn-secondary" onClick={buildFromKmap} title="Turn the minimised K-map expression into gates">
-                  Build from K-map
-                </button>
-              </>
-            ) : (
-              <>
-            <button
-              type="button"
-              className="cs-btn cs-btn-secondary"
-              onClick={() =>
-                fetch(`/api/digital-studio/sessions/${sessionId}/undo`, { method: "POST", body: "{}" }).then(() =>
-                  loadSession(sessionId),
-                )
-              }
-            >
-              Undo
-            </button>
-            <button type="button" className="cs-btn cs-btn-secondary" onClick={runValidate}>
-              Validate
-            </button>
-            <button type="button" className="cs-btn cs-btn-secondary" onClick={runMinimize}>
-              Minimize
-            </button>
-            <button
-              type="button"
-              className={`cs-btn cs-btn-primary cs-simulate-btn${resultsStale ? " is-stale" : ""}`}
-              onClick={runSimulate}
-            >
-              {resultsStale ? "Simulate again" : "Simulate"}
-            </button>
-              </>
-            )}
-          </div>
-        </header>
+        <DigitalToolbar
+          presetValue={goldenId}
+          presetOptions={sectionOptions}
+          onPreset={(id) => {
+            const g = presetList.find((p) => p.id === id);
+            if (g) openGolden(g.id, g.title, { view: activeView, machine: activeView === "fsm" ? machineType : undefined });
+          }}
+          view={activeView}
+          onView={switchView}
+          machineType={machineType}
+          onMachine={setMachine}
+          resultsStale={resultsStale}
+          simRunning={simRunning}
+          logicStatus={timing.status}
+          logicInputCount={logic.inputs.length}
+          onUndo={() => undoRedo("undo")}
+          onRedo={() => undoRedo("redo")}
+          onValidate={runValidate}
+          onMinimize={runMinimize}
+          onBuildKmap={buildFromKmap}
+          onSimulate={runSimulate}
+        />
 
         {activeView === "logic" ? (
-          <LogicView logic={logic} commit={commitLogic} timing={timing} message={logicMsg} onMessage={setLogicMsg} />
+          <LogicView
+            logic={logic}
+            commit={commitLogic}
+            timing={timing}
+            message={logicMsg}
+            onMessage={setLogicMsg}
+            caption={summary}
+          />
         ) : (
           <>
-
-        <aside className="ds-palette" aria-label="Palette">
-          <button type="button" className="cs-btn cs-btn-secondary ds-palette-add" onClick={addState}>
-            Add state
-          </button>
-          <p className="hint ds-palette-hint">
-            Drag a blue port onto another state. Select a transition, then Flip — or double-click the edge. Delete removes the selection.
-          </p>
-          {capMessage ? (
-            <p className="hint ds-error-hint" role="status">
-              {capMessage}
-            </p>
-          ) : null}
-
-          {selectedStateId ? (
-            <div className="ds-inspector">
-              <p className="ds-inspector-title">State {selectedStateId}</p>
-              <label className="ds-inspector-field">
-                Label
-                <input
-                  type="text"
-                  value={(session?.diagram?.fsm?.states || []).find((s) => s.id === selectedStateId)?.label || ""}
-                  onChange={(e) => updateSelectedState({ label: e.target.value })}
-                />
-              </label>
-              <label className="ds-inspector-field">
-                Output z
-                <input
-                  type="text"
-                  value={(session?.diagram?.fsm?.states || []).find((s) => s.id === selectedStateId)?.output ?? ""}
-                  onChange={(e) => updateSelectedState({ output: e.target.value })}
-                />
-              </label>
-              <label className="ds-inspector-check">
-                <input
-                  type="checkbox"
-                  checked={!!(session?.diagram?.fsm?.states || []).find((s) => s.id === selectedStateId)?.initial}
-                  onChange={(e) => updateSelectedState({ initial: e.target.checked })}
-                />
-                Initial state
-              </label>
-              <button type="button" className="cs-btn cs-btn-secondary" onClick={deleteSelectedState}>
-                Delete state
-              </button>
-            </div>
-          ) : null}
-
-          {selectedEdgeId ? (
-            <div className="ds-inspector">
-              <p className="ds-inspector-title">Transition</p>
-              <p className="hint">
-                {(session?.diagram?.fsm?.transitions || []).find((t) => t.id === selectedEdgeId)?.from} →{" "}
-                {(session?.diagram?.fsm?.transitions || []).find((t) => t.id === selectedEdgeId)?.to}
-              </p>
-              <button type="button" className="cs-btn cs-btn-secondary" onClick={() => cycleEdgeInput(selectedEdgeId)}>
-                Flip input / label
-              </button>
-              <button type="button" className="cs-btn cs-btn-secondary" onClick={deleteSelectedEdge}>
-                Delete transition
-              </button>
-            </div>
-          ) : null}
-        </aside>
-
-        <div className={`ds-canvas${connecting ? " is-connecting" : ""}`}>
-          {statesEmpty ? (
-            <div className="ds-empty-canvas">
-              <p className="hint">Add a state to begin</p>
-              <button type="button" className="cs-btn cs-btn-primary" onClick={addState}>
-                Add state
-              </button>
-            </div>
-          ) : null}
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={studioNodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onConnectStart={() => setConnecting(true)}
-            onConnectEnd={() => setConnecting(false)}
-            onEdgesDelete={onEdgesDelete}
-            onNodeDragStop={onNodeDragStop}
-            onNodeClick={(_e, node) => {
-              setSelectedStateId(node.id);
-              setSelectedEdgeId(null);
-            }}
-            onEdgeClick={(_e, edge) => {
-              setSelectedEdgeId(edge.id);
-              setSelectedStateId(null);
-            }}
-            onEdgeDoubleClick={(_e, edge) => {
-              setSelectedEdgeId(edge.id);
-              cycleEdgeInput(edge.id);
-            }}
-            onNodesDelete={(deleted) => {
-              if (!session?.diagram || !deleted?.length) return;
-              const ids = new Set(deleted.map((n) => n.id));
-              const states = (session.diagram.fsm?.states || []).filter((s) => !ids.has(s.id));
-              const transitions = (session.diagram.fsm?.transitions || []).filter(
-                (t) => !ids.has(t.from) && !ids.has(t.to),
-              );
-              if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
-              setSelectedStateId(null);
-              persistDiagram(
-                {
-                  ...session.diagram,
-                  fsm: { states, transitions },
-                  meta: { ...session.diagram.meta, sync: "from_fsm" },
-                },
-                "delete_state",
-              );
-            }}
-            onPaneClick={() => {
-              setSelectedStateId(null);
-              setSelectedEdgeId(null);
-            }}
-            deleteKeyCode={["Backspace", "Delete"]}
-            connectionMode={ConnectionMode.Loose}
-            connectionRadius={28}
-            snapToGrid
-            snapGrid={[GRID, GRID]}
-            connectionLineType={ConnectionLineType.SmoothStep}
-            defaultEdgeOptions={{
-              type: "smoothstep",
-              markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-            }}
-            fitView
-            proOptions={{ hideAttribution: true }}
-            onInit={(inst) => {
-              fitRef.current = () => inst.fitView({ padding: 0.2 });
-            }}
-          >
-            <Background gap={GRID} />
-            <Controls showInteractive={false} />
-          </ReactFlow>
-          {connecting ? <p className="ds-wire-hint">Drop on a state port to add a transition</p> : null}
-        </div>
-
-        <div className="ds-dock">
-          <div className="ds-dock-tabs" role="tablist">
-            {[
-              ["table", "Transition table"],
-              ["truth", "Truth table"],
-              ["kmap", "K-map"],
-              ["sim", "Sim"],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={dockTab === id}
-                className={dockTab === id ? "is-active" : ""}
-                onClick={() => setDockTab(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="ds-dock-body">
-            {dockTab === "table" ? (
-              <table className="ds-table">
-                <thead>
-                  <tr>
-                    <th>State</th>
-                    <th>Input</th>
-                    <th>Next</th>
-                    <th>Output</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(session?.diagram?.transition_table?.rows || []).map((row, i) => (
-                    <tr key={`${row.state}-${row.input}-${i}`}>
-                      <td>{row.state}</td>
-                      <td>{row.input}</td>
-                      <td>
-                        <input
-                          aria-label={`Next state for ${row.state} / ${row.input}`}
-                          value={row.next || ""}
-                          onChange={(e) => updateTableCell(i, "next", e.target.value)}
-                          style={{ width: "100%", fontFamily: "inherit", border: "none", textAlign: "center" }}
-                        />
-                      </td>
-                      <td>{row.output ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : null}
-
-            {dockTab === "truth" ? (
-              <table className="ds-table">
-                <thead>
-                  <tr>
-                    <th>m</th>
-                    <th>F</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Array.from({ length: 2 ** (session?.diagram?.combinational?.n_vars || 3) }, (_, i) => {
-                    const mt = new Set(session?.diagram?.combinational?.minterms || []);
-                    const dc = new Set(session?.diagram?.combinational?.dont_cares || []);
-                    const val = mt.has(i) ? "1" : dc.has(i) ? "X" : "0";
-                    return (
-                      <tr key={i}>
-                        <td>{i}</td>
-                        <td
-                          className="ds-cell-btn"
-                          tabIndex={0}
-                          onClick={() => toggleMinterm(i)}
-                          onKeyDown={(e) => {
-                            if (e.key === " " || e.key === "Enter") {
-                              e.preventDefault();
-                              toggleMinterm(i);
-                            }
-                          }}
-                        >
-                          {val}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : null}
-
-            {dockTab === "kmap" ? (
-              <div>
-                <div
-                  className="ds-kmap"
-                  style={{
-                    gridTemplateColumns: `48px repeat(${kmap.cols.length}, 48px)`,
-                  }}
-                >
-                  <div />
-                  {kmap.cols.map((c) => (
-                    <div key={c} className="hint" style={{ textAlign: "center" }}>
-                      {c}
-                    </div>
-                  ))}
-                  {kmap.rows.map((r) => (
-                    <Fragment key={`row-${r}`}>
-                      <div className="hint">{r}</div>
-                      {kmap.cols.map((c) => {
-                        const idx = cellIndex(r, c);
-                        const mt = new Set(session?.diagram?.combinational?.minterms || []);
-                        const dc = new Set(session?.diagram?.combinational?.dont_cares || []);
-                        const val = mt.has(idx) ? "1" : dc.has(idx) ? "X" : "0";
-                        return (
-                          <button
-                            key={`${r}-${c}`}
-                            type="button"
-                            className={`ds-kmap-cell${val === "1" ? " is-one" : ""}${val === "X" ? " is-x" : ""}`}
-                            onClick={() => toggleMinterm(idx)}
-                          >
-                            {val}
-                          </button>
-                        );
-                      })}
-                    </Fragment>
-                  ))}
-                </div>
-                <button type="button" className="cs-btn cs-btn-secondary ds-kmap-build" onClick={buildFromKmap}>
-                  Build gates from K-map
-                </button>
-                {minimizeResult?.sop ? (
-                  <p className="ds-results">
-                    SOP: <span className="ds-sop">{minimizeResult.sop}</span> · literals{" "}
-                    {minimizeResult.literal_count}
-                  </p>
-                ) : (
-                  <p className="hint" style={{ marginTop: 8 }}>
-                    Paint 1 / X cells, then Minimize.
-                  </p>
-                )}
-              </div>
-            ) : null}
-
-            {dockTab === "sim" ? (
-              <div className="ds-sim">
-                <div className="ds-sim-controls">
-                  <label className="ds-sim-input-label">
-                    Input sequence
-                    <input
-                      type="text"
-                      value={inputString}
-                      onChange={(e) => setInputString(e.target.value.replace(/[^01]/g, ""))}
-                      aria-label="Simulation input string"
-                      placeholder="e.g. 1011"
-                    />
-                  </label>
-                  <div className="ds-sim-bitpad" role="group" aria-label="Append bit">
-                    <button type="button" className="cs-btn cs-btn-secondary" onClick={() => setInputString((s) => `${s}0`)}>
-                      +0
-                    </button>
-                    <button type="button" className="cs-btn cs-btn-secondary" onClick={() => setInputString((s) => `${s}1`)}>
-                      +1
-                    </button>
-                    <button
-                      type="button"
-                      className="cs-btn cs-btn-secondary"
-                      onClick={() => setInputString((s) => s.slice(0, -1))}
-                      aria-label="Backspace"
-                    >
-                      ⌫
-                    </button>
-                  </div>
-                  <button type="button" className="cs-btn cs-btn-primary" onClick={runSimulate}>
-                    Run
-                  </button>
-                  <div className="ds-sim-transport">
-                    <button
-                      type="button"
-                      className="cs-btn cs-btn-secondary"
-                      onClick={() => {
-                        setPlaying(false);
-                        setPlayIdx(-1);
-                      }}
-                      disabled={!simResult?.trace?.length}
-                    >
-                      Reset
-                    </button>
-                    <button
-                      type="button"
-                      className="cs-btn cs-btn-secondary"
-                      onClick={() => {
-                        setPlaying(false);
-                        setPlayIdx((i) => Math.max(-1, i - 1));
-                      }}
-                      disabled={!simResult?.trace?.length}
-                    >
-                      Prev
-                    </button>
-                    <button
-                      type="button"
-                      className="cs-btn cs-btn-secondary"
-                      onClick={() => setPlaying((p) => !p)}
-                      disabled={!simResult?.trace?.length}
-                    >
-                      {playing ? "Pause" : "Play"}
-                    </button>
-                    <button
-                      type="button"
-                      className="cs-btn cs-btn-secondary"
-                      onClick={() => {
-                        setPlaying(false);
-                        setPlayIdx((i) => Math.min((simResult?.trace?.length || 1) - 1, i + 1));
-                      }}
-                      disabled={!simResult?.trace?.length}
-                    >
-                      Step
-                    </button>
-                  </div>
-                </div>
-                {simResult && !simResult.ok ? (
-                  <p className="hint ds-error-hint" role="alert">
-                    {(simResult.errors || []).join("; ") || simResult.error}
+            <aside className="studio-palette-pane ds-palette" aria-label="Palette">
+              <div className="studio-palette-sections">
+                <section className="studio-palette-section" aria-label="States">
+                  <h4 className="studio-palette-section-label">States</h4>
+                  <ul className="studio-palette-rows">
+                    <li>
+                      <button type="button" className="studio-palette-row" aria-label="Add state" onClick={() => addState()}>
+                        <CircleDot size={16} strokeWidth={1.6} aria-hidden />
+                        <span>State</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        className="studio-palette-row"
+                        aria-label="Add initial state"
+                        onClick={() => addState({ initial: true })}
+                      >
+                        <ArrowRightToLine size={16} strokeWidth={1.6} aria-hidden />
+                        <span>Initial state</span>
+                      </button>
+                    </li>
+                  </ul>
+                </section>
+                <section className="studio-palette-section" aria-label="Transitions">
+                  <h4 className="studio-palette-section-label">Transitions</h4>
+                  <ul className="studio-palette-rows">
+                    <li>
+                      <button
+                        type="button"
+                        className="studio-palette-row"
+                        title="Drag from a dot on one state onto another state"
+                        onClick={() => setHintReopen((n) => n + 1)}
+                      >
+                        <ArrowRight size={16} strokeWidth={1.6} aria-hidden />
+                        <span>Transition</span>
+                      </button>
+                    </li>
+                  </ul>
+                </section>
+                {capMessage ? (
+                  <p className="hint ds-error-hint" role="status">
+                    {capMessage}
                   </p>
                 ) : null}
-                {simResult?.ok ? (
-                  <>
-                    <div className="ds-sim-status">
-                      <StatusChip
-                        status={simResult.ok && !simResult.unchecked && !resultsStale ? "Verified" : "Unchecked"}
-                        testId="sim-status"
+
+                {selState ? (
+                  <section className="studio-palette-section ds-inspector" aria-label="State inspector">
+                    <h4 className="studio-palette-section-label">State {selState.id}</h4>
+                    <label className="ds-inspector-field">
+                      Label
+                      <input type="text" value={selState.label || ""} onChange={(e) => updateSelectedState({ label: e.target.value })} />
+                    </label>
+                    {machineType === "moore" ? (
+                      <label className="ds-inspector-field">
+                        Output {outputNames.join("")}
+                        <input type="text" value={selState.output ?? ""} onChange={(e) => updateSelectedState({ output: e.target.value })} />
+                      </label>
+                    ) : null}
+                    <label className="ds-inspector-check">
+                      <input
+                        type="checkbox"
+                        checked={!!selState.initial}
+                        onChange={(e) => updateSelectedState({ initial: e.target.checked })}
                       />
-                    </div>
-                    <div className="ds-sim-summary">
-                      <div>
-                        <span className="hint">Output</span>
-                        <strong className="ds-sop">{simResult.output_string || "—"}</strong>
-                      </div>
-                      <div>
-                        <span className="hint">Final state</span>
-                        <strong>{simResult.final_state || "—"}</strong>
-                      </div>
-                      <div>
-                        <span className="hint">Step</span>
-                        <strong>
-                          {playIdx < 0 ? "—" : playIdx + 1}/{simResult.trace?.length || 0}
-                        </strong>
-                      </div>
-                    </div>
-                    <div
-                      className={`ds-timing${resultsStale ? " is-stale" : ""}`}
-                      style={{ "--ds-steps": Math.max(1, simResult.trace?.length || 1) }}
-                    >
-                      {playIdx >= 0 ? (
-                        <div className="ds-playhead" style={{ left: `${72 + playIdx * 44 + 20}px` }} />
-                      ) : null}
-                      <div className="ds-timing-row">
-                        <span>in</span>
-                        {(simResult.trace || []).map((t, i) => (
-                          <button
-                            key={`in-${t.t}`}
-                            type="button"
-                            className={`ds-timing-cell${t.input === "1" ? " is-high" : ""}${playIdx === i ? " is-current" : ""}`}
-                            onClick={() => {
-                              setPlaying(false);
-                              setPlayIdx(i);
-                            }}
-                          >
-                            {t.input}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="ds-timing-row">
-                        <span>out</span>
-                        {(simResult.trace || []).map((t, i) => (
-                          <button
-                            key={`out-${t.t}`}
-                            type="button"
-                            className={`ds-timing-cell${t.output === "1" ? " is-high" : ""}${playIdx === i ? " is-current" : ""}`}
-                            onClick={() => {
-                              setPlaying(false);
-                              setPlayIdx(i);
-                            }}
-                          >
-                            {t.output}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="ds-timing-row">
-                        <span>state</span>
-                        {(simResult.trace || []).map((t, i) => (
-                          <button
-                            key={`st-${t.t}`}
-                            type="button"
-                            className={`ds-timing-cell${playIdx === i ? " is-current" : ""}`}
-                            onClick={() => {
-                              setPlaying(false);
-                              setPlayIdx(i);
-                            }}
-                          >
-                            {t.next}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <p className="hint">Enter a bit string, then Run — the active state highlights on the canvas.</p>
-                )}
+                      Initial state
+                    </label>
+                    <button type="button" className="cs-btn cs-btn-secondary" onClick={deleteSelectedState}>
+                      Delete state
+                    </button>
+                  </section>
+                ) : null}
+
+                {selEdge ? (
+                  <section className="studio-palette-section ds-inspector" aria-label="Transition inspector">
+                    <h4 className="studio-palette-section-label">Transition</h4>
+                    <p className="hint">
+                      {selEdge.from} → {selEdge.to} on{" "}
+                      <span className="ds-sop">{machineType === "mealy" && selEdge.output != null ? `${selEdge.input}/${selEdge.output}` : selEdge.input}</span>
+                    </p>
+                    <button type="button" className="cs-btn cs-btn-secondary" onClick={() => cycleEdgeInput(selectedEdgeId)}>
+                      Flip input / label
+                    </button>
+                    <button type="button" className="cs-btn cs-btn-secondary" onClick={deleteSelectedEdge}>
+                      Delete transition
+                    </button>
+                  </section>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-          {validateMsg ? (
-            <div className="ds-results" role="status">
-              {validateMsg.ok ? "Valid" : "Invalid"}: {(validateMsg.errors || []).join("; ") || "ok"}
-              {(validateMsg.warnings || []).length ? ` · warnings: ${validateMsg.warnings.slice(0, 3).join("; ")}` : ""}
+            </aside>
+
+            <div className={`ds-canvas${connecting ? " is-connecting" : ""}`}>
+              {summary ? (
+                <p className="ds-caption" data-testid="example-summary" title={summary}>
+                  {summary}
+                </p>
+              ) : null}
+              <CanvasHint storageKey="arc.digital.fsmHintDismissed" reopenKey={hintReopen}>
+                Drag from a state's dot onto another state. Click a transition, then Delete, to remove it.
+              </CanvasHint>
+              {statesEmpty ? (
+                <div className="ds-empty-canvas">
+                  <p className="hint">Add a state to begin</p>
+                  <button type="button" className="cs-btn cs-btn-primary" onClick={() => addState()}>
+                    Add state
+                  </button>
+                </div>
+              ) : null}
+              <div className="ds-canvas-flow">
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={studioNodeTypes}
+                edgeTypes={studioEdgeTypes}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onConnect={onConnect}
+                onConnectStart={() => setConnecting(true)}
+                onConnectEnd={() => setConnecting(false)}
+                onEdgesDelete={onEdgesDelete}
+                onNodeDragStop={onNodeDragStop}
+                onNodeClick={(_e, node) => {
+                  setSelectedStateId(node.id);
+                  setSelectedEdgeId(null);
+                }}
+                onEdgeClick={(_e, edge) => {
+                  setSelectedEdgeId(edge.id);
+                  setSelectedStateId(null);
+                }}
+                onEdgeDoubleClick={(_e, edge) => {
+                  setSelectedEdgeId(edge.id);
+                  cycleEdgeInput(edge.id);
+                }}
+                onNodesDelete={(deleted) => {
+                  if (!session?.diagram || !deleted?.length) return;
+                  const ids = new Set(deleted.map((n) => n.id));
+                  const states = (session.diagram.fsm?.states || []).filter((s) => !ids.has(s.id));
+                  const transitions = (session.diagram.fsm?.transitions || []).filter(
+                    (t) => !ids.has(t.from) && !ids.has(t.to),
+                  );
+                  if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
+                  setSelectedStateId(null);
+                  persistDiagram(
+                    {
+                      ...session.diagram,
+                      fsm: { states, transitions },
+                      meta: { ...session.diagram.meta, sync: "from_fsm" },
+                    },
+                    "delete_state",
+                  );
+                }}
+                onPaneClick={() => {
+                  setSelectedStateId(null);
+                  setSelectedEdgeId(null);
+                }}
+                deleteKeyCode={["Backspace", "Delete"]}
+                connectionMode={ConnectionMode.Loose}
+                connectionRadius={28}
+                snapToGrid
+                snapGrid={[GRID, GRID]}
+                connectionLineType={ConnectionLineType.Straight}
+                defaultEdgeOptions={{ type: "fsm" }}
+                minZoom={0.2}
+                maxZoom={1.5}
+                fitView
+                fitViewOptions={{ padding: 0.3, maxZoom: 1.1 }}
+                proOptions={{ hideAttribution: true }}
+                onInit={(inst) => {
+                  fitRef.current = () => inst.fitView({ padding: 0.3, maxZoom: 1.1 });
+                }}
+              >
+                <Background gap={8} color="var(--cs-border)" size={1} />
+                <Background gap={32} color="var(--cs-border-strong)" size={1} offset={0} />
+              </ReactFlow>
+              </div>
             </div>
-          ) : null}
-        </div>
+
+            <div className="ds-dock">
+              <div className="ds-dock-head">
+                <h3 className="ds-dock-title">Results</h3>
+                <div className="ds-dock-tabs" role="tablist">
+                  {dockTabs.map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={dockTab === id}
+                      className={dockTab === id ? "is-active" : ""}
+                      onClick={() => setDockTab(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <span className="ds-dock-spacer" />
+                {resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
+                <StatusChip status={simStatus} testId="sim-status" />
+              </div>
+              <div className="ds-dock-body">
+                {dockTab === "table" ? (
+                  <table className="ds-table ds-table-compact">
+                    <thead>
+                      <tr>
+                        <th>State</th>
+                        <th>Input</th>
+                        <th>Next</th>
+                        <th>Output</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(diagram?.transition_table?.rows || []).map((row, i) => {
+                        const hit = taken && String(taken.state) === String(row.state) && String(taken.input) === String(row.input);
+                        return (
+                          <tr key={`${row.state}-${row.input}-${i}`} className={hit ? "is-current" : ""} aria-current={hit ? "step" : undefined}>
+                            <td>{row.state}</td>
+                            <td>{row.input}</td>
+                            <td>
+                              <input
+                                className="ds-table-input"
+                                aria-label={`Next state for ${row.state} / ${row.input}`}
+                                value={row.next || ""}
+                                onChange={(e) => updateTableCell(i, "next", e.target.value)}
+                              />
+                            </td>
+                            <td>{row.output ?? "\u2014"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                ) : null}
+
+                {dockTab === "truth" ? (
+                  <table className="ds-table ds-table-compact">
+                    <thead>
+                      <tr>
+                        <th>m</th>
+                        <th>F</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Array.from({ length: 2 ** (diagram?.combinational?.n_vars || 3) }, (_, i) => {
+                        const mt = new Set(diagram?.combinational?.minterms || []);
+                        const dc = new Set(diagram?.combinational?.dont_cares || []);
+                        const val = mt.has(i) ? "1" : dc.has(i) ? "X" : "0";
+                        return (
+                          <tr key={i}>
+                            <td>{i}</td>
+                            <td
+                              className="ds-cell-btn"
+                              tabIndex={0}
+                              onClick={() => toggleMinterm(i)}
+                              onKeyDown={(e) => {
+                                if (e.key === " " || e.key === "Enter") {
+                                  e.preventDefault();
+                                  toggleMinterm(i);
+                                }
+                              }}
+                            >
+                              {val}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                ) : null}
+
+                {dockTab === "kmap" ? (
+                  <div>
+                    <div
+                      className="ds-kmap"
+                      style={{
+                        gridTemplateColumns: `48px repeat(${kmap.cols.length}, 48px)`,
+                      }}
+                    >
+                      <div />
+                      {kmap.cols.map((c) => (
+                        <div key={c} className="hint" style={{ textAlign: "center" }}>
+                          {c}
+                        </div>
+                      ))}
+                      {kmap.rows.map((r) => (
+                        <Fragment key={`row-${r}`}>
+                          <div className="hint">{r}</div>
+                          {kmap.cols.map((c) => {
+                            const idx = cellIndex(r, c);
+                            const mt = new Set(diagram?.combinational?.minterms || []);
+                            const dc = new Set(diagram?.combinational?.dont_cares || []);
+                            const val = mt.has(idx) ? "1" : dc.has(idx) ? "X" : "0";
+                            return (
+                              <button
+                                key={`${r}-${c}`}
+                                type="button"
+                                className={`ds-kmap-cell${val === "1" ? " is-one" : ""}${val === "X" ? " is-x" : ""}`}
+                                onClick={() => toggleMinterm(idx)}
+                              >
+                                {val}
+                              </button>
+                            );
+                          })}
+                        </Fragment>
+                      ))}
+                    </div>
+                    <button type="button" className="cs-btn cs-btn-secondary ds-kmap-build" onClick={buildFromKmap}>
+                      Build gates from K-map
+                    </button>
+                    {minimizeResult?.sop ? (
+                      <p className="ds-results ds-results-inline">
+                        SOP: <span className="ds-sop">{minimizeResult.sop}</span> · literals {minimizeResult.literal_count}
+                      </p>
+                    ) : (
+                      <p className="hint" style={{ marginTop: 8 }}>
+                        Paint 1 / X cells, then Minimize.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+
+                {dockTab === "sim" ? (
+                  <div className="ds-sim">
+                    <div className="ds-sim-controls">
+                      <label className="ds-sim-input-label">
+                        Input sequence{nBits > 1 ? ` (${inputNames.join("")}, one ${nBits}-bit group per cycle)` : ""}
+                        <input
+                          type="text"
+                          value={inputString}
+                          onChange={(e) => setInputString(cleanInput(e.target.value))}
+                          aria-label="Simulation input string"
+                          placeholder={nBits > 1 ? "e.g. 10 01 11" : "e.g. 1011"}
+                        />
+                      </label>
+                      <div className="ds-sim-bitpad" role="group" aria-label="Append bit">
+                        {allTokens(nBits).map((tk) => (
+                          <button key={tk} type="button" className="cs-btn cs-btn-secondary" onClick={() => appendToken(tk)}>
+                            +{tk}
+                          </button>
+                        ))}
+                        <button type="button" className="cs-btn cs-btn-secondary" onClick={dropToken} aria-label="Backspace">
+                          {"\u232B"}
+                        </button>
+                      </div>
+                      <button type="button" className="cs-btn cs-btn-primary" onClick={runSimulate}>
+                        Run
+                      </button>
+                      <div className="ds-sim-transport">
+                        <button
+                          type="button"
+                          className="cs-btn cs-btn-secondary"
+                          onClick={() => {
+                            setPlaying(false);
+                            setPlayIdx(-1);
+                          }}
+                          disabled={!trace.length}
+                        >
+                          Reset
+                        </button>
+                        <button
+                          type="button"
+                          className="cs-btn cs-btn-secondary"
+                          onClick={() => {
+                            setPlaying(false);
+                            setPlayIdx((i) => Math.max(-1, i - 1));
+                          }}
+                          disabled={!trace.length}
+                        >
+                          Prev
+                        </button>
+                        <button type="button" className="cs-btn cs-btn-secondary" onClick={() => setPlaying((p) => !p)} disabled={!trace.length}>
+                          {playing ? "Pause" : "Play"}
+                        </button>
+                        <button
+                          type="button"
+                          className="cs-btn cs-btn-secondary"
+                          onClick={() => {
+                            setPlaying(false);
+                            setPlayIdx((i) => Math.min((trace.length || 1) - 1, i + 1));
+                          }}
+                          disabled={!trace.length}
+                        >
+                          Step
+                        </button>
+                      </div>
+                    </div>
+                    {simResult && !simResult.ok ? (
+                      <p className="hint ds-error-hint" role="alert">
+                        {(simResult.errors || []).join("; ") || simResult.error}
+                      </p>
+                    ) : null}
+                    {simResult?.ok ? (
+                      <>
+                        <div className="ds-sim-summary">
+                          <div>
+                            <span className="hint">Output</span>
+                            <strong className="ds-sop">
+                              {trace.length ? trace.map((t) => t.output).join(outWidth > 1 ? " " : "") : "\u2014"}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="hint">Final state</span>
+                            <strong>{simResult.final_state || "\u2014"}</strong>
+                          </div>
+                          <div>
+                            <span className="hint">Step</span>
+                            <strong>
+                              {playIdx < 0 ? "\u2014" : playIdx + 1}/{trace.length}
+                            </strong>
+                          </div>
+                        </div>
+                        <div
+                          className={`ds-timing${resultsStale ? " is-stale" : ""}`}
+                          style={{ "--ds-steps": Math.max(1, trace.length || 1) }}
+                        >
+                          {playIdx >= 0 ? (
+                            <div className="ds-playhead" style={{ left: `${72 + playIdx * 44 + 20}px` }} />
+                          ) : null}
+                          {inputNames.map((nm, k) => (
+                            <div className="ds-timing-row" key={`in-${nm}`}>
+                              <span>{nBits > 1 ? nm : "in"}</span>
+                              {trace.map((t, i) => cellButton(`in-${k}-${t.t}`, String(t.input)[k] ?? t.input, i, String(t.input)[k] === "1"))}
+                            </div>
+                          ))}
+                          {splitOut ? (
+                            outputNames.map((nm, k) => (
+                              <div className="ds-timing-row" key={`out-${nm}`}>
+                                <span>{nm}</span>
+                                {trace.map((t, i) => cellButton(`out-${k}-${t.t}`, String(t.output)[k], i, String(t.output)[k] === "1"))}
+                              </div>
+                            ))
+                          ) : (
+                            <div className="ds-timing-row">
+                              <span>out</span>
+                              {trace.map((t, i) => cellButton(`out-${t.t}`, t.output, i, outWidth === 1 && t.output === "1"))}
+                            </div>
+                          )}
+                          <div className="ds-timing-row">
+                            <span>state</span>
+                            {trace.map((t, i) => cellButton(`st-${t.t}`, t.next, i, false))}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="hint">Enter an input sequence, then Run. The active state highlights on the canvas.</p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+              {validateMsg ? (
+                <div className="ds-results" role="status">
+                  {validateMsg.ok ? "Valid" : "Invalid"}: {(validateMsg.errors || []).join("; ") || "ok"}
+                  {(validateMsg.warnings || []).length ? ` · warnings: ${validateMsg.warnings.slice(0, 3).join("; ")}` : ""}
+                </div>
+              ) : null}
+            </div>
           </>
         )}
       </ReactFlowProvider>

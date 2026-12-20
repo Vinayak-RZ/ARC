@@ -4,52 +4,6 @@
   grid-template-rows: 44px minmax(300px, 1fr) minmax(300px, 44vh);
 }
 
-.digital-studio .ds-preset-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.digital-studio .ds-preset-select {
-  height: 32px;
-  max-width: 220px;
-  padding: 0 8px;
-  border: 1px solid var(--ee-color-hairline-strong, var(--ee-color-hairline));
-  border-radius: 10px;
-  background: var(--ee-color-surface-card);
-  color: var(--ee-color-ink);
-  font: inherit;
-  font-size: 13px;
-}
-.digital-studio .studio-bar-title,
-.digital-studio .studio-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.digital-studio .cs-status-chip {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 16px;
-  border: 1px solid var(--ee-color-hairline);
-  background: var(--ee-color-surface-soft);
-  color: var(--ee-color-body);
-}
-.digital-studio .cs-status-chip.is-unchecked {
-  background: var(--ee-semantic-warn-tint);
-  color: var(--ee-semantic-warn-text);
-  border-color: transparent;
-}
-.digital-studio .cs-status-chip.is-verified {
-  background: var(--ee-semantic-up-tint);
-  color: var(--ee-semantic-up-text);
-  border-color: transparent;
-}
 .ds-sim-status {
   display: flex;
 }
@@ -58,13 +12,11 @@
 }
 
 /* palette */
-.ds-palette-heading {
-  margin-bottom: 8px;
-}
 .ds-gate-palette {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+  padding: 0 4px;
 }
 .ds-gate-btn {
   display: flex;
@@ -90,12 +42,6 @@
 .ds-gate-btn .ds-gate-svg {
   width: 56px;
   height: auto;
-}
-.ds-port-palette {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 10px;
 }
 .digital-studio .ds-inspector-field select,
 .digital-studio .ds-inspector-field input {
@@ -240,12 +186,6 @@
 }
 
 /* dock */
-.ds-dock-spacer {
-  flex: 1;
-}
-.ds-logic-dock .ds-dock-tabs {
-  align-items: center;
-}
 .ds-timing-grid {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
@@ -496,4 +436,18 @@
 }
 .ds-hazard-main:hover strong {
   color: var(--ee-color-primary);
+}
+
+/* Palette fits three gates to a row so Ports stay visible on short windows. */
+.ds-gate-palette {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0;
+}
+.ds-gate-btn {
+  padding: 4px 0 4px;
+  font-size: 10.5px;
+}
+.ds-gate-btn .ds-gate-svg {
+  width: 42px;
 }

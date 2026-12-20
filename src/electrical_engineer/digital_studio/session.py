@@ -70,6 +70,7 @@ def create_session(
     if golden and golden in GOLDENS:
         diagram = parse_diagram(GOLDENS[golden]())
         diagram["title"] = title
+        diagram["meta"]["golden_id"] = golden
         if diagram["fsm"]["states"]:
             diagram = table_from_fsm(diagram)
     payload = {

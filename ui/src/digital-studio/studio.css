@@ -1,6 +1,11 @@
-/* Digital Studio — Learning Lab / Cobalt; reuses Control Studio chrome where possible */
+/* Digital Studio: Learning Lab / Cobalt. The root also carries .cs-ctl so the toolbar, palette rows,
+   status chip and canvas hint are the Control Studio's own classes; only what is specific to
+   state machines and logic lives here. Tokens only, so dark mode follows. */
 
 .ds-app.digital-studio {
+  --cs-ctl-h: var(--rv-studio-control-h, 32px);
+  --cs-ctl-radius: var(--rv-radius-control, 10px);
+  --cs-ctl-surface-radius: var(--rv-radius-surface, 12px);
   font-family: var(--ee-font-sans, Inter, system-ui, sans-serif);
   color: var(--ee-color-ink);
   background: var(--ee-color-canvas);
@@ -12,8 +17,8 @@
   height: 100%;
   min-height: 0;
   gap: 0;
-  grid-template-columns: 220px minmax(0, 1fr);
-  grid-template-rows: 44px minmax(320px, 1fr) minmax(220px, 32vh);
+  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-rows: 44px minmax(300px, 1fr) minmax(220px, 34vh);
   grid-template-areas:
     "bar bar"
     "palette canvas"
@@ -24,24 +29,72 @@
 .ds-app .studio-bar {
   grid-area: bar;
 }
+.ds-app .ds-bar .ds-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.ds-app .ds-bar .ds-bar-status {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+}
+.ds-app .ds-bar .cs-tool-btn.is-active {
+  background: var(--ee-color-primary-tint);
+  color: var(--ee-color-primary-ink);
+  font-weight: 600;
+}
+.ds-app .ds-bar .cs-tool-btn.is-active:hover {
+  background: var(--ee-color-primary-tint);
+}
 
 .ds-palette {
   grid-area: palette;
-  border-right: 1px solid var(--ee-color-hairline);
-  padding: 12px;
-  background: var(--ee-color-surface-card);
-  overflow: auto;
+  min-height: 0;
+}
+.ds-palette .studio-palette-sections {
+  gap: 10px;
+}
+.ds-palette .studio-palette-row {
+  cursor: pointer;
+}
+.ds-palette .studio-palette-row:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: -2px;
 }
 
 .ds-canvas {
   grid-area: canvas;
   position: relative;
+  isolation: isolate;
   min-height: 0;
-  background:
-    linear-gradient(var(--ee-color-hairline) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ee-color-hairline) 1px, transparent 1px);
-  background-size: 16px 16px;
-  background-color: var(--ee-color-canvas);
+  min-width: 0;
+  overflow: hidden;
+  background: var(--cs-surface);
+  color: var(--cs-wire);
+}
+.ds-canvas .react-flow {
+  background: transparent;
+}
+.ds-caption {
+  position: absolute;
+  z-index: 4;
+  top: 10px;
+  left: 14px;
+  right: 14px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--cs-text-secondary);
+  pointer-events: none;
+}
+.ds-canvas .studio-wire-hint {
+  white-space: nowrap;
+  max-width: calc(100% - 28px);
 }
 
 .ds-dock {
@@ -53,37 +106,61 @@
   min-height: 0;
 }
 
+.ds-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--ee-color-hairline);
+  flex: 0 0 auto;
+}
+.ds-dock-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
 .ds-dock-tabs {
   display: flex;
+  align-self: stretch;
   gap: 4px;
-  padding: 8px 12px 0;
-  border-bottom: 1px solid var(--ee-color-hairline);
 }
-
 .ds-dock-tabs button {
   border: none;
   background: transparent;
-  padding: 8px 12px;
+  padding: 0 10px;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   color: var(--ee-color-muted);
   cursor: pointer;
   border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
 }
-
+.ds-dock-tabs button:hover {
+  color: var(--ee-color-ink);
+}
 .ds-dock-tabs button.is-active {
   color: var(--ee-color-ink);
   border-bottom-color: var(--ee-color-primary);
+}
+.ds-dock-tabs button:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: -2px;
+}
+.ds-dock-spacer {
+  flex: 1;
 }
 
 .ds-dock-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 12px;
+  padding: 12px 16px;
 }
 
+/* ---- State nodes ---- */
 .ds-state-node {
   width: 84px;
   height: 84px;
@@ -94,68 +171,116 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
   font-weight: 600;
   font-size: 14px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
   position: relative;
+  box-sizing: border-box;
+  transition: border-color 100ms ease, box-shadow 100ms ease;
 }
-
-.ds-state-node.is-initial {
-  box-shadow: 0 0 0 3px var(--ee-color-surface-card), 0 0 0 5px var(--ee-color-ink);
+.ds-state-node:hover {
+  border-color: var(--ee-color-primary);
 }
-
+/* Moore accepting state (output 1): a second inner ring. */
+.ds-state-node.is-accept::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1.5px solid var(--ee-color-ink);
+  border-radius: 50%;
+  pointer-events: none;
+}
 .ds-state-node.is-active {
   background: var(--ee-color-primary-tint);
   border-color: var(--ee-color-primary);
   animation: ds-pulse 180ms ease-out;
 }
-
+.ds-state-node.is-active::before,
+.ds-state-node.is-selected::before {
+  border-color: var(--ee-color-primary);
+}
 .ds-state-node.is-selected {
   border-color: var(--ee-color-primary);
   box-shadow: 0 0 0 3px var(--ee-color-primary-tint);
 }
-
 .ds-state-node .ds-state-label {
   line-height: 1.1;
 }
-
 .ds-state-node .ds-out {
   font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 11px;
-  color: var(--ee-color-body);
+  font-size: 12px;
   font-weight: 500;
+  color: var(--ee-color-body);
+}
+.ds-entry {
+  position: absolute;
+  inset: -2px;
+  overflow: visible;
+  pointer-events: none;
+}
+.ds-entry line {
+  stroke: var(--ee-color-ink);
+  stroke-width: 1.75;
+}
+.ds-entry polygon {
+  fill: var(--ee-color-ink);
 }
 
-.ds-handle {
-  width: 12px !important;
-  height: 12px !important;
-  border-radius: 50% !important;
-  background: var(--ee-color-surface-card) !important;
-  border: 2px solid var(--ee-color-primary) !important;
-  opacity: 0.85;
+/* Ports: tiny dots that only appear on hover, selection or while wiring. */
+.ds-canvas .react-flow__handle.ds-handle {
+  width: 7px;
+  height: 7px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--ee-color-primary);
+  opacity: 0;
+  transition: opacity 100ms ease;
 }
-
-.ds-handle:hover,
+.ds-canvas .react-flow__handle.ds-handle::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.ds-state-node:hover .ds-handle,
+.ds-state-node.is-selected .ds-handle,
 .ds-canvas.is-connecting .ds-handle {
-  width: 16px !important;
-  height: 16px !important;
   opacity: 1;
+}
+.ds-canvas .react-flow__handle.ds-handle:hover,
+.ds-canvas .react-flow__handle.ds-handle.connectingto {
   box-shadow: 0 0 0 4px var(--ee-color-primary-tint);
 }
 
-.ds-wire-hint {
+/* ---- Transition edges ---- */
+.ds-canvas .react-flow__edge-path {
+  stroke: var(--cs-wire);
+  stroke-width: 1.5;
+}
+.ds-canvas .react-flow__edge.selected .react-flow__edge-path,
+.ds-canvas .react-flow__edge:focus .react-flow__edge-path {
+  stroke: var(--cs-accent);
+  stroke-width: 2.25;
+}
+.ds-edge-label {
   position: absolute;
-  z-index: 5;
-  left: 12px;
-  bottom: 12px;
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--ee-color-hairline);
-  background: color-mix(in srgb, var(--ee-color-surface-card) 92%, transparent);
-  color: var(--ee-color-body);
+  padding: 0 7px;
+  border: 1px solid var(--cs-border);
+  border-radius: 999px;
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
   font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
   pointer-events: none;
+}
+.ds-edge-label.is-selected {
+  border-color: var(--cs-accent);
+  color: var(--ee-color-primary-ink);
+  background: var(--ee-color-primary-tint);
 }
 
 .ds-palette-add {
@@ -433,4 +558,140 @@
 
 .ds-empty-canvas button {
   pointer-events: auto;
+}
+
+/* ---- Inspector inside the palette: same section language as the palette itself ---- */
+.ds-palette .ds-inspector {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ee-color-hairline);
+  gap: 8px;
+}
+.ds-palette .ds-inspector .studio-palette-section-label {
+  padding: 0 8px;
+}
+.ds-palette .ds-inspector > :not(h4) {
+  margin-left: 8px;
+  margin-right: 8px;
+}
+.ds-palette .ds-inspector .cs-btn {
+  justify-content: center;
+}
+
+/* ---- Tables: compact rows, centred values, hairlines only between rows ---- */
+.ds-table.ds-table-compact {
+  width: auto;
+  min-width: 320px;
+  max-width: 560px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 10px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+}
+.ds-table-compact th,
+.ds-table-compact td {
+  border: 0;
+  border-bottom: 1px solid var(--ee-color-hairline);
+  padding: 3px 12px;
+  height: 26px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ds-table-compact th {
+  position: sticky;
+  top: 0;
+  background: var(--ee-color-surface-soft);
+  color: var(--ee-color-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ds-table-compact tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ds-table-compact tbody tr.is-current td {
+  background: var(--ee-color-primary-tint);
+  color: var(--ee-color-primary-ink);
+  font-weight: 600;
+}
+.ds-table-input {
+  width: 100%;
+  min-width: 48px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+.ds-table-input:hover {
+  border-color: var(--ee-color-hairline);
+}
+.ds-table-input:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: -1px;
+  background: var(--ee-color-surface-card);
+}
+.ds-results.ds-results-inline {
+  border: 0;
+  background: transparent;
+  padding: 8px 0 0;
+}
+.ds-sim-bitpad .cs-btn,
+.ds-sim-transport .cs-btn {
+  padding: 0 10px;
+}
+.ds-sim-controls input[type="text"] {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--cs-ctl-radius);
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+}
+
+/* Narrow windows: the secondary actions keep their icon and lose the word, so the bar never scrolls. */
+.ds-app .ds-bar .cs-preset-select {
+  width: 224px;
+}
+@media (max-width: 1360px) {
+  .ds-app .ds-bar .cs-preset-select {
+    width: 172px;
+  }
+  .ds-app .ds-bar .ds-bar-btn span {
+    display: none;
+  }
+  .ds-app .ds-bar .ds-bar-btn {
+    width: var(--cs-ctl-h);
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* The one-line example summary sits above the canvas, never over the drawing. */
+.ds-canvas {
+  display: flex;
+  flex-direction: column;
+}
+.ds-canvas .ds-caption {
+  position: static;
+  flex: 0 0 auto;
+  padding: 6px 14px 4px;
+  border-bottom: 1px solid var(--cs-border);
+  background: var(--cs-surface);
+}
+.ds-canvas-flow {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ds-canvas-flow > .react-flow {
+  position: absolute;
+  inset: 0;
+}
+.ds-canvas .ds-empty-canvas {
+  z-index: 2;
 }

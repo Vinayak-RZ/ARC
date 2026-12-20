@@ -8,14 +8,12 @@ export function LogicInspector({ selected, onChange, onDelete }) {
     if (gate) setTpd(String(gate.tpd_ns ?? ""));
   }, [gate?.id, gate?.tpd_ns]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!selected) {
-    return <p className="hint ds-palette-hint">Select a gate to change its type or delay. Drag a blue port to wire.</p>;
-  }
+  if (!selected) return null;
   return (
-    <div className="ds-inspector" data-testid="logic-inspector">
-      <p className="ds-inspector-title">
+    <section className="studio-palette-section ds-inspector" data-testid="logic-inspector">
+      <h4 className="studio-palette-section-label">
         {selected.kind === "gate" ? "Gate" : selected.kind === "input" ? "Input" : "Output"} {selected.node.id}
-      </p>
+      </h4>
       {gate ? (
         <>
           <label className="ds-inspector-field">
@@ -53,6 +51,6 @@ export function LogicInspector({ selected, onChange, onDelete }) {
       <button type="button" className="cs-btn cs-btn-secondary" onClick={onDelete}>
         Delete {selected.kind}
       </button>
-    </div>
+    </section>
   );
 }
