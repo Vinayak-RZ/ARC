@@ -146,10 +146,10 @@
 .rv-try { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: -8px; }
 .rv-try-label { font-size: 12px; color: var(--ee-color-muted); margin-right: 2px; }
 
-.rv-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ee-space-l); align-items: start; }
+.rv-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ee-space-l); align-items: start; }
 .rv-rail { display: flex; flex-direction: column; gap: var(--ee-space-m); min-width: 0; }
 @media (min-width: 960px) {
-  .rv-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+  .rv-grid { grid-template-columns: minmax(0, 1fr) var(--rv-rail-w, 320px); }
 }
 
 .rv-verify-count { margin: 0 0 8px; font-size: 14px; color: var(--ee-color-body); }

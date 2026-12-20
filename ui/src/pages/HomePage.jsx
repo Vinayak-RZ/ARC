@@ -16,6 +16,8 @@ import {
 import { Shortcut } from "../components/Shortcut.jsx";
 import { ExampleThumb } from "../components/ExampleThumb.jsx";
 import { MascotState } from "../components/MascotState.jsx";
+import { useResizable } from "../shell/useResizable.js";
+import { Splitter } from "../shell/Splitter.jsx";
 import { relativeTime } from "../units/format.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 
@@ -70,6 +72,11 @@ const SUBJECT_ROUTE = {
 };
 
 export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seeding = false }) {
+  const gridRef = useRef(null);
+  const railSplit = useResizable({
+    key: "home.rail", cssVar: "--rv-rail-w", axis: "x", defaultPx: 320, minPx: 260, maxPx: 560,
+    side: "end", containerRef: gridRef, minOtherPx: 480,
+  });
   const [examples, setExamples] = useState([]);
   const [packs, setPacks] = useState([]);
   const [engines, setEngines] = useState(null);
@@ -172,7 +179,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         </section>
       ) : null}
 
-      <div className="rv-grid">
+      <div className="rv-grid" ref={gridRef}>
         <section className="rv-panel" aria-labelledby="continue-heading">
           <div className="rv-panel-head">
             <h2 id="continue-heading">Continue working</h2>
@@ -232,6 +239,12 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
           </section>
 
         </aside>
+        <Splitter
+          resizable={railSplit}
+          label="Resize quick access column"
+          media="(min-width: 960px)"
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--rv-rail-w, 320px)" }}
+        />
       </div>
 
       <section aria-labelledby="studios-heading">

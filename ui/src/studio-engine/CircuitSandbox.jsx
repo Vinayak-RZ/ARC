@@ -230,6 +230,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     key: "circuit.inspector", cssVar: "--cs-inspector-w", axis: "x", defaultPx: 296, minPx: 240, maxPx: 560,
     side: "end", containerRef: studioRef, minOtherPx: 360,
   });
+  const shellRef = useRef(null);
+  const drawerSplit = useResizable({
+    key: "circuit.activity", cssVar: "--lab-drawer-w", axis: "x", defaultPx: 320, minPx: 240, maxPx: 560,
+    side: "end", containerRef: shellRef, minOtherPx: 480, enabled: Boolean(linkedRunId),
+  });
   const dockSplit = useResizable({
     key: "circuit.dock", cssVar: "--cs-dock-h", axis: "y", defaultPx: 420, minPx: 240, maxPx: 760,
     side: "end", containerRef: studioRef, minOtherPx: 280, enabled: !dockCollapsed,
@@ -1168,7 +1173,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     return (
       <div className={`lab-surface lab-surface-circuit${linkedRunId ? " has-linked-run" : ""} is-pe-study`}>
         {collabChrome}
-        <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
+        <div ref={shellRef} className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
           <div className="cs-app control-studio studio studio-circuit-app is-pe-study">
             <header className="studio-bar" aria-label="Circuit toolbar">
               <div className="studio-bar-title">
@@ -1376,6 +1381,12 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
           />
         </div>
         {collabDrawer}
+        <Splitter
+          resizable={drawerSplit}
+          label="Resize activity panel"
+          media="(min-width: 901px)"
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--lab-drawer-w, 320px)" }}
+        />
       </div>
     </div>
   );

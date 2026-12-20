@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useResizable } from "../shell/useResizable.js";
+import { Splitter } from "../shell/Splitter.jsx";
 import { useCurriculum, useAchievements, postProgress, tryRecipe } from "../hooks/useLearn.js";
 import { MascotState } from "../components/MascotState.jsx";
 
@@ -34,6 +36,12 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
     }
     return null;
   }, [data, subjectId]);
+
+  const layoutRef = useRef(null);
+  const navSplit = useResizable({
+    key: "learn.nav", cssVar: "--learn-nav-w", axis: "x", defaultPx: 280, minPx: 200, maxPx: 520,
+    side: "start", containerRef: layoutRef, minOtherPx: 420, enabled: Boolean(subject?.topics?.length),
+  });
 
   useEffect(() => {
     if (subject?.topics?.length && !topicId) setTopicId(subject.topics[0].id);
@@ -154,7 +162,7 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
         </p>
       </header>
 
-      <div className={subject.topics?.length ? "learn-subject-layout" : "learn-subject-layout is-single"}>
+      <div ref={layoutRef} className={subject.topics?.length ? "learn-subject-layout" : "learn-subject-layout is-single"}>
         {subject.topics?.length ? (
           <aside className="learn-outline" aria-label="Topics">
             <ol>
@@ -307,6 +315,12 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
             </div>
           ) : null}
         </div>
+        <Splitter
+          resizable={navSplit}
+          label="Resize topics column"
+          media="(min-width: 901px)"
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, left: 0, width: "var(--learn-nav-w, 280px)" }}
+        />
       </div>
 
       {toast ? (
