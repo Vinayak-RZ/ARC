@@ -67,6 +67,7 @@ const TAB: Record<string, string> = {
   sampling: "Sampling",
   filters: "Filters",
   discrete: "Discrete-time",
+  lti: "LTI system",
 };
 
 test("browser and server readouts agree on every example", async ({ page, request }) => {

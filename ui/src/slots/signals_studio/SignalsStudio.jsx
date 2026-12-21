@@ -8,6 +8,7 @@ import { LaplaceView } from "./LaplaceView.jsx";
 import { SamplingView } from "./SamplingView.jsx";
 import { FiltersView } from "./FiltersView.jsx";
 import { DiscreteView } from "./DiscreteView.jsx";
+import { LtiView } from "./LtiView.jsx";
 import "./signals-studio.css";
 import "../../studio-align.css";
 
@@ -20,6 +21,7 @@ export const VIEWS = [
   { id: "sampling", label: "Sampling", hint: "Nyquist, spectral copies and aliasing", Component: SamplingView },
   { id: "filters", label: "Filters", hint: "Ideal vs practical filters, causality", Component: FiltersView },
   { id: "discrete", label: "Discrete-time", hint: "DTFT, DTFS and periodic sequences", Component: DiscreteView },
+  { id: "lti", label: "LTI system", hint: "One input, one system: convolution, Fourier and Laplace together", Component: LtiView },
 ];
 
 const UNIT_KEY = "arc.signals.freqUnit";

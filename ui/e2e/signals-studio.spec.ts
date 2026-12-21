@@ -244,6 +244,7 @@ test("every view has a ? that explains its parameters; Esc closes it and focus r
     ["sampling", "Sampling", "The copies crowd together"],
     ["filters", "Ideal vs practical filters", "causal"],
     ["discrete", "Discrete-time spectra", "N₀ coefficients"],
+    ["lti", "LTI system", "The output is the convolution"],
   ];
   for (const size of [{ width: 1536, height: 864 }, { width: 1024, height: 768 }]) {
     await page.setViewportSize(size);
@@ -270,5 +271,70 @@ test("every view has a ? that explains its parameters; Esc closes it and focus r
   await page.getByTestId("help-results").click();
   await expect(page.getByRole("dialog")).toContainText("an independent solver recomputed the number");
   await page.keyboard.press("Escape");
+  expect(errors).toEqual([]);
+});
+
+test("the Z-transform reads a typed H(z): poles, ROC and h[n] verified", async ({ page }) => {
+  const errors = await open(page, "discrete");
+  await page.getByRole("radio", { name: "Z-transform" }).click();
+  await expect(page.getByRole("img", { name: /z-plane\. poles at 0\.5/ })).toBeVisible();
+  const box = page.getByRole("textbox", { name: "H(z)" });
+  await box.fill("(z+1)/(z^2-0.5z+0.06)");
+  await box.press("Enter");
+  await expect(readout(page, "Poles").locator("dd")).toHaveText("0.2, 0.3");
+  await expect(readout(page, "ROC (causal)").locator("dd")).toHaveText("|z| > 0.3");
+  await expect(readout(page, /^h\[3\]/).locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  // A non-causal H(z) is explained, not applied.
+  await box.fill("z^2/(z-1)");
+  await expect(page.locator(".ss-field-error")).toContainText("2 zeros but 1 poles");
+  await box.press("Escape");
+  // Keyboard: the n cursor moves with the arrow keys and the reading follows.
+  await page.getByRole("slider", { name: "Sample n" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".ss-cursor-reading")).toContainText("At n = 4");
+  expect(errors).toEqual([]);
+});
+
+test("a difference equation gives H(z), and an unstable one is flagged", async ({ page }) => {
+  const errors = await open(page, "discrete");
+  await page.getByRole("radio", { name: "Z-transform" }).click();
+  await page.getByRole("radio", { name: "Difference equation" }).click();
+  const box = page.getByRole("textbox", { name: "Difference equation" });
+  await box.fill("y[n] = 1.1y[n-1] + x[n]");
+  await box.press("Enter");
+  await expect(readout(page, "Stable").locator("dd")).toContainText("no");
+  await expect(readout(page, "Stable").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test("the DFT pads with zeros and its bins sit on the DTFT", async ({ page }) => {
+  const errors = await open(page, "discrete");
+  await page.getByRole("radio", { name: "DFT / FFT" }).click();
+  await expect(readout(page, "DFT length N").locator("dd")).toHaveText("32");
+  await page.getByRole("button", { name: "N = L (no padding)" }).click();
+  await expect(readout(page, "DFT length N").locator("dd")).toHaveText("8");
+  await expect(readout(page, "Strongest non-DC bin").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  // The mode radios move with the arrow keys.
+  await page.getByRole("radio", { name: "DFT / FFT" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("radio", { name: "Z-transform" })).toHaveAttribute("aria-checked", "true");
+  expect(errors).toEqual([]);
+});
+
+test("the LTI view links convolution, Fourier and Laplace", async ({ page }) => {
+  const errors = await open(page, "lti");
+  await expect(page.getByRole("tab", { name: "LTI system" })).toHaveAttribute("aria-selected", "true");
+  await expect(readout(page, /^y\(1\)/).locator("dd")).toHaveText("0.6321");
+  await expect(readout(page, /^y\(1\)/).locator(".ss-chip")).toHaveText("Verified", { timeout: 20_000 });
+  await expect(readout(page, "|H(jω)|").locator("dd")).toHaveText("0.7071");
+  const hs = page.getByRole("textbox", { name: "H(s)" });
+  await hs.fill("4/(s^2+2s+4)");
+  await hs.press("Enter");
+  await expect(page.locator(".ss-formula")).toContainText("poles");
+  await page.getByRole("radio", { name: "Difference eq." }).click();
+  await expect(readout(page, /^y\[3\]/).locator("dd")).toHaveText("1.875");
+  await page.getByRole("slider", { name: "Sample n" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".ss-cursor-reading")).toContainText("At n = 4");
   expect(errors).toEqual([]);
 });

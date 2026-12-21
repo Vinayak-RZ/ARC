@@ -15,8 +15,14 @@ import math
 from typing import Any
 
 from electrical_engineer.signals_studio.expr import FUNCTION_NAMES, ExprError, check_expr
+from electrical_engineer.signals_studio.zdomain import (
+    ZDomainError,
+    parse_difference,
+    s_system_from_text,
+    z_system_from_text,
+)
 
-VIEWS = ("convolution", "series", "transform", "laplace", "sampling", "filters", "discrete")
+VIEWS = ("convolution", "series", "transform", "laplace", "sampling", "filters", "discrete", "lti")
 
 CONV_SHAPES = ("rect", "tri", "gaussian", "exp", "sinc", "step", "ramp", "custom")
 FT_SHAPES = ("rect", "tri", "gaussian", "exp", "sinc", "custom")
@@ -30,6 +36,12 @@ MAX_DISCRETE_SPAN = 400
 SCALES = ("2", "5", "10", "50")
 MAX_SEQ = 32
 MAX_ROOTS = 8
+DISCRETE_MODES = ("dtft", "z", "dft")
+Z_SOURCES = ("hz", "diff")
+LTI_SYSTEMS = ("hs", "h", "diff")
+MAX_DFT = 4096
+MAX_DFT_L = 400
+MAX_LTI_N = 200
 
 
 class SignalsStudioError(ValueError):
@@ -75,7 +87,35 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     },
     "sampling": {"mode": "tone", "f": 3.0, "B": 2.0, "fs": 4.0, "recon": "ideal", "anti_alias": False},
     "filters": {"type": "lowpass", "W": 1.0, "f0": 3.0, "delay": 0.0, "length": 8.0, "taper": "rect"},
-    "discrete": {"expr": "0.8^n*u(n)", "n0": -5, "n1": 30, "periodic": False, "N0": 8, "omega0": math.pi / 4},
+    "discrete": {
+        "expr": "0.8^n*u(n)",
+        "n0": -5,
+        "n1": 30,
+        "periodic": False,
+        "N0": 8,
+        "omega0": math.pi / 4,
+        "mode": "dtft",
+        "z_source": "hz",
+        "hz": "1/(1-0.5z^-1)",
+        "diff_eq": "y[n] = 0.5y[n-1] + x[n]",
+        "z_n": 3,
+        "z_omega": math.pi / 4,
+        "dft_L": 8,
+        "dft_N": 32,
+    },
+    "lti": {
+        "system": "hs",
+        "x": "u(t)-u(t-2)",
+        "h": "exp(-t)*u(t)",
+        "hs": "1/(s+1)",
+        "diff_eq": "y[n] = 0.5y[n-1] + x[n]",
+        "xn": "u(n)",
+        "t": 1.0,
+        "w": 1.0,
+        "n": 3,
+        "omega": math.pi / 4,
+        "n1": 30,
+    },
 }
 
 _TYPED = (
@@ -148,6 +188,27 @@ FIELDS: dict[str, dict[str, str]] = {
         "periodic": "repeat x[0..N0−1] with period N0 and show its DTFS instead of the DTFT",
         "N0": "period for the DTFS, 2 to 64",
         "omega0": "Ω₀ in rad/sample for the 'is cos(Ω₀n) periodic?' check",
+        "mode": '"dtft" (DTFT / DTFS of x[n]), "z" (Z-transform of a system H(z): poles, zeros, ROC, h[n]) or "dft" (N-point DFT of x[0..L−1] with zero-padding, DTFT overlaid)',
+        "z_source": '"hz" (use the typed H(z)) or "diff" (use the difference equation) for the Z-transform mode',
+        "hz": "H(z) as a ratio of polynomials in z or z^-1, e.g. 1/(1-0.5z^-1), (z+1)/(z^2-0.5z+0.06); causal: no more zeros than poles",
+        "diff_eq": "difference equation in y[n−k] and x[n−k], e.g. y[n] = 0.5y[n-1] + x[n] or y[n] - 0.9y[n-1] = (x[n]+x[n-1])/2",
+        "z_n": f"n at which h[n] is read (whole number, 0 to {MAX_LTI_N})",
+        "z_omega": "Ω in rad/sample at which |H(e^jΩ)| is read",
+        "dft_L": f"number of samples x[0..L−1] taken for the DFT, 1 to {MAX_DFT_L}",
+        "dft_N": f"DFT length N ≥ L (N − L zeros are padded), at most {MAX_DFT}",
+    },
+    "lti": {
+        "system": '"hs" (a typed H(s)), "h" (a typed impulse response h(t)) or "diff" (a difference equation, discrete time)',
+        "x": "input x(t) (continuous systems), " + _TYPED,
+        "h": "impulse response h(t) when system = h, same language as x",
+        "hs": "H(s) as a ratio of polynomials in s, e.g. 1/(s+1), 4/(s^2+2s+4), (s+1)/(s(s+2)+5); proper, at least one pole",
+        "diff_eq": "difference equation when system = diff, e.g. y[n] = 0.5y[n-1] + x[n]",
+        "xn": "input x[n] when system = diff, a typed sequence in n, e.g. u(n), cos(pi*n/4)*u(n), delta(n)",
+        "t": "cursor time in seconds for the y(t) readout",
+        "w": "ω in rad/s for the |X|, |H|, |Y| readouts (continuous systems, ≥ 0)",
+        "n": f"cursor n for the y[n] readout (discrete, 0 to {MAX_LTI_N})",
+        "omega": "Ω in rad/sample for the |X|, |H|, |Y| readouts (discrete)",
+        "n1": f"last n shown for discrete systems (5 to {MAX_LTI_N}); x[n] starts at n = −5",
     },
 }
 
@@ -183,10 +244,38 @@ EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
         "hamming": {"label": "Hamming window: less ripple", "params": {"type": "lowpass", "W": 1.0, "delay": 4.0, "length": 8.0, "taper": "hamming"}},
     },
     "discrete": {
-        "exp_0_8": {"label": "0.8ⁿ u[n]", "params": {"expr": "0.8^n*u(n)", "periodic": False, "n0": -5, "n1": 30}},
-        "pulse_5": {"label": "5-sample pulse u[n+2] − u[n−3]", "params": {"expr": "u(n+2)-u(n-3)", "periodic": False, "n0": -10, "n1": 10}},
-        "cos_pi_4": {"label": "cos(πn/4), period 8", "params": {"expr": "cos(pi*n/4)", "periodic": True, "N0": 8, "omega0": math.pi / 4}},
-        "cos_1": {"label": "cos(n): not periodic", "params": {"expr": "cos(n)", "periodic": False, "n0": 0, "n1": 40, "omega0": 1.0}},
+        "exp_0_8": {"label": "0.8ⁿ u[n]", "params": {"mode": "dtft", "expr": "0.8^n*u(n)", "periodic": False, "n0": -5, "n1": 30}},
+        "pulse_5": {"label": "5-sample pulse u[n+2] − u[n−3]", "params": {"mode": "dtft", "expr": "u(n+2)-u(n-3)", "periodic": False, "n0": -10, "n1": 10}},
+        "cos_pi_4": {"label": "cos(πn/4), period 8", "params": {"mode": "dtft", "expr": "cos(pi*n/4)", "periodic": True, "N0": 8, "omega0": math.pi / 4}},
+        "cos_1": {"label": "cos(n): not periodic", "params": {"mode": "dtft", "expr": "cos(n)", "periodic": False, "n0": 0, "n1": 40, "omega0": 1.0}},
+        "z_exp_0_8": {
+            "label": "H(z) = 1/(1 − 0.8z⁻¹): h[n] = 0.8ⁿu[n]",
+            "params": {"mode": "z", "z_source": "hz", "hz": "1/(1-0.8z^-1)", "z_n": 3, "z_omega": math.pi / 4},
+        },
+        "z_two_poles": {
+            "label": "H(z) = (z+1)/(z² − 0.5z + 0.06): poles 0.2, 0.3",
+            "params": {"mode": "z", "z_source": "hz", "hz": "(z+1)/(z^2-0.5z+0.06)", "z_n": 2, "z_omega": math.pi / 2},
+        },
+        "z_resonator": {
+            "label": "Resonator: poles 0.9e^(±jπ/4)",
+            "params": {"mode": "z", "z_source": "hz", "hz": "1/(1-1.2728z^-1+0.81z^-2)", "z_n": 4, "z_omega": math.pi / 4},
+        },
+        "z_unstable": {
+            "label": "Unstable: y[n] = 1.1y[n−1] + x[n]",
+            "params": {"mode": "z", "z_source": "diff", "diff_eq": "y[n] = 1.1y[n-1] + x[n]", "z_n": 5},
+        },
+        "diff_average": {
+            "label": "3-point moving average: y[n] = (x[n]+x[n−1]+x[n−2])/3",
+            "params": {"mode": "z", "z_source": "diff", "diff_eq": "y[n] = (x[n] + x[n-1] + x[n-2])/3", "z_n": 1, "z_omega": 2 * math.pi / 3},
+        },
+        "dft_zero_pad": {
+            "label": "DFT of 0.8ⁿ: 8 samples padded to N = 32",
+            "params": {"mode": "dft", "expr": "0.8^n*u(n)", "dft_L": 8, "dft_N": 32},
+        },
+        "dft_cos_bins": {
+            "label": "cos(2π·0.1n), 20 samples: N = 20 vs padded",
+            "params": {"mode": "dft", "expr": "cos(2*pi*0.1*n)", "dft_L": 20, "dft_N": 128},
+        },
     },
     "transform": {
         "typed_exp_2": {
@@ -225,6 +314,34 @@ EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
         },
         "rlc_zeta_0_5": {"label": "Series RLC, ζ = 0.5", "params": {"roots": [{"kind": "pole", "re": -0.5, "im": 0.866}], "gain": 1.0}},
         "unstable": {"label": "Unstable: pole +0.5", "params": {"roots": [{"kind": "pole", "re": 0.5, "im": 0.0}], "gain": 1.0}},
+    },
+}
+
+
+EXAMPLES["lti"] = {
+    "pulse_rc": {
+        "label": "2 s pulse into H(s) = 1/(s+1)",
+        "params": {"system": "hs", "x": "u(t)-u(t-2)", "hs": "1/(s+1)", "t": 1.0, "w": 1.0},
+    },
+    "step_rc": {
+        "label": "Step into 1/(s+1): y = 1 − e^(−t)",
+        "params": {"system": "hs", "x": "u(t)", "hs": "1/(s+1)", "t": 1.0, "w": 0.5},
+    },
+    "step_second_order": {
+        "label": "Step into 4/(s² + 2s + 4), ζ = 0.5",
+        "params": {"system": "hs", "x": "u(t)", "hs": "4/(s^2+2s+4)", "t": 2.0, "w": 2.0},
+    },
+    "exp_conv_exp": {
+        "label": "e^(−t)u(t) through h(t) = e^(−2t)u(t)",
+        "params": {"system": "h", "x": "exp(-t)*u(t)", "h": "exp(-2t)*u(t)", "t": 1.0, "w": 1.0},
+    },
+    "diff_step": {
+        "label": "Step into y[n] = 0.5y[n−1] + x[n]: y = 2 − 0.5ⁿ",
+        "params": {"system": "diff", "diff_eq": "y[n] = 0.5y[n-1] + x[n]", "xn": "u(n)", "n": 3, "omega": math.pi / 4},
+    },
+    "diff_average_cos": {
+        "label": "cos(πn/2) through a 3-point average",
+        "params": {"system": "diff", "diff_eq": "y[n] = (x[n] + x[n-1] + x[n-2])/3", "xn": "cos(pi*n/2)*u(n)", "n": 5, "omega": math.pi / 2},
     },
 }
 
@@ -342,6 +459,23 @@ def _roots(v: Any) -> list[dict[str, Any]]:
     return out
 
 
+def _system_text(view: str, key: str, v: Any, kind: str) -> str:
+    """A typed H(z), H(s) or difference equation: refused here with the parser's message."""
+    if not isinstance(v, str):
+        raise SignalsStudioError(f"{view}.{key} must be text, e.g. {DEFAULTS[view][key]!r}")
+    try:
+        if kind == "hz":
+            z_system_from_text("hz", v)
+        elif kind == "hs":
+            s_system_from_text(v)
+        else:
+            parse_difference(v)
+    except ZDomainError as exc:
+        raise SignalsStudioError(f"{view}.{key}: {exc}") from None
+    return v.strip()
+
+
+
 def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Apply ``patch`` to ``current`` for one view. Returns (new params, the fields that changed).
 
@@ -415,6 +549,39 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
                 out[key] = _bool(view, key, v)
             elif key == "N0":
                 out[key] = _int(view, key, v, lo=2, hi=64)
+            elif key == "mode":
+                out[key] = _choice(view, key, v, DISCRETE_MODES)
+            elif key == "z_source":
+                out[key] = _choice(view, key, v, Z_SOURCES)
+            elif key == "hz":
+                out[key] = _system_text(view, key, v, "hz")
+            elif key == "diff_eq":
+                out[key] = _system_text(view, key, v, "diff")
+            elif key == "z_n":
+                out[key] = _int(view, key, v, lo=0, hi=MAX_LTI_N)
+            elif key == "dft_L":
+                out[key] = _int(view, key, v, lo=1, hi=MAX_DFT_L)
+            elif key == "dft_N":
+                out[key] = _int(view, key, v, lo=1, hi=MAX_DFT)
+            else:
+                out[key] = _num(view, key, v)
+        elif view == "lti":
+            if key == "system":
+                out[key] = _choice(view, key, v, LTI_SYSTEMS)
+            elif key in ("x", "h"):
+                out[key] = _expr(view, key, v, "t")
+            elif key == "xn":
+                out[key] = _expr(view, key, v, "n")
+            elif key == "hs":
+                out[key] = _system_text(view, key, v, "hs")
+            elif key == "diff_eq":
+                out[key] = _system_text(view, key, v, "diff")
+            elif key == "n":
+                out[key] = _int(view, key, v, lo=0, hi=MAX_LTI_N)
+            elif key == "n1":
+                out[key] = _int(view, key, v, lo=5, hi=MAX_LTI_N)
+            elif key == "w":
+                out[key] = _num(view, key, v, lo=0.0)
             else:
                 out[key] = _num(view, key, v)
         elif view == "laplace":
@@ -442,5 +609,7 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
             raise SignalsStudioError(f"discrete.n1 must be above n0 ({out['n0']}), got {out['n1']}")
         if out["n1"] - out["n0"] + 1 > MAX_DISCRETE_SPAN:
             raise SignalsStudioError(f"discrete shows at most {MAX_DISCRETE_SPAN} samples; n1 − n0 + 1 is {out['n1'] - out['n0'] + 1}")
+        if out.get("dft_N", 1) < out.get("dft_L", 1):
+            raise SignalsStudioError(f"discrete.dft_N must be at least dft_L ({out['dft_L']}): the DFT pads x[0..L−1] with zeros, never cuts it")
     changed = {k: out[k] for k in patch if out[k] != current.get(k)}
     return out, changed
