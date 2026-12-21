@@ -66,3 +66,72 @@ def test_laplace_inverse_pf() -> None:
     out = _solve("laplace_inverse_pf", num=[1], den=[1, 3, 2], t_eval=1.0)
     expected = math.exp(-1) - math.exp(-2)
     assert out["value"] == pytest.approx(expected, rel=1e-4)
+
+# --- Quadrature checks used by the Signals Studio (closed-form goldens) ---
+
+
+@pytest.mark.parametrize("t", [-1.5, -0.5, 0.0, 0.3, 1.0, 2.5])
+def test_rect_conv_rect_is_a_triangle(t: float) -> None:
+    out = _solve("ct_convolution_at", x={"shape": "rect"}, h={"shape": "rect"}, t_eval=t)
+    assert out["value"] == pytest.approx(max(0.0, 1 - abs(t)), abs=1e-12)
+
+
+@pytest.mark.parametrize("t", [0.2, 1.0, 3.0])
+def test_exp_conv_exp(t: float) -> None:
+    # e^(−t)u(t) * e^(−2t)u(t) = (e^(−t) − e^(−2t))u(t); width 0.5 makes the second e^(−2t).
+    out = _solve("ct_convolution_at", x={"shape": "exp"}, h={"shape": "exp", "width": 0.5}, t_eval=t)
+    assert out["value"] == pytest.approx(math.exp(-t) - math.exp(-2 * t), rel=1e-9)
+
+
+def test_gaussian_conv_gaussian_widens_by_root_two() -> None:
+    # e^(−πt²) * e^(−πt²) = (1/√2)·e^(−πt²/2)
+    for t in (0.0, 0.7):
+        out = _solve("ct_convolution_at", x={"shape": "gaussian"}, h={"shape": "gaussian"}, t_eval=t)
+        assert out["value"] == pytest.approx(math.exp(-math.pi * t * t / 2) / math.sqrt(2), rel=1e-9)
+
+
+def test_shifted_reversed_signals_follow_the_studio_model() -> None:
+    # x(t) = 2·rect((t − 1)/2), h(t) = e^(t)u(−t) (reversed exp): y(t) = ∫x(τ)h(t − τ)dτ at t = 0.
+    out = _solve("ct_convolution_at", x={"shape": "rect", "amp": 2, "width": 2, "shift": 1}, h={"shape": "exp", "reverse": True}, t_eval=0.0)
+    assert out["value"] == pytest.approx(2 * (1 - math.exp(-2)), rel=1e-9)
+
+
+@pytest.mark.parametrize("f", [0.0, 0.25, 1.3])
+def test_exp_transform_pair(f: float) -> None:
+    # e^(−at)u(t) ↔ 1/(a + j2πf), a = 2 (width 0.5)
+    res = _solve("ct_transform_at", signal={"shape": "exp", "width": 0.5}, f_hz=f)["result"]
+    want = 1 / complex(2, 2 * math.pi * f)
+    assert complex(res["X_re"], res["X_im"]) == pytest.approx(want, rel=1e-8)
+    assert res["energy"] == pytest.approx(0.25, rel=1e-9)
+
+
+def test_rect_transform_and_modulation() -> None:
+    res = _solve("ct_transform_at", signal={"shape": "rect", "width": 2}, f_hz=0.3)["result"]
+    assert res["X_mag"] == pytest.approx(abs(2 * math.sin(math.pi * 0.6) / (math.pi * 0.6)), rel=1e-9)
+    # rect(t/4)·cos(2π f_c t) at f = 0: (S(−f_c) + S(f_c))/2 = 4·sinc(4 f_c)
+    fc = 10 / (2 * math.pi)
+    res = _solve("ct_transform_at", signal={"shape": "rect", "width": 4}, modulate=1, fc_hz=fc)["result"]
+    assert res["X_re"] == pytest.approx(4 * math.sin(4 * math.pi * fc) / (4 * math.pi * fc), rel=1e-8)
+
+
+def test_quadrature_refuses_shapes_the_studio_cuts() -> None:
+    with pytest.raises(ValueError, match="no quadrature check"):
+        _solve("ct_convolution_at", x={"shape": "sinc"}, h={"shape": "rect"}, t_eval=0)
+
+
+def test_long_window_filter_approaches_ideal() -> None:
+    short = _solve("windowed_filter_response", kind="lowpass", W=1, delay=4, length=8, taper="hamming")["result"]
+    long_ = _solve("windowed_filter_response", kind="lowpass", W=1, delay=20, length=40, taper="hamming")["result"]
+    assert long_["ripple"] < short["ripple"] < 0.01 and long_["stop_peak"] < short["stop_peak"]
+    assert short["causal"] is True
+    # A rectangular cut rings: Gibbs keeps about 9% overshoot however long the window.
+    rect = _solve("windowed_filter_response", kind="lowpass", W=1, delay=0, length=40, taper="rect")["result"]
+    assert 0.03 < rect["ripple"] < 0.1 and rect["causal"] is False
+
+
+def test_numeric_fourier_series() -> None:
+    sq = _solve("fourier_series_numeric", waveform="custom", amplitude=1, period_s=1, expr="u(t) - 2u(t-0.5)")["result"]
+    # 1 on [0, ½), −1 on [½, 1): a₀ = 0, |c₁| = 4/π
+    assert sq["a0"] == pytest.approx(0, abs=1e-9) and sq["c1"] == pytest.approx(4 / math.pi, rel=1e-6)
+    pt = _solve("fourier_series_numeric", waveform="pulse_train", amplitude=2, period_s=1, duty=0.25)["result"]
+    assert pt["a0"] == pytest.approx(0.5) and pt["c1"] == pytest.approx(4 / math.pi * math.sin(math.pi / 4))

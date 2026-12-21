@@ -1,4 +1,4 @@
-"""Signals Studio shared state: MCP tools, validation, staleness and the studio's HTTP routes."""
+"""Signals Studio shared state: MCP tools, validation and the studio's HTTP routes."""
 
 from __future__ import annotations
 
@@ -25,7 +25,8 @@ def test_get_state_starts_from_defaults(tmp_path):
     assert out["revision"] == 0
     assert out["open_view"] == "convolution"
     assert out["views"]["series"] == DEFAULTS["series"]
-    assert out["results"]["convolution"]["stale"] is True
+    assert out["results"]["convolution"]["stale"] is False
+    assert {r["id"] for r in out["results"]["convolution"]["readouts"]} == {"t", "y", "ax", "ay"}
     assert out["ui_url"].endswith("?view=studio&tab=signals&sv=convolution")
 
 
@@ -97,15 +98,16 @@ def test_examples_show_and_reset(tmp_path):
     assert out["running"] is False
 
 
-def test_readouts_are_stale_until_the_studio_catches_up(tmp_path):
+def test_readouts_follow_every_change_with_no_browser(tmp_path):
     call(tmp_path, "signals_studio_set", view="sampling", params={"f": 3, "fs": 4})
-    state_mod.save_results("sampling", 1, [{"id": "alias", "label": "Apparent frequency", "value": 1, "status": "verified"}], tmp_path)
-    fresh = call(tmp_path, "signals_studio_get_state", view="sampling")["results"]["sampling"]
-    assert fresh["stale"] is False and fresh["readouts"][0]["status"] == "verified"
+    first = call(tmp_path, "signals_studio_get_state", view="sampling")["results"]["sampling"]
+    alias = next(r for r in first["readouts"] if r["id"] == "alias")
+    assert first["stale"] is False and alias["value"] == 1 and alias["status"] == "verified"
 
     call(tmp_path, "signals_studio_set", view="sampling", params={"fs": 20})
-    stale = call(tmp_path, "signals_studio_get_state", view="sampling")["results"]["sampling"]
-    assert stale["stale"] is True and "Don't present them as current" in stale["note"]
+    second = call(tmp_path, "signals_studio_get_state", view="sampling")["results"]["sampling"]
+    alias = next(r for r in second["readouts"] if r["id"] == "alias")
+    assert second["revision"] == 2 and alias["value"] == 3 and alias["status"] == "verified"
 
 
 def test_mcp_server_lists_and_routes_the_tools(tmp_path, monkeypatch):
@@ -135,9 +137,10 @@ def test_studio_routes_share_the_same_state(tmp_path):
 
     assert client.put("/api/signals/state", json={"view": "series", "params": {"N": -3}}).status_code == 400
 
+    # The studio still posts what it computed; agents get server readouts either way.
     r = client.post("/api/signals/results", json={"view": "series", "revision": 2, "readouts": [{"id": "a0", "value": 0, "status": "verified"}]})
     assert r.status_code == 200
-    assert call(tmp_path, "signals_studio_get_state", view="series")["results"]["series"]["stale"] is False
+    assert call(tmp_path, "signals_studio_get_state", view="series")["results"]["series"]["source"] == "server"
 
 
 # --- Typed signals and the Module 3–4 fields ---------------------------------------------

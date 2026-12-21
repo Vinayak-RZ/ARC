@@ -3,7 +3,7 @@ import { useShared } from "./shared.jsx";
 import { linspace, makeSignal } from "../../studio-engine/signals/library.js";
 import { convCT, convDT, convGrids, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { Select, SignalPicker, Slider, Tex, ViewLayout, signalTex, texNum, useAnimate, wrap } from "./parts.jsx";
+import { QUAD_SHAPES, Select, SignalPicker, Slider, Tex, ViewLayout, quadSig, signalTex, texNum, useAnimate, wrap } from "./parts.jsx";
 import { HELP } from "./help.js";
 
 // ponytail: steps and ramps never end, so their convolution is cut where support() stops drawing them.
@@ -98,7 +98,14 @@ function Continuous({ mode, setMode }) {
       }
       readouts={[
         { id: "t", label: "t", value: t0, unit: "s", reason: "Cursor position." },
-        { id: "y", label: "y(t)", value: area, reason: "Trapezoid integral over the shaded product. No solver covers continuous convolution." },
+        QUAD_SHAPES.includes(xs.shape) && QUAD_SHAPES.includes(hs.shape)
+          ? { id: "y", label: "y(t)", value: area, solver: "ct_convolution_at", params: { x: quadSig(xs), h: quadSig(hs), t_eval: t0 }, rel_tol: 5e-3 }
+          : {
+              id: "y",
+              label: "y(t)",
+              value: area,
+              reason: `Trapezoid integral over the shaded product. Only rect, tri, gaussian and exp pairs have a solver check.${coarse ? " The integration grid is coarse for these widths, so this is approximate." : ""}`,
+            },
         { id: "ax", label: "∫x · ∫h", value: areas[0] * areas[1], reason: "Area property: ∫y = ∫x·∫h (window-limited)." },
         { id: "ay", label: "∫y", value: trapz(TS, y), reason: "Trapezoid over the plotted window." },
       ]}

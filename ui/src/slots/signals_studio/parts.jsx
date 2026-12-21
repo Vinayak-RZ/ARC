@@ -149,6 +149,15 @@ export function texNum(v, digits = 3) {
 }
 
 /**
+ * Shapes the quadrature solvers check (finite area, support known exactly). The studio cuts sinc,
+ * step and ramp to a window, so those stay unchecked. Same list as QUAD_SHAPES in compute.py.
+ */
+export const QUAD_SHAPES = ["rect", "tri", "gaussian", "exp"];
+
+/** The fields of a signal the solvers read. */
+export const quadSig = (s) => ({ shape: s.shape, amp: s.amp ?? 1, width: s.width ?? 1, shift: s.shift ?? 0, reverse: Boolean(s.reverse) });
+
+/**
  * Ask /api/signals/check about readouts that name a solver.
  * Returns { [id]: { status: "verified" | "unchecked", reason, value } }.
  * Readouts without a solver are always unchecked, with their own reason.
