@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 from fastapi import Request
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from electrical_engineer.signals_studio.check import check_signal
@@ -23,7 +25,7 @@ def _finite(obj):
     return obj
 
 
-def register_syllabus_routes(app: FastAPI, *, root: Path | None = None) -> None:  # noqa: ARG001 - same signature as every studio
+def register_syllabus_routes(app: FastAPI, *, root: Path | None = None) -> None:
     @app.post("/api/signals/check")
     async def check_signals(request: Request) -> dict:
         body = await request.json()
