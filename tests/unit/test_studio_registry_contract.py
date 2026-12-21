@@ -218,24 +218,59 @@ def test_envelope_only_adds_fields() -> None:
     assert registry.envelope({"ok": True, "waits": True}) == {"ok": True, "waits": True}
 
 
-def test_template_studio_meets_the_contract(monkeypatch) -> None:
-    """docs/studios/template/mcp_tools.py is what contributors copy; keep it valid."""
-    import importlib.util
+@pytest.fixture
+def template(monkeypatch, tmp_path):
+    """docs/studios/template/example_studio is what contributors copy; load it like a real studio."""
+    import importlib
+    import sys
 
-    path = ROOT / "docs" / "studios" / "template" / "mcp_tools.py"
-    mod_spec = importlib.util.spec_from_file_location("example_studio_template", path)
-    assert mod_spec and mod_spec.loader
-    mod = importlib.util.module_from_spec(mod_spec)
-    mod_spec.loader.exec_module(mod)
-    spec: StudioSpec = mod.STUDIO
+    monkeypatch.syspath_prepend(str(ROOT / "docs" / "studios" / "template"))
+    monkeypatch.chdir(tmp_path)  # its sessions are written under the project root (cwd)
+    for name in [m for m in sys.modules if m.startswith("example_studio")]:
+        monkeypatch.delitem(sys.modules, name)
+    return importlib.import_module("example_studio.mcp_tools")
+
+
+def test_template_studio_meets_the_contract(template, monkeypatch) -> None:
+    spec: StudioSpec = template.STUDIO
     check_all((*SPECS, spec))
     monkeypatch.setattr(registry, "owner", lambda name: spec if name.startswith(spec.tool_prefix) else None)
     good = registry.call_tool("example_studio_compute", {"r_ohm": 1000, "c_farad": 1e-6})
     assert good["ok"] is True and abs(good["tau_s"] - 1e-3) < 1e-12
-    bad = registry.call_tool("example_studio_compute", {"r_ohm": -1, "c_farad": 1e-6})
-    assert registry.is_error(bad)
+    assert registry.is_error(registry.call_tool("example_studio_compute", {"r_ohm": -1, "c_farad": 1e-6}))
     missing = registry.call_tool("example_studio_compute", {})
     assert registry.is_error(missing) and "r_ohm" in missing["error"]
+    for tool in spec.tools:  # {} never raises
+        assert "ok" in registry.call_tool(tool["name"], {})
+    sid = registry.call_tool("example_studio_create", {"title": "RC"})["session_id"]
+    assert registry.call_tool("example_studio_set", {"session_id": sid, "r_ohm": 2000})["diagram"]["r_ohm"] == 2000
+    assert registry.call_tool("example_studio_compute", {"session_id": sid})["tau_s"] == pytest.approx(2e-3)
+    assert registry.call_tool("example_studio_undo", {"session_id": sid})["diagram"]["r_ohm"] == 1000
+
+
+def test_template_studio_sessions_routes_and_goldens(template, tmp_path) -> None:
+    import importlib
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    spec: StudioSpec = template.STUDIO
+    store = spec.sessions
+    sid = store.create({"title": "T", "r_ohm": 1.0, "c_farad": 1.0}, author="human", target="blank", root=tmp_path)["session_id"]
+    store.commit(sid, {"title": "T", "r_ohm": 2.0, "c_farad": 1.0}, author="agent", op="set", root=tmp_path)
+    assert store.undo(sid, root=tmp_path)["diagram"]["r_ohm"] == 1.0
+    module, func = spec.routes.split(":")
+    app = FastAPI()
+    getattr(importlib.import_module(module), func)(app, root=tmp_path)
+    client = TestClient(app)
+    created = client.post("/api/example-studio/sessions", json={}).json()
+    assert client.put(f"/api/example-studio/sessions/{created['session_id']}", json={"c_farad": -1}).status_code == 400
+    client.put(f"/api/example-studio/sessions/{created['session_id']}", json={"c_farad": 2e-6})
+    assert client.get(f"/api/example-studio/sessions/{created['session_id']}/compute").json()["tau_s"] == pytest.approx(2e-3)
+    goldens = importlib.import_module("example_studio.test_example_studio")
+    for args in goldens.GOLDENS:
+        goldens.test_rc_goldens(*args)
+    goldens.test_bad_values_say_what_to_fix()
 
 
 # --- The registry feeds the HTTP app, the CLI and the UI catalog ------------------------------

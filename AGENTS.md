@@ -30,7 +30,7 @@ Product execution graph **complete through H1** on `cursor/ee-product-execution-
 
 ## Studios
 
-Every studio (Control, Digital, Signals, Circuit, syllabus simulators, lab collab) registers one `StudioSpec` in `src/electrical_engineer/studio_kernel/registry.py`; the MCP server builds its studio tools from that registry. To add or extend a studio, follow [`docs/studios/ADDING_A_STUDIO.md`](docs/studios/ADDING_A_STUDIO.md) and copy [`docs/studios/template/mcp_tools.py`](docs/studios/template/mcp_tools.py). Never import a studio by name in `mcp/server.py`.
+Every studio (Control, Digital, Signals, Circuit, syllabus simulators, lab collab) registers one `StudioSpec` in `src/electrical_engineer/studio_kernel/registry.py`; the MCP server builds its studio tools from that registry. To add or extend a studio, follow [`docs/studios/ADDING_A_STUDIO.md`](docs/studios/ADDING_A_STUDIO.md) and copy [`docs/studios/template/example_studio/`](docs/studios/template/example_studio/). Never import a studio by name in `mcp/server.py`.
 
 ## UI and visual design
 

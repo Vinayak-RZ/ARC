@@ -129,12 +129,16 @@ the other studios do. Don't invent capability ids: use the registry in
 
 ## Checklist for a new studio
 
-1. `src/electrical_engineer/<id>_studio/` with:
+1. Copy [`template/example_studio/`](template/example_studio/) to `src/electrical_engineer/<id>_studio/`
+   and rename `example` everywhere. It is a working studio (the contract tests load it as written):
    - `schema.py`: the state shape and validation (raise a `ValueError` subclass with a message a
      student can act on);
-   - `compute.py` / `simulate.py`: the model, called by MCP, HTTP and CLI alike;
-   - `session.py` or `state.py` if the studio keeps state (built on `studio_kernel/session.py`);
-   - `mcp_tools.py`: copy [`template/mcp_tools.py`](template/mcp_tools.py).
+   - `compute.py`: the model, called by MCP, HTTP and CLI alike;
+   - `session.py`: sessions on the kernel `SessionStore` (drop it for a stateless studio);
+   - `mcp_tools.py`: `TOOL_DEFS`, `handle_tool`, `STUDIO`;
+   - `routes.py`: the page's HTTP routes (move to `ui_server/<id>_studio_routes.py`);
+   - `test_example_studio.py`: goldens (move to `tests/unit/`);
+   - `ui/ExampleStudio.jsx`: the UI slot stub (move to `ui/src/slots/<id>_studio/`).
 2. Add the module path to `STUDIO_MODULES` in `src/electrical_engineer/studio_kernel/registry.py`.
 3. HTTP routes in `src/electrical_engineer/ui_server/<id>_studio_routes.py`, calling the same
    functions as the MCP tools: one `register_<id>_studio_routes(app, *, root)` named in your spec as
