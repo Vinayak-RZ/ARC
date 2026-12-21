@@ -22,7 +22,12 @@ import { FsmResults } from "./fsm/FsmResults.jsx";
 import { SimPanel } from "./fsm/SimPanel.jsx";
 import { StateTable } from "./fsm/StateTable.jsx";
 import { useDesign } from "./fsm/useDesign.js";
+import { FsmSlack } from "./fsm/FsmSlack.jsx";
+import { FSM_TIMING_DEFAULT, useFsmTiming } from "./fsm/useFsmTiming.js";
 import { LogicView } from "./logic/LogicView.jsx";
+import { SeqView } from "./seq/SeqView.jsx";
+import { normSeq } from "./seq/seqModel.js";
+import { useSeqAnalysis } from "./seq/useSeqAnalysis.js";
 import { EMPTY_LOGIC } from "./logic/logicModel.js";
 import { fromSop } from "./logic/timingApi.js";
 import { useLogicTiming } from "./logic/useLogicTiming.js";
@@ -31,6 +36,7 @@ import "../../control-studio/studio.css";
 import "../../digital-studio/studio.css";
 import "../../digital-studio/logic.css";
 import "../../digital-studio/results.css";
+import "../../digital-studio/seq.css";
 
 // Used only until the server's palette lists them; each carries view: "logic".
 const LOGIC_GOLDENS = [
@@ -39,8 +45,31 @@ const LOGIC_GOLDENS = [
   { id: "ripple_carry_2bit", title: "2-bit ripple-carry adder", view: "logic" },
 ];
 
+// Used only until the server lists the sequential-timing examples; each carries view: "seq".
+const SEQ_GOLDENS = [
+  { id: "setup_hold_window", title: "Setup and hold: drag D against the clock", view: "seq" },
+  { id: "register_path_fmax", title: "Register path and f_max", view: "seq" },
+  { id: "setup_violation_fast_clock", title: "Setup violation: clock too fast", view: "seq" },
+  { id: "hold_violation_skew", title: "Hold violation from clock skew", view: "seq" },
+  { id: "ripple_vs_sync_3bit", title: "3-bit ripple vs synchronous counter", view: "seq" },
+  { id: "ripple_vs_sync_4bit", title: "4-bit ripple vs synchronous counter", view: "seq" },
+];
+
 const GRID = 16;
-const SECTION_LABEL = { "fsm:moore": "State machine, Moore", "fsm:mealy": "State machine, Mealy", logic: "Logic and timing" };
+const SECTION_LABEL = {
+  "fsm:moore": "State machine, Moore",
+  "fsm:mealy": "State machine, Mealy",
+  logic: "Logic and timing",
+  seq: "Sequential timing",
+};
+
+function seqStatusTitle(status, seq) {
+  if (status === "Verified") return "The analytic slacks agree with the event simulation";
+  if (status === "Checking") return "Re-running the timing analysis";
+  return seq?.kind === "counter"
+    ? "The counter model could not be checked against the simulation"
+    : "The analytic slack could not be checked against the simulation";
+}
 
 function nextStateId(states) {
   let i = states.length;
@@ -55,7 +84,7 @@ function nextStateId(states) {
 
 function keyOfTemplate(t) {
   const s = templateSection(t);
-  return s.view === "logic" ? "logic" : `fsm:${s.machine}`;
+  return s.view === "logic" ? "logic" : s.view === "seq" ? "seq" : `fsm:${s.machine}`;
 }
 
 export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "digital" }) {
@@ -81,12 +110,15 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   const [fsmReady, setFsmReady] = useState(false);
   const [activeView, setActiveView] = useState("fsm");
   const [logic, setLogic] = useState(EMPTY_LOGIC);
+  const [seq, setSeq] = useState(() => normSeq(null));
   const [goldenId, setGoldenId] = useState("");
   const [simRunning, setSimRunning] = useState(false);
   const [hintReopen, setHintReopen] = useState(0);
   const [logicMsg, setLogicMsg] = useState("");
   const [encoding, setEncoding] = useState("binary");
+  const [fsmParams, setFsmParams] = useState(FSM_TIMING_DEFAULT);
   const logicRef = useRef(EMPTY_LOGIC);
+  const seqRef = useRef(null);
   const diagramRef = useRef(null);
   const putChain = useRef(Promise.resolve());
   const sessionIdRef = useRef(null);
@@ -139,12 +171,45 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     });
   }, []);
 
+  /** Same undoable save path as commitLogic, for the sequential-timing model. */
+  const commitSeq = useCallback((fn, op = "edit_seq", target = null) => {
+    const sid = sessionIdRef.current;
+    const next = fn(seqRef.current || normSeq(null));
+    seqRef.current = next;
+    setSeq(next);
+    setLogicMsg("");
+    putChain.current = putChain.current.then(() => {
+      const base = diagramRef.current;
+      if (!base || !sid) return null;
+      const diagram = { ...base, seq: seqRef.current, meta: { ...base.meta, active_view: "seq" } };
+      return fetch(`/api/digital-studio/sessions/${sid}/diagram`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ diagram, author: "human", op, target }),
+      })
+        .then((r) => r.json())
+        .then((p) => {
+          if (sid !== sessionIdRef.current) return;
+          if (p.error) {
+            setLogicMsg(`Not saved yet: ${p.error}`);
+            return;
+          }
+          diagramRef.current = p.diagram;
+          setSession((cur) =>
+            cur ? { ...cur, revision: p.revision, diagram: p.diagram, can_undo: p.can_undo, can_redo: p.can_redo } : cur,
+          );
+        })
+        .catch(() => setLogicMsg("Not saved yet: the studio server did not answer."));
+    });
+  }, []);
+
   const timing = useLogicTiming({
     logic,
     active: activeView === "logic" && !!sessionId,
     resetKey: sessionId,
     commit: commitLogic,
   });
+  const seqTiming = useSeqAnalysis({ seq, active: activeView === "seq" && !!sessionId, resetKey: sessionId });
 
   const activeState =
     playIdx >= 0 && simResult?.trace?.[playIdx]
@@ -163,14 +228,18 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   );
 
   const presetList = useMemo(
-    () => [...templates, ...LOGIC_GOLDENS.filter((g) => !templates.some((t) => t.id === g.id))],
+    () => [
+      ...templates,
+      ...[...LOGIC_GOLDENS, ...SEQ_GOLDENS].filter((g) => !templates.some((t) => t.id === g.id)),
+    ],
     [templates],
   );
   presetRef.current = presetList;
 
   const defaultExample = useCallback((key) => {
     const list = presetRef.current;
-    return key === "logic" ? examplesFor(list, "logic")[0] : examplesFor(list, "fsm", key.split(":")[1])[0];
+    if (key === "logic" || key === "seq") return examplesFor(list, key)[0];
+    return examplesFor(list, "fsm", key.split(":")[1])[0];
   }, []);
 
   const syncUrl = useCallback(
@@ -195,8 +264,11 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       const lg = p.diagram?.logic || EMPTY_LOGIC;
       logicRef.current = lg;
       setLogic(lg);
+      const sq = normSeq(p.diagram?.seq);
+      seqRef.current = sq;
+      setSeq(sq);
       setActiveView(viewOf(key));
-      if (key !== "logic") setMachineType(key === "fsm:mealy" ? "mealy" : "moore");
+      if (key !== "logic" && key !== "seq") setMachineType(key === "fsm:mealy" ? "mealy" : "moore");
       setSession(p);
       setGoldenId(snap.goldenId || "");
       setInputString(snap.inputString || "");
@@ -273,7 +345,10 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
         const pal = await fetch("/api/digital-studio/palette").then((r) => r.json()).catch(() => ({ templates: [] }));
         if (!live) return;
         setTemplates(pal.templates || []);
-        presetRef.current = [...(pal.templates || []), ...LOGIC_GOLDENS.filter((g) => !(pal.templates || []).some((t) => t.id === g.id))];
+        presetRef.current = [
+          ...(pal.templates || []),
+          ...[...LOGIC_GOLDENS, ...SEQ_GOLDENS].filter((g) => !(pal.templates || []).some((t) => t.id === g.id)),
+        ];
         const tpl = presetRef.current.find((t) => t.id === golden) || { id: golden };
         const key = keyOfTemplate(tpl);
         let snap = null;
@@ -389,7 +464,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   function stash(key) {
     const live = liveRef.current;
     const base = diagramRef.current || live.session.diagram;
-    const diagram = key === "logic" ? { ...base, logic: logicRef.current } : base;
+    const diagram = key === "logic" ? { ...base, logic: logicRef.current } : key === "seq" ? { ...base, seq: seqRef.current || base.seq } : base;
     return { ...live, session: { ...live.session, diagram } };
   }
 
@@ -608,7 +683,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
 
   function switchView(view) {
     if (view === activeView || !sessionIdRef.current) return;
-    if (view === "logic") return switchSection("logic");
+    if (view === "logic" || view === "seq") return switchSection(view);
     const key = cacheRef.current[`fsm:${machineType}`] || defaultExample(`fsm:${machineType}`) ? `fsm:${machineType}` : "fsm:moore";
     return switchSection(key);
   }
@@ -695,6 +770,11 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
         const lg = p.diagram?.logic || EMPTY_LOGIC;
         logicRef.current = lg;
         setLogic(lg);
+        if (p.diagram?.seq) {
+          const sq = normSeq(p.diagram.seq);
+          seqRef.current = sq;
+          setSeq(sq);
+        }
         setSession(p);
         paint(p.diagram, null);
       })
@@ -709,7 +789,8 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat) return;
       const el = e.target;
       const tag = String(el?.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select" || el?.isContentEditable) return;
+      const textual = tag === "input" && !["range", "checkbox", "radio", "button"].includes(String(el.type || "").toLowerCase());
+      if (textual || tag === "textarea" || tag === "select" || el?.isContentEditable) return;
       const k = String(e.key || "").toLowerCase();
       if (k === "z" && !e.shiftKey) {
         e.preventDefault();
@@ -765,6 +846,9 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   }
 
   const design = useDesign({ sessionId, revision, encoding, enabled: activeView === "fsm" && !!sessionId });
+
+  const fsmTiming = useFsmTiming({ sessionId, revision, encoding, params: fsmParams, enabled: activeView === "fsm" && !!sessionId });
+  const failingTargets = new Set((fsmTiming.data?.paths || []).filter((p) => p.slack_ns < 0).map((p) => p.target));
 
   if (!session && !booting && !switching && !bootError && !autoBoot) {
     return (
@@ -843,7 +927,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
 
   return (
     <section
-      className={`ds-app digital-studio studio cs-ctl${activeView === "logic" ? " is-logic" : ""}${switching ? " is-switching" : ""}`}
+      className={`ds-app digital-studio studio cs-ctl${activeView === "logic" ? " is-logic" : ""}${activeView === "seq" ? " is-seq" : ""}${switching ? " is-switching" : ""}`}
       data-section={sectionRef.current}
       aria-busy={switching || undefined}
       aria-label={SECTION_LABEL[sectionRef.current] || "Digital Studio"}
@@ -862,8 +946,9 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
           onMachine={setMachine}
           resultsStale={resultsStale}
           simRunning={simRunning}
-          logicStatus={timing.status}
+          logicStatus={activeView === "seq" ? seqTiming.status : timing.status}
           logicInputCount={logic.inputs.length}
+          statusText={activeView === "seq" ? seqStatusTitle(seqTiming.status, seq) : undefined}
           onFit={() => fitApi.current?.(true)}
           onUndo={() => undoRedo("undo")}
           onRedo={() => undoRedo("redo")}
@@ -875,7 +960,17 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
         />
         <div className="ds-progress" aria-hidden="true" />
 
-        {activeView === "logic" ? (
+        {activeView === "seq" ? (
+          <SeqView
+            key={sessionId}
+            seq={seq}
+            commit={commitSeq}
+            timing={seqTiming}
+            caption={summary}
+            fitApi={fitApi}
+            resetKey={sessionId}
+          />
+        ) : activeView === "logic" ? (
           <LogicView
             key={sessionId}
             logic={logic}
@@ -1000,6 +1095,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
 
             <FsmResults
               head={fsmHead}
+              timingBad={failingTargets.size > 0}
               panels={{
                 table: (
                   <StateTable
@@ -1015,7 +1111,8 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
                     onEditCell={updateTableCell}
                   />
                 ),
-                design: <DesignPanel design={design} encoding={encoding} onEncoding={setEncoding} />,
+                design: <DesignPanel design={design} encoding={encoding} onEncoding={setEncoding} failing={failingTargets} />,
+                timing: <FsmSlack timing={fsmTiming} params={fsmParams} onParams={setFsmParams} />,
                 sim: (
                   <SimPanel
                     diagram={diagram}

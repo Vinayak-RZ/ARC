@@ -655,9 +655,9 @@
 
 /* Narrow windows: the secondary actions keep their icon and lose the word, so the bar never scrolls. */
 .ds-app .ds-bar .cs-preset-select {
-  width: 232px;
+  width: 250px;
 }
-@media (max-width: 1360px) {
+@media (max-width: 1420px) {
   .ds-app .ds-bar .cs-preset-select {
     width: 212px;
   }
