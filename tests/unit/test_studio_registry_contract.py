@@ -286,3 +286,31 @@ def test_cli_lists_and_calls_registered_studios(tmp_path: Path, monkeypatch, cap
     assert json.loads(capsys.readouterr().out)["ok"] is True
     assert main(["studio", "call", "nope_tool"]) == 1
     assert main(["studio", "tools", "nope"]) == 2
+
+
+def test_stdio_loop_survives_bad_lines_and_unknown_methods() -> None:
+    import io
+
+    from electrical_engineer.mcp.server import serve
+
+    lines = "\n".join(
+        [
+            "{not json",
+            "[1, 2]",
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "no/such/method"}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"}),
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled"}),
+            json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/list"}),
+            json.dumps({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "control_studio_validate"}}),
+        ]
+    )
+    out = io.StringIO()
+    serve(io.StringIO(lines + "\n"), out)
+    replies = [json.loads(x) for x in out.getvalue().splitlines()]
+    assert replies[0]["error"]["code"] == -32700
+    assert replies[1]["error"]["code"] == -32600
+    assert replies[2]["id"] == 1 and replies[2]["error"]["code"] == -32601
+    assert replies[3] == {"jsonrpc": "2.0", "id": 2, "result": {}}
+    assert replies[4]["id"] == 3 and len(replies[4]["result"]["tools"]) == len(TOOLS)
+    assert replies[5]["id"] == 4 and replies[5]["result"]["isError"] is True  # missing session_id: a result, not a crash
+    assert len(replies) == 6
