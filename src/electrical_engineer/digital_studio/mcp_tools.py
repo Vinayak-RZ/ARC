@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from electrical_engineer.digital_studio import session as session_mod
+from electrical_engineer.digital_studio import timing as timing_mod
 from electrical_engineer.digital_studio.minimize import minimize_diagram
 from electrical_engineer.digital_studio.schema import StudioError, parse_diagram
 from electrical_engineer.digital_studio.simulate import simulate_sequence
@@ -103,6 +104,36 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "digital_studio_timing_analyze",
+        "description": (
+            "Gate-level static timing (critical path, fmax), transport-delay waveforms, glitches and an "
+            "exhaustive hazard scan. Give session_id (uses diagram.logic) or a logic object; optional stimulus."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string"},
+                "logic": {"type": "object"},
+                "stimulus": {"type": "object"},
+            },
+        },
+    },
+    {
+        "name": "digital_studio_fix_hazard",
+        "description": (
+            "Add the consensus term that removes a static-1 hazard. Give session_id (saved to the session) "
+            "or a logic object; optional hazard (from timing_analyze), default the first fixable one."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string"},
+                "logic": {"type": "object"},
+                "hazard": {"type": "object"},
+            },
+        },
+    },
+    {
         "name": "digital_studio_export",
         "description": "Export diagram JSON.",
         "inputSchema": {
@@ -130,6 +161,8 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 "ui_url": f"{ui_page_url()}?view=studio&tab=digital&session={sid}",
                 "waits": False,
             }
+        if name in ("digital_studio_timing_analyze", "digital_studio_fix_hazard"):
+            return _timing_tool(name, args)
         sid = str(args.get("session_id") or "")
         if not sid:
             return {"error": "session_id required", "waits": False}
@@ -211,3 +244,35 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return {"error": f"unknown digital studio tool {name}", "waits": False}
     except StudioError as exc:
         return {"error": str(exc), "waits": False}
+
+
+def _timing_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    from electrical_engineer.ui_server.app import ui_page_url
+
+    sid = str(args.get("session_id") or "")
+    payload = session_mod.load_session(sid) if sid else None
+    logic = args.get("logic") or ((payload or {}).get("diagram") or {}).get("logic")
+    if not logic:
+        return {"error": "session_id with a logic diagram, or a logic object, is required", "waits": False}
+    ui = f"{ui_page_url()}?view=studio&tab=digital&session={sid}" if sid else None
+    if name == "digital_studio_timing_analyze":
+        result = timing_mod.analyze(logic, args.get("stimulus"))
+        result["ui_url"] = ui
+        result["waits"] = False
+        return result
+    hazard = args.get("hazard")
+    if not isinstance(hazard, dict):
+        hazards = timing_mod.analyze(logic)["hazards"]
+        hazard = next((h for h in hazards if h["fixable"]), None)
+        if hazard is None:
+            return {"error": "no fixable static-1 hazard found", "waits": False}
+    new_logic, added = timing_mod.fix_hazard(logic, hazard)
+    out: dict[str, Any] = {"ok": True, "logic": new_logic, "added_gate": added, "waits": False, "ui_url": ui}
+    if payload is not None:
+        diagram = dict(payload["diagram"])
+        diagram["logic"] = new_logic
+        saved = session_mod.apply_diagram(
+            sid, diagram, author="agent", op="fix_hazard", target=added, auto_sync_table=False
+        )
+        out["revision"] = saved["revision"]
+    return out

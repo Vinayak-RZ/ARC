@@ -78,6 +78,7 @@ def ensure_run_session(
         payload,
         {"op": "create", "target": "problem_plant", "detail": {"k": plant_k, "tau": plant_tau}},
         "agent",
+        snapshot=False,
     )
     save_session(session_id, payload, root)
     return payload
@@ -141,12 +142,13 @@ def create_session(
         "presence": {"agent_editing": False, "last_author": "system", "highlight_until_ms": 0},
         "updated_at_ms": int(time.time() * 1000),
     }
-    if diagram.get("blocks"):
-        payload["undo_stack"] = [json.loads(json.dumps(diagram))]
+    # The undo stack always starts with exactly the initial diagram (its top is the current state).
+    payload["undo_stack"] = [json.loads(json.dumps(diagram))]
     _append_op(
         payload,
         {"op": "create", "target": golden or "blank", "detail": {"title": title}},
         "agent" if golden else "human",
+        snapshot=False,
     )
     save_session(sid, payload, root)
     return payload
@@ -198,7 +200,14 @@ def list_sessions(root: Path | None = None, *, limit: int = 12) -> list[dict[str
     return items
 
 
-def _append_op(payload: dict[str, Any], op: dict[str, Any], author: str) -> dict[str, Any]:
+def _append_op(
+    payload: dict[str, Any], op: dict[str, Any], author: str, *, snapshot: bool = True
+) -> dict[str, Any]:
+    """Log an op and bump the revision.
+
+    ``snapshot`` pushes the diagram as a new undo step and clears redo (edits). Create, undo and
+    redo pass ``snapshot=False`` because they manage the stacks themselves.
+    """
     entry = {
         "id": f"op-{len(payload.get('op_log') or []) + 1}",
         "ts_ms": int(time.time() * 1000),
@@ -208,11 +217,11 @@ def _append_op(payload: dict[str, Any], op: dict[str, Any], author: str) -> dict
     payload.setdefault("op_log", []).append(entry)
     payload["revision"] = int(payload.get("revision") or 0) + 1
     payload["updated_at_ms"] = entry["ts_ms"]
-    snapshot = json.loads(json.dumps(payload.get("diagram")))
-    payload.setdefault("undo_stack", []).append(snapshot)
-    payload["redo_stack"] = []
-    if len(payload["undo_stack"]) > 64:
-        payload["undo_stack"] = payload["undo_stack"][-64:]
+    if snapshot:
+        payload.setdefault("undo_stack", []).append(json.loads(json.dumps(payload.get("diagram"))))
+        payload["redo_stack"] = []
+        if len(payload["undo_stack"]) > 64:
+            payload["undo_stack"] = payload["undo_stack"][-64:]
     return entry
 
 
@@ -281,10 +290,12 @@ def undo(session_id: str, *, author: str = "human", root: Path | None = None) ->
     if len(stack) < 2:
         raise StudioError("nothing to undo")
     current = stack.pop()
+    # older sessions may hold repeated snapshots; skip any identical to the current diagram
+    while len(stack) > 1 and stack[-1] == current:
+        stack.pop()
     payload.setdefault("redo_stack", []).append(current)
-    payload["diagram"] = stack[-1]
-    payload["revision"] = int(payload.get("revision") or 0) + 1
-    _append_op(payload, {"op": "undo"}, author)
+    payload["diagram"] = json.loads(json.dumps(stack[-1]))
+    _append_op(payload, {"op": "undo"}, author, snapshot=False)
     save_session(session_id, payload, root)
     return {"session_id": session_id, "diagram": payload["diagram"], "revision": payload["revision"]}
 
@@ -295,10 +306,9 @@ def redo(session_id: str, *, author: str = "human", root: Path | None = None) ->
     if not rstack:
         raise StudioError("nothing to redo")
     restored = rstack.pop()
-    payload["diagram"] = restored
+    payload["diagram"] = json.loads(json.dumps(restored))
     payload.setdefault("undo_stack", []).append(restored)
-    payload["revision"] = int(payload.get("revision") or 0) + 1
-    _append_op(payload, {"op": "redo"}, author)
+    _append_op(payload, {"op": "redo"}, author, snapshot=False)
     save_session(session_id, payload, root)
     return {"session_id": session_id, "diagram": payload["diagram"], "revision": payload["revision"]}
 

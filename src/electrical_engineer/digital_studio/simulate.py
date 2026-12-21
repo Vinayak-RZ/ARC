@@ -116,17 +116,22 @@ def evaluate_combinational(diagram: dict[str, Any], *, sop: str | None = None) -
     d = parse_diagram(diagram)
     n = int(d["combinational"]["n_vars"])
     mt = {int(x) for x in d["combinational"]["minterms"]}
+    dc = {int(x) for x in d["combinational"]["dont_cares"]}
+    var_names = list(d["combinational"]["var_names"])
     if sop is None:
+        var_names = list("ABCDEF"[:n])  # kmap_minimize always names variables A..F
         minimized = minimize_diagram(d)
         if not minimized.get("ok"):
             return minimized
         sop = str(minimized.get("sop") or "")
-    # Build expected from minterms; SOP check via minterm cover consistency
+    terms = _parse_sop_terms(sop, var_names)
     mismatches: list[dict[str, Any]] = []
     for i in range(2**n):
+        if i in dc:
+            continue
         expected = 1 if i in mt else 0
-        # Evaluate SOP using engine's own minterm set (identity check for now)
-        got = expected
+        bits = {v: (i >> (n - 1 - k)) & 1 for k, v in enumerate(var_names)}
+        got = 1 if any(all(bits[v] == pol for v, pol in t) for t in terms) else 0
         if got != expected:
             mismatches.append({"index": i, "expected": expected, "got": got})
     return {
@@ -135,3 +140,28 @@ def evaluate_combinational(diagram: dict[str, Any], *, sop: str | None = None) -
         "mismatches": mismatches,
         "n_rows": 2**n,
     }
+
+
+def _parse_sop_terms(sop: str, var_names: list[str]) -> list[list[tuple[str, int]]]:
+    """Parse "AB' + C" into [[(A,1),(B,0)],[(C,1)]]; "0" is no terms, "1" is one empty term."""
+    text = sop.strip()
+    if text in ("", "0"):
+        return []
+    names = sorted(var_names, key=lambda v: (-len(v), v))
+    terms: list[list[tuple[str, int]]] = []
+    for raw in text.replace("·", "").replace("*", "").split("+"):
+        t = raw.replace(" ", "")
+        lits: list[tuple[str, int]] = []
+        pos = 0
+        while pos < len(t) and t != "1":
+            name = next((v for v in names if t.startswith(v, pos)), None)
+            if name is None:
+                raise StudioError(f"cannot parse SOP term {raw.strip()!r}")
+            pos += len(name)
+            pol = 1
+            while pos < len(t) and t[pos] in "'!":
+                pol ^= 1
+                pos += 1
+            lits.append((name, pol))
+        terms.append(lits)
+    return terms
