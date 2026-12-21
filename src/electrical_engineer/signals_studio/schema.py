@@ -25,6 +25,11 @@ SYSTEMS = ("none", "lowpass", "highpass")
 RECON = ("ideal", "zoh", "foh")
 FILTER_TYPES = ("lowpass", "highpass", "bandpass")
 TAPERS = ("rect", "hamming")
+FILTER_DESIGNS = ("ideal", "butterworth", "chebyshev1", "rc", "rlc")
+CIRCUIT_BY = ("fc", "parts")
+MAX_FILTER_ORDER = 8
+SEQ_MODES = ("values", "formula")
+MAX_FORMULA_SPAN = 64
 DEFAULT_EXPR = "exp(-2t)*u(t)"
 MAX_DISCRETE_SPAN = 400
 SCALES = ("2", "5", "10", "50")
@@ -51,6 +56,11 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "x_start": 0,
         "h_start": 0,
         "n": 1,
+        "seq": "values",
+        "x_expr": "0.8^n*u(n)",
+        "h_expr": "u(n)-u(n-5)",
+        "k_lo": 0,
+        "k_hi": 15,
     },
     "series": {
         "wave": "square",
@@ -74,7 +84,24 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "t": 1.0,
     },
     "sampling": {"mode": "tone", "f": 3.0, "B": 2.0, "fs": 4.0, "recon": "ideal", "anti_alias": False},
-    "filters": {"type": "lowpass", "W": 1.0, "f0": 3.0, "delay": 0.0, "length": 8.0, "taper": "rect"},
+    "filters": {
+        "type": "lowpass",
+        "W": 1.0,
+        "f0": 3.0,
+        "delay": 0.0,
+        "length": 8.0,
+        "taper": "rect",
+        "design": "ideal",
+        "order": 4,
+        "ripple_db": 1.0,
+        "by": "fc",
+        "Q": 0.707,
+        "R_ohm": 100.0,
+        "L_henry": 0.01,
+        "C_farad": 1e-6,
+        "input": "u(t)-u(t-2)",
+        "f_test": 0.0,
+    },
     "discrete": {"expr": "0.8^n*u(n)", "n0": -5, "n1": 30, "periodic": False, "N0": 8, "omega0": math.pi / 4},
 }
 
@@ -98,6 +125,12 @@ FIELDS: dict[str, dict[str, str]] = {
         "x_start": "index k of the first x sample (whole number)",
         "h_start": "index k of the first h sample (whole number)",
         "n": "output index n shown (whole number)",
+        "seq": '"values" (type up to 32 numbers in x_values / h_values) or "formula" (x_expr and h_expr in n over k_lo..k_hi)',
+        "x_expr": "x[n] as a formula in n (seq = formula), e.g. 0.8^n*u(n), u(n)-u(n-5), cos(pi*n/4), delta(n-1); u(0) = 1",
+        "h_expr": "h[n] as a formula in n (seq = formula), same language as x_expr",
+        "k_lo": "first index n where the formulas are sampled (whole number)",
+        "k_hi": f"last index n where the formulas are sampled (whole number, k_lo < k_hi, at most {MAX_FORMULA_SPAN} samples); "
+        "zeros at either end are trimmed, and a sequence that goes on past k_hi is cut there",
     },
     "series": {
         "wave": " | ".join(WAVES) + " (pulse_train uses duty; custom repeats expr over 0 ≤ t < T)",
@@ -140,6 +173,19 @@ FIELDS: dict[str, dict[str, str]] = {
         "delay": "delay t_d in seconds; a delay of at least length/2 makes the truncated filter causal",
         "length": "length L in seconds of the window that cuts h(t) to a practical filter (> 0)",
         "taper": "window: rect (plain truncation, more ripple) or hamming (smoother)",
+        "design": (
+            "ideal (the ideal filter cut to a window: uses delay, length, taper) | butterworth | chebyshev1 "
+            "(analog, order N, cutoff W; band-pass edges f0 ± W) | rc (first order) | rlc (series RLC, second order)"
+        ),
+        "order": f"Butterworth / Chebyshev order N, 1 to {MAX_FILTER_ORDER}",
+        "ripple_db": "Chebyshev I passband ripple in dB (> 0); |H| is this far down at the cutoff W",
+        "by": '"fc" (rc: cutoff W; rlc: f₀ = W, or f0 for band-pass, and Q) or "parts" (R_ohm, L_henry, C_farad)',
+        "Q": "RLC quality factor (> 0) when by = fc; 0.707 is maximally flat, 0.5 critically damped",
+        "R_ohm": "resistance in Ω (> 0) when by = parts; RC cutoff 1/(2πRC), RLC Q = √(L/C)/R",
+        "L_henry": "inductance in H (> 0) when by = parts; RLC f₀ = 1/(2π√(LC))",
+        "C_farad": "capacitance in F (> 0) when by = parts",
+        "input": "input x(t) passed through the filter, " + _TYPED,
+        "f_test": "frequency in Hz (≥ 0) where the group delay readout is taken; 0 means DC",
     },
     "discrete": {
         "expr": "x[n] as a typed sequence in n, e.g. 0.8^n*u(n), cos(pi*n/4), u(n+2)-u(n-3), delta(n-1); u(0) = 1",
@@ -165,6 +211,18 @@ EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
             "label": "rect(t) * rect(t) = Λ(t)",
             "params": {"mode": "ct", "x": _signal("rect"), "h": _signal("rect"), "t": 0.0},
         },
+        "dt_exp_conv_pulse": {
+            "label": "0.8ⁿu[n] * (u[n] − u[n−5])",
+            "params": {"mode": "dt", "seq": "formula", "x_expr": "0.8^n*u(n)", "h_expr": "u(n)-u(n-5)", "k_lo": 0, "k_hi": 20, "n": 4},
+        },
+        "dt_pulse_conv_pulse": {
+            "label": "Two 4-sample pulses: a triangle",
+            "params": {"mode": "dt", "seq": "formula", "x_expr": "u(n)-u(n-4)", "h_expr": "u(n)-u(n-4)", "k_lo": 0, "k_hi": 10, "n": 3},
+        },
+        "dt_cos_through_average": {
+            "label": "cos(πn/4) through a 2-point average",
+            "params": {"mode": "dt", "seq": "formula", "x_expr": "cos(pi*n/4)*u(n)", "h_expr": "0.5*(delta(n)+delta(n-1))", "k_lo": 0, "k_hi": 16, "n": 6},
+        },
     },
     "series": {
         "exp_half_period_pi": {
@@ -178,9 +236,33 @@ EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
         },
     },
     "filters": {
-        "ideal_lowpass": {"label": "Ideal low-pass: h(t) starts before t = 0", "params": {"type": "lowpass", "W": 1.0, "delay": 0.0, "length": 8.0, "taper": "rect"}},
-        "truncated_causal": {"label": "Truncated and delayed by L/2: causal", "params": {"type": "lowpass", "W": 1.0, "delay": 4.0, "length": 8.0, "taper": "rect"}},
-        "hamming": {"label": "Hamming window: less ripple", "params": {"type": "lowpass", "W": 1.0, "delay": 4.0, "length": 8.0, "taper": "hamming"}},
+        "ideal_lowpass": {"label": "Ideal low-pass: h(t) starts before t = 0", "params": {"design": "ideal", "type": "lowpass", "W": 1.0, "delay": 0.0, "length": 8.0, "taper": "rect"}},
+        "truncated_causal": {"label": "Truncated and delayed by L/2: causal", "params": {"design": "ideal", "type": "lowpass", "W": 1.0, "delay": 4.0, "length": 8.0, "taper": "rect"}},
+        "hamming": {"label": "Hamming window: less ripple", "params": {"design": "ideal", "type": "lowpass", "W": 1.0, "delay": 4.0, "length": 8.0, "taper": "hamming"}},
+        "butterworth_4": {
+            "label": "Butterworth, 4th order, f_c = 1 Hz: a pulse goes in",
+            "params": {"design": "butterworth", "type": "lowpass", "order": 4, "W": 1.0, "input": "u(t)-u(t-2)"},
+        },
+        "chebyshev_4": {
+            "label": "Chebyshev I, 4th order, 1 dB ripple: sharper, rings more",
+            "params": {"design": "chebyshev1", "type": "lowpass", "order": 4, "ripple_db": 1.0, "W": 1.0, "input": "u(t)-u(t-2)"},
+        },
+        "butterworth_bandpass": {
+            "label": "Butterworth band-pass 2–4 Hz picks one tone out",
+            "params": {"design": "butterworth", "type": "bandpass", "order": 3, "f0": 3.0, "W": 1.0, "input": "(sin(2*pi*3t)+sin(2*pi*8t))*rect((t-2)/4)"},
+        },
+        "rc_lowpass": {
+            "label": "RC low-pass, R = 1 kΩ, C = 159 µF (f_c ≈ 1 Hz)",
+            "params": {"design": "rc", "type": "lowpass", "by": "parts", "R_ohm": 1000.0, "C_farad": 159e-6, "input": "u(t)-u(t-2)"},
+        },
+        "rlc_bandpass_q5": {
+            "label": "Series RLC band-pass, f₀ = 3 Hz, Q = 5",
+            "params": {"design": "rlc", "type": "bandpass", "by": "fc", "f0": 3.0, "Q": 5.0, "input": "sin(2*pi*3t)*u(t)"},
+        },
+        "rlc_highpass_parts": {
+            "label": "Series RLC high-pass from R, L, C",
+            "params": {"design": "rlc", "type": "highpass", "by": "parts", "R_ohm": 10.0, "L_henry": 1.0, "C_farad": 0.01, "input": "u(t)", "f_test": 1.0},
+        },
     },
     "discrete": {
         "exp_0_8": {"label": "0.8ⁿ u[n]", "params": {"expr": "0.8^n*u(n)", "periodic": False, "n0": -5, "n1": 30}},
@@ -368,6 +450,12 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
                 out[key] = _num(view, key, v)
             elif key in ("x_values", "h_values"):
                 out[key] = _seq(view, key, v)
+            elif key == "seq":
+                out[key] = _choice(view, key, v, SEQ_MODES)
+            elif key in ("x_expr", "h_expr"):
+                out[key] = _expr(view, key, v, "n")
+            elif key in ("k_lo", "k_hi"):
+                out[key] = _int(view, key, v, lo=-1000, hi=1000)
             else:
                 out[key] = _int(view, key, v)
         elif view == "series":
@@ -402,8 +490,18 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
                 out[key] = _choice(view, key, v, FILTER_TYPES)
             elif key == "taper":
                 out[key] = _choice(view, key, v, TAPERS)
+            elif key == "design":
+                out[key] = _choice(view, key, v, FILTER_DESIGNS)
+            elif key == "by":
+                out[key] = _choice(view, key, v, CIRCUIT_BY)
+            elif key == "order":
+                out[key] = _int(view, key, v, lo=1, hi=MAX_FILTER_ORDER)
+            elif key == "input":
+                out[key] = _expr(view, key, v, "t")
             elif key == "delay":
                 out[key] = _num(view, key, v)
+            elif key == "f_test":
+                out[key] = _num(view, key, v, lo=0.0)
             else:
                 out[key] = _num(view, key, v, positive=True)
         elif view == "discrete":
@@ -437,6 +535,20 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
                 out[key] = _bool(view, key, v)
             else:
                 out[key] = _num(view, key, v, positive=True)
+    if view == "convolution" and {"k_lo", "k_hi"} & set(patch):
+        if out["k_hi"] <= out["k_lo"]:
+            raise SignalsStudioError(f"convolution.k_hi must be above k_lo ({out['k_lo']}), got {out['k_hi']}")
+        if out["k_hi"] - out["k_lo"] + 1 > MAX_FORMULA_SPAN:
+            raise SignalsStudioError(
+                f"convolution samples a formula at most {MAX_FORMULA_SPAN} times; k_hi − k_lo + 1 is {out['k_hi'] - out['k_lo'] + 1}"
+            )
+    if view == "filters":
+        if out["design"] == "rc" and out["type"] == "bandpass":
+            raise SignalsStudioError('filters: a first-order RC has no band-pass; use design "rlc" or type lowpass / highpass')
+        if out["design"] in ("butterworth", "chebyshev1") and out["type"] == "bandpass" and not out["W"] < out["f0"]:
+            raise SignalsStudioError(
+                f"filters: the band-pass edges are f0 ± W, so W ({out['W']:g}) must be below f0 ({out['f0']:g})"
+            )
     if view == "discrete":
         if out["n1"] <= out["n0"]:
             raise SignalsStudioError(f"discrete.n1 must be above n0 ({out['n0']}), got {out['n1']}")

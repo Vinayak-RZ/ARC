@@ -1,9 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useShared } from "./shared.jsx";
 import { linspace, makeSignal } from "../../studio-engine/signals/library.js";
-import { convCT, convDT, convGrids, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
+import { convCT, convDT, convGrids, dtWindow, overlapAt, sequenceFromFormula, trapz } from "../../studio-engine/signals/convolve.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { QUAD_SHAPES, Select, SignalPicker, Slider, Tex, ViewLayout, quadSig, signalTex, texNum, useAnimate, wrap } from "./parts.jsx";
+import {
+  CursorReadout,
+  ExprInput,
+  QUAD_SHAPES,
+  Segment,
+  Select,
+  SignalPicker,
+  Slider,
+  Tex,
+  ViewLayout,
+  quadSig,
+  signalTex,
+  texNum,
+  useAnimate,
+  wrap,
+} from "./parts.jsx";
 import { HELP } from "./help.js";
 
 // ponytail: steps and ramps never end, so their convolution is cut where support() stops drawing them.
@@ -112,6 +127,20 @@ function Continuous({ mode, setMode }) {
     >
       <Plot series={top} xDomain={VIEW} xLabel="τ (s)" onDragX={setT0} markers={[{ x: t0, label: "t" }]} ariaLabel="x of tau and the flipped, shifted h" />
       <Plot series={bottom} xDomain={VIEW} xLabel="t (s)" yLabel="y(t)" onDragX={setT0} markers={[{ x: t0 }]} ariaLabel="Output y of t" />
+      <CursorReadout
+        label="Cursor on x, h and y, in seconds"
+        unit="s"
+        value={t0}
+        min={VIEW[0]}
+        max={VIEW[1]}
+        step={10 ** Math.floor(Math.log10((VIEW[1] - VIEW[0]) / 200))}
+        onChange={setT0}
+        items={[
+          { label: "x(t)", value: x(t0) },
+          { label: "h(t)", value: h(t0) },
+          { label: "y(t)", value: area },
+        ]}
+      />
     </ViewLayout>
   );
 }
@@ -156,47 +185,95 @@ function parseSeq(text) {
     .slice(0, 32);
 }
 
+// Discrete worked examples; schema.py EXAMPLES has the same ones (dt_*).
+const DT_EXAMPLES = {
+  dt_exp_conv_pulse: { label: "0.8ⁿu[n] * (u[n] − u[n−5])", set: { seq: "formula", x_expr: "0.8^n*u(n)", h_expr: "u(n)-u(n-5)", k_lo: 0, k_hi: 20, n: 4 } },
+  dt_pulse_conv_pulse: { label: "Two 4-sample pulses: a triangle", set: { seq: "formula", x_expr: "u(n)-u(n-4)", h_expr: "u(n)-u(n-4)", k_lo: 0, k_hi: 10, n: 3 } },
+  dt_cos_through_average: {
+    label: "cos(πn/4) through a 2-point average",
+    set: { seq: "formula", x_expr: "cos(pi*n/4)*u(n)", h_expr: "0.5*(delta(n)+delta(n-1))", k_lo: 0, k_hi: 16, n: 6 },
+  },
+};
+const SEQ_STARTERS = ["0.8^n*u(n)", "u(n)-u(n-5)", "cos(pi*n/4)*u(n)", "delta(n)-delta(n-1)", "n*(u(n)-u(n-6))"];
+const MAX_FORMULA_SPAN = 64;
+
+/** Same rule as seq_text in compute.py: every value up to 10, else the first 8 and a count. */
+function seqText(y) {
+  return y.length <= 10 ? y.map((v) => fmt(v)).join(", ") : `${y.slice(0, 8).map((v) => fmt(v)).join(", ")}, … (${y.length} samples)`;
+}
+
 function Discrete({ mode, setMode }) {
-  const [x, setXVals] = useShared("x_values", X_VALUES_INIT);
-  const [h, setHVals] = useShared("h_values", H_VALUES_INIT);
-  const [xText, setXText] = useSeqText(x, setXVals);
-  const [hText, setHText] = useSeqText(h, setHVals);
-  const [x0, setX0] = useShared("x_start", 0);
-  const [h0, setH0] = useShared("h_start", 0);
+  const [xVals, setXVals] = useShared("x_values", X_VALUES_INIT);
+  const [hVals, setHVals] = useShared("h_values", H_VALUES_INIT);
+  const [xText, setXText] = useSeqText(xVals, setXVals);
+  const [hText, setHText] = useSeqText(hVals, setHVals);
+  const [xStart, setX0] = useShared("x_start", 0);
+  const [hStart, setH0] = useShared("h_start", 0);
+  const [seq, setSeq] = useShared("seq", "values");
+  const [xExpr, setXExpr] = useShared("x_expr", "0.8^n*u(n)");
+  const [hExpr, setHExpr] = useShared("h_expr", "u(n)-u(n-5)");
+  const [kLo, setKLo] = useShared("k_lo", 0);
+  const [kHi, setKHi] = useShared("k_hi", 15);
+  const formula = seq === "formula";
+  const fx = useMemo(() => sequenceFromFormula(xExpr, kLo, kHi), [xExpr, kLo, kHi]);
+  const fh = useMemo(() => sequenceFromFormula(hExpr, kLo, kHi), [hExpr, kLo, kHi]);
+  const x = formula ? fx.values : xVals;
+  const h = formula ? fh.values : hVals;
+  const x0 = formula ? fx.start : xStart;
+  const h0 = formula ? fh.start : hStart;
   const { y, start } = convDT(x, h, x0, h0);
   const yEnd = start + Math.max(0, y.length - 1);
-  const lo = Math.min(x0, h0, start) - 2;
-  const hi = Math.max(x0 + x.length, h0 + h.length, yEnd) + 2;
-  const [n0, setN0Raw] = useShared("n", 1);
-  const n = Math.min(hi, Math.max(lo, n0));
-  const setN0 = (v) => setN0Raw(Math.round(v));
-  // Start: step n by one every 0.7 s, wrapping back to the left edge.
+  const [lo, hi] = dtWindow(x, x0, h, h0, y.length);
+  const [nRaw, setNRaw] = useShared("n", 1);
+  const n = Math.min(hi, Math.max(lo, nRaw));
+  const setN = (v) => setNRaw(Math.min(hi, Math.max(lo, Math.round(v))));
+  const stepN = () => setNRaw((v) => (Math.min(hi, Math.max(lo, v)) >= hi ? lo : Math.min(hi, Math.max(lo, v)) + 1));
+  // Start (toolbar) or Play (here): step n by one every 0.7 s, wrapping back to the left edge.
+  const [playing, setPlaying] = useState(false);
   const held = useRef(0);
   useAnimate((dt) => {
     held.current += dt;
     if (held.current < 0.7) return;
     held.current = 0;
-    setN0Raw((v) => (Math.min(hi, Math.max(lo, v)) >= hi ? lo : Math.min(hi, Math.max(lo, v)) + 1));
+    stepN();
   });
+  useEffect(() => {
+    if (!playing) return undefined;
+    const id = setInterval(stepN, 700);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, lo, hi]);
 
   const xAt = (k) => (k >= x0 && k < x0 + x.length ? x[k - x0] : 0);
   const hAt = (k) => (k >= h0 && k < h0 + h.length ? h[k - h0] : 0);
+  const yAt = (k) => (k >= start && k <= yEnd ? y[k - start] : 0);
   const ks = [];
   for (let k = lo; k <= hi; k += 1) ks.push(k);
   const terms = ks.filter((k) => xAt(k) !== 0 && hAt(n - k) !== 0);
   const yn = terms.reduce((s, k) => s + xAt(k) * hAt(n - k), 0);
+  // The running sum: the products added one k at a time.
+  const partial = [];
+  terms.reduce((acc, k) => {
+    const next = acc + xAt(k) * hAt(n - k);
+    partial.push([k, next]);
+    return next;
+  }, 0);
 
   const top = [
     { id: "x", label: "x[k]", style: "primary", kind: "stem", points: ks.map((k) => [k, xAt(k)]) },
     { id: "h", label: `h[${n} − k]`, style: "secondary", kind: "stem", hollow: true, points: ks.map((k) => [k + 0.12, hAt(n - k)]) },
   ];
+  const products = [{ id: "p", label: `x[k]·h[${n} − k]`, style: "positive", kind: "stem", points: ks.map((k) => [k, xAt(k) * hAt(n - k)]) }];
   const bottom = [
-    { id: "y", label: "y[n]", style: "muted", kind: "stem", points: y.map((v, i) => [start + i, v]) },
+    { id: "y", label: "y[n] still to come", style: "muted", kind: "stem", hollow: true, points: y.map((v, i) => [start + i, v]).filter(([m]) => m > n) },
+    { id: "done", label: "y[n] so far", style: "primary", kind: "stem", points: y.map((v, i) => [start + i, v]).filter(([m]) => m < n) },
     { id: "now", style: "primary", kind: "stem", points: [[n, yn]], r: 4.5 },
   ];
+  const shown = terms.length > 8 ? [...terms.slice(0, 4), null, ...terms.slice(-3)] : terms;
   const sumTex = terms.length
-    ? `${terms.map((k) => `${texNum(xAt(k))}\\cdot${texNum(hAt(n - k))}`).join(" + ")} = ${texNum(yn, 4)}`
+    ? `${shown.map((k) => (k === null ? "\\cdots" : `${texNum(xAt(k))}\\cdot${texNum(hAt(n - k))}`)).join(" + ")} = ${texNum(yn, 4)}`
     : "0";
+  const spanBad = kHi - kLo + 1 > MAX_FORMULA_SPAN || kHi <= kLo;
 
   return (
     <ViewLayout
@@ -209,24 +286,83 @@ function Discrete({ mode, setMode }) {
           </div>
         </>
       }
-      note="Press Start or drag either plot to move n. Each overlapping pair of stems adds its product to y[n]."
+      note={
+        formula
+          ? `x[n] and h[n] are sampled for ${kLo} ≤ n ≤ ${kHi}, zeros at the ends trimmed; a sequence that goes on is cut at n = ${kHi}. Step or Play to slide the flipped h one sample at a time.`
+          : "Step, Play or drag either plot to move n. Each overlapping pair of stems adds its product to y[n]."
+      }
       inspector={
         <>
           <ModeSwitch mode={mode} setMode={setMode} />
-          <Slider label="Output index n" value={n} min={lo} max={hi} step={1} onChange={setN0} />
-          <fieldset className="ss-group">
-            <legend>Sequences</legend>
-            <label className="ss-field">
-              <span className="ss-field-head">x[k] values</span>
-              <input value={xText} aria-label="x values" onChange={(e) => setXText(e.target.value)} />
-            </label>
-            <Slider label="x starts at k =" value={x0} min={-5} max={5} step={1} onChange={setX0} />
-            <label className="ss-field">
-              <span className="ss-field-head">h[k] values</span>
-              <input value={hText} aria-label="h values" onChange={(e) => setHText(e.target.value)} />
-            </label>
-            <Slider label="h starts at k =" value={h0} min={-5} max={5} step={1} onChange={setH0} />
-          </fieldset>
+          <Select
+            label="Course example"
+            value=""
+            options={[["", "Choose an example…"], ...Object.entries(DT_EXAMPLES).map(([id, e]) => [id, e.label])]}
+            onChange={(id) => {
+              const e = DT_EXAMPLES[id];
+              if (!e) return;
+              const set = { seq: setSeq, x_expr: setXExpr, h_expr: setHExpr, k_lo: setKLo, k_hi: setKHi, n: setNRaw };
+              for (const [key, v] of Object.entries(e.set)) set[key](v);
+            }}
+          />
+          <Slider label="Output index n" value={n} min={lo} max={hi} step={1} integer onChange={setN} />
+          <div className="ss-steps" role="group" aria-label="Step through the sum">
+            <button type="button" className="ss-button" onClick={() => setN(lo)} aria-label="First n">
+              ⏮ First
+            </button>
+            <button type="button" className="ss-button" onClick={() => setN(n - 1)} aria-label="Step back one n">
+              ◀ Step
+            </button>
+            <button type="button" className="ss-button" aria-pressed={playing} onClick={() => setPlaying((v) => !v)}>
+              {playing ? "Pause" : "Play"}
+            </button>
+            <button type="button" className="ss-button" onClick={() => setN(n + 1)} aria-label="Step forward one n">
+              Step ▶
+            </button>
+          </div>
+          <Segment
+            label="Sequences"
+            value={seq}
+            options={[
+              ["values", "Numbers"],
+              ["formula", "Formulas in n"],
+            ]}
+            onChange={setSeq}
+          />
+          {formula ? (
+            <fieldset className="ss-group">
+              <legend>Formulas</legend>
+              <ExprInput label="x[n]" variable="n" value={xExpr} onChange={setXExpr} starters={SEQ_STARTERS} />
+              <ExprInput label="h[n]" variable="n" value={hExpr} onChange={setHExpr} starters={SEQ_STARTERS} />
+              <Slider label="From n =" value={kLo} min={-20} max={20} lo={-1000} hi={kHi - 1} step={1} integer onChange={(v) => setKLo(Math.round(v))} />
+              <Slider
+                label="To n ="
+                value={kHi}
+                min={0}
+                max={60}
+                lo={kLo + 1}
+                hi={Math.min(1000, kLo + MAX_FORMULA_SPAN - 1)}
+                step={1}
+                integer
+                onChange={(v) => setKHi(Math.round(v))}
+              />
+              {spanBad ? <span className="ss-field-error">At most {MAX_FORMULA_SPAN} samples, with the last n above the first.</span> : null}
+            </fieldset>
+          ) : (
+            <fieldset className="ss-group">
+              <legend>Sequences</legend>
+              <label className="ss-field">
+                <span className="ss-field-head">x[k] values</span>
+                <input value={xText} aria-label="x values" onChange={(e) => setXText(e.target.value)} />
+              </label>
+              <Slider label="x starts at k =" value={xStart} min={-5} max={5} step={1} onChange={setX0} />
+              <label className="ss-field">
+                <span className="ss-field-head">h[k] values</span>
+                <input value={hText} aria-label="h values" onChange={(e) => setHText(e.target.value)} />
+              </label>
+              <Slider label="h starts at k =" value={hStart} min={-5} max={5} step={1} onChange={setH0} />
+            </fieldset>
+          )}
         </>
       }
       readouts={[
@@ -235,7 +371,7 @@ function Discrete({ mode, setMode }) {
           id: "yseq",
           label: `y[${start}…${yEnd}]`,
           value: y,
-          text: y.map((v) => fmt(v)).join(", "),
+          text: seqText(y),
           solver: "dt_convolution",
           key: "y",
           params: { x, h, x_start: x0, h_start: h0 },
@@ -243,8 +379,27 @@ function Discrete({ mode, setMode }) {
         { id: "ysum", label: "Σ y", value: y.reduce((s, v) => s + v, 0), solver: "dt_convolution", params: { x, h } },
       ]}
     >
-      <Plot series={top} xDomain={[lo - 0.5, hi + 0.5]} xLabel="k" onDragX={setN0} markers={[{ x: n, label: "n" }]} ariaLabel="x of k and flipped h" />
-      <Plot series={bottom} xDomain={[lo - 0.5, hi + 0.5]} xLabel="n" yLabel="y[n]" onDragX={setN0} markers={[{ x: n }]} ariaLabel="Output sequence" />
+      <Plot series={top} height={170} xDomain={[lo - 0.5, hi + 0.5]} xLabel="k" onDragX={setN} markers={[{ x: n, label: "n" }]} ariaLabel="x of k and flipped h" />
+      <Plot series={products} height={130} xDomain={[lo - 0.5, hi + 0.5]} xLabel="k" ariaLabel={`Products x of k times h of ${n} minus k`} />
+      <p className="ss-running" aria-live="polite">
+        Running sum at n = {n}:{" "}
+        {partial.length ? partial.map(([k, v]) => `k = ${k}: ${fmt(v, 4)}`).join(" → ") : "no stems overlap, so y[n] = 0"}
+      </p>
+      <Plot series={bottom} height={170} xDomain={[lo - 0.5, hi + 0.5]} xLabel="n" yLabel="y[n]" onDragX={setN} markers={[{ x: n }]} ariaLabel="Output sequence, built up to n" />
+      <CursorReadout
+        label="Cursor n on x, h and y"
+        symbol="n"
+        value={n}
+        min={lo}
+        max={hi}
+        step={1}
+        onChange={setN}
+        items={[
+          { label: "x[n]", value: xAt(n) },
+          { label: "h[n]", value: hAt(n) },
+          { label: "y[n]", value: yAt(n) },
+        ]}
+      />
     </ViewLayout>
   );
 }

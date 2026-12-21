@@ -1,5 +1,6 @@
 /** Convolution for the Signals Studio: exact for sequences, numeric for continuous time. */
 import { featureScale, linspace, support } from "./library.js";
+import { exprFn } from "./expr.js";
 
 /** y[n] = Σ x[k] h[n−k]. Starts are the index of the first sample. */
 export function convDT(x, h, xStart = 0, hStart = 0) {
@@ -67,4 +68,31 @@ export function convGrids(xs, hs) {
   const k1 = Math.ceil(tb * m);
   const taus = Array.from({ length: k1 - k0 + 1 }, (_, i) => (k0 + i) / m);
   return { view, taus, ts: linspace(view[0], view[1], 401), coarse: 1 / m > want * 10 };
+}
+
+/**
+ * x[k] = g(k) for kLo ≤ k ≤ kHi from a formula in n, zeros trimmed from both ends
+ * (formula_sequence in compute.py). Undefined points count as 0; all zeros gives [0] at kLo.
+ */
+export function sequenceFromFormula(expr, kLo, kHi) {
+  const { fn, error } = exprFn(expr, "n");
+  if (!fn) return { values: [0], start: kLo, error };
+  const vals = [];
+  for (let k = kLo; k <= kHi; k += 1) {
+    const v = fn(k);
+    vals.push(Number.isFinite(v) ? v : 0);
+  }
+  let a = 0;
+  let b = vals.length - 1;
+  while (a <= b && vals[a] === 0) a += 1;
+  while (b >= a && vals[b] === 0) b -= 1;
+  if (a > b) return { values: [0], start: kLo };
+  return { values: vals.slice(a, b + 1), start: kLo + a };
+}
+
+/** Index window the discrete view draws: both sequences and y, plus two samples each side (dt_window). */
+export function dtWindow(x, x0, h, h0, yLen) {
+  const start = x0 + h0;
+  const end = start + Math.max(0, yLen - 1);
+  return [Math.min(x0, h0, start) - 2, Math.max(x0 + x.length, h0 + h.length, end) + 2];
 }

@@ -330,6 +330,111 @@ def fourier_series_numeric(
     return {"a0": a0, "c1": math.hypot(a1, b1), "a1": a1, "b1": b1}
 
 
+def _analog_zpk(design: str, kind: str, W: float, f0: float, order: int, ripple_db: float, by: str, Q: float, R: float, L: float, C: float):
+    """The filter designed with scipy.signal, and where its |H| readout is taken (Hz)."""
+    if design in ("butterworth", "chebyshev1"):
+        N = int(order)
+        if kind == "bandpass":
+            if not W < f0:
+                raise ValueError("band-pass edges f0 ± W need W < f0")
+            wn: float | list[float] = [_TWO_PI * (f0 - W), _TWO_PI * (f0 + W)]
+            f_ref = f0 + W
+        else:
+            wn, f_ref = _TWO_PI * W, W
+        if design == "butterworth":
+            z, p, k = signal.butter(N, wn, btype=kind, analog=True, output="zpk")
+        else:
+            z, p, k = signal.cheby1(N, ripple_db, wn, btype=kind, analog=True, output="zpk")
+        return z, p, k, f_ref
+    if design == "rc":
+        wc = _TWO_PI * W if by == "fc" else 1 / (R * C)
+        if kind == "lowpass":
+            b, a = [wc], [1.0, wc]
+        elif kind == "highpass":
+            b, a = [1.0, 0.0], [1.0, wc]
+        else:
+            raise ValueError("a first-order RC has no band-pass")
+        return (*signal.tf2zpk(b, a), wc / _TWO_PI)
+    if design == "rlc":
+        if by == "fc":
+            w0, a1 = _TWO_PI * (f0 if kind == "bandpass" else W), _TWO_PI * (f0 if kind == "bandpass" else W) / Q
+        else:
+            w0, a1 = 1 / math.sqrt(L * C), R / L  # series RLC: s² + (R/L)s + 1/(LC)
+        den = [1.0, a1, w0 * w0]
+        num = {"lowpass": [w0 * w0], "highpass": [1.0, 0.0, 0.0], "bandpass": [a1, 0.0]}[kind]
+        return (*signal.tf2zpk(num, den), w0 / _TWO_PI)
+    raise ValueError(f"design must be butterworth, chebyshev1, rc or rlc, got {design!r}")
+
+
+def analog_filter_response(
+    design: str,
+    kind: str,
+    W: float,
+    f0: float = 3.0,
+    order: float = 4,
+    ripple_db: float = 1.0,
+    by: str = "fc",
+    Q: float = 0.707,
+    R_ohm: float = 100.0,
+    L_henry: float = 0.01,
+    C_farad: float = 1e-6,
+    f_test: float = 0.0,
+    expr: str = "",
+    t0: float = 0.0,
+    t1: float = 1.0,
+    n_points: float = 0,
+) -> dict:
+    """A practical analog filter by scipy.signal: |H| in dB where the studio reads it, group delay at
+    f_test by differencing the unwrapped phase, the −3 dB (RC) or ±90° / 0° phase (RLC) frequency by
+    root finding, and the output to a typed x(t) by lsim (state space, x straight between samples)."""
+    z, p, k, f_ref = _analog_zpk(design, kind, W, f0, order, ripple_db, by, Q, R_ohm, L_henry, C_farad)
+
+    def H(f_hz):
+        return signal.freqs_zpk(z, p, k, _TWO_PI * np.atleast_1d(np.asarray(f_hz, dtype=float)))[1]
+
+    out: dict = {"gain_db": float(20 * math.log10(abs(H(f_ref)[0]))), "f_ref_hz": float(f_ref)}
+    wref = _TWO_PI * f_ref
+    dw = 1e-6 * wref
+    wt = max(_TWO_PI * f_test, 2 * dw)  # a zero at s = 0 jumps the phase at DC; step just off it
+    ph = np.unwrap(np.angle(signal.freqs_zpk(z, p, k, [wt - dw, wt + dw])[1]))
+    out["group_delay_s"] = float(-(ph[1] - ph[0]) / (2 * dw))
+    if design == "rc":
+        from scipy.optimize import brentq
+
+        out["f3db_hz"] = float(brentq(lambda f: abs(H(f)[0]) ** 2 - 0.5, f_ref / 100, f_ref * 100, xtol=1e-14 * f_ref, rtol=1e-14))
+    if design == "rlc":
+        from scipy.optimize import brentq
+
+        target = {"lowpass": -_PI / 2, "highpass": _PI / 2, "bandpass": 0.0}[kind]
+        out["f_res_hz"] = float(brentq(lambda f: float(np.angle(H(f)[0])) - target, f_ref / 100, f_ref * 100, xtol=1e-14 * f_ref, rtol=1e-14))
+    n = int(n_points)
+    if n >= 2:
+        from electrical_engineer.signals_studio.expr import ExprError, compile_expr
+
+        try:
+            g = compile_expr(expr, "t")
+        except ExprError as exc:
+            raise ValueError(str(exc)) from None
+
+        def x(t: float) -> float:
+            try:
+                v = float(g(t))
+            except (OverflowError, ZeroDivisionError, ValueError):
+                return 0.0
+            return v if math.isfinite(v) else 0.0
+
+        ts = np.linspace(float(t0), float(t1), n)
+        xs = np.array([x(t) for t in ts])
+        # Time in units of 1/ω_ref keeps the state-space coefficients near 1 for high orders.
+        scale = wref
+        sys_n = (np.asarray(z) / scale, np.asarray(p) / scale, k / scale ** (len(p) - len(z)))
+        _, y, _ = signal.lsim(sys_n, U=xs, T=(ts - ts[0]) * scale)  # from rest at t0
+        y = np.real(np.asarray(y, dtype=complex)).ravel()
+        out["y_peak"] = float(np.max(np.abs(y)))
+        out["y_energy"] = float(np.sum(0.5 * (y[1:] ** 2 + y[:-1] ** 2) * np.diff(ts)))
+    return out
+
+
 SPECS: dict[str, SolverSpec] = {
     "fourier_series_std": SolverSpec(
         fn=fourier_series_std,
@@ -410,6 +515,29 @@ SPECS: dict[str, SolverSpec] = {
         ),
         value_key="ripple",
         unit="1",
+    ),
+    "analog_filter_response": SolverSpec(
+        fn=analog_filter_response,
+        params=(
+            Param("design", kind="str", choices=("butterworth", "chebyshev1", "rc", "rlc")),
+            Param("kind", kind="str", choices=("lowpass", "highpass", "bandpass")),
+            Param("W"),
+            Param("f0", default=3.0),
+            Param("order", default=4.0),
+            Param("ripple_db", default=1.0),
+            Param("by", kind="str", choices=("fc", "parts"), default="fc"),
+            Param("Q", default=0.707),
+            Param("R_ohm", default=100.0),
+            Param("L_henry", default=0.01),
+            Param("C_farad", default=1e-6),
+            Param("f_test", default=0.0),
+            Param("expr", kind="str", default=""),
+            Param("t0", default=0.0),
+            Param("t1", default=1.0),
+            Param("n_points", default=0.0),
+        ),
+        value_key="gain_db",
+        unit="dB",
     ),
     "fourier_series_numeric": SolverSpec(
         fn=fourier_series_numeric,

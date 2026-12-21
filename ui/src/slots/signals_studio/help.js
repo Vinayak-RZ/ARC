@@ -30,7 +30,11 @@ export const HELP = {
       p("Output index n", "", "Which output sample is being built. Only stems that overlap contribute.", "The flipped h moves right. y[n] is 0 once nothing overlaps.", "The flipped h moves left."),
       p("Start index k", "", "The index of the first value you typed for x or h.", "That sequence is delayed, and y shifts later by the same amount.", "That sequence starts earlier."),
     ],
-    bullets: ["Type values separated by commas, such as 1, 2, 1. The output has len(x) + len(h) − 1 samples, and Σy = Σx · Σh."],
+    bullets: [
+      "Type values separated by commas, such as 1, 2, 1. The output has len(x) + len(h) − 1 samples, and Σy = Σx · Σh.",
+      "Or type each sequence as a formula in n, such as 0.8^n*u(n) or u(n)-u(n-5), sampled over a range of n. A sequence that goes on is cut at the end of the range.",
+      "Step and Play move n one sample at a time; the products that overlap are added up below the plot.",
+    ],
   },
   series: {
     title: "Fourier series",
@@ -81,6 +85,20 @@ export const HELP = {
       p("Delay t_{d}", "s", "Slides the window to the right in time.", "From t_{d} = L/2 on, h(t) is zero for t < 0 and the filter is causal.", "Part of h(t) falls before t = 0, so it is non-causal."),
     ],
     bullets: ["Hamming tapers the cut: far less stopband leakage than the rectangular window, at the price of a wider transition."],
+  },
+  filters_practical: {
+    title: "Practical filters",
+    intro: "Real filters are rational H(s): poles in the left half-plane, causal by construction. Order and type set how sharp the edge is.",
+    params: [
+      p("Order N", "", "How many poles the Butterworth or Chebyshev filter has.", "A steeper edge (20N dB per decade) and more group delay near the cutoff, so more ringing.", "A gentler edge and a smoother step response."),
+      p("Ripple", "dB", "How far |H| may dip inside a Chebyshev I passband. |H| is this far down at W.", "A steeper edge, but more ripple and ringing.", "Closer to Butterworth."),
+      p("Q", "", "Sharpness of the RLC resonance: √(L/C)/R. 0.707 is flat, 0.5 critically damped.", "A taller, narrower peak at f₀ and a long ring.", "A broad, overdamped response."),
+      p("Input x(t)", "", "The signal passed through the filter, typed like exp(-2t)*u(t).", "Faster edges carry more high frequencies, which the filter cuts or delays.", "A slow input passes almost unchanged through a low-pass."),
+    ],
+    bullets: [
+      "Butterworth is maximally flat and 3 dB down at W; Chebyshev I trades passband ripple for a steeper edge.",
+      "Group delay τ = −dφ/dω is how long each frequency is held up: 1/(ω_c sin(π/2N)) at DC for a Butterworth, RC for the RC circuit.",
+    ],
   },
   discrete: {
     title: "Discrete-time spectra",

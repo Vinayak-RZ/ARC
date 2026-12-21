@@ -129,6 +129,78 @@ def test_golden_sampling_filters_discrete():
     assert per["value"] is False and per["text"] == "no"
 
 
+def test_golden_practical_filters():
+    bw = {r["id"]: r for r in compute.readouts("filters", EXAMPLES["filters"]["butterworth_4"]["params"])}
+    assert bw["hc"]["value"] == pytest.approx(-10 * math.log10(2), abs=1e-9) and bw["hc"]["status"] == "verified"
+    assert bw["gd"]["value"] == pytest.approx(1 / (2 * math.pi * math.sin(math.pi / 8)), rel=1e-9)
+    assert all(bw[k]["status"] == "verified" for k in ("gd", "ypk", "ey"))
+    ch = value("filters", EXAMPLES["filters"]["chebyshev_4"]["params"], "hc")
+    assert ch["value"] == pytest.approx(-1.0, abs=1e-9)
+    rc = {r["id"]: r for r in compute.readouts("filters", {"design": "rc", "by": "parts", "R_ohm": 1000, "C_farad": 1e-4, "input": "u(t)"})}
+    assert rc["fc"]["value"] == pytest.approx(1 / (2 * math.pi * 0.1)) and rc["fc"]["status"] == "verified"
+    assert rc["gd"]["value"] == pytest.approx(0.1, rel=1e-12)
+    assert rc["ypk"]["value"] == pytest.approx(1.0, abs=1e-4)  # step response settles at 1
+    rlc = {r["id"]: r for r in compute.readouts("filters", {"design": "rlc", "type": "lowpass", "by": "fc", "W": 1.0, "Q": 2.0})}
+    assert rlc["hc"]["value"] == pytest.approx(20 * math.log10(2), abs=1e-9)
+    assert rlc["q"]["status"] == "unchecked"
+    # The windowed ideal filter: linear phase, delay t_d; its output stays unchecked.
+    ideal = {r["id"]: r for r in compute.readouts("filters", {"delay": 4.0})}
+    assert ideal["gd"]["value"] == 4.0 and ideal["ypk"]["status"] == "unchecked"
+
+
+def test_filters_validation():
+    from electrical_engineer.signals_studio.schema import SignalsStudioError, validate_patch
+
+    with pytest.raises(SignalsStudioError, match="no band-pass"):
+        validate_patch("filters", DEFAULTS["filters"], {"design": "rc", "type": "bandpass"})
+    with pytest.raises(SignalsStudioError, match="must be below f0"):
+        validate_patch("filters", DEFAULTS["filters"], {"design": "butterworth", "type": "bandpass", "W": 5.0, "f0": 3.0})
+    with pytest.raises(SignalsStudioError, match="order"):
+        validate_patch("filters", DEFAULTS["filters"], {"order": 9})
+    with pytest.raises(SignalsStudioError, match="input"):
+        validate_patch("filters", DEFAULTS["filters"], {"input": "sin("})
+
+
+def test_golden_dt_convolution_from_formulas():
+    # 0.8ⁿu[n] * (u[n] − u[n−5]): y[n] = Σ_{k=max(0,n−4)}^{n} 0.8^k, checked against numpy.convolve
+    ex = EXAMPLES["convolution"]["dt_exp_conv_pulse"]["params"]
+    rs = {r["id"]: r for r in compute.readouts("convolution", ex)}
+    assert rs["yseq"]["status"] == rs["ysum"]["status"] == "verified"
+    assert rs["yn"]["value"] == pytest.approx(sum(0.8**k for k in range(5)), rel=1e-12)  # n = 4
+    y = rs["yseq"]["value"]
+    for n in range(len(y)):
+        want = sum(0.8**k for k in range(max(0, n - 4), min(n, 20) + 1))
+        assert y[n] == pytest.approx(want, rel=1e-12), n
+    tri = value("convolution", EXAMPLES["convolution"]["dt_pulse_conv_pulse"]["params"], "yseq")
+    assert tri["value"] == [1, 2, 3, 4, 3, 2, 1]
+    assert compute.formula_sequence("u(n)-u(n-5)", -4, 12) == ([1.0] * 5, 0)
+
+
+def test_dt_formula_validation():
+    from electrical_engineer.signals_studio.schema import SignalsStudioError, validate_patch
+
+    with pytest.raises(SignalsStudioError, match="at most 64"):
+        validate_patch("convolution", DEFAULTS["convolution"], {"k_lo": 0, "k_hi": 80})
+    with pytest.raises(SignalsStudioError, match="k_hi must be above"):
+        validate_patch("convolution", DEFAULTS["convolution"], {"k_lo": 5, "k_hi": 5})
+
+
+def test_panels_for_filters_and_convolution():
+    from electrical_engineer.signals_studio import figures
+
+    for view, params in [
+        ("filters", {}),
+        ("filters", EXAMPLES["filters"]["chebyshev_4"]["params"]),
+        ("filters", {"type": "highpass"}),
+        ("convolution", {}),
+        ("convolution", EXAMPLES["convolution"]["dt_exp_conv_pulse"]["params"]),
+    ]:
+        merged = {**DEFAULTS[view], **params}
+        ps = figures.panels(view, merged)
+        assert ps and all(s["x"] and len(s["x"]) == len(s["y"]) for p in ps for s in p["series"]), view
+        assert figures.to_csv(view, ps).startswith("view,panel")
+
+
 # Readouts where the studio's grid really is off by more than the check allows; the check reports
 # them as unchecked, which is the point. Fixing the studio's integration would remove them.
 KNOWN_GAPS = {("transform", "exp_a_2", "et")}  # trapezoid across the jump of e^(−2t)u(t): −0.5%

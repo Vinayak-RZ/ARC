@@ -253,21 +253,51 @@ def _conv_grids(xs: dict[str, Any], hs: dict[str, Any]) -> tuple[tuple[float, fl
     return view, taus, np.linspace(view[0], view[1], 401), 1 / m > want * 10
 
 
+def formula_sequence(expr: str, k_lo: int, k_hi: int) -> tuple[list[float], int]:
+    """x[k] = g(k) for k_lo ≤ k ≤ k_hi, zeros trimmed from both ends (sequenceFromFormula in convolve.js).
+
+    Returns (samples, index of the first). Undefined points count as 0; all zeros gives [0] at k_lo.
+    """
+    vals = [float(v) for v in _vectorize(expr, "n")(np.arange(k_lo, k_hi + 1))]
+    nz = [i for i, v in enumerate(vals) if v != 0]
+    if not nz:
+        return [0.0], k_lo
+    return vals[nz[0] : nz[-1] + 1], k_lo + nz[0]
+
+
+def dt_sequences(p: dict[str, Any]) -> tuple[list[float], int, list[float], int]:
+    """(x, x_start, h, h_start) for discrete convolution: typed numbers, or formulas in n."""
+    if p.get("seq") == "formula":
+        k_lo, k_hi = int(p["k_lo"]), int(p["k_hi"])
+        x, x0 = formula_sequence(p["x_expr"], k_lo, k_hi)
+        h, h0 = formula_sequence(p["h_expr"], k_lo, k_hi)
+        return x, x0, h, h0
+    return [float(v) for v in p["x_values"]], int(p["x_start"]), [float(v) for v in p["h_values"]], int(p["h_start"])
+
+
+def dt_window(x: list[float], x0: int, h: list[float], h0: int, y_len: int) -> tuple[int, int]:
+    start = x0 + h0
+    end = start + max(0, y_len - 1)
+    return min(x0, h0, start) - 2, max(x0 + len(x), h0 + len(h), end) + 2
+
+
+def seq_text(y: list[float]) -> str:
+    shown = y if len(y) <= 10 else y[:8]
+    return ", ".join(_fmt(v) for v in shown) + ("" if len(y) <= 10 else f", … ({len(y)} samples)")
+
+
 def _convolution(p: dict[str, Any]) -> list[dict[str, Any]]:
     if p.get("mode") == "dt":
-        x = [float(v) for v in p["x_values"]]
-        h = [float(v) for v in p["h_values"]]
-        x0, h0 = int(p["x_start"]), int(p["h_start"])
+        x, x0, h, h0 = dt_sequences(p)
         y = np.convolve(x, h).tolist() if x and h else []
         start = x0 + h0
         end = start + max(0, len(y) - 1)
-        lo = min(x0, h0, start) - 2
-        hi = max(x0 + len(x), h0 + len(h), end) + 2
+        lo, hi = dt_window(x, x0, h, h0, len(y))
         n = min(hi, max(lo, int(p["n"])))
         yn = y[n - start] if 0 <= n - start < len(y) else 0.0
         return [
             _r("yn", f"y[{n}]", yn, reason="Shown for the cursor; the full sequence is checked."),
-            _r("yseq", f"y[{start}…{end}]", y, text=", ".join(_fmt(v) for v in y), solver="dt_convolution", key="y",
+            _r("yseq", f"y[{start}…{end}]", y, text=seq_text(y), solver="dt_convolution", key="y",
                params={"x": x, "h": h, "x_start": x0, "h_start": h0}),
             _r("ysum", "Σ y", float(sum(y)), solver="dt_convolution", params={"x": x, "h": h}),
         ]
@@ -657,7 +687,266 @@ def practical_filter(kind: str, W: float, f0: float, td: float, L: float, taper:
     return ts, h, H
 
 
+def taper_at(taper: str, L: float, td: float, t: np.ndarray) -> np.ndarray:
+    u = (np.asarray(t, dtype=float) - td) / L
+    return np.where(np.abs(u) > 0.5, 0.0, 0.54 + 0.46 * np.cos(TWO_PI * u) if taper == "hamming" else 1.0)
+
+
+def _edge_weights(n: int) -> np.ndarray:
+    return np.where((np.arange(n) == 0) | (np.arange(n) == n - 1), 0.5, 1.0)
+
+
+def ideal_output(kind: str, W: float, f0: float, td: float, L: float, taper: str, expr: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """y = x * ĥ for the windowed ideal filter (idealOutput in filters.js): both sampled on one Δt, trapezoid in τ.
+
+    Returns (t_x, x, t_y, y). The high-pass adds x(t − t_d) for its δ(t − t_d).
+    """
+    hi = W + (f0 if kind == "bandpass" else 0)
+    n = round(min(4001, max(801, L * hi * 40 + 1)))
+    (xa, xb), _ = expr_extent(expr)
+    dt = min(L, max(L / (n - 1), (xb - xa) / 3000))
+    m = math.floor(L / dt + 1e-9) + 1
+    taus = td - L / 2 + np.arange(m) * dt
+    wts = ideal_impulse(kind, W, f0, td)(taus) * taper_at(taper, L, td, taus) * _edge_weights(m) * dt
+    nx = math.floor((xb - xa) / dt + 1e-9) + 1
+    tx = xa + np.arange(nx) * dt
+    x = _vectorize(expr)
+    xs = x(tx)
+    y = np.convolve(xs, wts)
+    ty = tx[0] + taus[0] + np.arange(y.size) * dt
+    if kind == "highpass":
+        y = y + x(ty - td)
+    return tx, xs, ty, y
+
+
+# --- Practical analog filters: Butterworth, Chebyshev I, RC, RLC (analogDesign in filters.js) ---
+# Poles from the textbook formulas, written out the same way in JavaScript so both round alike.
+# engines/solvers/signals.analog_filter_response designs the same filter with scipy.signal instead.
+
+
+def csqrt(z: complex) -> complex:
+    """Principal square root, spelled out so the browser's copy gives the same digits."""
+    r = math.hypot(z.real, z.imag)
+    re = math.sqrt(max(0.0, (r + z.real) / 2))
+    im = math.sqrt(max(0.0, (r - z.real) / 2))
+    return complex(re, -im if z.imag < 0 else im)
+
+
+def _cprod(vals: list[complex]) -> complex:
+    acc = complex(1.0, 0.0)
+    for v in vals:
+        acc = acc * v
+    return acc
+
+
+def proto_poles(design: str, N: int, ripple_db: float) -> tuple[list[complex], float]:
+    """Low-pass prototype poles for a cutoff of 1 rad/s, and the gain that sets |H(0)|."""
+    if design == "butterworth":
+        return [complex(math.cos(a), math.sin(a)) for a in (PI * (2 * k + N - 1) / (2 * N) for k in range(1, N + 1))], 1.0
+    eps = math.sqrt(10 ** (ripple_db / 10) - 1)
+    mu = math.asinh(1 / eps) / N
+    ps = [complex(-math.sinh(mu) * math.sin(th), math.cosh(mu) * math.cos(th)) for th in (PI * (2 * k - 1) / (2 * N) for k in range(1, N + 1))]
+    k0 = _cprod([-q for q in ps]).real
+    if N % 2 == 0:
+        k0 /= math.sqrt(1 + eps * eps)  # even order: the passband starts at the bottom of the ripple
+    return ps, k0
+
+
+def analog_design(p: dict[str, Any]) -> dict[str, Any]:
+    """H(s) = k·Π(s − z)/Π(s − p) for a practical analog filter, and the frequency its |H| readout uses."""
+    design, kind = p["design"], p["type"]
+    W, f0 = float(p["W"]), float(p["f0"])
+    info: dict[str, Any] = {}
+    if design in ("butterworth", "chebyshev1"):
+        N = int(p["order"])
+        proto, k0 = proto_poles(design, N, float(p["ripple_db"]))
+        if kind == "lowpass":
+            wc = TWO_PI * W
+            poles, zeros, gain, f_ref = [q * wc for q in proto], [], k0 * wc**N, W
+        elif kind == "highpass":
+            wc = TWO_PI * W
+            poles, zeros, gain, f_ref = [complex(wc, 0) / q for q in proto], [0j] * N, k0 / _cprod([-q for q in proto]).real, W
+        else:
+            if not W < f0:
+                raise SignalsStudioError(f"band-pass edges are f0 ± W, so W ({W:g}) must be below f0 ({f0:g})")
+            w1, w2 = TWO_PI * (f0 - W), TWO_PI * (f0 + W)
+            w0sq, bw = w1 * w2, w2 - w1
+            poles = []
+            for q in proto:
+                a = q * (bw / 2)
+                d = csqrt(a * a - w0sq)
+                poles += [a + d, a - d]
+            zeros, gain, f_ref = [0j] * N, k0 * bw**N, f0 + W
+    elif design == "rc":
+        if kind == "bandpass":
+            raise SignalsStudioError("a first-order RC has no band-pass; use rlc")
+        wc = TWO_PI * W if p["by"] == "fc" else 1 / (float(p["R_ohm"]) * float(p["C_farad"]))
+        poles = [complex(-wc, 0)]
+        zeros, gain = ([], wc) if kind == "lowpass" else ([0j], 1.0)
+        f_ref = wc / TWO_PI
+    else:  # rlc
+        if p["by"] == "fc":
+            w0, Q = TWO_PI * (f0 if kind == "bandpass" else W), float(p["Q"])
+        else:
+            R, L, C = float(p["R_ohm"]), float(p["L_henry"]), float(p["C_farad"])
+            w0, Q = 1 / math.sqrt(L * C), math.sqrt(L / C) / R
+        a = w0 / Q
+        disc = a * a / 4 - w0 * w0
+        if disc >= 0:
+            r = math.sqrt(disc)
+            poles = [complex(-a / 2 + r, 0), complex(-a / 2 - r, 0)]
+        else:
+            r = math.sqrt(-disc)
+            poles = [complex(-a / 2, r), complex(-a / 2, -r)]
+        zeros, gain = {"lowpass": ([], w0 * w0), "highpass": ([0j, 0j], 1.0), "bandpass": ([0j], a)}[kind]
+        f_ref = w0 / TWO_PI
+        info = {"w0": w0, "Q": Q}
+    return {"zeros": zeros, "poles": poles, "gain": float(gain), "f_ref": float(f_ref), **info}
+
+
+def zpk_response(zeros: list[complex], poles: list[complex], gain: float, f: np.ndarray) -> np.ndarray:
+    s = 1j * TWO_PI * np.atleast_1d(np.asarray(f, dtype=float))
+    num = np.full(s.shape, complex(gain, 0))
+    for z in zeros:
+        num = num * (s - z)
+    den = np.ones(s.shape, dtype=complex)
+    for q in poles:
+        den = den * (s - q)
+    return num / den
+
+
+def group_delay(zeros: list[complex], poles: list[complex], f: np.ndarray) -> np.ndarray:
+    """τ(ω) = −dφ/dω = Σ_p Re 1/(jω − p) − Σ_z Re 1/(jω − z). Zeros at s = 0 add a constant phase, so no delay."""
+    w = TWO_PI * np.atleast_1d(np.asarray(f, dtype=float))
+    tau = np.zeros(w.shape)
+    for q in poles:
+        tau = tau + (-q.real) / (q.real**2 + (w - q.imag) ** 2)
+    for z in zeros:
+        if z != 0:
+            tau = tau - (-z.real) / (z.real**2 + (w - z.imag) ** 2)
+    return tau
+
+
+def _distinct(poles: list[complex]) -> list[complex]:
+    out: list[complex] = []
+    for q0 in poles:
+        q, k = q0, 0
+        while any(abs(o - q) < 1e-9 * max(1.0, abs(q0)) for o in out):
+            k += 1
+            q = complex(q0.real + k * 1e-6 * max(1.0, abs(q0)), q0.imag)
+        out.append(q)
+    return out
+
+
+def modal(zeros: list[complex], poles: list[complex], gain: float) -> tuple[list[complex], list[complex], float]:
+    """H(s) = d + Σ r_i/(s − p_i). A repeated pole (critically damped RLC) is split by 1e-6 relative."""
+    ps = _distinct(poles)
+    rs = []
+    for i, q in enumerate(ps):
+        num = complex(gain, 0) * _cprod([q - z for z in zeros])
+        den = _cprod([q - o for j, o in enumerate(ps) if j != i])
+        rs.append(num / den)
+    return rs, ps, gain if len(zeros) == len(poles) else 0.0
+
+
+def analog_impulse(zeros: list[complex], poles: list[complex], gain: float, t: np.ndarray) -> np.ndarray:
+    """h(t) without the direct term d·δ(t)."""
+    t = np.asarray(t, dtype=float)
+    rs, ps, _ = modal(zeros, poles, gain)
+    acc = np.zeros(t.shape)
+    for r, q in zip(rs, ps):
+        acc = acc + (r * np.exp(q * np.maximum(t, 0))).real
+    return np.where(t < 0, 0.0, acc)
+
+
+def _foh(q: complex, h: float) -> tuple[complex, complex, complex]:
+    """e^(qh), ∫₀ʰ e^(q(h−s)) ds and ∫₀ʰ e^(q(h−s)) s ds; a series when qh is small, to keep digits."""
+    x = q * h
+    E = complex(math.exp(x.real) * math.cos(x.imag), math.exp(x.real) * math.sin(x.imag))
+    if abs(x) < 1e-3:
+        I0 = h * (1 + x / 2 + x * x / 6 + x * x * x / 24)
+        I1 = h * h * (0.5 + x / 6 + x * x / 24 + x * x * x / 120)
+    else:
+        I0 = (E - 1) / q
+        I1 = (E - 1 - x) / (q * q)
+    return E, I0, I1
+
+
+def analog_output(zeros: list[complex], poles: list[complex], gain: float, ts: np.ndarray, xs: np.ndarray) -> np.ndarray:
+    """y = h * x on a uniform grid, exact for x drawn straight between samples, from rest at ts[0]."""
+    from scipy.signal import lfilter
+
+    xs = np.asarray(xs, dtype=float)
+    dt = float(ts[1] - ts[0])
+    rs, ps, d = modal(zeros, poles, gain)
+    y = d * xs
+    for r, q in zip(rs, ps):
+        E, I0, I1 = _foh(q, dt)
+        c1 = I1 / dt
+        u = (I0 - c1) * xs[:-1] + c1 * xs[1:]
+        state = np.zeros(xs.size, dtype=complex)
+        state[1:] = lfilter([1.0], [1.0, -E], u)
+        y = y + (r * state).real
+    return y
+
+
+ANALOG_N = 4001
+
+
+def analog_window(d: dict[str, Any], expr: str) -> np.ndarray:
+    """Time grid for x and y: from before the input starts until the slowest pole has died out (capped)."""
+    (xa, xb), _ = expr_extent(expr)
+    slow = min(-q.real for q in d["poles"])
+    settle = min(8 / slow, 3 * (xb - xa) + 10 / d["f_ref"])
+    ta, tb = min(xa, 0.0), max(xb, 0.0) + settle
+    ta -= 0.05 * (tb - ta)
+    return ta + np.arange(ANALOG_N) * ((tb - ta) / (ANALOG_N - 1))
+
+
+def gain_label(p: dict[str, Any]) -> str:
+    design, kind = p["design"], p["type"]
+    if design == "rc":
+        return "|H| at f_c"
+    if design == "rlc":
+        return "|H| at f₀"
+    if kind == "bandpass":
+        return "|H| at the upper edge f₀ + W"
+    return "|H| at the ripple edge W" if design == "chebyshev1" else "|H| at the cutoff W"
+
+
+def filter_curves(p: dict[str, Any]) -> dict[str, Any]:
+    """What the Filters view draws and reads: input and output in time, and the filter itself."""
+    expr = p["input"]
+    if p.get("design", "ideal") == "ideal":
+        kind, W, f0, td, L, taper = p["type"], float(p["W"]), float(p["f0"]), float(p["delay"]), float(p["length"]), p["taper"]
+        tx, xs, ty, y = ideal_output(kind, W, f0, td, L, taper, expr)
+        return {"tx": tx, "x": xs, "ty": ty, "y": y}
+    d = analog_design(p)
+    ts = analog_window(d, expr)
+    xs = _vectorize(expr)(ts)
+    return {"tx": ts, "x": xs, "ty": ts, "y": analog_output(d["zeros"], d["poles"], d["gain"], ts, xs), "design": d}
+
+
+def _output_readouts(c: dict[str, Any], check: dict[str, Any] | None) -> list[dict[str, Any]]:
+    y, ty = c["y"], c["ty"]
+    peak, energy = float(np.max(np.abs(y))) if y.size else 0.0, trapz(ty, y * y)
+    if check is None:
+        why = "Trapezoid convolution of x(t) with the truncated h(t); no solver covers the windowed filter's output."
+        return [_r("ypk", "Output peak |y|", peak, reason=why), _r("ey", "Output energy ∫y² dt", energy, reason=why)]
+    return [
+        _r("ypk", "Output peak |y|", peak, solver="analog_filter_response", key="y_peak", params=check, rel_tol=1e-4),
+        _r("ey", "Output energy ∫y² dt", energy, solver="analog_filter_response", key="y_energy", params=check, rel_tol=1e-4),
+    ]
+
+
+def _gd_label(f_test: float) -> str:
+    return "Group delay at DC" if f_test == 0 else f"Group delay at {_fmt(f_test)} Hz"
+
+
 def _filters(p: dict[str, Any]) -> list[dict[str, Any]]:
+    f_test = float(p["f_test"])
+    if p.get("design", "ideal") != "ideal":
+        return _analog_filters(p, f_test)
     kind, W, f0, td, L, taper = p["type"], float(p["W"]), float(p["f0"]), float(p["delay"]), float(p["length"]), p["taper"]
     band = f0 + W if kind == "bandpass" else W
     _, _, H = practical_filter(kind, W, f0, td, L, taper)
@@ -678,7 +967,48 @@ def _filters(p: dict[str, Any]) -> list[dict[str, Any]]:
         _r("need", "Delay needed", L / 2, unit="s", reason="Half the window length."),
         _r("ripple", "Passband ripple", ripple, solver="windowed_filter_response", params=fp, rel_tol=2e-3),
         _r("stop", "Stopband peak |H|", stop, solver="windowed_filter_response", key="stop_peak", params=fp, rel_tol=2e-3),
+        _r("gd", _gd_label(f_test), td, unit="s", reason="ĥ(t) is symmetric about t_d, so the phase is linear and every frequency is delayed by t_d."),
+        *_output_readouts(filter_curves(p), None),
     ]
+
+
+def _analog_filters(p: dict[str, Any], f_test: float) -> list[dict[str, Any]]:
+    c = filter_curves(p)
+    d = c["design"]
+    design, kind = p["design"], p["type"]
+    ts = c["tx"]
+    check = {
+        "design": design,
+        "kind": kind,
+        "W": float(p["W"]),
+        "f0": float(p["f0"]),
+        "order": int(p["order"]),
+        "ripple_db": float(p["ripple_db"]),
+        "by": p["by"],
+        "Q": float(p["Q"]),
+        "R_ohm": float(p["R_ohm"]),
+        "L_henry": float(p["L_henry"]),
+        "C_farad": float(p["C_farad"]),
+        "f_test": f_test,
+        "expr": p["input"],
+        "t0": float(ts[0]),
+        "t1": float(ts[-1]),
+        "n_points": float(ts.size),
+    }
+    H = zpk_response(d["zeros"], d["poles"], d["gain"], np.array([d["f_ref"]]))[0]
+    out: list[dict[str, Any]] = []
+    if design == "rc":
+        out.append(_r("fc", "Cutoff f_c", d["f_ref"], unit="Hz", solver="analog_filter_response", key="f3db_hz", params=check, rel_tol=1e-6))
+    elif design == "rlc":
+        out.append(_r("fc", "Resonance f₀", d["f_ref"], unit="Hz", solver="analog_filter_response", key="f_res_hz", params=check, rel_tol=1e-6))
+        out.append(_r("q", "Q", d["Q"], reason="Q = √(L/C)/R for a series RLC; set by you when the filter is given by f₀ and Q."))
+    out += [
+        _r("hc", gain_label(p), 20 * math.log10(abs(H)), unit="dB", solver="analog_filter_response", key="gain_db", params=check, rel_tol=1e-6),
+        _r("gd", _gd_label(f_test), float(group_delay(d["zeros"], d["poles"], np.array([f_test]))[0]), unit="s",
+           solver="analog_filter_response", key="group_delay_s", params=check, rel_tol=1e-4),
+        *_output_readouts(c, check),
+    ]
+    return out
 
 
 # --- Discrete (discrete.js) ---

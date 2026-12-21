@@ -272,3 +272,47 @@ test("every view has a ? that explains its parameters; Esc closes it and focus r
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
 });
+
+test("a typed input goes through a Butterworth filter; the readouts are checked and the cursor works from the keyboard", async ({ page }) => {
+  const errors = await open(page, "filters");
+  await page.getByLabel("Design").selectOption("butterworth");
+  const hc = readout(page, "|H| at the cutoff W");
+  await expect(hc.locator("dd")).toHaveText(/−?-3\.01/);
+  await expect(hc.locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await expect(readout(page, "Output peak").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await page.getByRole("slider", { name: "Order N", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("slider", { name: "Order N", exact: true })).toHaveValue("5");
+  await expect(readout(page, "Group delay at DC").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  const cursor = page.getByRole("slider", { name: /Cursor on x\(t\) and y\(t\)/ });
+  const before = await cursor.getAttribute("aria-valuenow");
+  await cursor.focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(cursor).not.toHaveAttribute("aria-valuenow", before ?? "");
+  await expect(cursor).toHaveAttribute("aria-valuetext", /y\(t\) = /);
+  await page.getByLabel("Design").selectOption("rc");
+  await page.getByRole("radio", { name: "R and C" }).click();
+  await expect(readout(page, "Cutoff f_c").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test("discrete convolution of formulas in n steps through the sum", async ({ page }) => {
+  const errors = await open(page, "convolution");
+  await page.getByRole("radio", { name: "Discrete" }).click();
+  await page.getByLabel("Course example").selectOption({ label: "Two 4-sample pulses: a triangle" });
+  const seq = readout(page, /^y\[0…/);
+  await expect(seq.locator("dd")).toHaveText("1, 2, 3, 4, 3, 2, 1");
+  await expect(seq.locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await expect(readout(page, /^y\[3\]/).locator("dd")).toHaveText("4");
+  await page.getByRole("button", { name: "Step forward one n" }).click();
+  await expect(readout(page, /^y\[4\]/).locator("dd")).toHaveText("3");
+  await expect(page.locator(".ss-running")).toContainText("k = 1: 1 → k = 2: 2 → k = 3: 3");
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(readout(page, /^y\[5\]/)).toBeVisible({ timeout: 5_000 });
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByLabel("x[n]", { exact: true }).fill("0.5^n*u(n)");
+  await page.getByLabel("x[n]", { exact: true }).press("Enter");
+  await expect(readout(page, /^y\[0…/).locator("dd")).toContainText("1, 1.5, 1.75");
+  await expect(readout(page, /^y\[0…/).locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});

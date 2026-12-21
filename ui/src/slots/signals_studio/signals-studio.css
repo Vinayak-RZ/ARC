@@ -747,3 +747,46 @@
   align-items: center;
   gap: 4px;
 }
+
+/* Cursor readout under a plot (CursorReadout in parts.jsx): focusable, arrow keys move the cursor. */
+.ss-cursor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--ee-space-m);
+  margin: -2px 0 var(--ee-space-s);
+  padding: 4px 8px;
+  border-radius: var(--ee-radius-xl);
+  font-size: 12px;
+  color: var(--ee-color-body);
+  background: var(--ee-color-surface-soft);
+  cursor: default;
+}
+.ss-cursor:focus-visible {
+  outline: 2px solid var(--ee-color-primary);
+  outline-offset: 1px;
+}
+.ss-cursor-at {
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+.ss-cursor-item b {
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+
+/* Step-through controls for discrete convolution. */
+.ss-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ss-steps .ss-button {
+  flex: 1;
+  min-width: 0;
+}
+.ss-running {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ee-color-body);
+}
