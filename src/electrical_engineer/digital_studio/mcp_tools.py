@@ -286,6 +286,7 @@ STUDIO = StudioSpec(
     state="session",
     tools=tuple(TOOL_DEFS),
     handle=handle_tool,
+    sessions=session_mod.STORE,
     ui_tab="digital",
     summary="State machines, state tables, K-map minimisation, gate timing and hazards.",
 )

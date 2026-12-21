@@ -266,6 +266,7 @@ STUDIO = StudioSpec(
     state="session",
     tools=tuple(TOOL_DEFS),
     handle=handle_tool,
+    sessions=session_mod.STORE,
     ui_tab="control",
     summary="Block diagrams (summing junctions, PID, plants); step, Bode, margins, Routh.",
 )

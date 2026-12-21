@@ -1,26 +1,22 @@
-"""Persistent studio sessions with operation log and undo."""
+"""Control Studio sessions: the diagram, its edits and undo, on the shared ``studio_kernel`` store."""
 
 from __future__ import annotations
 
-import json
 import time
-import uuid
 from pathlib import Path
 from typing import Any
 
 from electrical_engineer.control_studio.layout import layout_chain
 from electrical_engineer.control_studio.schema import StudioError, empty_diagram, parse_diagram
 from electrical_engineer.runner.runs import project_root
+from electrical_engineer.studio_kernel.session import SessionStore
 
-
-def _studio_dir(root: Path | None = None) -> Path:
-    d = (root or project_root()) / ".electrical-engineer" / "control_studio"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+# root is looked up through this module at call time, so tests can patch session.project_root.
+STORE = SessionStore("control_studio", "cs-", error=StudioError, root=lambda: project_root())
 
 
 def new_session_id() -> str:
-    return f"cs-{uuid.uuid4().hex[:12]}"
+    return STORE.new_id()
 
 
 def run_session_id(run_id: str) -> str:
@@ -59,63 +55,30 @@ def ensure_run_session(
     plant_k: float,
     plant_tau: float,
 ) -> dict[str, Any]:
-    path = session_path(session_id, root)
-    if path.is_file():
-        return load_session(session_id, root)
-    diagram = _unity_plant_diagram(k=plant_k, tau=plant_tau, title=title)
-    payload = {
-        "session_id": session_id,
-        "revision": 0,
-        "diagram": diagram,
-        "op_log": [],
-        "undo_stack": [json.loads(json.dumps(diagram))],
-        "redo_stack": [],
-        "presence": {"agent_editing": False, "last_author": "agent", "highlight_until_ms": 0},
-        "updated_at_ms": int(time.time() * 1000),
-        "run_binding": {"plant_k": plant_k, "plant_tau": plant_tau},
-    }
-    _append_op(
-        payload,
-        {"op": "create", "target": "problem_plant", "detail": {"k": plant_k, "tau": plant_tau}},
-        "agent",
-        snapshot=False,
+    if STORE.path(session_id, root).is_file():
+        return STORE.load(session_id, root)
+    return STORE.create(
+        _unity_plant_diagram(k=plant_k, tau=plant_tau, title=title),
+        author="agent",
+        target="problem_plant",
+        detail={"k": plant_k, "tau": plant_tau},
+        session_id=session_id,
+        extra={"run_binding": {"plant_k": plant_k, "plant_tau": plant_tau}},
+        presence_author="agent",
+        root=root,
     )
-    save_session(session_id, payload, root)
-    return payload
 
 
 def session_path(session_id: str, root: Path | None = None) -> Path:
-    sid = "".join(c for c in session_id if c.isalnum() or c in "-_")
-    return _studio_dir(root) / f"{sid}.json"
+    return STORE.path(session_id, root)
 
 
 def load_session(session_id: str, root: Path | None = None) -> dict[str, Any]:
-    path = session_path(session_id, root)
-    if not path.is_file():
-        raise StudioError(f"unknown session {session_id}")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise StudioError("corrupt session file")
-    return data
+    return STORE.load(session_id, root)
 
 
 def save_session(session_id: str, payload: dict[str, Any], root: Path | None = None) -> None:
-    path = session_path(session_id, root)
-    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    try:
-        from electrical_engineer.ui_server.studio_events import publish
-
-        publish(
-            session_id,
-            {
-                "type": "session",
-                "revision": payload.get("revision"),
-                "presence": payload.get("presence"),
-                "last_op": (payload.get("op_log") or [])[-1:] if payload.get("op_log") else [],
-            },
-        )
-    except ImportError:
-        pass
+    STORE.save(session_id, payload, root)
 
 
 def create_session(
@@ -126,103 +89,23 @@ def create_session(
 ) -> dict[str, Any]:
     from electrical_engineer.control_studio.goldens import GOLDENS
 
-    sid = new_session_id()
     diagram = empty_diagram(title)
     if golden and golden in GOLDENS:
         diagram = parse_diagram(GOLDENS[golden]())
         diagram["title"] = title
         diagram = layout_chain(diagram)
-    payload = {
-        "session_id": sid,
-        "revision": 0,
-        "diagram": diagram,
-        "op_log": [],
-        "undo_stack": [],
-        "redo_stack": [],
-        "presence": {"agent_editing": False, "last_author": "system", "highlight_until_ms": 0},
-        "updated_at_ms": int(time.time() * 1000),
-    }
-    # The undo stack always starts with exactly the initial diagram (its top is the current state).
-    payload["undo_stack"] = [json.loads(json.dumps(diagram))]
-    _append_op(
-        payload,
-        {"op": "create", "target": golden or "blank", "detail": {"title": title}},
-        "agent" if golden else "human",
-        snapshot=False,
+    return STORE.create(
+        diagram, author="agent" if golden else "human", target=golden or "blank", detail={"title": title}, root=root
     )
-    save_session(sid, payload, root)
-    return payload
 
 
-def _relative_time_ms(ts_ms: int) -> str:
-    delta = max(0, int(time.time() * 1000 - ts_ms) // 1000)
-    if delta < 60:
-        return "just now"
-    if delta < 3600:
-        return f"{delta // 60}m ago"
-    if delta < 86400:
-        return f"{delta // 3600}h ago"
-    return f"{delta // 86400}d ago"
+def _listed(sid: str, title: str) -> bool:
+    low = f"{sid} {title}".lower()
+    return title != sid and not low.startswith("unmatched") and "scratch" not in low and "unmatched-cosolver" not in low
 
 
 def list_sessions(root: Path | None = None, *, limit: int = 12) -> list[dict[str, Any]]:
-    d = _studio_dir(root)
-    items: list[dict[str, Any]] = []
-    if not d.is_dir():
-        return items
-    for path in sorted(d.glob("cs-*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if not isinstance(data, dict):
-            continue
-        diagram = data.get("diagram") or {}
-        sid = str(data.get("session_id") or path.stem)
-        title = str(diagram.get("title") or "").strip()
-        if not title or title == sid:
-            continue
-        low = f"{sid} {title}".lower()
-        if low.startswith("unmatched") or "scratch" in low or "unmatched-cosolver" in low:
-            continue
-        updated = int(data.get("updated_at_ms") or 0)
-        items.append(
-            {
-                "session_id": sid,
-                "title": title,
-                "relative_time": _relative_time_ms(updated) if updated else "",
-                "revision": data.get("revision") or 0,
-                "updated_at_ms": updated,
-            }
-        )
-        if len(items) >= limit:
-            break
-    return items
-
-
-def _append_op(
-    payload: dict[str, Any], op: dict[str, Any], author: str, *, snapshot: bool = True
-) -> dict[str, Any]:
-    """Log an op and bump the revision.
-
-    ``snapshot`` pushes the diagram as a new undo step and clears redo (edits). Create, undo and
-    redo pass ``snapshot=False`` because they manage the stacks themselves.
-    """
-    entry = {
-        "id": f"op-{len(payload.get('op_log') or []) + 1}",
-        "ts_ms": int(time.time() * 1000),
-        "author": author if author in ("human", "agent") else "agent",
-        **op,
-    }
-    payload.setdefault("op_log", []).append(entry)
-    payload["revision"] = int(payload.get("revision") or 0) + 1
-    payload["updated_at_ms"] = entry["ts_ms"]
-    if snapshot:
-        payload.setdefault("undo_stack", []).append(json.loads(json.dumps(payload.get("diagram"))))
-        payload["redo_stack"] = []
-        if len(payload["undo_stack"]) > 64:
-            payload["undo_stack"] = payload["undo_stack"][-64:]
-    return entry
+    return STORE.list(root, limit=limit, keep=_listed)
 
 
 def apply_diagram(
@@ -235,32 +118,9 @@ def apply_diagram(
     detail: dict[str, Any] | None = None,
     root: Path | None = None,
 ) -> dict[str, Any]:
-    payload = load_session(session_id, root)
-    parsed = parse_diagram(diagram)
-    payload["diagram"] = parsed
-    body: dict[str, Any] = {"op": op, "target": target}
-    if detail:
-        body["detail"] = detail
-    entry = _append_op(payload, body, author)
-    presence = payload.setdefault(
-        "presence",
-        {"agent_editing": False, "last_author": author, "highlight_until_ms": 0},
+    return STORE.commit(
+        session_id, parse_diagram(diagram), author=author, op=op, target=target, detail=detail, agent_hold_ms=8000, root=root
     )
-    presence["last_author"] = author
-    presence["agent_editing"] = author == "agent"
-    presence["highlight_until_ms"] = int(time.time() * 1000) + (4000 if author == "agent" else 1500)
-    if author == "agent":
-        presence["agent_editing_until_ms"] = int(time.time() * 1000) + 8000
-    else:
-        presence["agent_editing"] = False
-    save_session(session_id, payload, root)
-    return {
-        "session_id": session_id,
-        "revision": payload["revision"],
-        "diagram": parsed,
-        "last_op": entry,
-        "presence": presence,
-    }
 
 
 def add_note(
@@ -285,32 +145,11 @@ def add_note(
 
 
 def undo(session_id: str, *, author: str = "human", root: Path | None = None) -> dict[str, Any]:
-    payload = load_session(session_id, root)
-    stack = payload.get("undo_stack") or []
-    if len(stack) < 2:
-        raise StudioError("nothing to undo")
-    current = stack.pop()
-    # older sessions may hold repeated snapshots; skip any identical to the current diagram
-    while len(stack) > 1 and stack[-1] == current:
-        stack.pop()
-    payload.setdefault("redo_stack", []).append(current)
-    payload["diagram"] = json.loads(json.dumps(stack[-1]))
-    _append_op(payload, {"op": "undo"}, author, snapshot=False)
-    save_session(session_id, payload, root)
-    return {"session_id": session_id, "diagram": payload["diagram"], "revision": payload["revision"]}
+    return STORE.undo(session_id, author=author, root=root)
 
 
 def redo(session_id: str, *, author: str = "human", root: Path | None = None) -> dict[str, Any]:
-    payload = load_session(session_id, root)
-    rstack = payload.get("redo_stack") or []
-    if not rstack:
-        raise StudioError("nothing to redo")
-    restored = rstack.pop()
-    payload["diagram"] = json.loads(json.dumps(restored))
-    payload.setdefault("undo_stack", []).append(restored)
-    _append_op(payload, {"op": "redo"}, author, snapshot=False)
-    save_session(session_id, payload, root)
-    return {"session_id": session_id, "diagram": payload["diagram"], "revision": payload["revision"]}
+    return STORE.redo(session_id, author=author, root=root)
 
 
 def auto_layout(diagram: dict[str, Any]) -> dict[str, Any]:

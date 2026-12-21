@@ -30,6 +30,7 @@ Tracking issue: [#93](https://github.com/Vinayak-RZ/ARC/issues/93).
 | `state` is `session`, `singleton`, `run` or `stateless` | Says where shared state lives (below) |
 | Calling any tool with `{}` returns a result or a clear error, never an exception | A missing argument must not take the server down |
 | `ui_tab`, when set, is a `tab` in `ui/src/studio-engine/catalog.js` | The agent's `ui_url` opens a real page |
+| A `session` studio sets `sessions=` to its `SessionStore`, and create → edit → undo → redo round-trips | One undo model for students and agents |
 | Tools never block (`waits: false`) | MCP never waits on a human (ARCHITECTURE §2.2) |
 
 **Free (the studio decides):** which tools exist and what they do. Studios cover different
@@ -44,8 +45,19 @@ topics; the registry standardises the plumbing, not the verbs.
 | `run` | The work belongs to a problem's evidence | Circuit lab, lab collab | `runs/<run_id>/` |
 | `stateless` | Each call is a calculation | Syllabus simulators | nothing saved |
 
-Use `studio_kernel/session.py` (`append_op`, `reject_over_cap`, `studio_dir`) rather than writing
-another session store.
+A `session` studio keeps its sessions in a `studio_kernel.session.SessionStore` and passes it as
+`sessions=` in its `StudioSpec`. The store owns the file per session, the op log, undo/redo, presence,
+the recent-sessions list and the SSE publish; the studio keeps only its schema and what an edit does
+to its diagram. Control and Digital are examples (`control_studio/session.py` is under 200 lines):
+
+```python
+STORE = SessionStore("my_studio", "ms-", error=StudioError, merge_window_ms=1500)
+
+def apply_diagram(session_id, diagram, *, author, op, target=None, root=None):
+    return STORE.commit(session_id, parse_diagram(diagram), author=author, op=op, target=target, root=root)
+```
+
+The contract test creates, edits, undoes and redoes a session in every registered session studio.
 
 ## Naming tools
 

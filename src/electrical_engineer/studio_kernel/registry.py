@@ -63,6 +63,8 @@ class StudioSpec:
     handle: Handler
     ui_tab: str | None = None
     summary: str = ""
+    # For state "session": the studio's studio_kernel.session.SessionStore (create, commit, undo, redo).
+    sessions: Any = None
 
     @property
     def tool_names(self) -> tuple[str, ...]:
@@ -82,6 +84,11 @@ def check_spec(spec: StudioSpec) -> None:
         raise RegistryError(f"{where}: state must be one of {', '.join(STATE_KINDS)}")
     if not spec.tools:
         raise RegistryError(f"{where}: a studio needs at least one tool")
+    if spec.state == "session":
+        from electrical_engineer.studio_kernel.session import SessionStore
+
+        if not isinstance(spec.sessions, SessionStore):
+            raise RegistryError(f"{where}: a session studio keeps its sessions in a studio_kernel.session.SessionStore (sessions=...)")
     if not callable(spec.handle):
         raise RegistryError(f"{where}: handle must be callable")
     seen: set[str] = set()

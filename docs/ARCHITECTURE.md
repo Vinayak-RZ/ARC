@@ -225,6 +225,7 @@ Studios (Control, Digital, Signals, Circuit, syllabus simulators, lab collab) ar
 
 - **Contract (enforced at import and by `tests/unit/test_studio_registry_contract.py`):** unique studio id; unique, non-overlapping `tool_prefix`; every tool name carries its prefix; every `inputSchema` is a JSON Schema object whose `required` names are declared; `state` is one of `session` | `singleton` | `run` | `stateless`.
 - **Envelope:** the registry only adds fields: every studio result gains `ok` and `waits` if missing, and any result with an `error` is marked `isError`. Existing keys are never removed or renamed. A handler that raises returns an error result; it never takes the stdio server down.
+- **Sessions:** studios with `state: session` (Control, Digital) keep sessions in one `studio_kernel.session.SessionStore`: a file per session, op log, undo/redo stacks, presence and the SSE publish. The contract test round-trips create → edit → undo → redo for each.
 - **Verbs are the studio's own.** Shared names (`create`, `get_state`, `validate`, `simulate`, `analyze`, `export`, `show`) are conventions used when a studio has that concept, not a required set.
 - Studio tools edit a studio's own state. They are not provider wrappers: the rule above against `run_ngspice`-style tools still holds.
 

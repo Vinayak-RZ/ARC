@@ -87,6 +87,36 @@ def test_unknown_tool_in_a_studio_prefix_is_an_error(spec: StudioSpec) -> None:
     assert body["waits"] is False
 
 
+SESSION_STUDIOS = [s for s in registry.studios() if s.state == "session"]
+
+
+@pytest.mark.parametrize("spec", SESSION_STUDIOS, ids=[s.id for s in SESSION_STUDIOS])
+def test_session_studios_round_trip_create_edit_undo_redo(spec: StudioSpec, tmp_path: Path) -> None:
+    store = spec.sessions
+    first = {"title": "Contract", "step": 1}
+    created = store.create(first, author="human", target="blank", root=tmp_path)
+    sid = created["session_id"]
+    assert sid.startswith(store.prefix) and created["revision"] == 1
+    edited = store.commit(sid, {"title": "Contract", "step": 2}, author="agent", op="edit", target="x", root=tmp_path)
+    assert edited["revision"] == 2 and edited["can_undo"] and not edited["can_redo"]
+    assert edited["presence"]["last_author"] == "agent"
+    back = store.undo(sid, root=tmp_path)
+    assert back["diagram"] == first and back["can_redo"]
+    forward = store.redo(sid, root=tmp_path)
+    assert forward["diagram"]["step"] == 2 and not forward["can_redo"]
+    with pytest.raises(store.error, match="nothing to redo"):
+        store.redo(sid, root=tmp_path)
+    log = store.load(sid, root=tmp_path)["op_log"]
+    assert [e["op"] for e in log] == ["create", "edit", "undo", "redo"]
+    assert [e["author"] for e in log] == ["human", "agent", "human", "human"]
+    assert any(item["session_id"] == sid for item in store.list(tmp_path))
+
+
+def test_session_studio_needs_a_store() -> None:
+    with pytest.raises(RegistryError, match="SessionStore"):
+        check_spec(_spec(state="session"))
+
+
 def _spec(**over) -> StudioSpec:
     base = {
         "id": "demo",
