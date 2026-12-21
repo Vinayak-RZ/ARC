@@ -747,3 +747,66 @@
   align-items: center;
   gap: 4px;
 }
+
+/* Workspace bar: undo/redo, export, workspace, recent changes, notes */
+.ss-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ee-space-s);
+  padding: var(--ee-space-s) var(--ee-space-m);
+  border-top: 1px solid var(--ee-color-hairline);
+  font-size: 0.85rem;
+}
+.ss-history {
+  display: flex;
+  gap: var(--ee-space-s);
+}
+.ss-history .ss-export {
+  margin-left: auto;
+}
+.ss-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ss-export-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ee-space-xs) var(--ee-space-s);
+  margin: 0;
+}
+.ss-export-files a {
+  color: var(--ee-color-primary);
+}
+.ss-workspace-pick select {
+  flex: 1;
+  min-width: 0;
+}
+.ss-recent summary {
+  cursor: pointer;
+  color: var(--ee-color-muted);
+}
+.ss-recent ul,
+.ss-notes ul {
+  list-style: none;
+  margin: var(--ee-space-xs) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ss-author {
+  font-weight: 600;
+  padding: 0 4px;
+  border-radius: var(--ee-radius-s);
+  background: var(--ee-color-surface-subtle);
+}
+.ss-author.is-agent {
+  color: var(--ee-color-copper);
+}
+.ss-when {
+  color: var(--ee-color-muted);
+}
+.ss-notes .ss-row input {
+  flex: 1;
+  min-width: 0;
+}

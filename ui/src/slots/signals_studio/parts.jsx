@@ -4,7 +4,8 @@ import "katex/dist/katex.min.css";
 import { CUSTOM, DEFAULT_EXPR, SHAPES } from "../../studio-engine/signals/library.js";
 import { FUNCTION_NAMES, compileExpr } from "../../studio-engine/signals/expr.js";
 import { parseNumber } from "../../studio-engine/signals/parseNumber.js";
-import { useSharedMeta } from "./shared.jsx";
+import { useSharedMeta, signalsApi } from "./shared.jsx";
+import { WorkspaceBar } from "./WorkspaceBar.jsx";
 import { HelpButton } from "../../components/HelpButton.jsx";
 import { HELP } from "./help.js";
 import { fmt } from "./Plot.jsx";
@@ -122,7 +123,7 @@ function useReportResults(readouts, checks) {
     if (!online || !view || !settled) return undefined;
     const id = setTimeout(() => {
       if (dirty()) return;
-      fetch("/api/signals/results", {
+      fetch(signalsApi("results"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ view, revision, readouts: JSON.parse(payload) }),
@@ -268,6 +269,7 @@ export function ViewLayout({ formula, children, inspector, readouts, note, help 
           ) : null}
           {inspector}
         </div>
+        <WorkspaceBar />
       </aside>
     </div>
   );
