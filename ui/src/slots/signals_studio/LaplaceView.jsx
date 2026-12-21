@@ -4,6 +4,7 @@ import { linspace } from "../../studio-engine/signals/library.js";
 import { evalH, freqResp, impulseAt, residues, roc, stability, stepAt, toCoeffs } from "../../studio-engine/signals/laplace.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { Select, Slider, Tex, Toggle, ViewLayout, texNum, useAnimate, wrap } from "./parts.jsx";
+import { HELP } from "./help.js";
 
 /**
  * Roots are stored once per conjugate pair: { kind, re, im ≥ 0 }; im > 0 means re ± j·im.
@@ -131,6 +132,7 @@ export function LaplaceView() {
 
   return (
     <ViewLayout
+      help={HELP.laplace}
       formula={
         <>
           <Tex block tex={`H(s) = ${hTex(roots, gain)}`} />

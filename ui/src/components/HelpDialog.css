@@ -1,0 +1,150 @@
+/* Help dialog. Tokens only, so light and dark both work. */
+.hd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--ee-color-ink) 42%, transparent);
+}
+.hd-panel {
+  width: 100%;
+  max-width: 560px;
+  max-height: min(680px, 100%);
+  display: flex;
+  flex-direction: column;
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-body);
+  border: 1px solid var(--ee-color-hairline-strong);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--ee-color-ink) 28%, transparent);
+  overflow: hidden;
+}
+.hd-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 12px 12px 20px;
+  border-bottom: 1px solid var(--ee-color-hairline);
+}
+.hd-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ee-color-ink);
+}
+.hd-close {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ee-color-muted);
+  cursor: pointer;
+}
+.hd-close:hover {
+  background: var(--ee-color-surface-strong);
+  color: var(--ee-color-ink);
+}
+.hd-close:focus-visible,
+.hd-help-btn:focus-visible {
+  outline: 2px solid var(--ee-color-primary);
+  outline-offset: 1px;
+}
+.hd-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.hd-body p {
+  margin: 0 0 12px;
+}
+.hd-body h3 {
+  margin: 18px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ee-color-muted);
+}
+.hd-body ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.hd-body li {
+  margin-bottom: 6px;
+}
+.hd-intro {
+  color: var(--ee-color-ink);
+}
+.hd-param {
+  padding: 12px 0;
+  border-top: 1px solid var(--ee-color-hairline);
+}
+.hd-param:first-of-type {
+  border-top: none;
+  padding-top: 4px;
+}
+.hd-param-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--ee-color-ink);
+  font-weight: 600;
+}
+.hd-param-sym {
+  font-size: 15px;
+}
+.hd-param-unit {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ee-color-muted);
+}
+.hd-param p {
+  margin: 0 0 6px;
+}
+.hd-effect {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 13.5px;
+}
+.hd-effect b {
+  font-weight: 600;
+  color: var(--ee-color-primary-ink);
+}
+.hd-help-btn {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin: -6px -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ee-color-muted);
+  cursor: pointer;
+}
+.hd-help-btn:hover {
+  background: var(--ee-color-surface-strong);
+  color: var(--ee-color-primary-ink);
+}
+@media (max-height: 560px) {
+  .hd-backdrop {
+    padding: 12px;
+  }
+}

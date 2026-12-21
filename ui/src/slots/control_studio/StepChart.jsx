@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import { HelpButton } from "../../components/HelpButton.jsx";
+import { HELP } from "./help.js";
 
 const WINDOWS = [
   { id: 10, label: "10 s" },
@@ -188,7 +190,14 @@ export function StepChart({ data, margins, onWindowChange, windowS, headActions 
   return (
     <div className="studio-step-chart">
       <div className="studio-step-chart-head studio-step-chart-head-unified">
-        {title ? <h4 className="cs-card-title">{title}</h4> : <span />}
+        {title ? (
+          <div className="cs-help-row">
+            <h4 className="cs-card-title">{title}</h4>
+            <HelpButton topic={HELP.step} label="What does this mean?" testId="help-step" />
+          </div>
+        ) : (
+          <span />
+        )}
         <div className="studio-step-chart-head-right">
           <div className="studio-window-segment" role="group" aria-label="Simulation window">
             {WINDOWS.map((wopt) => (

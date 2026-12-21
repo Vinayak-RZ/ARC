@@ -1,0 +1,904 @@
+/* Digital Studio: Sequential timing section and the State machine Timing tab. Tokens only. */
+
+/* ---- grid: the parameter panel is a little wider than the palettes ---- */
+.ds-app.digital-studio.studio.is-seq {
+  grid-template-columns: 236px minmax(0, 1fr);
+}
+.ds-seq-palette .studio-palette-sections {
+  gap: 12px;
+}
+.ds-param-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ds-param {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 58px;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+}
+.ds-param-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+}
+.ds-param-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ee-color-body);
+  white-space: nowrap;
+}
+/* timing symbols (t with a cq subscript) in the UI sans font */
+.ds-sym {
+  white-space: nowrap;
+  font-style: normal;
+}
+.ds-sub {
+  font-size: 0.74em;
+  line-height: 0;
+  vertical-align: baseline;
+  position: relative;
+  top: 0.32em;
+  margin-left: 0.04em;
+  font-weight: inherit;
+}
+.ds-formula-line {
+  display: block;
+  white-space: nowrap;
+}
+.ds-formula-line .katex {
+  white-space: nowrap;
+}
+.ds-param-range {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--ee-color-primary);
+  cursor: pointer;
+}
+.ds-param-num,
+.ds-slack-fnum,
+.ds-delay input {
+  height: var(--cs-ctl-h, 32px);
+  padding: 0 6px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: var(--cs-ctl-radius, 10px);
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ds-param-num {
+  width: 58px;
+}
+.ds-param-num:focus-visible,
+.ds-slack-fnum:focus-visible,
+.ds-delay input:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 1px;
+}
+
+/* ---- canvas stage ---- */
+.ds-seq-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  overflow: hidden;
+  background-image: radial-gradient(var(--cs-border) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.ds-sch {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+}
+.ds-sch.is-stale {
+  opacity: 0.55;
+}
+.ds-sch .ds-sch-wire {
+  stroke: var(--ee-color-ink);
+  stroke-width: 1.75;
+  fill: none;
+  stroke-linejoin: round;
+}
+.ds-sch .ds-sch-wire.is-clock {
+  stroke: var(--ee-color-muted);
+  stroke-dasharray: none;
+}
+.ds-sch .ds-sch-arrowhead {
+  fill: var(--ee-color-ink);
+}
+.ds-sch .ds-sch-dot {
+  fill: var(--ee-color-ink);
+}
+.ds-sch .ds-sch-dot.is-clock {
+  fill: var(--ee-color-muted);
+}
+.ds-sch .ds-sch-box,
+.ds-sch .ds-sch-gatebox {
+  fill: var(--ee-color-surface-card);
+  stroke: var(--ee-color-ink);
+  stroke-width: 2;
+  transition: fill 120ms ease, stroke 120ms ease;
+}
+.ds-sch .ds-sch-gate {
+  fill: var(--ee-color-surface-card);
+  stroke: var(--ee-color-ink);
+  stroke-width: 1.75;
+}
+.ds-sch .ds-sch-cloud {
+  fill: var(--ee-color-surface-soft);
+  stroke: var(--ee-color-body);
+  stroke-width: 1.75;
+}
+.ds-sch .ds-sch-name {
+  fill: var(--ee-color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.ds-sch .ds-sch-sub {
+  fill: var(--ee-color-body);
+  font-size: 11.5px;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-sch .ds-sch-pin {
+  fill: var(--ee-color-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-sch .ds-sch-net {
+  fill: var(--ee-color-ink);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-sch .ds-sch-note {
+  fill: var(--ee-color-muted);
+  font-size: 11px;
+}
+.ds-sch .ds-sch-clk {
+  fill: none;
+  stroke: var(--ee-color-ink);
+  stroke-width: 1.5;
+}
+.ds-sch .ds-sch-dim {
+  stroke: var(--ee-color-primary);
+  stroke-width: 1.5;
+}
+.ds-sch .ds-sch-tick {
+  stroke: var(--ee-color-primary);
+  stroke-width: 1.5;
+}
+.ds-sch .ds-sch-chip-bg {
+  fill: var(--ee-color-primary-tint);
+}
+.ds-sch .ds-sch-dim-label {
+  fill: var(--ee-color-primary-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ds-sch .ds-sch-ff.is-bad .ds-sch-box {
+  stroke: var(--ee-semantic-down);
+  fill: color-mix(in srgb, var(--ee-semantic-down) 7%, var(--ee-color-surface-card));
+}
+.ds-sch .ds-sch-pill rect {
+  fill: var(--ee-semantic-up-tint);
+}
+.ds-sch .ds-sch-pill text {
+  fill: var(--ee-semantic-up-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-sch .ds-sch-pill.is-bad rect {
+  fill: color-mix(in srgb, var(--ee-semantic-down) 14%, var(--ee-color-surface-card));
+}
+.ds-sch .ds-sch-pill.is-bad text {
+  fill: var(--ee-semantic-down);
+}
+.ds-sch .ds-sch-ff.is-active .ds-sch-box {
+  fill: var(--ee-color-primary-tint);
+  stroke: var(--ee-color-primary);
+  stroke-width: 2.5;
+}
+.ds-sch .ds-sch-ff.is-high .ds-sch-sub {
+  fill: var(--ee-color-primary-ink);
+  font-weight: 700;
+}
+.ds-sch .ds-sch-dec.is-bad .ds-sch-box {
+  stroke: var(--ee-semantic-down);
+}
+
+.ds-counter-sch {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+.ds-counter-sch-cell {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 4px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: var(--cs-ctl-surface-radius, 12px);
+  background: color-mix(in srgb, var(--ee-color-surface-card) 86%, transparent);
+}
+.ds-counter-sch-cell figcaption {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ee-color-body);
+  text-align: left;
+}
+.ds-counter-sch-cell .ds-sch {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ---- results dock ---- */
+.ds-dock-sub {
+  font-size: 12px;
+  color: var(--ee-color-muted);
+}
+.ds-seq-body {
+  padding: 10px 16px;
+}
+.ds-seq-grid {
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+.ds-seq-plot {
+  min-width: 0;
+}
+.ds-seq-stats {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: var(--cs-ctl-surface-radius, 12px);
+  background: var(--ee-color-surface-soft);
+  overflow: hidden;
+}
+.ds-seq-stats.is-stale {
+  opacity: 0.55;
+}
+.ds-seq-stat {
+  flex: 1 1 auto;
+  justify-content: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+}
+.ds-seq-stat + .ds-seq-stat {
+  border-top: 1px solid var(--ee-color-hairline);
+}
+.ds-seq-stat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ds-seq-stat-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ee-color-body);
+}
+.ds-seq-stat-value {
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ee-color-ink);
+}
+.ds-seq-stat.is-ok .ds-seq-stat-value {
+  color: var(--ee-semantic-up-text);
+}
+.ds-seq-stat.is-bad .ds-seq-stat-value {
+  color: var(--ee-semantic-down);
+}
+.ds-seq-formula {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ee-color-body);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.ds-seq-formula .katex,
+.ds-counter-formula .katex {
+  font-size: 1.12em;
+}
+.ds-seq-note {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ee-semantic-down);
+}
+.ds-seq-info {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ee-color-body);
+}
+.ds-seq-body {
+  padding-bottom: 14px;
+}
+.ds-seq-plot-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--ee-color-muted);
+}
+.ds-seq-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ds-seq-drag-hint {
+  margin-left: auto;
+}
+.ds-seq-reset {
+  height: 26px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 12px;
+}
+.ds-key {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-left: 6px;
+  border-radius: 3px;
+  border: 1px solid var(--ee-color-hairline);
+}
+.ds-key.is-win {
+  background: color-mix(in srgb, var(--ee-color-primary) 18%, transparent);
+  border-color: var(--ee-color-primary);
+}
+.ds-key.is-bad {
+  background: color-mix(in srgb, var(--ee-semantic-down) 26%, transparent);
+  border-color: var(--ee-semantic-down);
+}
+.ds-key.is-x {
+  background: repeating-linear-gradient(45deg, var(--ee-color-muted) 0 1px, transparent 1px 4px);
+}
+
+/* waveform additions */
+.ds-seqwave .ds-wave-row.is-clock .ds-wave-trace {
+  stroke: var(--ee-color-muted);
+  stroke-width: 1.5;
+}
+.ds-seqwave .ds-wave-row.is-clock .ds-wave-fill {
+  fill: none;
+}
+.ds-wave-hatch {
+  stroke: var(--ee-semantic-down);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.ds-wave-x {
+  stroke: var(--ee-semantic-down);
+  stroke-width: 1;
+}
+.ds-wave-x-tag {
+  fill: var(--ee-semantic-down);
+  font-size: 11px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--ee-color-surface-card);
+  stroke-width: 3px;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-win {
+  fill: color-mix(in srgb, var(--ee-color-primary) 14%, transparent);
+  stroke: var(--ee-color-primary);
+  stroke-width: 1;
+  stroke-opacity: 0.45;
+}
+.ds-win.is-bad {
+  fill: color-mix(in srgb, var(--ee-semantic-down) 22%, transparent);
+  stroke: var(--ee-semantic-down);
+  stroke-opacity: 0.9;
+}
+.ds-win-label {
+  fill: var(--ee-color-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-win-label.is-bad {
+  fill: var(--ee-semantic-down);
+}
+.ds-handle-hit {
+  fill: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.ds-handle-grip {
+  fill: var(--ee-color-primary);
+  opacity: 0.85;
+  transition: opacity 100ms ease;
+}
+.ds-handle-g:hover .ds-handle-grip,
+.ds-handle-g.is-active .ds-handle-grip {
+  opacity: 1;
+  filter: drop-shadow(0 0 3px var(--ee-color-primary-tint));
+}
+.ds-wave-cursor {
+  stroke: var(--ee-color-primary);
+  stroke-width: 1.5;
+}
+.ds-wave-cursor-tag {
+  fill: var(--ee-color-primary-ink);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-wave-bus polygon {
+  fill: var(--ee-color-surface-soft);
+  stroke: var(--ee-color-body);
+  stroke-width: 1.25;
+}
+.ds-wave-bus text {
+  fill: var(--ee-color-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-wave-bus.is-warn polygon {
+  fill: var(--ee-semantic-warn-tint);
+  stroke: var(--ee-semantic-warn);
+}
+.ds-wave-bus.is-warn text {
+  fill: var(--ee-semantic-warn-text);
+}
+.ds-glitch-band {
+  fill: color-mix(in srgb, var(--ee-semantic-down) 26%, transparent);
+  stroke: var(--ee-semantic-down);
+  stroke-width: 1;
+}
+.ds-glitch-tag {
+  fill: var(--ee-semantic-down);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+
+/* counters */
+.ds-counter-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.ds-counter-panel {
+  min-width: 0;
+}
+.ds-counter-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-bottom: 2px;
+}
+.ds-counter-head h4 {
+  margin: 0 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+.ds-seq-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ee-color-hairline);
+  background: var(--ee-color-surface-soft);
+  font-size: 11.5px;
+  color: var(--ee-color-muted);
+  line-height: 20px;
+  white-space: nowrap;
+}
+.ds-seq-chip strong {
+  color: var(--ee-color-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ds-seq-chip.is-ok {
+  background: var(--ee-semantic-up-tint);
+  border-color: transparent;
+}
+.ds-seq-chip.is-ok strong {
+  color: var(--ee-semantic-up-text);
+}
+.ds-seq-chip.is-bad {
+  background: color-mix(in srgb, var(--ee-semantic-down) 12%, var(--ee-color-surface-card));
+  border-color: transparent;
+}
+.ds-seq-chip.is-bad strong {
+  color: var(--ee-semantic-down);
+}
+.ds-counter-line {
+  margin: 0 0 2px;
+  font-size: 11.5px;
+  color: var(--ee-color-body);
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ds-counter-formula {
+  margin: 0 0 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ee-color-body);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.ds-counter-line.is-bad {
+  color: var(--ee-semantic-down);
+  font-weight: 600;
+  white-space: normal;
+}
+.ds-motion {
+  align-items: center;
+}
+.ds-motion-label {
+  margin-right: -8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ee-color-muted);
+}
+
+/* narrow window: the toolbar's third view button loses a word */
+.ds-lbl-short {
+  display: none;
+}
+@media (max-width: 1280px) {
+  .ds-app .ds-bar .ds-lbl-long {
+    display: none;
+  }
+  .ds-app .ds-bar .ds-lbl-short {
+    display: inline;
+  }
+}
+
+/* ---- State machine: Timing tab ---- */
+.ds-panel-tabs {
+  display: inline-flex;
+  gap: 2px;
+}
+.ds-panel-tabs button {
+  position: relative;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ee-color-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-panel-tabs button:hover {
+  color: var(--ee-color-ink);
+}
+.ds-panel-tabs button.is-active {
+  background: var(--ee-color-primary-tint);
+  color: var(--ee-color-primary-ink);
+}
+.ds-tab-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--ee-semantic-down);
+  vertical-align: middle;
+}
+@container dsdock (min-width: 1180px) {
+  .ds-panel[data-panel="sim"],
+  .ds-panel[data-panel="timing"] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .ds-fsm-dock[data-right="timing"] .ds-panel[data-panel="sim"],
+  .ds-fsm-dock[data-right="sim"] .ds-panel[data-panel="timing"] {
+    display: none;
+  }
+}
+@container dsdock (max-width: 1179px) {
+  .ds-panel-tabs {
+    display: none;
+  }
+}
+.ds-slack-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.ds-slack-f {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ds-slack-f input[type="range"] {
+  width: 160px;
+  accent-color: var(--ee-color-primary);
+}
+.ds-slack-f em,
+.ds-delay em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--ee-color-muted);
+}
+.ds-slack-flabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ee-color-body);
+}
+.ds-slack-fnum {
+  width: 66px;
+}
+.ds-slack-period {
+  font-size: 12.5px;
+  color: var(--ee-color-muted);
+}
+.ds-slack-chip {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ds-delays {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 6px 0 2px;
+}
+.ds-delay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ee-color-body);
+}
+.ds-delay input {
+  width: 62px;
+}
+.ds-slack-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ds-slack-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 190px) minmax(0, 1fr) 74px;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 6px;
+  border-radius: 8px;
+}
+.ds-slack-row.is-critical {
+  background: var(--ee-color-surface-soft);
+}
+.ds-slack-row.is-bad {
+  background: color-mix(in srgb, var(--ee-semantic-down) 8%, var(--ee-color-surface-card));
+}
+.ds-slack-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.ds-slack-name strong {
+  font-size: 13px;
+  color: var(--ee-color-ink);
+}
+.ds-slack-name code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  color: var(--ee-color-muted);
+}
+.ds-slack-row.is-bad .ds-slack-name strong {
+  color: var(--ee-semantic-down);
+}
+.ds-slack-track {
+  position: relative;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--ee-color-hairline);
+}
+.ds-slack-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  color: var(--ee-color-surface-card);
+  box-shadow: inset -1px 0 0 var(--ee-color-surface-card);
+  transition: left 140ms ease, width 140ms ease;
+}
+.ds-slack-seg.is-ff {
+  background: var(--ee-color-body);
+  border-radius: 6px 0 0 6px;
+}
+.ds-slack-seg.is-gate {
+  background: var(--ee-semantic-up);
+}
+.ds-slack-seg:last-of-type {
+  border-radius: 0 6px 6px 0;
+}
+.ds-slack-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: var(--ee-color-muted);
+}
+.ds-lg {
+  display: inline-block;
+  width: 12px;
+  height: 10px;
+  margin-left: 8px;
+  border-radius: 3px;
+}
+.ds-lg.is-ff {
+  background: var(--ee-color-body);
+}
+.ds-lg.is-gate {
+  background: var(--ee-semantic-up);
+}
+.ds-lg.is-req {
+  width: 2px;
+  height: 12px;
+  background: var(--ee-color-ink);
+}
+.ds-lg.is-over {
+  background: var(--ee-semantic-down);
+}
+.ds-slack-over {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--ee-semantic-down);
+  border-radius: 0 6px 6px 0;
+  opacity: 0.92;
+  transition: width 140ms ease, left 140ms ease;
+}
+.ds-slack-req {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ee-color-ink);
+  border-radius: 1px;
+}
+.ds-slack-val {
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  color: var(--ee-semantic-up-text);
+  font-variant-numeric: tabular-nums;
+}
+.ds-slack-row.is-bad .ds-slack-val {
+  color: var(--ee-semantic-down);
+}
+.ds-slack-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--ee-color-hairline);
+  font-size: 12.5px;
+  color: var(--ee-color-body);
+}
+.ds-slack-foot > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ds-slack-foot i {
+  font-style: normal;
+  color: var(--ee-color-muted);
+}
+.ds-slack-foot b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ee-color-ink);
+}
+.ds-slack-foot .is-bad b {
+  color: var(--ee-semantic-down);
+}
+.ds-slack-assume {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--ee-color-muted);
+}
+.ds-eq.is-failing .ds-eq-tex {
+  color: var(--ee-semantic-down);
+}
+.ds-eq.is-failing {
+  border-left: 3px solid var(--ee-semantic-down);
+  padding-left: 8px;
+  margin-left: -2px;
+}
+
+/* the sequential section has more to show in its dock (two waveform stacks): a little taller */
+.ds-app.digital-studio.studio.is-seq {
+  grid-template-rows: 44px minmax(200px, 1fr) clamp(290px, 45vh, 420px);
+}
+
+/* short or narrow windows: tighter stats, hint lives in the canvas caption row only */
+@media (max-height: 820px), (max-width: 1200px) {
+  .ds-seq-stat {
+    padding: 5px 10px;
+    gap: 1px;
+  }
+  .ds-seq-stat-value {
+    font-size: 15px;
+  }
+  .ds-seq-info,
+  .ds-seq-note {
+    font-size: 10.5px;
+  }
+  .ds-seq-drag-hint {
+    display: none;
+  }
+  .ds-seq-grid {
+    grid-template-columns: minmax(270px, 310px) minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+/* very narrow: only the active view keeps its word, so Simulate and the status chip stay reachable */
+@media (max-width: 1100px) {
+  .ds-app .ds-bar [aria-label="View"] .cs-tool-btn:not(.is-active) span {
+    display: none;
+  }
+}

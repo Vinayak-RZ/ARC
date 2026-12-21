@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Info } from "lucide-react";
 import { CircuitWaveformPlot, TRACE_COLORS, traceColor } from "./CircuitWaveformPlot.jsx";
+import { HelpButton } from "../../components/HelpButton.jsx";
+import { HELP } from "./help.js";
 
 function fmt(n, digits = 3) {
   if (!Number.isFinite(n)) return "—";
@@ -171,6 +173,7 @@ export function CircuitDock({
           })}
         </div>
         <div className="cs-dock-status">
+          <HelpButton topic={HELP.results} label="What does this mean?" testId="help-circuit-results" />
           <span className={`cs-status-dot ${statusClass}`} aria-hidden />
           <span>{status}</span>
           {verified ? (

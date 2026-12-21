@@ -1,0 +1,95 @@
+// Help content for the Signals Studio, one topic per view plus one for the results card. Same shape
+// as slots/digital_studio/help.js: a title, a one-line intro, then `params` (what a value is and
+// what moving it does) and/or a few `bullets`. Parameters stay near 30-50 words, topics under ~120.
+
+const p = (name, unit, means, up, down) => ({ sym: null, name, unit, means, up, down });
+
+export const HELP = {
+  results: {
+    title: "Results",
+    intro: "Every number here is recomputed as you change the controls.",
+    bullets: [
+      "Verified: an independent solver recomputed the number and it matched.",
+      "Unchecked: no solver covers it, so it comes from the view's own formula. Hover the tag for the reason.",
+      "Hz readouts follow the f / ω switch in the toolbar. The check still runs in Hz.",
+    ],
+  },
+  convolution: {
+    title: "Continuous convolution",
+    intro: "Flip h, slide it by t, multiply with x and take the area. That area is y(t).",
+    params: [
+      p("Time t", "s", "Where the flipped h(t − τ) sits. y(t) is the area of the product at this position.", "h slides right and the overlap changes, tracing out the output curve.", "h slides left. With no overlap, y(t) = 0."),
+      p("Width w", "s", "How wide a pulse is. The exponential uses its decay rate a = 1/w instead.", "More area, so y(t) is longer and larger.", "A shorter, smaller output."),
+      p("Shift t₀", "s", "Delays a signal. A positive shift moves it right.", "y(t) is delayed by the same amount: shifts add.", "y(t) starts earlier by the same amount."),
+    ],
+  },
+  convolution_dt: {
+    title: "Discrete convolution",
+    intro: "y[n] = Σ x[k] h[n − k]: line up the flipped h, multiply the stems that overlap and add.",
+    params: [
+      p("Output index n", "", "Which output sample is being built. Only stems that overlap contribute.", "The flipped h moves right. y[n] is 0 once nothing overlaps.", "The flipped h moves left."),
+      p("Start index k", "", "The index of the first value you typed for x or h.", "That sequence is delayed, and y shifts later by the same amount.", "That sequence starts earlier."),
+    ],
+    bullets: ["Type values separated by commas, such as 1, 2, 1. The output has len(x) + len(h) − 1 samples, and Σy = Σx · Σh."],
+  },
+  series: {
+    title: "Fourier series",
+    intro: "A periodic wave is a sum of harmonics of f₀ = 1/T. The plots show the partial sum and its spectrum.",
+    params: [
+      p("Harmonics N", "", "How many harmonics are added into the partial sum.", "A closer fit with sharper corners. A jump keeps about 9% overshoot (Gibbs) however large N gets.", "A rounder, smoother approximation."),
+      p("Duty cycle d", "", "The fraction of each period a pulse train is high.", "More DC. The first spectrum null moves down to n = 1/d.", "A narrower pulse. Its energy spreads over many more harmonics."),
+      p("Cutoff f_{c}", "Hz", "The corner frequency of the RC filter the wave passes through.", "More harmonics get through, so the output looks more like the input.", "A low-pass rounds the wave more. A high-pass removes more of it."),
+    ],
+  },
+  transform: {
+    title: "Fourier transform",
+    intro: "X(f) shows how much of each frequency x(t) contains. Reshape the signal and watch the spectrum respond.",
+    params: [
+      p("Width w", "s", "How wide the pulse is in time.", "Wider in time means narrower in frequency: X(f) becomes a tall, thin peak.", "A narrow pulse spreads over a wide band. A very short one is nearly flat."),
+      p("Shift t₀", "s", "Delays the signal in time.", "|X(f)| does not change. Only the phase tilts, by −2πf·t₀.", "The magnitude is still the same, and the phase tilts the other way."),
+      p("Carrier f_{c}", "Hz", "Multiplying by cos(2πf_{c}t) is amplitude modulation.", "The spectrum splits into two half-height copies at ±f_{c}, further apart.", "The copies move closer and overlap once f_{c} is below the signal's bandwidth."),
+    ],
+  },
+  laplace: {
+    title: "Poles and zeros",
+    intro: "H(s) is set by its poles and zeros. Drag them on the s-plane and watch the step response.",
+    params: [
+      p("Real part σ", "", "How far left or right the selected pole or zero sits.", "A pole moves right: slower decay, and past 0 the response grows.", "A pole moves left and decays faster."),
+      p("Imag part ω", "rad/s", "The height above the axis, which is the ringing frequency. Complex poles come in conjugate pairs.", "Faster ringing and a lower damping ratio, so more overshoot.", "Slower and smoother. At 0 the pole is real and does not oscillate."),
+      p("Gain K", "", "Scales H(s) overall. The poles and zeros stay put.", "The step response and H(0) scale up by K.", "Smaller, and a negative K flips the sign."),
+    ],
+    bullets: ["Stable and causal needs every pole left of the vertical axis. The ROC is bounded by the outermost pole, and left-sided flips it to an anticausal h(t)."],
+  },
+  sampling: {
+    title: "Sampling",
+    intro: "Sampling at fₛ copies the spectrum every fₛ. When the copies overlap, a high tone looks like a lower one.",
+    params: [
+      p("Tone f or bandwidth B", "Hz", "The highest frequency in the signal.", "It needs a higher fₛ. Above fₛ/2 it shows up as a lower alias.", "Easier to sample. Below fₛ/2 it is reproduced exactly."),
+      p("Sampling rate fₛ", "Hz", "Samples per second. Nyquist needs fₛ > 2 × the highest frequency.", "The spectral copies spread apart and the reconstruction error falls.", "The copies crowd together and overlap: aliasing."),
+    ],
+    bullets: [
+      "Reconstruction: ideal sinc is exact for a band-limited signal. A zero-order hold draws a staircase, a first-order hold straight lines, and both leave more error.",
+      "The anti-aliasing filter removes everything above fₛ/2 before sampling, so nothing can fold back.",
+    ],
+  },
+  filters: {
+    title: "Ideal vs practical filters",
+    intro: "An ideal filter has an h(t) that starts before t = 0. Cut it to a window of length L and delay it to build a real one.",
+    params: [
+      p("Cutoff W", "Hz", "The edge of the passband: below W passes for a low-pass, above W for a high-pass.", "A wider passband and a narrower h(t).", "A narrower passband. h(t) stretches in time and needs a longer window."),
+      p("Window length L", "s", "How much of the ideal h(t) is kept.", "Closer to ideal: sharper edges and less ripple, within a 2/L transition. It needs L/2 of delay.", "Shorter and cheaper, with blurrier edges and more ripple."),
+      p("Delay t_{d}", "s", "Slides the window to the right in time.", "From t_{d} = L/2 on, h(t) is zero for t < 0 and the filter is causal.", "Part of h(t) falls before t = 0, so it is non-causal."),
+    ],
+    bullets: ["Hamming tapers the cut: far less stopband leakage than the rectangular window, at the price of a wider transition."],
+  },
+  discrete: {
+    title: "Discrete-time spectra",
+    intro: "The DTFT of a sequence repeats every 2π. Make it periodic and the DTFS gives N₀ coefficients.",
+    params: [
+      p("Period N₀", "samples", "The length of the repeating block x[0..N₀−1].", "More DTFS coefficients, spaced closer in frequency (2π/N₀).", "Fewer coefficients, spaced further apart."),
+      p("First n and last n", "", "The range of n that is plotted and analysed.", "A longer window brings more of the tail into the spectrum.", "A truncated sequence has a smeared spectrum."),
+      p("Ω₀", "rad", "The frequency of cos(Ω₀n) in radians per sample.", "Faster oscillation, up to π, where the sign alternates every sample.", "Slower. At 0 it is constant."),
+    ],
+    bullets: ["cos(Ω₀n) repeats only when Ω₀/2π is a fraction m/N. The period is then N."],
+  },
+};

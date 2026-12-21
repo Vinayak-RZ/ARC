@@ -5,6 +5,7 @@ Three groups, each ordered from the recommended starting point onwards:
 * Moore machines   (view "fsm",   machine_type "moore")
 * Mealy machines   (view "fsm",   machine_type "mealy")
 * Logic & timing   (view "logic")
+* Sequential timing (view "seq")
 """
 
 from __future__ import annotations
@@ -623,6 +624,78 @@ def kmap_three_var() -> dict[str, Any]:
 # Backwards-compatible name used by older callers.
 traffic_light_stub = traffic_light
 
+
+# ------------------------------------------------------------- sequential timing (6)
+
+
+def _seq_diagram(gid: str, title: str, seq: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "schema": SCHEMA_ID,
+        "id": gid,
+        "title": title,
+        "inputs": ["x"],
+        "outputs": ["z"],
+        "fsm": {"states": [], "transitions": []},
+        "transition_table": {"rows": []},
+        "combinational": dict(_COMB_STUB),
+        "seq": seq,
+        "meta": {
+            "machine_type": "moore",
+            "sync": "from_fsm",
+            "active_panel": "fsm",
+            "active_view": "seq",
+            "golden_id": gid,
+        },
+    }
+
+
+def _path_seq(
+    period: float, skew: float = 0.0, d_offset: float | None = None, tmax: float = 4.0
+) -> dict[str, Any]:
+    return {
+        "kind": "path",
+        "ff": {"tcq_ns": 1.0, "tsu_ns": 0.8, "th_ns": 0.5},
+        "logic": {"tmin_ns": 1.0, "tmax_ns": tmax},
+        "clock": {"period_ns": period, "skew_ns": skew},
+        "d_offset_ns": d_offset,
+    }
+
+
+def setup_hold_window() -> dict[str, Any]:
+    return _seq_diagram("setup_hold_window", "Setup/hold window: drag D", _path_seq(10.0, d_offset=-0.3))
+
+
+def register_path_fmax() -> dict[str, Any]:
+    return _seq_diagram("register_path_fmax", "Register path and f_max", _path_seq(10.0))
+
+
+def setup_violation_fast_clock() -> dict[str, Any]:
+    return _seq_diagram("setup_violation_fast_clock", "Setup violation: clock too fast", _path_seq(4.0))
+
+
+def hold_violation_skew() -> dict[str, Any]:
+    return _seq_diagram("hold_violation_skew", "Hold violation from clock skew", _path_seq(10.0, skew=2.5))
+
+
+def _counter_seq(bits: int, decode: int, period: float) -> dict[str, Any]:
+    return {
+        "kind": "counter",
+        "bits": bits,
+        "ff": {"tcq_ns": 2.0, "tsu_ns": 1.0, "th_ns": 0.5},
+        "gate_tpd_ns": 1.5,
+        "clock": {"period_ns": period},
+        "decode": decode,
+    }
+
+
+def ripple_vs_sync_3bit() -> dict[str, Any]:
+    return _seq_diagram("ripple_vs_sync_3bit", "Ripple vs synchronous 3-bit counter", _counter_seq(3, 2, 20.0))
+
+
+def ripple_vs_sync_4bit() -> dict[str, Any]:
+    return _seq_diagram("ripple_vs_sync_4bit", "Ripple vs synchronous 4-bit counter", _counter_seq(4, 8, 11.0))
+
+
 GOLDENS: dict[str, Callable[[], dict[str, Any]]] = {
     # Moore
     "sequence_detector_101": sequence_detector_101,
@@ -647,6 +720,13 @@ GOLDENS: dict[str, Callable[[], dict[str, Any]]] = {
     "parity_chain_vs_tree": parity_chain_vs_tree,
     "decoder_2to4": decoder_2to4,
     "kmap_three_var": kmap_three_var,
+    # Sequential timing
+    "setup_hold_window": setup_hold_window,
+    "register_path_fmax": register_path_fmax,
+    "setup_violation_fast_clock": setup_violation_fast_clock,
+    "hold_violation_skew": hold_violation_skew,
+    "ripple_vs_sync_3bit": ripple_vs_sync_3bit,
+    "ripple_vs_sync_4bit": ripple_vs_sync_4bit,
 }
 
 
@@ -719,4 +799,22 @@ GOLDEN_TEMPLATES = [
     _t("kmap_three_var", "3-var K-map",
        "Minimise Σ(1,3,7) with a Gray-code K-map, then see the resulting two-level circuit.",
        "logic"),
+    _t("setup_hold_window", "Setup/hold window: drag D",
+       "Move D against the clock edge: inside the red window (-0.8 to +0.5 ns) Q2 goes X.",
+       "seq"),
+    _t("register_path_fmax", "Register path and f_max",
+       "FF to logic to FF: setup slack 4.2 ns at 10 ns, so the clock can speed up to about 172 MHz.",
+       "seq"),
+    _t("setup_violation_fast_clock", "Setup violation: clock too fast",
+       "A 4 ns period is shorter than tcq + logic + tsu (5.8 ns): setup slack is negative and Q2 fails.",
+       "seq"),
+    _t("hold_violation_skew", "Hold violation from clock skew",
+       "FF2's clock is 2.5 ns late, so new data races through: hold fails at any period; slowing the clock does not help.",
+       "seq"),
+    _t("ripple_vs_sync_3bit", "Ripple vs synchronous 3-bit counter",
+       "Ripple 3 to 4 passes through 2 and 0, so a decoder for 2 glitches; the synchronous counter is clean and faster.",
+       "seq"),
+    _t("ripple_vs_sync_4bit", "Ripple vs synchronous 4-bit counter",
+       "Four stages ripple for 8 ns; clocked near the ripple limit the decoder for 8 glitches on 9, 11 and 15.",
+       "seq"),
 ]

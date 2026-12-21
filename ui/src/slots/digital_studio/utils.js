@@ -4,7 +4,7 @@ const LOGIC_FALLBACK_IDS = new Set(["hazard_static1", "full_adder_carry", "rippl
 
 /** Which section an example belongs to. Templates without `view` fall back on known logic ids. */
 export function templateSection(t) {
-  const view = t.view === "logic" || t.view === "fsm" ? t.view : LOGIC_FALLBACK_IDS.has(t.id) ? "logic" : "fsm";
+  const view = t.view === "logic" || t.view === "fsm" || t.view === "seq" ? t.view : LOGIC_FALLBACK_IDS.has(t.id) ? "logic" : "fsm";
   return { view, machine: view === "fsm" ? (t.machine_type === "mealy" ? "mealy" : "moore") : null };
 }
 
@@ -12,7 +12,7 @@ export function templateSection(t) {
 export function examplesFor(templates, view, machine) {
   return templates.filter((t) => {
     const s = templateSection(t);
-    return s.view === view && (view === "logic" || s.machine === machine);
+    return s.view === view && (view !== "fsm" || s.machine === machine);
   });
 }
 

@@ -9,6 +9,7 @@ import {
   Plus,
   Redo2,
   ShieldCheck,
+  Timer,
   Undo2,
   Workflow,
 } from "lucide-react";
@@ -35,6 +36,7 @@ export function DigitalToolbar({
   simRunning = false,
   logicStatus,
   logicInputCount = 0,
+  statusText,
   onUndo,
   onRedo,
   canUndo = true,
@@ -101,18 +103,20 @@ export function DigitalToolbar({
           type="button"
           className="cs-tool-btn is-icon"
           onClick={() => zoomOut({ duration: 120 })}
+          disabled={view === "seq"}
           title="Zoom out"
           aria-label="Zoom out"
         >
           <Minus {...ICON} />
         </button>
         <span className="cs-tool-readout tabular-nums" aria-live="polite" title="Zoom">
-          {pct}%
+          {view === "seq" ? 100 : pct}%
         </span>
         <button
           type="button"
           className="cs-tool-btn is-icon"
           onClick={() => zoomIn({ duration: 120 })}
+          disabled={view === "seq"}
           title="Zoom in"
           aria-label="Zoom in"
         >
@@ -122,6 +126,7 @@ export function DigitalToolbar({
           type="button"
           className="cs-tool-btn is-icon"
           onClick={onFit}
+          disabled={view === "seq"}
           title="Fit the diagram to the canvas"
           aria-label="Fit"
         >
@@ -147,6 +152,16 @@ export function DigitalToolbar({
         >
           <CircuitBoard {...ICON} />
           <span>Logic &amp; timing</span>
+        </button>
+        <button
+          type="button"
+          className={`cs-tool-btn${view === "seq" ? " is-active" : ""}`}
+          aria-pressed={view === "seq"}
+          onClick={() => onView("seq")}
+        >
+          <Timer {...ICON} />
+          <span className="ds-lbl-long">Sequential timing</span>
+          <span className="ds-lbl-short">Sequential</span>
         </button>
       </div>
 
@@ -186,6 +201,7 @@ export function DigitalToolbar({
           </>
         ) : (
           <>
+          {view === "logic" ? (
           <button
             type="button"
             className="cs-btn cs-btn-secondary ds-bar-btn"
@@ -196,11 +212,12 @@ export function DigitalToolbar({
             <Grid3x3 {...ICON} />
             <span>Build from K-map</span>
           </button>
+          ) : null}
           <span className="ds-bar-status ds-fade">
             <StatusChip
               status={logicStatus || "Unchecked"}
               testId="logic-status"
-              title={statusTitle(logicStatus, logicInputCount)}
+              title={statusText || statusTitle(logicStatus, logicInputCount)}
             />
           </span>
           </>

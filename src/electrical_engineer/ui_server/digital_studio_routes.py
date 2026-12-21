@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from electrical_engineer.digital_studio import seqtiming as seq_mod
 from electrical_engineer.digital_studio import session as session_mod
 from electrical_engineer.digital_studio import timing as timing_mod
 from electrical_engineer.digital_studio.design import design_fsm
@@ -39,6 +40,14 @@ def register_digital_studio_routes(app: FastAPI, *, root: Path) -> None:
         try:
             body = await _json_body(request)
             return timing_mod.analyze(body.get("logic"), body.get("stimulus"))
+        except (StudioError, ValueError, TypeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
+    @app.post("/api/digital-studio/seq/analyze")
+    async def ds_seq_analyze(request: Request) -> dict:
+        try:
+            body = await _json_body(request)
+            return seq_mod.analyze(body.get("seq"), body.get("cycles"))
         except (StudioError, ValueError, TypeError) as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
 
@@ -174,6 +183,19 @@ def register_digital_studio_routes(app: FastAPI, *, root: Path) -> None:
             payload = session_mod.load_session(session_id, root)
             return design_fsm(payload["diagram"], str(body.get("encoding") or "binary"))
         except StudioError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
+    @app.post("/api/digital-studio/sessions/{session_id}/fsm-timing")
+    async def ds_fsm_timing(session_id: str, request: Request) -> dict:
+        try:
+            body = {}
+            try:
+                body = await request.json()
+            except Exception:  # noqa: BLE001
+                body = {}
+            payload = session_mod.load_session(session_id, root)
+            return seq_mod.fsm_slack(payload["diagram"], body if isinstance(body, dict) else {})
+        except (StudioError, ValueError, TypeError) as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
 
     @app.post("/api/digital-studio/sessions/{session_id}/simulate")

@@ -1,15 +1,16 @@
 // One remembered session per section so switching sections keeps each section's edits.
 
 const STORE = "arc.digital.sections";
-export const SECTION_KEYS = ["fsm:moore", "fsm:mealy", "logic"];
+export const SECTION_KEYS = ["fsm:moore", "fsm:mealy", "logic", "seq"];
 
 export function sectionKeyOf(diagram) {
   if (diagram?.meta?.active_view === "logic") return "logic";
+  if (diagram?.meta?.active_view === "seq") return "seq";
   return diagram?.meta?.machine_type === "mealy" ? "fsm:mealy" : "fsm:moore";
 }
 
 export function viewOf(key) {
-  return key === "logic" ? "logic" : "fsm";
+  return key === "logic" ? "logic" : key === "seq" ? "seq" : "fsm";
 }
 
 export function readRemembered() {

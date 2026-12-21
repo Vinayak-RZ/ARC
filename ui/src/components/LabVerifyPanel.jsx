@@ -5,6 +5,8 @@ import { formatDiffPct, formatLabValue } from "./labFormat.js";
 import { openRunLab } from "../studio-engine/labs/openExample.js";
 import { LabVerifySparkline } from "./LabVerifySparkline.jsx";
 import { sparklineFromLabVerify } from "./labVerifySparklineData.js";
+import { HelpButton } from "./HelpButton.jsx";
+import { HELP } from "./labVerifyHelp.js";
 
 function badgeClass(status) {
   switch (status) {
@@ -144,6 +146,7 @@ export function LabVerifyPanel({
       <section className="lab-verify-panel card-surface is-compact" aria-labelledby="lab-verify-heading">
         <header className="lab-verify-head">
           <h2 id="lab-verify-heading">Simulated vs derived</h2>
+          <HelpButton topic={HELP.verify} label="What does this mean?" testId="help-lab-verify" />
         </header>
         {globalStaleBanner}
         {contextBanner}
@@ -221,6 +224,7 @@ export function LabVerifyPanel({
     <section className="lab-verify-panel card-surface" aria-labelledby="lab-verify-heading">
       <header className="lab-verify-head">
         <h2 id="lab-verify-heading">Simulated vs derived</h2>
+        <HelpButton topic={HELP.verify} label="What does this mean?" testId="help-lab-verify" />
       </header>
       {globalStaleBanner}
       {contextBanner}
