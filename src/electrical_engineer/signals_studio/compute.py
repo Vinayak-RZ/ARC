@@ -18,6 +18,7 @@ from typing import Any
 
 import numpy as np
 
+from electrical_engineer.signals_studio import zdomain as zd
 from electrical_engineer.signals_studio.check import check_signal, jsonable
 from electrical_engineer.signals_studio.expr import ExprError, compile_expr
 from electrical_engineer.signals_studio.schema import DEFAULTS, VIEWS, SignalsStudioError
@@ -699,6 +700,10 @@ _OMEGA = np.linspace(-2 * PI, 2 * PI, 1201)  # the browser's Ω grid for |X|
 
 
 def _discrete(p: dict[str, Any]) -> list[dict[str, Any]]:
+    if p.get("mode") == "z":
+        return _discrete_z(p)
+    if p.get("mode") == "dft":
+        return _discrete_dft(p)
     g = _vectorize(p["expr"], "n")
     n0, n1, periodic, N0, omega0 = int(p["n0"]), int(p["n1"]), bool(p["periodic"]), int(p["N0"]), float(p["omega0"])
     ns = np.arange(n0, n1 + 1)
@@ -733,6 +738,217 @@ def _discrete(p: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+# --- Z-transform and DFT (zdomain.js, DiscreteView.jsx) ---
+
+
+def z_model(p: dict[str, Any]) -> dict[str, Any]:
+    """The Discrete view's system: H(z) typed or from a difference equation, with its roots."""
+    sys = zd.z_system_from_text(p.get("z_source", "hz"), p["diff_eq"] if p.get("z_source") == "diff" else p["hz"])
+    poles, zeros = zd.roots(sys["den"]), zd.roots(sys["num"])
+    return {**sys, "poles": poles, "zeros": zeros, "rmax": zd.radius(poles)}
+
+
+def impulse_z(b: list[float], a: list[float], count: int) -> list[float]:
+    return zd.lfilter(b, a, [1.0] + [0.0] * (count - 1))
+
+
+def _roc_text(rmax: float, has_poles: bool) -> str:
+    return f"|z| > {_fmt(rmax)}" if has_poles and rmax > 0 else "all z ≠ 0" if has_poles else "whole plane"
+
+
+def _discrete_z(p: dict[str, Any]) -> list[dict[str, Any]]:
+    m = z_model(p)
+    b, a, n, om = m["b"], m["a"], int(p["z_n"]), float(p["z_omega"])
+    h = impulse_z(b, a, n + 1)
+    H = zd.freq_z(b, a, om)
+    stable = m["rmax"] < 1 - 1e-9
+    zp = {"b": b, "a": a, "n_eval": n, "omega": om}
+    return [
+        _r("K", "Gain K", m["gain"], reason="H(z) = K·Π(z − zᵢ)/Π(z − pᵢ): the ratio of the leading coefficients."),
+        _r("poles", "Poles", len(m["poles"]), text=zd.roots_text(m["poles"]),
+           reason="Roots of the denominator; the largest |pole| is checked with np.roots."),
+        _r("zeros", "Zeros", len(m["zeros"]), text=zd.roots_text(m["zeros"]), reason="Roots of the numerator."),
+        _r("roc", "ROC (causal)", m["rmax"], text=_roc_text(m["rmax"], bool(m["poles"])), solver="z_system_response",
+           key="pole_radius", params=zp, rel_tol=1e-6),
+        _r("stable", "Stable", stable, text="yes: every pole inside |z| = 1" if stable else "no: a pole on or outside |z| = 1",
+           solver="z_system_response", key="stable", params=zp),
+        _r("hn", f"h[{n}]", h[n], solver="z_system_response", key="h_n", params=zp, rel_tol=1e-6),
+        _r("Hw", f"|H(e^jΩ)| at Ω = {_fmt(om)}", abs(H), solver="z_system_response", key="H_mag", params=zp, rel_tol=1e-6),
+        _r("dc", "H(1), DC gain", zd.dc_gain_z(b, a), reason="Σb / Σa: H(z) at z = 1 (Ω = 0)."),
+    ]
+
+
+def dft_model(p: dict[str, Any]) -> dict[str, Any]:
+    g = _vectorize(p["expr"], "n")
+    L, N = int(p["dft_L"]), int(p["dft_N"])
+    if N < L:
+        raise SignalsStudioError(f"discrete.dft_N must be at least dft_L ({L})")
+    xs = g(np.arange(L))
+    padded = np.concatenate([xs, np.zeros(N - L)])
+    X = np.exp(-1j * TWO_PI * np.outer(np.arange(N), np.arange(L)) / N) @ xs
+    mags = np.abs(X)
+    k, best = (1 if N > 1 else 0), -1.0
+    for i in range(1, N // 2 + 1):
+        if mags[i] > best + 1e-12:
+            k, best = i, float(mags[i])
+    return {"L": L, "N": N, "xs": xs, "padded": padded, "X": X, "mags": mags, "k": k}
+
+
+def _discrete_dft(p: dict[str, Any]) -> list[dict[str, Any]]:
+    m = dft_model(p)
+    L, N, k = m["L"], m["N"], m["k"]
+    samples = m["xs"].tolist()
+    bp = {"samples": samples, "n_fft": N, "k": k}
+    return [
+        _r("N", "DFT length N", N, reason=f"{L} samples and {N - L} zeros of padding."),
+        _r("dw", "Bin spacing 2π/N", TWO_PI / N, unit="rad", reason="X[k] samples the DTFT at Ω = 2πk/N."),
+        _r("k", "Strongest non-DC bin k", k, solver="dft_spectrum", key="dominant_index",
+           params={"samples": m["padded"].tolist(), "fs_hz": N}),
+        _r("xk", f"|X[{k}]|", float(m["mags"][k]), solver="dft_bin", params=bp, rel_tol=1e-6),
+        _r("pk", "(1/N)Σ|X[k]|²", float(np.sum(m["mags"] ** 2) / N), solver="dft_bin", key="parseval", params=bp, rel_tol=1e-6),
+        _r("e", "Energy Σ|x[n]|²", float(np.sum(m["xs"] ** 2)), reason="Parseval: equals (1/N)Σ|X[k]|², padding or not."),
+    ]
+
+
+# --- LTI system view (lti.js, LtiView.jsx) ---
+
+_LTI_STEPS = (1000, 500, 200, 100, 50, 20, 10, 5)
+LTI_N0 = -5
+
+
+def lti_ct_model(p: dict[str, Any]) -> dict[str, Any]:
+    """One continuous LTI story: x on a node grid t = k/m, h on the same spacing, y = x * h.
+
+    Jumps take their midpoint value (u(0) = ½, and h(0) = ½·h(0⁺) for a typed H(s)), so the
+    Riemann sum y(q/m) = (1/m)·Σ x_k h_(q−k) is as good as a trapezoid rule across them.
+    """
+    x = _vectorize(p["x"])
+    (xa, xb), _ = expr_extent(p["x"])
+    direct, sys, zeros, poles = 0.0, None, [], []
+    if p["system"] == "h":
+        hfn = _vectorize(p["h"])
+        (ha, hb), h_endless = expr_extent(p["h"])
+    else:
+        sys = zd.s_system_from_text(p["hs"])
+        zeros, poles = zd.roots(sys["num"]), zd.roots(sys["den"])
+        gain = sys["gain"]
+        direct = gain if len(sys["num"]) == len(sys["den"]) else 0.0
+        decays = [-q.real for q in poles if -q.real > 1e-6]
+        ha, h_endless = 0.0, False
+        if stability(poles) == "stable":
+            hb = min(30.0, max(1.0, 7 / min(decays)))
+        else:
+            hb = min(30.0, 12 / max(0.5, *[abs(q) for q in poles]))
+
+        def hfn(t: np.ndarray) -> np.ndarray:
+            t = np.asarray(t, dtype=float)
+            v = impulse_at(zeros, poles, gain, t)
+            return np.where(t == 0, 0.5 * v, v)
+
+    lo, hi = min(xa, xa + ha), max(xb, xb + hb)
+    hi = min(hi, lo + 40)
+    m = next((s for s in _LTI_STEPS if (hi - lo) * s <= 6000), _LTI_STEPS[-1])
+    kx0, kx1 = math.floor(xa * m), math.ceil(xb * m)
+    kh0, kh1 = math.floor(ha * m), math.ceil(hb * m)
+    xk = x(np.arange(kx0, kx1 + 1) / m)
+    hk = hfn(np.arange(kh0, kh1 + 1) / m)
+    q0, q1 = math.floor(lo * m), math.ceil(hi * m)
+    return {"m": m, "kx0": kx0, "kx1": kx1, "kh0": kh0, "kh1": kh1, "xk": xk, "hk": hk, "q0": q0, "q1": q1,
+            "direct": direct, "sys": sys, "zeros": zeros, "poles": poles, "h_endless": h_endless}
+
+
+def lti_y(md: dict[str, Any], qs: np.ndarray) -> np.ndarray:
+    """y at nodes q (t = q/m)."""
+    full = np.convolve(md["xk"], md["hk"]) / md["m"]
+    idx = np.asarray(qs) - md["kx0"] - md["kh0"]
+    y = np.where((idx >= 0) & (idx < full.size), full[np.clip(idx, 0, full.size - 1)], 0.0)
+    if md["direct"]:
+        ix = np.asarray(qs) - md["kx0"]
+        y = y + md["direct"] * np.where((ix >= 0) & (ix < md["xk"].size), md["xk"][np.clip(ix, 0, md["xk"].size - 1)], 0.0)
+    return y
+
+
+def lti_spectra(md: dict[str, Any], w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """X(jω) and H(jω) on the node grid (H exact for a typed H(s))."""
+    w = np.atleast_1d(np.asarray(w, dtype=float))
+    m = md["m"]
+    tx = np.arange(md["kx0"], md["kx1"] + 1) / m
+    X = np.exp(-1j * np.outer(w, tx)) @ md["xk"] / m
+    if md["sys"] is None:
+        th = np.arange(md["kh0"], md["kh1"] + 1) / m
+        H = np.exp(-1j * np.outer(w, th)) @ md["hk"] / m
+    else:
+        H = np.array([zd.freq_s(md["sys"]["num"], md["sys"]["den"], float(v)) for v in w])
+    return X, H
+
+
+def lti_dt_model(p: dict[str, Any]) -> dict[str, Any]:
+    sys = zd.z_system_from_text("diff", p["diff_eq"])
+    n1 = int(p["n1"])
+    ns = np.arange(LTI_N0, n1 + 1)
+    xv = _vectorize(p["xn"], "n")(ns)
+    poles = zd.roots(sys["den"])
+    return {**sys, "ns": ns, "x": xv, "y": np.array(zd.lfilter(sys["b"], sys["a"], xv.tolist())),
+            "h": np.array(zd.lfilter(sys["b"], sys["a"], [1.0 if n == 0 else 0.0 for n in ns])), "poles": poles,
+            "rmax": zd.radius(poles)}
+
+
+def dtft_at(ns: np.ndarray, xs: np.ndarray, omega: float) -> complex:
+    return complex(np.sum(xs * np.exp(-1j * omega * ns)))
+
+
+def _stab_z(rmax: float) -> str:
+    return "stable" if rmax < 1 - 1e-9 else "marginal" if rmax <= 1 + 1e-9 else "unstable"
+
+
+def _lti(p: dict[str, Any]) -> list[dict[str, Any]]:
+    if p["system"] == "diff":
+        md = lti_dt_model(p)
+        n = min(int(p["n"]), int(p["n1"]))
+        om = float(p["omega"])
+        X = abs(dtft_at(md["ns"], md["x"], om))
+        H = abs(zd.freq_z(md["b"], md["a"], om))
+        zp = {"b": md["b"], "a": md["a"], "x": md["x"].tolist(), "n_start": LTI_N0, "n_eval": n, "omega": om}
+        stab = _stab_z(md["rmax"])
+        return [
+            _r("y", f"y[{n}]", float(md["y"][n - LTI_N0]), solver="z_system_response", key="y_n", params=zp, rel_tol=1e-6),
+            _r("xw", f"|X(e^jΩ)| at Ω = {_fmt(om)}", X, solver="z_system_response", key="X_mag", params=zp, rel_tol=1e-6),
+            _r("hw", "|H(e^jΩ)|", H, solver="z_system_response", key="H_mag", params=zp, rel_tol=1e-6),
+            _r("yw", "|Y| = |X|·|H|", X * H, solver="z_system_response", key="Y_mag", params=zp, rel_tol=1e-6),
+            _r("dc", "H(1), DC gain", zd.dc_gain_z(md["b"], md["a"]), reason="Σb / Σa: the gain for a constant input."),
+            _r("stability", "Stability", stab, text=stab, reason="Every pole of H(z) inside |z| = 1: stable."),
+        ]
+    md = lti_ct_model(p)
+    m = md["m"]
+    qt = min(md["q1"], max(md["q0"], math.floor(float(p["t"]) * m + 0.5)))
+    t_used, w = qt / m, float(p["w"])
+    y_now = float(lti_y(md, np.array([qt]))[0])
+    X, H = (abs(v[0]) for v in lti_spectra(md, np.array([w])))
+    lp: dict[str, Any] = {"x_expr": p["x"], "x_lo": md["kx0"] / m, "x_hi": md["kx1"] / m, "t_eval": t_used, "w": w}
+    if md["sys"] is None:
+        lp.update(h_expr=p["h"], h_lo=md["kh0"] / m, h_hi=md["kh1"] / m)
+        dc = float(np.sum(md["hk"]) / m)
+        dc_reason = "∫h dt over h's window: H(jω) at ω = 0."
+        stab = "unknown" if md["h_endless"] else "stable"
+        stab_reason = ("h(t) has not died out within 20 s, so ∫|h| dt can't be judged here." if md["h_endless"]
+                       else "h(t) dies out, so ∫|h| dt is finite: BIBO stable.")
+    else:
+        lp.update(num=md["sys"]["num"], den=md["sys"]["den"], h_hi=md["kh1"] / m)
+        dc0 = zd.freq_s(md["sys"]["num"], md["sys"]["den"], 0.0)
+        dc = float(dc0.real) if math.isfinite(dc0.real) else math.inf
+        dc_reason = "H(s) at s = 0: the gain for a constant input."
+        stab = stability(md["poles"])
+        stab_reason = "Every pole of H(s) in the open left half-plane: stable."
+    return [
+        _r("y", f"y({_fmt(t_used)})", y_now, solver="lti_response_at", key="y_t", params=lp, rel_tol=5e-3),
+        _r("xw", f"|X(jω)| at ω = {_fmt(w)}", X, solver="lti_response_at", key="X_mag", params=lp, rel_tol=5e-3),
+        _r("hw", "|H(jω)|", H, solver="lti_response_at", key="H_mag", params=lp, rel_tol=5e-3),
+        _r("yw", "|Y| = |X|·|H|", X * H, solver="lti_response_at", key="Y_mag", params=lp, rel_tol=1e-2),
+        _r("dc", "H(0), DC gain", dc, reason=dc_reason),
+        _r("stability", "Stability", stab, text=stab, reason=stab_reason),
+    ]
+
+
 _VIEWS: dict[str, Callable[[dict[str, Any]], list[dict[str, Any]]]] = {
     "convolution": _convolution,
     "series": _series,
@@ -741,6 +957,7 @@ _VIEWS: dict[str, Callable[[dict[str, Any]], list[dict[str, Any]]]] = {
     "sampling": _sampling,
     "filters": _filters,
     "discrete": _discrete,
+    "lti": _lti,
 }
 assert set(_VIEWS) == set(VIEWS), "every Signals view needs a headless compute"
 

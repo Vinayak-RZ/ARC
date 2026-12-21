@@ -12,11 +12,13 @@ Regenerate after an intended change:
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 import numpy as np
 
 from electrical_engineer.signals_studio import compute as c
+from electrical_engineer.signals_studio import zdomain as zd
 
 RECT = {"shape": "rect", "amp": 1.0, "width": 1.0, "shift": 0.0, "reverse": False}
 EXP = {"shape": "exp", "amp": 1.0, "width": 1.0, "shift": 0.0, "reverse": False}
@@ -54,6 +56,42 @@ def _filter(kind: str, taper: str, fs: list[float]) -> list[float]:
     return [float(v) for v in np.abs(H(np.array(fs)))]
 
 
+def _cplx(zs: list[complex]) -> list[list[float]]:
+    return [[z.real, z.imag] for z in zs]
+
+
+def _zdomain() -> dict[str, Any]:
+    two = zd.z_system_from_text("hz", "(1+z^-1)/(1-0.5z^-1+0.06z^-2)")
+    res = zd.z_system_from_text("hz", "1/(1-1.2728z^-1+0.81z^-2)")
+    b, a = zd.parse_difference("y[n] - 0.9y[n-1] = (x[n] + x[n-1])/2")
+    H = zd.freq_z(res["b"], res["a"], math.pi / 4)
+    dft = c.dft_model({"expr": "0.8^n*u(n)", "dft_L": 8, "dft_N": 32})
+    return {
+        "two_poles": {"num": two["num"], "den": two["den"], "b": two["b"], "a": two["a"], "poles": _cplx(zd.roots(two["den"]))},
+        "resonator": {"radius": zd.radius(zd.roots(res["den"])), "h": c.impulse_z(res["b"], res["a"], 6), "H_pi_4": [H.real, H.imag]},
+        "diff": {"b": b, "a": a},
+        "quartic_roots": _cplx(zd.roots([1.0, 2.0, 3.0, 4.0, 5.0])),
+        "s_system": {**zd.s_system_from_text("4/(s^2+2s+4)"), "H_j2": [zd.freq_s([4.0], [1.0, 2.0, 4.0], 2.0).real, zd.freq_s([4.0], [1.0, 2.0, 4.0], 2.0).imag]},
+        "dft_exp_8_of_32": {"mags": [float(v) for v in dft["mags"][:4]], "k": dft["k"]},
+    }
+
+
+def _lti() -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for name, p in {
+        "pulse_rc": {"system": "hs", "x": "u(t)-u(t-2)", "hs": "1/(s+1)", "t": 1.0, "w": 1.0},
+        "second_order": {"system": "hs", "x": "u(t)", "hs": "4/(s^2+2s+4)", "t": 2.0, "w": 2.0},
+        "exp_exp": {"system": "h", "x": "exp(-t)*u(t)", "h": "exp(-2t)*u(t)", "t": 1.0, "w": 1.0},
+    }.items():
+        md = c.lti_ct_model(p)
+        q = math.floor(p["t"] * md["m"] + 0.5)
+        X, H = (complex(v[0]) for v in c.lti_spectra(md, np.array([p["w"]])))
+        out[name] = {"m": md["m"], "y": float(c.lti_y(md, np.array([q]))[0]), "X": [X.real, X.imag], "H": [H.real, H.imag]}
+    dt = c.lti_dt_model({"diff_eq": "y[n] = 0.5y[n-1] + x[n]", "xn": "u(n)", "n1": 10})
+    out["diff_step"] = [float(v) for v in dt["y"]]
+    return out
+
+
 def cases() -> dict[str, Any]:
     pulse = c._vectorize("u(n)-u(n-3)", "n")(np.arange(8))
     return {
@@ -89,6 +127,8 @@ def cases() -> dict[str, Any]:
             "lowpass_hamming": _filter("lowpass", "hamming", [0.2, 0.9, 1.5]),
         },
         "extent_exp_2t": list(c.expr_extent("exp(-2t)*u(t)")[0]),
+        "zdomain": _zdomain(),
+        "lti": _lti(),
     }
 
 

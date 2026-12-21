@@ -92,4 +92,33 @@ export const HELP = {
     ],
     bullets: ["cos(Ω₀n) repeats only when Ω₀/2π is a fraction m/N. The period is then N."],
   },
+  discrete_z: {
+    title: "Z-transform",
+    intro: "Type H(z) or a difference equation. Its poles and zeros set h[n], and the unit circle gives H(e^jΩ).",
+    params: [
+      p("H(z)", "", "A ratio of polynomials in z or z⁻¹, such as 1/(1 − 0.5z⁻¹). The poles are the roots of the denominator.", "A pole moving out towards |z| = 1 makes h[n] die out more slowly and |H| peak more sharply.", "A pole near 0 makes h[n] short."),
+      p("Sample n", "", "Where h[n] and the step response are read.", "Later in the response. A stable system settles.", "Earlier, back to h[0]."),
+      p("Frequency Ω", "rad", "Where |H(e^jΩ)| is read on the unit circle, z = e^jΩ.", "Towards Ω = π, the fastest a sequence can change.", "Towards Ω = 0, where |H| is the DC gain H(1)."),
+    ],
+    bullets: ["A causal h[n] has the ROC |z| > max|pole|. It is stable when that ROC contains the unit circle: every pole inside it."],
+  },
+  discrete_dft: {
+    title: "DFT and zero-padding",
+    intro: "The N-point DFT samples the DTFT of x[0..L−1] at Ω = 2πk/N.",
+    params: [
+      p("Samples L", "", "How many samples of x[n] go into the DFT.", "Finer real detail: peaks in the DTFT get narrower.", "A shorter record: wider peaks that can merge."),
+      p("DFT length N", "", "The number of bins. N − L zeros are padded after the samples.", "Bins sit closer together (2π/N), tracing the same DTFT more finely.", "Fewer bins. With N = L there is no padding."),
+    ],
+    bullets: ["Zero-padding adds no information: the curve does not change, only how often it is sampled."],
+  },
+  lti: {
+    title: "LTI system",
+    intro: "One input through one system. The output is the convolution in time and the product X·H in frequency.",
+    params: [
+      p("Input", "", "x(t), or x[n] for a difference equation, typed as a formula.", "A longer or wider input gives a longer output and a narrower spectrum.", "A shorter input is closer to an impulse, so y looks more like h."),
+      p("System", "", "H(s), an impulse response h(t), or a difference equation.", "Poles further left (or further inside |z| = 1) make the system faster.", "Poles near the jω axis (or the unit circle) ring and peak."),
+      p("Cursor t / ω", "", "Where y(t) and |X|, |H|, |Y| are read.", "Later in time, or higher in frequency.", "Earlier, or nearer DC, where |H| is H(0)."),
+    ],
+    bullets: ["H(jω) is H(s) on the jω axis, and h(t) is its inverse Laplace transform: convolution, Fourier and Laplace describe the same system."],
+  },
 };

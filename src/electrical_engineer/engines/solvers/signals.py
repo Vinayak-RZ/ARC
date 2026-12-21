@@ -330,6 +330,135 @@ def fourier_series_numeric(
     return {"a0": a0, "c1": math.hypot(a1, b1), "a1": a1, "b1": b1}
 
 
+# --- Z-transform, DFT and LTI checks (Discrete and LTI views) ----------------------------------
+# The studio finds poles with its own Aberth iteration, runs its own recursion for h[n] and sums
+# H(e^jΩ) and X[k] directly. These use numpy/scipy's routines instead.
+
+
+def z_system_response(
+    b: list, a: list, x: list | None = None, n_start: float = 0.0, n_eval: float = 0.0, omega: float = 0.0
+) -> dict:
+    """H(z) = Σ b_k z^-k / Σ a_k z^-k: h[n], step and y[n] by scipy.signal.lfilter, poles by np.roots,
+    H(e^jΩ) by scipy.signal.freqz. ``x`` (optional) are input samples starting at n = n_start."""
+    bv, av = np.asarray(b, dtype=float), np.asarray(a, dtype=float)
+    if not av.size or av[0] == 0:
+        raise ValueError("a[0] must be non-zero")
+    n = int(n_eval)
+    length = max(n + 1, 1)
+    imp = np.zeros(length)
+    imp[0] = 1.0
+    h = signal.lfilter(bv, av, imp)
+    step = signal.lfilter(bv, av, np.ones(length))
+    poles = np.roots(av) if av.size > 1 else np.array([])
+    rmax = float(np.max(np.abs(poles))) if poles.size else 0.0
+    _, H = signal.freqz(bv, av, worN=[float(omega)])
+    out = {
+        "h_n": float(h[n]) if n >= 0 else 0.0,
+        "step_n": float(step[n]) if n >= 0 else 0.0,
+        "H_mag": float(abs(H[0])),
+        "H_re": float(H[0].real),
+        "H_im": float(H[0].imag),
+        "pole_radius": rmax,
+        "stable": bool(rmax < 1 - 1e-9),
+    }
+    if x:
+        xv = np.asarray(x, dtype=float)
+        y = signal.lfilter(bv, av, xv)
+        i = n - int(n_start)
+        out["y_n"] = float(y[i]) if 0 <= i < y.size else 0.0
+        ns = int(n_start) + np.arange(xv.size)
+        X = complex(np.sum(xv * np.exp(-1j * omega * ns)))
+        out["X_mag"] = abs(X)
+        out["Y_mag"] = abs(X) * out["H_mag"]
+    return out
+
+
+def dft_bin(samples: list, n_fft: float, k: float = 0.0) -> dict:
+    """X[k] of ``samples`` zero-padded to n_fft points, by np.fft.fft; Parseval sum (1/N)Σ|X[k]|²."""
+    N = int(n_fft)
+    x = np.asarray(samples, dtype=float)
+    if N < x.size or N > 4096:
+        raise ValueError("n_fft must be at least len(samples) and at most 4096")
+    X = np.fft.fft(x, n=N)
+    return {"mag": float(abs(X[int(k) % N])), "parseval": float(np.sum(np.abs(X) ** 2) / N), "energy": float(np.sum(x**2))}
+
+
+def lti_response_at(
+    x_expr: str,
+    x_lo: float,
+    x_hi: float,
+    t_eval: float = 0.0,
+    w: float = 0.0,
+    h_expr: str = "",
+    h_lo: float = 0.0,
+    h_hi: float = 0.0,
+    num: list | None = None,
+    den: list | None = None,
+) -> dict:
+    """y(t) = ∫ x(τ) h(t − τ) dτ by adaptive quadrature, with x typed on [x_lo, x_hi] and h either typed
+    on [h_lo, h_hi] or the inverse Laplace transform of num/den (scipy.signal.residue, repeated poles
+    included) on [0, h_hi]; |X(jω)|, |H(jω)| (scipy.signal.freqs for H(s)) and |Y| = |X||H|."""
+    from electrical_engineer.signals_studio.expr import ExprError, compile_expr
+
+    def typed(text: str):
+        try:
+            g = compile_expr(text, "t")
+        except ExprError as exc:
+            raise ValueError(str(exc)) from None
+
+        def f(t: float) -> float:
+            try:
+                v = float(g(t))
+            except (OverflowError, ZeroDivisionError, ValueError):
+                return 0.0
+            return v if math.isfinite(v) else 0.0
+
+        return f
+
+    x = typed(x_expr)
+    direct = 0.0
+    if num:
+        r, p, k = signal.residue([float(c) for c in num], [float(c) for c in den or [1.0]])
+        powers, prev = [], None
+        for pi in p:
+            powers.append(powers[-1] + 1 if prev is not None and abs(pi - prev) < 1e-3 * max(1.0, abs(pi)) else 0)
+            prev = pi
+        direct = float(np.real(np.sum(k))) if k is not None and len(k) else 0.0
+
+        def h(t: float) -> float:
+            if t < 0:
+                return 0.0
+            return float(np.real(sum(ri * t**m / math.factorial(m) * np.exp(pi * t) for ri, pi, m in zip(r, p, powers))))
+
+        lo, hi = 0.0, float(h_hi)
+    else:
+        h = typed(h_expr)
+        lo, hi = float(h_lo), float(h_hi)
+    a, b = max(x_lo, t_eval - hi), min(x_hi, t_eval - lo)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", integrate.IntegrationWarning)
+        y = (_quad(lambda tau: x(tau) * h(t_eval - tau), a, b) if b > a else 0.0)
+        if direct and x_lo <= t_eval <= x_hi:
+            y += direct * x(t_eval)
+
+        def ft(fn, a0: float, b0: float) -> float:
+            if not b0 > a0:
+                return 0.0
+            if w == 0:
+                return abs(float(integrate.quad(fn, a0, b0, limit=400)[0]))
+            re = integrate.quad(fn, a0, b0, weight="cos", wvar=w, limit=400)[0]
+            im = integrate.quad(fn, a0, b0, weight="sin", wvar=w, limit=400)[0]
+            return math.hypot(re, im)
+
+        X_mag = ft(x, x_lo, x_hi)
+        if num:
+            _, Hw = signal.freqs([float(c) for c in num], [float(c) for c in den or [1.0]], worN=[float(w)])
+            H_mag = float(abs(Hw[0]))
+        else:
+            H_mag = ft(h, lo, hi)
+    return {"y_t": float(y), "X_mag": X_mag, "H_mag": H_mag, "Y_mag": X_mag * H_mag}
+
+
 SPECS: dict[str, SolverSpec] = {
     "fourier_series_std": SolverSpec(
         fn=fourier_series_std,
@@ -422,6 +551,42 @@ SPECS: dict[str, SolverSpec] = {
             Param("n_harmonics", default=1.0),
         ),
         value_key="c1",
+        unit="1",
+    ),
+    "z_system_response": SolverSpec(
+        fn=z_system_response,
+        params=(
+            Param("b", kind="list"),
+            Param("a", kind="list"),
+            Param("x", kind="list", default=[]),
+            Param("n_start", default=0.0),
+            Param("n_eval", default=0.0),
+            Param("omega", default=0.0),
+        ),
+        value_key="h_n",
+        unit="1",
+    ),
+    "dft_bin": SolverSpec(
+        fn=dft_bin,
+        params=(Param("samples", kind="list"), Param("n_fft"), Param("k", default=0.0)),
+        value_key="mag",
+        unit="1",
+    ),
+    "lti_response_at": SolverSpec(
+        fn=lti_response_at,
+        params=(
+            Param("x_expr", kind="str"),
+            Param("x_lo"),
+            Param("x_hi"),
+            Param("t_eval", default=0.0),
+            Param("w", default=0.0),
+            Param("h_expr", kind="str", default=""),
+            Param("h_lo", default=0.0),
+            Param("h_hi", default=0.0),
+            Param("num", kind="list", default=[]),
+            Param("den", kind="list", default=[]),
+        ),
+        value_key="y_t",
         unit="1",
     ),
 }

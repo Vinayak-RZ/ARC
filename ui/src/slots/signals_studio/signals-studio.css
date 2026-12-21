@@ -823,3 +823,38 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* Z-transform and LTI views (SystemParts.jsx). */
+.ss-zplane {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  max-height: 340px;
+  margin: 0 auto;
+}
+.ss-zplane-hole {
+  fill: var(--ee-color-surface-card);
+}
+.ss-zplane-roc {
+  stroke: var(--ee-color-copper);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.ss-plots-pair {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .ss-plots-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ss-system-segment {
+  align-self: flex-start;
+}
+.ss-cursor-reading {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ee-color-muted);
+}
