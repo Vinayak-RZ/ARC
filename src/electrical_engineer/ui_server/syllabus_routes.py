@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -94,7 +95,7 @@ def check_signal(item: dict) -> dict:
     return {**out, "status": "verified"}
 
 
-def register_syllabus_routes(app: FastAPI) -> None:
+def register_syllabus_routes(app: FastAPI, *, root: Path | None = None) -> None:
     @app.post("/api/signals/check")
     async def check_signals(request: Request) -> dict:
         body = await request.json()

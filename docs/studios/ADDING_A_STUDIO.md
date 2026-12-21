@@ -79,6 +79,15 @@ Numbers an agent may quote must say whether a solver checked them (`verified` / 
 the other studios do. Don't invent capability ids: use the registry in
 [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) §0 or add a [`docs/CANNOT_DO.md`](../CANNOT_DO.md) row.
 
+## What you get from registering
+
+- **MCP:** your tools are listed and routed (`mcp/server.py`).
+- **HTTP:** your `routes` are mounted, and `GET /api/studios` lists your studio and its tools.
+- **CLI:** `electrical-engineer studio list`, `studio tools <id>` and `studio call <tool> --args '{…}'`
+  reach your tools with the same results agents get.
+- **Checks:** the contract tests, including that every card in `catalog.js` is a registered studio
+  (or a syllabus kind).
+
 ## Checklist for a new studio
 
 1. `src/electrical_engineer/<id>_studio/` with:
@@ -89,7 +98,10 @@ the other studios do. Don't invent capability ids: use the registry in
    - `mcp_tools.py`: copy [`template/mcp_tools.py`](template/mcp_tools.py).
 2. Add the module path to `STUDIO_MODULES` in `src/electrical_engineer/studio_kernel/registry.py`.
 3. HTTP routes in `src/electrical_engineer/ui_server/<id>_studio_routes.py`, calling the same
-   functions as the MCP tools.
+   functions as the MCP tools: one `register_<id>_studio_routes(app, *, root)` named in your spec as
+   `routes="electrical_engineer.ui_server.<id>_studio_routes:register_<id>_studio_routes"`. The UI
+   server mounts it from the registry; don't edit `ui_server/app.py`. (It is a name, not an import,
+   so the MCP server never loads FastAPI.)
 4. UI: a slot under `ui/src/slots/<id>_studio/`, a card in `ui/src/studio-engine/catalog.js`, and
    tokens from [`docs/design/DESIGN.md`](../design/DESIGN.md).
 5. Tests: goldens for the model (`tests/unit/test_<id>_studio_*.py`); the contract tests cover the

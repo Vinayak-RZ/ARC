@@ -289,4 +289,5 @@ STUDIO = StudioSpec(
     sessions=session_mod.STORE,
     ui_tab="digital",
     summary="State machines, state tables, K-map minimisation, gate timing and hazards.",
+    routes="electrical_engineer.ui_server.digital_studio_routes:register_digital_studio_routes",
 )

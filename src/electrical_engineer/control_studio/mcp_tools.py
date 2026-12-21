@@ -269,4 +269,5 @@ STUDIO = StudioSpec(
     sessions=session_mod.STORE,
     ui_tab="control",
     summary="Block diagrams (summing junctions, PID, plants); step, Bode, margins, Routh.",
+    routes="electrical_engineer.ui_server.studio_routes:register_studio_routes",
 )

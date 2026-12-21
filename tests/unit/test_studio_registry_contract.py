@@ -236,3 +236,53 @@ def test_template_studio_meets_the_contract(monkeypatch) -> None:
     assert registry.is_error(bad)
     missing = registry.call_tool("example_studio_compute", {})
     assert registry.is_error(missing) and "r_ohm" in missing["error"]
+
+
+# --- The registry feeds the HTTP app, the CLI and the UI catalog ------------------------------
+
+
+def test_studio_routes_resolve_and_the_app_mounts_them(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from electrical_engineer.ui_server.app import create_app
+
+    named = {spec.id for spec, register in registry.route_registrars() if callable(register)}
+    assert named == {s.id for s in registry.studios() if s.routes}
+    assert {"control", "digital", "signals", "syllabus"} <= named
+    client = TestClient(create_app(tmp_path))
+    body = client.get("/api/studios").json()
+    assert [s["id"] for s in body["studios"]] == [s.id for s in registry.studios()]
+    assert all(s["tools"] and s["tool_prefix"] for s in body["studios"])
+    # One route from each mounted studio answers.
+    assert client.get("/api/control-studio/palette").status_code == 200
+    assert client.get("/api/digital-studio/palette").status_code == 200
+    assert client.get("/api/signals/state").status_code == 200
+
+
+def test_bad_routes_name_is_refused() -> None:
+    with pytest.raises(RegistryError, match="module:function"):
+        check_spec(_spec(routes="no_colon_here"))
+
+
+def test_every_ui_catalog_card_is_a_registered_studio_or_a_syllabus_kind() -> None:
+    from electrical_engineer.studio_kernel.mcp_tools import KINDS
+
+    text = (ROOT / "ui" / "src" / "studio-engine" / "catalog.js").read_text(encoding="utf-8")
+    tabs = set(re.findall(r'tab:\s*"([^"]+)"', text))
+    known = {s.ui_tab for s in registry.studios() if s.ui_tab} | set(KINDS)
+    assert tabs and tabs <= known, f"catalog cards with no studio behind them: {sorted(tabs - known)}"
+
+
+def test_cli_lists_and_calls_registered_studios(tmp_path: Path, monkeypatch, capsys) -> None:
+    from electrical_engineer.cli import main
+
+    monkeypatch.chdir(tmp_path)
+    assert main(["studio", "list"]) == 0
+    listed = capsys.readouterr().out
+    assert all(s.id in listed for s in registry.studios())
+    assert main(["studio", "tools", "signals"]) == 0
+    assert "signals_studio_get_state" in capsys.readouterr().out
+    assert main(["studio", "call", "syllabus_simulate", "--args", '{"studio": "meter", "params": {}}']) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert main(["studio", "call", "nope_tool"]) == 1
+    assert main(["studio", "tools", "nope"]) == 2

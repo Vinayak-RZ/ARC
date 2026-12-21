@@ -186,4 +186,5 @@ STUDIO = StudioSpec(
     handle=handle_tool,
     ui_tab="signals",
     summary="Convolution, Fourier series and transform, Laplace, sampling, filters, discrete signals.",
+    routes="electrical_engineer.ui_server.signals_studio_routes:register_signals_studio_routes",
 )

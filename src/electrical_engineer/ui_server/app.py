@@ -1219,17 +1219,20 @@ def create_app(root: Path | None = None) -> FastAPI:
             "goldens_base": "/api/visual-kit/golden/",
         }
 
-    from electrical_engineer.ui_server.digital_studio_routes import register_digital_studio_routes
+    from electrical_engineer.studio_kernel import registry as studio_registry
     from electrical_engineer.ui_server.learn_routes import register_learn_routes
-    from electrical_engineer.ui_server.signals_studio_routes import register_signals_studio_routes
-    from electrical_engineer.ui_server.studio_routes import register_studio_routes
-    from electrical_engineer.ui_server.syllabus_routes import register_syllabus_routes
 
-    register_studio_routes(app, root=cwd)
-    register_digital_studio_routes(app, root=cwd)
+    # Every studio's routes come from its StudioSpec (studio_kernel/registry.py); none are named here.
+    for _spec, register in studio_registry.route_registrars():
+        register(app, root=cwd)
     register_learn_routes(app, root=cwd)
-    register_signals_studio_routes(app, root=cwd)
-    register_syllabus_routes(app)
+
+    @app.get("/api/studios")
+    def studios_list() -> dict:
+        """Registered studios (id, title, state, UI tab, tools) and the syllabus simulator kinds."""
+        from electrical_engineer.studio_kernel.mcp_tools import KINDS
+
+        return {"studios": studio_registry.summaries(), "syllabus_kinds": list(KINDS)}
 
     @app.get("/api/visual-kit/golden/{rel_path:path}", response_model=None)
     def visual_golden(rel_path: str):

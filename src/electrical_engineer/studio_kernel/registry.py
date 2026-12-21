@@ -65,6 +65,9 @@ class StudioSpec:
     summary: str = ""
     # For state "session": the studio's studio_kernel.session.SessionStore (create, commit, undo, redo).
     sessions: Any = None
+    # The studio's HTTP routes for the local UI, as "module:function"; the function takes
+    # (app, *, root). Named, not imported, so the MCP server never loads FastAPI.
+    routes: str | None = None
 
     @property
     def tool_names(self) -> tuple[str, ...]:
@@ -84,6 +87,8 @@ def check_spec(spec: StudioSpec) -> None:
         raise RegistryError(f"{where}: state must be one of {', '.join(STATE_KINDS)}")
     if not spec.tools:
         raise RegistryError(f"{where}: a studio needs at least one tool")
+    if spec.routes is not None and (spec.routes.count(":") != 1 or not all(spec.routes.split(":"))):
+        raise RegistryError(f"{where}: routes must be 'package.module:function'")
     if spec.state == "session":
         from electrical_engineer.studio_kernel.session import SessionStore
 
@@ -148,6 +153,32 @@ def studios() -> tuple[StudioSpec, ...]:
 
 def get(studio_id: str) -> StudioSpec | None:
     return next((s for s in studios() if s.id == studio_id), None)
+
+
+def route_registrars() -> list[tuple[StudioSpec, Callable[..., None]]]:
+    """Each studio's HTTP route function, imported now (the UI server calls this, the MCP server never does)."""
+    out = []
+    for spec in studios():
+        if spec.routes:
+            module, func = spec.routes.split(":")
+            out.append((spec, getattr(importlib.import_module(module), func)))
+    return out
+
+
+def summaries() -> list[dict[str, Any]]:
+    """What the UI and the CLI show for each studio: no handlers, just names."""
+    return [
+        {
+            "id": s.id,
+            "title": s.title,
+            "state": s.state,
+            "ui_tab": s.ui_tab,
+            "summary": s.summary,
+            "tool_prefix": s.tool_prefix,
+            "tools": [{"name": t["name"], "description": t.get("description", "")} for t in s.tools],
+        }
+        for s in studios()
+    ]
 
 
 def studio_tools() -> list[dict[str, Any]]:

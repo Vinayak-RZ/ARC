@@ -38,6 +38,9 @@ _FNS = {
 }
 
 
+# The syllabus simulator kinds, for the UI catalog check and /api/studios.
+KINDS: tuple[str, ...] = tuple(_FNS)
+
 def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name != "syllabus_simulate":
         return {"ok": False, "error": "unknown tool"}
@@ -59,4 +62,5 @@ STUDIO = StudioSpec(
     handle=handle_tool,
     ui_tab=None,
     summary="One-shot simulators: " + ", ".join(_FNS) + ".",
+    routes="electrical_engineer.ui_server.syllabus_routes:register_syllabus_routes",
 )
