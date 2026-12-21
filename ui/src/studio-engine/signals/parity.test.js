@@ -4,9 +4,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makePeriodic, makeSignal, transformOf } from "./library.js";
-import { convDT, convGrids, overlapAt } from "./convolve.js";
-import { aliasOf, seriesCoeffs } from "./fourier.js";
+import { makePeriodic, makeSignal, transformOf, signalImpulses, periodicImpulses, unitImpulses, support } from "./library.js";
+import { convDT, convGrids, overlapAt, impulseTerms } from "./convolve.js";
+import { aliasOf, seriesCoeffs, addSeriesImpulses, numericTransform, impulseTransform } from "./fourier.js";
 import { impulseAt, stepAt } from "./laplace.js";
 import { practicalFilter } from "./filters.js";
 import { dtfs } from "./discrete.js";
@@ -110,5 +110,63 @@ describe("browser maths matches the server's (parity.json)", () => {
     const [a, b] = exprExtent("exp(-2t)*u(t)").extent;
     near(a, P.extent_exp_2t[0], 1e-9, "extent lo");
     near(b, P.extent_exp_2t[1], 1e-9, "extent hi");
+  });
+});
+
+// Expression-language additions: parameters, impulses and piecewise, in the views' own maths.
+describe("typed signals with parameters and impulses match the server's", () => {
+  const T = P.typed;
+  const convImp = (xs, hs, t) => {
+    const x = makeSignal(xs.shape, xs);
+    const h = makeSignal(hs.shape, hs);
+    return conv(xs, hs, t) + impulseTerms(x, h, signalImpulses(xs.shape, xs), signalImpulses(hs.shape, hs)).terms(t);
+  };
+  const seriesTyped = (expr, period, N, vars) => {
+    const x = makePeriodic("custom", { T: period, expr, vars });
+    const c = addSeriesImpulses(seriesCoeffs(x, period, N, Math.max(8192, 64 * N)), periodicImpulses(expr, { amp: 1, T: period, vars }), period);
+    return { a0: c.a0, c1: c.harmonics[0].amp, c3: c.harmonics[2].amp };
+  };
+  // The view's G for a typed signal: numeric transform of the unit g plus its impulses, then scaled.
+  const typedX = (sig) => {
+    const unit = { ...sig, amp: 1, width: 1, shift: 0, reverse: false };
+    const [a, b] = support("custom", unit);
+    const num = numericTransform(makeSignal("custom", unit), a - 0.05 * (b - a), b + 0.05 * (b - a), 2001);
+    const exact = impulseTransform(unitImpulses(sig.expr, sig.vars));
+    return (f) => {
+      const u = sig.width * f;
+      const [p, q] = num(u);
+      const [r, s] = exact(u);
+      const ph = -2 * Math.PI * f * sig.shift;
+      const re = sig.amp * sig.width * ((p + r) * Math.cos(ph) - (q + s) * Math.sin(ph));
+      const im = sig.amp * sig.width * ((p + r) * Math.sin(ph) + (q + s) * Math.cos(ph));
+      return Math.hypot(re, im);
+    };
+  };
+
+  it("convolution with impulses and parameters", () => {
+    near(convImp(RECT, typed("delta(t-1)"), 1), T.conv_rect_delta_shift_t1, 1e-9, "rect * δ(t−1) at 1");
+    near(convImp(RECT, typed("delta(t-1)"), 0.7), T.conv_rect_delta_shift_t0_7, 1e-9, "rect * δ(t−1) at 0.7");
+    near(conv({ ...typed("exp(-a t)*u(t)"), vars: { a: 2 } }, RECT, 1), T.conv_param_exp_t1, 1e-9, "e^(−at)u(t) * rect");
+  });
+
+  it("Fourier series of an impulse train, a parameter and a piecewise wave", () => {
+    const got = {
+      series_impulse_train: seriesTyped("delta(t)", 1, 5, {}),
+      series_param_ramp: seriesTyped("k*t", 2, 5, { k: 0.5 }),
+      series_pw: seriesTyped("pw(t<0.5, 1, 0)", 1, 5, {}),
+    };
+    for (const [name, g] of Object.entries(got)) for (const k of ["a0", "c1", "c3"]) near(g[k], T[name][k], 1e-9, `${name}.${k}`);
+  });
+
+  it("transforms with impulses", () => {
+    const a = typedX(typed("delta(t) - exp(-t)*u(t)"));
+    const b = typedX({ ...typed("2*delta(t-1)"), width: 0.5, shift: 0.25 });
+    T.transform_f.forEach((f, i) => {
+      near(a(f), T.transform_delta_minus_exp[i], 1e-9, `|X(${f})| of δ − e^(−t)u(t)`);
+      near(b(f), T.transform_delta_shifted_scaled[i], 1e-9, `|X(${f})| of 2δ(2(t−0.25)−1)`);
+    });
+    const [lo, hi] = exprExtent("rect(t) + delta(t-3)", { impulses: true }).extent;
+    near(lo, T.extent_rect_delta_3[0], 1e-12, "extent lo");
+    near(hi, T.extent_rect_delta_3[1], 1e-12, "extent hi");
   });
 });

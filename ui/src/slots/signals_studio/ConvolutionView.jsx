@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useShared } from "./shared.jsx";
-import { linspace, makeSignal } from "../../studio-engine/signals/library.js";
-import { convCT, convDT, convGrids, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
+import { impulseArrows, linspace, makeSignal, signalImpulses } from "../../studio-engine/signals/library.js";
+import { convCT, convDT, convGrids, impulseTerms, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { QUAD_SHAPES, Select, SignalPicker, Slider, Tex, ViewLayout, quadSig, signalTex, texNum, useAnimate, wrap } from "./parts.jsx";
 import { HELP } from "./help.js";
@@ -40,22 +40,36 @@ function Continuous({ mode, setMode }) {
 
   const x = useMemo(() => makeSignal(xs.shape, xs), [xs]);
   const h = useMemo(() => makeSignal(hs.shape, hs), [hs]);
-  const y = useMemo(() => convCT(x, h, TS, TAUS), [x, h, TS, TAUS]);
-  const { area } = useMemo(() => overlapAt(x, h, t0, TAUS), [x, h, t0, TAUS]);
+  // Impulses typed as delta(t − t₀) are convolved exactly: x(t) * δ(t − t₀) = x(t − t₀).
+  const xi = useMemo(() => signalImpulses(xs.shape, xs), [xs]);
+  const hi = useMemo(() => signalImpulses(hs.shape, hs), [hs]);
+  const { terms, impulses: yi } = useMemo(() => impulseTerms(x, h, xi, hi), [x, h, xi, hi]);
+  const y = useMemo(() => convCT(x, h, TS, TAUS).map((v, i) => v + terms(TS[i])), [x, h, TS, TAUS, terms]);
+  const { area: overlap } = useMemo(() => overlapAt(x, h, t0, TAUS), [x, h, t0, TAUS]);
+  const area = overlap + terms(t0);
+  const hasImpulses = xi.length > 0 || hi.length > 0;
   // Plot on a light grid; the fine τ grid above is only for the integral.
   const PT = useMemo(() => linspace(VIEW[0], VIEW[1], 1201), [VIEW]);
-  const areas = useMemo(() => [trapz(TAUS, TAUS.map(x)), trapz(TAUS, TAUS.map(h))], [x, h, TAUS]);
+  const areas = useMemo(
+    () => [trapz(TAUS, TAUS.map(x)) + xi.reduce((s, p) => s + p.w, 0), trapz(TAUS, TAUS.map(h)) + hi.reduce((s, p) => s + p.w, 0)],
+    [x, h, TAUS, xi, hi],
+  );
+  const arrowSpan = { lo: VIEW[0], hi: VIEW[1], xSpan: VIEW[1] - VIEW[0], ySpan: Math.max(1, ...[...xi, ...hi, ...yi].map((p) => Math.abs(p.w))) };
+  const flipped = hi.map((p) => ({ t: t0 - p.t, w: p.w }));
 
   const top = [
     { id: "x", label: "x(τ)", style: "primary", points: PT.map((t) => [t, x(t)]) },
     { id: "h", label: `h(${fmt(t0, 2)} − τ)`, style: "secondary", points: PT.map((t) => [t, h(t0 - t)]) },
     { id: "p", label: "x(τ)·h(t − τ)", style: "positive", kind: "area", points: PT.map((t) => [t, x(t) * h(t0 - t)]) },
+    ...(xi.length ? [{ id: "xi", label: "δ in x (area)", style: "primary", width: 2, points: impulseArrows(xi, arrowSpan) }] : []),
+    ...(hi.length ? [{ id: "hi", label: "δ in h (area)", style: "secondary", width: 2, points: impulseArrows(flipped, arrowSpan) }] : []),
   ];
   const done = TS.map((t, i) => [t, y[i]]).filter(([t]) => t <= t0);
   const bottom = [
     { id: "all", label: "y(t)", style: "muted", points: TS.map((t, i) => [t, y[i]]) },
     { id: "done", style: "primary", points: done },
     { id: "now", style: "primary", kind: "dots", points: [[t0, area]], r: 4 },
+    ...(yi.length ? [{ id: "yi", label: "δ in y (area)", style: "primary", width: 2, points: impulseArrows(yi, arrowSpan) }] : []),
   ];
 
   return (
@@ -92,8 +106,8 @@ function Continuous({ mode, setMode }) {
             }}
           />
           <Slider label="Time t" value={t0} min={VIEW[0]} max={VIEW[1]} lo={VIEW[0]} hi={VIEW[1]} step={10 ** Math.floor(Math.log10((VIEW[1] - VIEW[0]) / 500))} unit="s" onChange={setT0} />
-          <SignalPicker title="Input x(t)" value={xs} onChange={setX} />
-          <SignalPicker title="Impulse response h(t)" value={hs} onChange={setH} />
+          <SignalPicker title="Input x(t)" value={xs} onChange={setX} params impulses />
+          <SignalPicker title="Impulse response h(t)" value={hs} onChange={setH} params impulses />
         </>
       }
       readouts={[
@@ -104,10 +118,15 @@ function Continuous({ mode, setMode }) {
               id: "y",
               label: "y(t)",
               value: area,
-              reason: `Trapezoid integral over the shaded product. Only rect, tri, gaussian and exp pairs have a solver check.${coarse ? " The integration grid is coarse for these widths, so this is approximate." : ""}`,
+              reason: `Trapezoid integral over the shaded product. Only rect, tri, gaussian and exp pairs have a solver check.${hasImpulses ? " Impulses are convolved exactly: x(t) * δ(t − t₀) = x(t − t₀)." : ""}${coarse ? " The integration grid is coarse for these widths, so this is approximate." : ""}`,
             },
-        { id: "ax", label: "∫x · ∫h", value: areas[0] * areas[1], reason: "Area property: ∫y = ∫x·∫h (window-limited)." },
-        { id: "ay", label: "∫y", value: trapz(TS, y), reason: "Trapezoid over the plotted window." },
+        { id: "ax", label: "∫x · ∫h", value: areas[0] * areas[1], reason: `Area property: ∫y = ∫x·∫h (window-limited).${hasImpulses ? " Impulse areas count." : ""}` },
+        {
+          id: "ay",
+          label: "∫y",
+          value: trapz(TS, y) + yi.filter((p) => p.t >= VIEW[0] && p.t <= VIEW[1]).reduce((s, p) => s + p.w, 0),
+          reason: `Trapezoid over the plotted window.${yi.length ? ` Plus the area of ${yi.length} impulse${yi.length !== 1 ? "s" : ""} in y; y(t) itself is the part without them.` : ""}`,
+        },
       ]}
     >
       <Plot series={top} xDomain={VIEW} xLabel="τ (s)" onDragX={setT0} markers={[{ x: t0, label: "t" }]} ariaLabel="x of tau and the flipped, shifted h" />
@@ -125,6 +144,7 @@ const typed = (expr) => ({ shape: "custom", amp: 1, width: 1, shift: 0, reverse:
 const EXAMPLES = {
   exp_t_conv_exp_2t: { label: "e^(−t)u(t) * e^(−2t)u(t)", x: typed("exp(-t)*u(t)"), h: typed("exp(-2t)*u(t)"), t: 1 },
   rect_conv_rect: { label: "rect(t) * rect(t) = Λ(t)", x: { ...X_INIT }, h: { ...X_INIT }, t: 0 },
+  rect_conv_delta_shift: { label: "rect(t) * δ(t − 1): a shifted copy", x: { ...X_INIT }, h: typed("delta(t-1)"), t: 1 },
 };
 const X_VALUES_INIT = [1, 2, 3];
 const H_VALUES_INIT = [1, 1, 1];

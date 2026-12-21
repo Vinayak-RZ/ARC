@@ -39,7 +39,9 @@ export const HELP = {
       p("Harmonics N", "", "How many harmonics are added into the partial sum.", "A closer fit with sharper corners. A jump keeps about 9% overshoot (Gibbs) however large N gets.", "A rounder, smoother approximation."),
       p("Duty cycle d", "", "The fraction of each period a pulse train is high.", "More DC. The first spectrum null moves down to n = 1/d.", "A narrower pulse. Its energy spreads over many more harmonics."),
       p("Cutoff f_{c}", "Hz", "The corner frequency of the RC filter the wave passes through.", "More harmonics get through, so the output looks more like the input.", "A low-pass rounds the wave more. A high-pass removes more of it."),
+      p("Parameter", "", "A name you typed in the formula, such as k in k*t, gets its own slider.", "The wave changes at once and the series follows it.", "Same, the other way."),
     ],
+    bullets: ["Type delta(t) as one period for an impulse train: every harmonic has the same size, 2/T.", "Move the t and n cursors with their sliders or by dragging the plots to read values."],
   },
   transform: {
     title: "Fourier transform",
@@ -48,7 +50,9 @@ export const HELP = {
       p("Width w", "s", "How wide the pulse is in time.", "Wider in time means narrower in frequency: X(f) becomes a tall, thin peak.", "A narrow pulse spreads over a wide band. A very short one is nearly flat."),
       p("Shift t₀", "s", "Delays the signal in time.", "|X(f)| does not change. Only the phase tilts, by −2πf·t₀.", "The magnitude is still the same, and the phase tilts the other way."),
       p("Carrier f_{c}", "Hz", "Multiplying by cos(2πf_{c}t) is amplitude modulation.", "The spectrum splits into two half-height copies at ±f_{c}, further apart.", "The copies move closer and overlap once f_{c} is below the signal's bandwidth."),
+      p("Parameter", "", "A name you typed in the formula, such as a in exp(-a t)*u(t), gets its own slider.", "For e^{−at}u(t): a faster decay, so a wider, lower spectrum.", "A slower decay, a taller and narrower spectrum."),
     ],
+    bullets: ["delta(t − t₀) is drawn as an arrow and transforms exactly to e^{−j2πft₀}: flat in size, infinite energy.", "Move the t and f cursors with their sliders or by dragging the plots to read values."],
   },
   laplace: {
     title: "Poles and zeros",

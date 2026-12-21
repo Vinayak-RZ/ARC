@@ -298,10 +298,11 @@ def windowed_filter_response(
 
 
 def fourier_series_numeric(
-    waveform: str, amplitude: float, period_s: float, duty: float = 0.5, expr: str = "", n_harmonics: float = 1
+    waveform: str, amplitude: float, period_s: float, duty: float = 0.5, expr: str = "", n_harmonics: float = 1, vars: dict | None = None
 ) -> dict:
     """a₀ and |c₁| of one period by adaptive quadrature: a typed wave x(t) = A·g(t) on [0, T),
-    or a pulse train (closed form: a₀ = A·d, |c₁| = (2A/π)·|sin(πd)|)."""
+    or a pulse train (closed form: a₀ = A·d, |c₁| = (2A/π)·|sin(πd)|). ``vars`` holds the typed
+    wave's named parameters; impulses w·δ(t − t0) in the period add their exact sifted terms."""
     T, A = float(period_s), float(amplitude)
     if not T > 0:
         raise ValueError("period_s must be positive")
@@ -312,9 +313,10 @@ def fourier_series_numeric(
     from electrical_engineer.signals_studio.expr import ExprError, compile_expr
 
     try:
-        g = compile_expr(expr, "t")
+        g = compile_expr(expr, "t", dict(vars or {}), impulses=True)
     except ExprError as exc:
         raise ValueError(str(exc)) from None
+    imps = [(t0, A * w) for t0, w in g.impulses if 0 <= t0 < T]  # type: ignore[attr-defined]
 
     def x(t: float) -> float:
         try:
@@ -324,9 +326,9 @@ def fourier_series_numeric(
         return A * v if math.isfinite(v) else 0.0
 
     w0 = _TWO_PI / T
-    a0 = _quad(x, 0.0, T) / T
-    a1 = 2 / T * float(integrate.quad(x, 0.0, T, weight="cos", wvar=w0, limit=400)[0])
-    b1 = 2 / T * float(integrate.quad(x, 0.0, T, weight="sin", wvar=w0, limit=400)[0])
+    a0 = _quad(x, 0.0, T) / T + sum(w for _, w in imps) / T
+    a1 = 2 / T * (float(integrate.quad(x, 0.0, T, weight="cos", wvar=w0, limit=400)[0]) + sum(w * math.cos(w0 * t0) for t0, w in imps))
+    b1 = 2 / T * (float(integrate.quad(x, 0.0, T, weight="sin", wvar=w0, limit=400)[0]) + sum(w * math.sin(w0 * t0) for t0, w in imps))
     return {"a0": a0, "c1": math.hypot(a1, b1), "a1": a1, "b1": b1}
 
 
@@ -420,6 +422,7 @@ SPECS: dict[str, SolverSpec] = {
             Param("duty", default=0.5),
             Param("expr", kind="str", default=""),
             Param("n_harmonics", default=1.0),
+            Param("vars", kind="matrix", default=None),
         ),
         value_key="c1",
         unit="1",

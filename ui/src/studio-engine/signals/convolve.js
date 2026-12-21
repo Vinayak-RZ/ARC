@@ -68,3 +68,20 @@ export function convGrids(xs, hs) {
   const taus = Array.from({ length: k1 - k0 + 1 }, (_, i) => (k0 + i) / m);
   return { view, taus, ts: linspace(view[0], view[1], 401), coarse: 1 / m > want * 10 };
 }
+
+/**
+ * The exact part of y = x * h that impulses bring: Σ b·x(t − s) + Σ a·h(t − τ) for x's impulses
+ * a·δ(t − τ) and h's b·δ(t − s) (x and h being the ordinary parts), and the impulses of y itself,
+ * a·b at τ + s. Same as conv_impulse_terms in compute.py.
+ */
+export function impulseTerms(x, h, xi, hi) {
+  const terms = (t) => {
+    let acc = 0;
+    for (const { t: s, w } of hi) acc += w * x(t - s);
+    for (const { t: tau, w } of xi) acc += w * h(t - tau);
+    return acc;
+  };
+  const out = [];
+  for (const a of xi) for (const b of hi) out.push({ t: a.t + b.t, w: a.w * b.w });
+  return { terms, impulses: out };
+}

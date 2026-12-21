@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { CUSTOM, DEFAULT_EXPR, SHAPES } from "../../studio-engine/signals/library.js";
-import { FUNCTION_NAMES, compileExpr } from "../../studio-engine/signals/expr.js";
+import { FUNCTION_NAMES, compileExpr, exprNames } from "../../studio-engine/signals/expr.js";
 import { parseNumber } from "../../studio-engine/signals/parseNumber.js";
 import { useSharedMeta } from "./shared.jsx";
 import { HelpButton } from "../../components/HelpButton.jsx";
@@ -392,17 +392,29 @@ const STARTERS = ["exp(-2t)*u(t)", "rect(t/2)", "t*rect(t-0.5)", "sin(2*pi*t)*u(
 /**
  * A box for a typed signal, e.g. exp(-2t)*u(t). Checks as you type; applies on Enter or when
  * you leave the box, and only if it reads. The same language as the MCP tools take.
+ * Optional: `vars` (an object) turns on named parameters: a new name in the formula gets the value
+ * 1, and onChange(text, vars) receives the parameters the formula uses. `impulses` lets the
+ * formula hold delta(t − t₀). An error shows its position with a caret under the text.
  */
-export function ExprInput({ label, value, onChange, variable = "t", starters = STARTERS }) {
+export function ExprInput({ label, value, onChange, variable = "t", starters = STARTERS, vars, impulses = false }) {
   const [text, setText] = useState(null); // null while not editing
   const cancelled = useRef(false);
+  const errId = useId();
   const shown = text ?? value;
-  const error = text === null ? "" : compileExpr(text, variable).error || "";
+  const withParams = vars !== undefined;
+  const varsFor = (t) => (withParams ? Object.fromEntries(exprNames(t, variable).map((n) => [n, Number.isFinite(vars[n]) ? vars[n] : 1])) : undefined);
+  const result = text === null ? null : compileExpr(text, variable, { vars: varsFor(text), impulses });
+  const error = result?.error || "";
   function commit() {
-    if (!cancelled.current && text !== null && !error && text.trim() !== value) onChange(text.trim());
+    if (!cancelled.current && text !== null && !error && text.trim() !== value) {
+      if (withParams) onChange(text.trim(), varsFor(text));
+      else onChange(text.trim());
+    }
     cancelled.current = false;
     setText(null);
   }
+  const chips = [...starters, ...(withParams ? PARAM_STARTERS : []), ...(impulses ? IMPULSE_STARTERS : [])];
+  const caret = error && result?.at ? Array.from(shown) : null;
   return (
     <div className="ss-field ss-expr">
       <span className="ss-field-head">
@@ -413,6 +425,7 @@ export function ExprInput({ label, value, onChange, variable = "t", starters = S
         spellCheck={false}
         aria-label={label}
         aria-invalid={Boolean(error)}
+        aria-describedby={error ? errId : undefined}
         value={shown}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
@@ -424,10 +437,21 @@ export function ExprInput({ label, value, onChange, variable = "t", starters = S
           }
         }}
       />
-      {error ? <span className="ss-field-error">{error}</span> : null}
-      <div className="ss-chips" aria-label="Formulas to try">
-        {starters.map((f) => (
-          <button key={f} type="button" onClick={() => onChange(f)}>
+      {caret ? (
+        <pre className="ss-expr-caret" aria-hidden="true">
+          {caret.join("")}
+          {"\n"}
+          {" ".repeat(Math.max(0, result.at - 1))}^
+        </pre>
+      ) : null}
+      {error ? (
+        <span className="ss-field-error" id={errId} role="alert">
+          {error}
+        </span>
+      ) : null}
+      <div className="ss-chips" role="group" aria-label="Formulas to try">
+        {chips.map((f) => (
+          <button key={f} type="button" onClick={() => (withParams ? onChange(f, varsFor(f)) : onChange(f))}>
             {f}
           </button>
         ))}
@@ -438,15 +462,39 @@ export function ExprInput({ label, value, onChange, variable = "t", starters = S
           Use <code>{variable}</code>, numbers, <code>pi</code>, <code>e</code>, <code>+ − * / ^</code> and brackets; <code>2{variable}</code> means 2×
           {variable}. Functions:{" "}
           <code>{FUNCTION_NAMES.filter((n) => (variable === "n" ? true : n !== "delta" && n !== "d")).join(", ")}</code>.
-          {variable === "n" ? " For sequences u(0) = 1 and delta(n) is 1 at n = 0." : " u(0) = ½; for an impulse use a narrow rect."}
+          {variable === "n" ? " For sequences u(0) = 1 and delta(n) is 1 at n = 0." : " u(0) = ½."} Comparisons such as <code>{variable}&lt;1</code> are 1 or 0;{" "}
+          <code>pw({variable}&lt;0, 0, {variable}&lt;1, {variable}, 1)</code> picks the first value whose condition holds, else the last;{" "}
+          <code>min</code> and <code>max</code> take two or more values.
+          {withParams ? (
+            <>
+              {" "}
+              Any other name, such as <code>a</code> in <code>exp(-a {variable})</code>, is a parameter with its own slider (write <code>a {variable}</code> or{" "}
+              <code>a*{variable}</code>, since <code>a{variable}</code> reads as one name).
+            </>
+          ) : null}
+          {impulses ? (
+            <>
+              {" "}
+              <code>delta({variable}-1)</code> is an impulse of area 1 at {variable} = 1, drawn as an arrow; scale it with a number or a signal (<code>exp(-{variable})*delta({variable}-1)</code>).
+            </>
+          ) : variable === "n" ? null : (
+            " For an impulse here use a narrow rect, e.g. rect(t/0.01)/0.01."
+          )}
         </p>
       </details>
     </div>
   );
 }
 
-/** One signal: shape + amplitude, width, shift, reversal; or a formula the student types. */
-export function SignalPicker({ title, value, onChange, shapes }) {
+const PARAM_STARTERS = ["exp(-a t)*u(t)", "pw(t<0, 0, t<1, t, 1)"];
+const IMPULSE_STARTERS = ["delta(t-1)", "delta(t) - exp(-t)*u(t)"];
+
+/**
+ * One signal: shape + amplitude, width, shift, reversal; or a formula the student types.
+ * Optional: `params` gives a typed formula named parameters (value.vars) with a slider each;
+ * `impulses` lets it hold delta(t − t₀). Views that leave them off are unchanged.
+ */
+export function SignalPicker({ title, value, onChange, shapes, params = false, impulses = false }) {
   const ids = shapes || [...Object.keys(SHAPES).filter((id) => !SHAPES[id].periodic), "custom"];
   const set = (patch) => onChange({ ...value, ...patch });
   const label = (id) => (id === "custom" ? CUSTOM.label : SHAPES[id].label);
@@ -455,8 +503,15 @@ export function SignalPicker({ title, value, onChange, shapes }) {
       <legend>{title}</legend>
       <Select label="Shape" value={value.shape} options={ids.map((id) => [id, label(id)])} onChange={(shape) => set({ shape })} />
       {value.shape === "custom" ? (
-        <ExprInput label={`Formula ${title.match(/[a-z]\(t\)/)?.[0]?.[0] || "g"}(t)`} value={value.expr || DEFAULT_EXPR} onChange={(expr) => set({ expr })} />
+        <ExprInput
+          label={`Formula ${title.match(/[a-z]\(t\)/)?.[0]?.[0] || "g"}(t)`}
+          value={value.expr || DEFAULT_EXPR}
+          vars={params ? value.vars || {} : undefined}
+          impulses={impulses}
+          onChange={(expr, vars) => set(vars ? { expr, vars } : { expr })}
+        />
       ) : null}
+      {params && value.shape === "custom" ? <ParamSliders vars={value.vars || {}} onChange={(vars) => set({ vars })} /> : null}
       <Slider label="Amplitude A" value={value.amp} min={-3} max={3} step={0.1} onChange={(amp) => set({ amp })} />
       {value.shape === "custom" ? (
         <Slider label="Time scale w" value={value.width} min={0.2} max={4} step={0.05} positive onChange={(width) => set({ width })} />
@@ -510,5 +565,55 @@ export function signalTex(v, name = "x(t)") {
 export function texText(text) {
   return String(text).replace(/[\\{}^_%#&$~]/g, (c) =>
     ({ "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", "^": "\\textasciicircum{}", _: "\\_", "%": "\\%", "#": "\\#", "&": "\\&", $: "\\$", "~": "\\textasciitilde{}" })[c],
+  );
+}
+
+
+/**
+ * One slider per named parameter of a typed formula (vars), e.g. a in exp(-a t)*u(t).
+ * The slider spans 0…5 (or ±, for a negative value) and stretches to any value typed in its box.
+ */
+export function ParamSliders({ vars, onChange }) {
+  const names = Object.keys(vars || {});
+  if (!names.length) return null;
+  return (
+    <div className="ss-params" role="group" aria-label="Formula parameters">
+      {names.map((name) => {
+        const v = vars[name];
+        const span = Math.max(5, 2 * Math.abs(v));
+        return (
+          <Slider
+            key={name}
+            label={`Parameter ${name}`}
+            value={v}
+            min={v < 0 ? -span : 0}
+            max={span}
+            step={span / 500}
+            onChange={(nv) => onChange({ ...vars, [name]: nv })}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * A cursor you can move with the keyboard (its slider) or by dragging the plots it marks, and the
+ * values the plots take there, read aloud as they change.
+ * readings: [{ label, value, unit?, text? }].
+ */
+export function CursorReadout({ label, value, min, max, step, unit, onChange, readings }) {
+  return (
+    <div className="ss-cursor">
+      <Slider label={label} value={value} min={min} max={max} lo={min} hi={max} step={step} unit={unit} onChange={onChange} />
+      <p className="ss-cursor-values tabular-nums" aria-live="polite">
+        {readings.map((r) => (
+          <span key={r.label}>
+            {r.label} = <b>{r.text ?? fmt(r.value, 4)}</b>
+            {r.unit ? ` ${r.unit}` : ""}
+          </span>
+        ))}
+      </p>
+    </div>
   );
 }

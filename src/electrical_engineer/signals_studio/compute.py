@@ -90,10 +90,15 @@ EXTENT = {"rect": (-0.5, 0.5), "tri": (-1, 1), "gaussian": (-1.5, 1.5), "exp": (
 DEFAULT_EXPR = "exp(-2t)*u(t)"
 
 
-def _vectorize(expr: str, variable: str = "t", *, nan_to_zero: bool = True) -> Fn:
-    """A typed expression as a numpy function. Undefined points count as 0, as in the browser."""
+def _vectorize(
+    expr: str, variable: str = "t", *, nan_to_zero: bool = True, vars: dict[str, float] | None = None, impulses: bool = False
+) -> Fn:
+    """A typed expression as a numpy function. Undefined points count as 0, as in the browser.
+
+    With ``impulses=True`` the function is the ordinary part and ``.impulses`` lists ``(t0, w)``.
+    """
     try:
-        fn = compile_expr(expr or DEFAULT_EXPR, variable)
+        fn = compile_expr(expr or DEFAULT_EXPR, variable, vars, impulses=impulses)
     except ExprError as exc:
         raise SignalsStudioError(str(exc)) from None
 
@@ -105,19 +110,31 @@ def _vectorize(expr: str, variable: str = "t", *, nan_to_zero: bool = True) -> F
         return v if math.isfinite(v) or not nan_to_zero else 0.0
 
     vec = np.vectorize(one, otypes=[float])
-    return lambda x: vec(np.asarray(x, dtype=float))
+
+    def g(x: np.ndarray) -> np.ndarray:
+        return vec(np.asarray(x, dtype=float))
+
+    g.impulses = list(getattr(fn, "impulses", []))  # type: ignore[attr-defined]
+    return g
 
 
-def expr_extent(expr: str) -> tuple[tuple[float, float], bool]:
-    """Where a typed signal is worth drawing (exprExtent in expr.js)."""
-    g = _vectorize(expr)
+def _vars(s: dict[str, Any]) -> dict[str, float]:
+    return dict(s.get("vars") or {})
+
+
+def expr_extent(expr: str, vars: dict[str, float] | None = None) -> tuple[tuple[float, float], bool]:
+    """Where a typed signal is worth drawing, stretched to hold its impulses (exprExtent in expr.js)."""
+    g = _vectorize(expr, vars=vars or {}, impulses=True)
     us = -50 + np.arange(10001) / 100
     vals = np.abs(g(us))
     peak = float(vals.max()) if vals.size else 0.0
-    if not peak > 0:
+    at = [t for t, _ in g.impulses]  # type: ignore[attr-defined]
+    if not peak > 0 and not at:
         return (-1.0, 1.0), False
-    big = np.nonzero(vals > 1e-3 * peak)[0]
-    lo, hi = -50 + big[0] / 100, -50 + big[-1] / 100
+    lo, hi = math.inf, -math.inf
+    if peak > 0:
+        big = np.nonzero(vals > 1e-3 * peak)[0]
+        lo, hi = -50 + big[0] / 100, -50 + big[-1] / 100
     endless = hi - lo > 20
     if endless:
         if lo <= -49.9 and hi >= 49.9:
@@ -126,6 +143,8 @@ def expr_extent(expr: str) -> tuple[tuple[float, float], bool]:
             lo = hi - 20
         else:
             hi = lo + 20
+    for t in at:
+        lo, hi = min(lo, t), max(hi, t)
     if hi - lo < 0.02:
         lo, hi = lo - 0.5, hi + 0.5
     return (float(lo), float(hi)), endless
@@ -136,9 +155,10 @@ def _sig(p: dict[str, Any]) -> dict[str, Any]:
 
 
 def make_signal(sig: dict[str, Any]) -> Fn:
-    """x(t) = A·g(σ(t − t0)/w) for a library shape or a typed expression."""
+    """x(t) = A·g(σ(t − t0)/w) for a library shape or a typed expression (its ordinary part:
+    a typed signal's impulses come from ``signal_impulses``)."""
     s = _sig(sig)
-    g = _vectorize(s["expr"]) if s["shape"] == "custom" else SHAPES.get(s["shape"])
+    g = _vectorize(s["expr"], vars=_vars(s), impulses=True) if s["shape"] == "custom" else SHAPES.get(s["shape"])
     if g is None:
         raise SignalsStudioError(f"unknown signal shape {s['shape']!r}")
     if not s["width"] > 0:
@@ -148,9 +168,25 @@ def make_signal(sig: dict[str, Any]) -> Fn:
     return lambda t: amp * g(sigma * (np.asarray(t, dtype=float) - shift) / width)
 
 
-def make_periodic(wave: str, *, amp: float = 1.0, T: float = 1.0, duty: float = 0.5, expr: str | None = None) -> Fn:
+def unit_impulses(expr: str, vars: dict[str, float] | None = None) -> list[tuple[float, float]]:
+    """Impulses (u0, w) of a typed g(u)."""
+    return list(_vectorize(expr, vars=vars or {}, impulses=True).impulses)  # type: ignore[attr-defined]
+
+
+def signal_impulses(sig: dict[str, Any]) -> list[tuple[float, float]]:
+    """Impulses (t0, w) of x(t) = A·g(σ(t − t_s)/w): δ(u/w) = w·δ(u), so each lands at t_s + σ·w·u0 with weight A·w·w0."""
+    s = _sig(sig)
+    if s["shape"] != "custom":
+        return []
+    sigma = -1.0 if s["reverse"] else 1.0
+    return [(s["shift"] + sigma * s["width"] * u, s["amp"] * s["width"] * w) for u, w in unit_impulses(s["expr"], _vars(s))]
+
+
+def make_periodic(
+    wave: str, *, amp: float = 1.0, T: float = 1.0, duty: float = 0.5, expr: str | None = None, vars: dict[str, float] | None = None
+) -> Fn:
     if wave == "custom":
-        g = _vectorize(expr or "exp(-t/2)")
+        g = _vectorize(expr or "exp(-t/2)", vars=vars or {}, impulses=True)
         return lambda t: amp * g(np.asarray(t) - T * np.floor(np.asarray(t) / T))
     if wave == "pulse_train":
 
@@ -163,9 +199,14 @@ def make_periodic(wave: str, *, amp: float = 1.0, T: float = 1.0, duty: float = 
     return make_signal({"shape": wave, "amp": amp, "width": T})
 
 
+def periodic_impulses(expr: str | None, amp: float, T: float, vars: dict[str, float] | None = None) -> list[tuple[float, float]]:
+    """Impulses of one period of a typed wave: those of g on 0 ≤ t < T, weights times A."""
+    return [(t, amp * w) for t, w in unit_impulses(expr or "exp(-t/2)", vars) if 0 <= t < T]
+
+
 def support(sig: dict[str, Any]) -> tuple[float, float]:
     s = _sig(sig)
-    u0, u1 = expr_extent(s["expr"])[0] if s["shape"] == "custom" else EXTENT.get(s["shape"], (-1, 1))
+    u0, u1 = expr_extent(s["expr"], _vars(s))[0] if s["shape"] == "custom" else EXTENT.get(s["shape"], (-1, 1))
     ends = [s["shift"] + (-u if s["reverse"] else u) * s["width"] for u in (u0, u1)]
     return min(ends), max(ends)
 
@@ -174,7 +215,7 @@ def feature_scale(sig: dict[str, Any]) -> float:
     s = _sig(sig)
     if s["shape"] != "custom":
         return float(s["width"])
-    a, b = expr_extent(s["expr"])[0]
+    a, b = expr_extent(s["expr"], _vars(s))[0]
     return s["width"] * (b - a) / 4
 
 
@@ -274,22 +315,45 @@ def _convolution(p: dict[str, Any]) -> list[dict[str, Any]]:
     xs, hs = _sig(p["x"]), _sig(p["h"])
     view, taus, ts, coarse = _conv_grids(xs, hs)
     x, h = make_signal(xs), make_signal(hs)
+    xi, hi = signal_impulses(xs), signal_impulses(hs)
+    terms, y_imps = conv_impulse_terms(x, h, xi, hi)
     t0 = min(view[1], max(view[0], float(p["t"])))
     xt = x(taus)
-    area = trapz(taus, xt * h(t0 - taus))
+    area = trapz(taus, xt * h(t0 - taus)) + float(terms(np.array([t0]))[0])
     # y on the plot grid, as the browser draws it (O(N·M), blocked)
-    y = np.array([trapz(taus, xt * h(t - taus)) for t in ts])
+    y = np.array([trapz(taus, xt * h(t - taus)) for t in ts]) + terms(ts)
     note = " The integration grid is coarse for these widths, so this is approximate." if coarse else ""
+    exact = " Impulses are convolved exactly: x(t) * δ(t − t₀) = x(t − t₀)." if xi or hi else ""
     if xs["shape"] in QUAD_SHAPES and hs["shape"] in QUAD_SHAPES:
         y_check: dict[str, Any] = {"solver": "ct_convolution_at", "params": {"x": _quad_sig(xs), "h": _quad_sig(hs), "t_eval": t0}, "rel_tol": 5e-3}
     else:
-        y_check = {"reason": "Trapezoid integral over the shaded product. Only rect, tri, gaussian and exp pairs have a solver check." + note}
+        y_check = {"reason": "Trapezoid integral over the shaded product. Only rect, tri, gaussian and exp pairs have a solver check." + exact + note}
+    ax = trapz(taus, xt) + sum(w for _, w in xi)
+    ah = trapz(taus, h(taus)) + sum(w for _, w in hi)
+    ay = trapz(ts, y) + sum(w for t, w in y_imps if view[0] <= t <= view[1])
+    y_note = f" Plus the area of {len(y_imps)} impulse{'s' if len(y_imps) != 1 else ''} in y; y(t) itself is the part without them." if y_imps else ""
     return [
         _r("t", "t", t0, unit="s", reason="Cursor position."),
         _r("y", "y(t)", area, **y_check),
-        _r("ax", "∫x · ∫h", trapz(taus, xt) * trapz(taus, h(taus)), reason="Area property: ∫y = ∫x·∫h (window-limited)."),
-        _r("ay", "∫y", trapz(ts, y), reason="Trapezoid over the plotted window."),
+        _r("ax", "∫x · ∫h", ax * ah, reason="Area property: ∫y = ∫x·∫h (window-limited)." + (" Impulse areas count." if xi or hi else "")),
+        _r("ay", "∫y", ay, reason="Trapezoid over the plotted window." + y_note),
     ]
+
+
+def conv_impulse_terms(x: Fn, h: Fn, xi: list[tuple[float, float]], hi: list[tuple[float, float]]) -> tuple[Fn, list[tuple[float, float]]]:
+    """The exact part of y = x * h that impulses bring: Σ b·x(t − s) + Σ a·h(t − τ) for x's impulses
+    a·δ(t − τ) and h's b·δ(t − s) (ordinary parts only), and the impulses of y itself, a·b at τ + s."""
+
+    def terms(t: np.ndarray) -> np.ndarray:
+        t = np.asarray(t, dtype=float)
+        out = np.zeros_like(t)
+        for s_, b_ in hi:
+            out = out + b_ * x(t - s_)
+        for tau, a_ in xi:
+            out = out + a_ * h(t - tau)
+        return out
+
+    return terms, [(tau + s_, a_ * b_) for tau, a_ in xi for s_, b_ in hi]
 
 
 SOLVER_WAVES = ("square", "triangle", "sawtooth", "half_rect_sine", "full_rect_sine")
@@ -316,15 +380,55 @@ def first_order(kind: str, fc: float, f: float) -> complex:
     return 1 / (1 + 1j * r) if kind == "lowpass" else (1j * r) / (1 + 1j * r)
 
 
-def _series(p: dict[str, Any]) -> list[dict[str, Any]]:
+def filter_series_coeffs(c: dict[str, Any], kind: str, fc: float) -> dict[str, Any]:
+    """Each harmonic through a first-order RC: the phasor aₙ − j bₙ times H(j2πnf0) (filterSeries in fourier.js)."""
+    if kind == "none":
+        return c
+    n = np.arange(1, c["an"].size + 1)
+    H = np.array([first_order(kind, fc, k * c["f0"]) for k in n])
+    ph = (c["an"] - 1j * c["bn"]) * H
+    an, bn = ph.real.copy(), -ph.imag
+    an[np.abs(an) < 1e-12] = 0
+    bn[np.abs(bn) < 1e-12] = 0
+    return {**c, "a0": c["a0"] * first_order(kind, fc, 0.0).real, "an": an, "bn": bn, "amp": np.hypot(an, bn)}
+
+
+def add_series_impulses(c: dict[str, Any], imps: list[tuple[float, float]], T: float) -> dict[str, Any]:
+    """Add the exact coefficients of impulses w·δ(t − t0) in one period (0 ≤ t0 < T):
+    a₀ += w/T, aₙ += (2w/T)·cos(2πn t0/T), bₙ += (2w/T)·sin(2πn t0/T)."""
+    if not imps:
+        return c
+    n = np.arange(1, c["an"].size + 1)
+    a0 = c["a0"] + sum(w for _, w in imps) / T
+    an, bn = c["an"].copy(), c["bn"].copy()
+    for t0, w in imps:
+        an = an + 2 * w / T * np.cos(TWO_PI * n * t0 / T)
+        bn = bn + 2 * w / T * np.sin(TWO_PI * n * t0 / T)
+    an[np.abs(an) < 1e-12] = 0
+    bn[np.abs(bn) < 1e-12] = 0
+    return {**c, "a0": 0.0 if abs(a0) < 1e-12 else float(a0), "an": an, "bn": bn, "amp": np.hypot(an, bn)}
+
+
+def series_model(p: dict[str, Any]) -> dict[str, Any]:
+    """Everything the Fourier series view draws and reads: the wave, its coefficients, the partial sum on [−T, T]."""
     wave, amp, T, N = p["wave"], float(p["amp"]), float(p["T"]), int(p["N"])
-    x = make_periodic(wave, amp=amp, T=T, duty=float(p["duty"]), expr=p.get("expr"))
-    c = series_coeffs(x, T, N, max(8192, 64 * N) if wave == "custom" else None)
+    vars_ = dict(p.get("vars") or {})
+    x = make_periodic(wave, amp=amp, T=T, duty=float(p["duty"]), expr=p.get("expr"), vars=vars_)
+    imps = periodic_impulses(p.get("expr"), amp, T, vars_) if wave == "custom" else []
+    c = add_series_impulses(series_coeffs(x, T, N, max(8192, 64 * N) if wave == "custom" else None), imps, T)
     ts = np.linspace(-T, T, 801)
     n = np.arange(1, N + 1)[:, None]
     th = TWO_PI * n * c["f0"] * ts
     approx = c["a0"] + (c["an"][:, None] * np.cos(th) + c["bn"][:, None] * np.sin(th)).sum(axis=0)
-    target = x(ts)
+    # Each impulse repeats every period; show the copies inside [−T, T].
+    shown = [(t0 + k * T, w) for t0, w in imps for k in (-1, 0, 1) if -T <= t0 + k * T <= T]
+    return {"wave": wave, "amp": amp, "T": T, "N": N, "x": x, "c": c, "ts": ts, "approx": approx, "target": x(ts), "impulses": imps, "shown": shown, "vars": vars_}
+
+
+def _series(p: dict[str, Any]) -> list[dict[str, Any]]:
+    m = series_model(p)
+    wave, amp, T, N = m["wave"], m["amp"], m["T"], m["N"]
+    c, approx, target = m["c"], m["approx"], m["target"]
     mean_sq = float(np.mean(target**2))
     kept = c["a0"] ** 2 + float(np.sum(c["amp"] ** 2 / 2))
     c1 = float(c["amp"][0]) if N else 0.0
@@ -334,13 +438,19 @@ def _series(p: dict[str, Any]) -> list[dict[str, Any]]:
         c1_check: dict[str, Any] = {"solver": "fourier_series_std", "params": solver}
     else:
         numeric = {"waveform": wave, "amplitude": amp, "period_s": T, "duty": float(p["duty"]), "expr": p.get("expr") or ""}
+        if m["vars"]:
+            numeric["vars"] = m["vars"]
         a0_check = {"solver": "fourier_series_numeric", "key": "a0", "params": numeric}
         c1_check = {"solver": "fourier_series_numeric", "params": numeric}
+    if m["impulses"]:
+        power = _r("power", "Power kept", math.nan, text="—", unit="%", reason="An impulse has infinite power, so no share of it can be kept.")
+    else:
+        power = _r("power", "Power kept", 100 * kept / mean_sq if mean_sq else math.nan, unit="%", reason="Parseval: (a₀² + Σ(aₙ²+bₙ²)/2) / mean x².")
     out = [
         _r("a0", "a₀ (DC)", c["a0"], **a0_check),
         _r("c1", "|c₁| fundamental", c1, **c1_check),
         _r("peak", "Peak of partial sum", float(approx.max()), reason="Read from the plotted partial sum."),
-        _r("power", "Power kept", 100 * kept / mean_sq if mean_sq else math.nan, unit="%", reason="Parseval: (a₀² + Σ(aₙ²+bₙ²)/2) / mean x²."),
+        power,
     ]
     if p.get("system", "none") != "none":
         out.append(_r("h1", "|H| at the fundamental", abs(first_order(p["system"], float(p["cutoff"]), c["f0"])),
@@ -371,15 +481,43 @@ _FT_FS = 64
 _FT_SAMPLE_T = -8 + np.arange(1024) / _FT_FS
 
 
-def _transform(p: dict[str, Any]) -> list[dict[str, Any]]:
+def impulse_transform(imps: list[tuple[float, float]]) -> CFn:
+    """Σ w·e^(−j2πf t0): the exact transform of impulses w·δ(t − t0)."""
+
+    def X(f: np.ndarray) -> np.ndarray:
+        f = np.asarray(f, dtype=float)
+        out = np.zeros(f.shape, dtype=complex)
+        for t0, w in imps:
+            out = out + w * np.exp(-1j * TWO_PI * f * t0)
+        return out
+
+    return X
+
+
+def deposit_impulses(samples: np.ndarray, sample_t: np.ndarray, fs: float, imps: list[tuple[float, float]]) -> np.ndarray:
+    """Sampled impulses: each w·δ(t − t0) adds w·fs to the sample nearest t0 (area w over one sample)."""
+    out = np.array(samples, dtype=float)
+    for t0, w in imps:
+        k = math.floor((t0 - float(sample_t[0])) * fs + 0.5)  # half up, as Math.round in the browser
+        if 0 <= k < out.size:
+            out[k] += w * fs
+    return out
+
+
+def transform_model(p: dict[str, Any]) -> dict[str, Any]:
+    """Everything the Fourier transform view draws and reads: x(t) on TS, X(f) on fs, the impulses."""
     sig = _sig(p["signal"])
     custom = sig["shape"] == "custom"
     modulate, fc = bool(p.get("modulate")), float(p.get("fc") or 3)
     base = make_signal(sig)
+    imps = signal_impulses(sig)
     if custom:
         unit = {**sig, "amp": 1.0, "width": 1.0, "shift": 0.0, "reverse": False}
         a, b = support(unit)
-        S = _scaled(numeric_transform(make_signal(unit), a - 0.05 * (b - a), b + 0.05 * (b - a), 2001), sig)
+        raw = numeric_transform(make_signal(unit), a - 0.05 * (b - a), b + 0.05 * (b - a), 2001)
+        unit_imps = unit_impulses(sig["expr"], _vars(sig))
+        G = (lambda u: raw(u) + impulse_transform(unit_imps)(u)) if unit_imps else raw
+        S = _scaled(G, sig)
     else:
         S = _scaled(TRANSFORMS[sig["shape"]], sig) if sig["shape"] in TRANSFORMS else None
         if S is None:
@@ -392,37 +530,64 @@ def _transform(p: dict[str, Any]) -> list[dict[str, Any]]:
     def X(f: np.ndarray) -> np.ndarray:
         return (S(np.asarray(f) - fc) + S(np.asarray(f) + fc)) / 2 if modulate else S(f)
 
+    # x(t)·cos(2πf_c t) scales each impulse by cos(2πf_c t0).
+    x_imps = [(t0, w * math.cos(TWO_PI * fc * t0)) for t0, w in imps] if modulate else imps
     sa, sb = support(sig)
     scale = feature_scale(sig)
     half = nice_up(max(abs(sa), abs(sb), 0.5 * sig["width"]) * 1.15)
     dt_want = min(scale / 100, 1 / (20 * abs(fc)) if modulate else math.inf)
     nT = round(min(4001 if custom else 20001, max(1201, 2 * half / dt_want + 1)))
-    TS = np.linspace(-half, half, nT)
     fmax = nice_up((8 / max(1e-3, sb - sa) if custom else 4 / sig["width"]) + (abs(fc) if modulate else 0))
     nF = round(min(1201 if custom else 20001, max(1201, 20 * fmax * scale)))
     fs = np.linspace(-fmax, fmax, nF)
-    mags = np.abs(X(fs))
-    energy_t = trapz(TS, x(TS) ** 2)
+    spec = X(fs)
+    mags = np.abs(spec)
+    peak = float(mags.max()) if mags.size else 0.0
+    phase = np.where(mags > 1e-2 * peak, np.angle(spec), np.nan)
+    return {
+        "sig": sig, "custom": custom, "modulate": modulate, "fc": fc, "x": x, "X": X, "impulses": x_imps,
+        "half": half, "TS": np.linspace(-half, half, nT), "fmax": fmax, "fs": fs, "mags": mags, "phase": phase, "scale": scale,
+    }
+
+
+def _transform(p: dict[str, Any]) -> list[dict[str, Any]]:
+    m = transform_model(p)
+    sig, custom, modulate, fc, x, X = m["sig"], m["custom"], m["modulate"], m["fc"], m["x"], m["X"]
+    TS, fs, mags, half, fmax, scale, imps = m["TS"], m["fs"], m["mags"], m["half"], m["fmax"], m["scale"], m["impulses"]
     e_band = fmax if custom else 50 * fmax
-    grid = fs if custom else np.linspace(-e_band, e_band, min(200001, max(20001, round(40 * e_band * scale))))
-    energy_f = trapz(grid, np.abs(X(grid)) ** 2)
-    samples = x(_FT_SAMPLE_T)
+    samples = deposit_impulses(x(_FT_SAMPLE_T), _FT_SAMPLE_T, _FT_FS, imps)
     dft = dft_magnitude(samples, _FT_FS)
-    band_note = " (the plotted band), so a signal with jumps comes out a little low" if custom else ""
-    if sig["shape"] in QUAD_SHAPES:
-        qp = {"signal": _quad_sig(sig), "f_hz": 0.0, "modulate": 1.0 if modulate else 0.0, "fc_hz": fc}
-        x0_check: dict[str, Any] = {"solver": "ct_transform_at", "params": qp}
-        et_check: dict[str, Any] = {"solver": "ct_transform_at", "key": "energy", "params": qp}
+    x0 = float(np.real(X(np.array([0.0]))[0]))
+    if imps:
+        inf = "An impulse has infinite energy."
+        energy = [
+            _r("et", "Energy ∫|x|² dt", math.nan, text="∞", reason=inf),
+            _r("ef", "Energy ∫|X|² df", math.nan, text="∞", reason=inf + " Its |X(f)| never dies out."),
+            _r("bw", "95% energy bandwidth", math.nan, unit="Hz", text="—", reason=inf + " No band holds 95% of it."),
+        ]
+        x0_check: dict[str, Any] = {"reason": "Numerical transform of the ordinary part plus Σ w·e^(−j2πf t₀) for the impulses, exactly. No solver check for typed signals."}
     else:
-        why = "typed signals" if custom else f"{sig['shape']} (the plot cuts it to a window)"
-        x0_check = {"reason": f"{'Numerical' if custom else 'Closed-form'} transform. No solver check for {why}."}
-        et_check = {"reason": f"Trapezoid over {_fmt(-half)}…{_fmt(half)} s."}
+        energy_t = trapz(TS, x(TS) ** 2)
+        grid = fs if custom else np.linspace(-e_band, e_band, min(200001, max(20001, round(40 * e_band * scale))))
+        energy_f = trapz(grid, np.abs(X(grid)) ** 2)
+        band_note = " (the plotted band), so a signal with jumps comes out a little low" if custom else ""
+        if sig["shape"] in QUAD_SHAPES:
+            qp = {"signal": _quad_sig(sig), "f_hz": 0.0, "modulate": 1.0 if modulate else 0.0, "fc_hz": fc}
+            x0_check = {"solver": "ct_transform_at", "params": qp}
+            et_check: dict[str, Any] = {"solver": "ct_transform_at", "key": "energy", "params": qp}
+        else:
+            why = "typed signals" if custom else f"{sig['shape']} (the plot cuts it to a window)"
+            x0_check = {"reason": f"{'Numerical' if custom else 'Closed-form'} transform. No solver check for {why}."}
+            et_check = {"reason": f"Trapezoid over {_fmt(-half)}…{_fmt(half)} s."}
+        energy = [
+            _r("et", "Energy ∫|x|² dt", energy_t, **et_check),
+            _r("ef", "Energy ∫|X|² df", energy_f, reason=f"Parseval: should match ∫|x|² dt. Summed over ±{_fmt(e_band)} Hz{band_note}."),
+            _r("bw", "95% energy bandwidth", essential_bandwidth(fs, mags, energy_t), unit="Hz",
+               reason="Smallest B with ∫₋B^B |X|² df ≥ 95% of the energy in time."),
+        ]
     return [
-        _r("x0", "X(0) = ∫x dt", float(np.real(X(np.array([0.0]))[0])), **x0_check),
-        _r("et", "Energy ∫|x|² dt", energy_t, **et_check),
-        _r("ef", "Energy ∫|X|² df", energy_f, reason=f"Parseval: should match ∫|x|² dt. Summed over ±{_fmt(e_band)} Hz{band_note}."),
-        _r("bw", "95% energy bandwidth", essential_bandwidth(fs, mags, energy_t), unit="Hz",
-           reason="Smallest B with ∫₋B^B |X|² df ≥ 95% of the energy in time."),
+        _r("x0", "X(0) = ∫x dt", x0, **x0_check),
+        *energy,
         _r("dft", "Strongest non-DC DFT bin", dft["dominant_hz"], unit="Hz", solver="dft_spectrum",
            params={"samples": samples.tolist(), "fs_hz": _FT_FS}),
     ]

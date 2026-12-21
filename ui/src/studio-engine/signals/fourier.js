@@ -238,3 +238,47 @@ export function holdResponse(method, f, fs) {
 function sincN(x) {
   return Math.abs(x) < 1e-12 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
 }
+
+/**
+ * Add the exact coefficients of impulses w·δ(t − t₀) in one period (0 ≤ t₀ < T) to a series:
+ * a₀ += w/T, aₙ += (2w/T)·cos(2πn t₀/T), bₙ += (2w/T)·sin(2πn t₀/T). add_series_impulses in compute.py.
+ */
+export function addSeriesImpulses(c, imps, T) {
+  if (!imps.length) return c;
+  const a0 = c.a0 + imps.reduce((s, p) => s + p.w, 0) / T;
+  const harmonics = c.harmonics.map(({ n, an, bn }) => {
+    let a = an;
+    let b = bn;
+    for (const { t, w } of imps) {
+      a += ((2 * w) / T) * Math.cos((TWO_PI * n * t) / T);
+      b += ((2 * w) / T) * Math.sin((TWO_PI * n * t) / T);
+    }
+    a = clean(a);
+    b = clean(b);
+    return { n, an: a, bn: b, amp: Math.hypot(a, b), phase: Math.atan2(-b, a) };
+  });
+  return { ...c, a0: clean(a0), harmonics };
+}
+
+/** Σ w·e^(−j2πf t₀) as [re, im]: the exact transform of impulses w·δ(t − t₀). */
+export function impulseTransform(imps) {
+  return (f) => {
+    let re = 0;
+    let im = 0;
+    for (const { t, w } of imps) {
+      re += w * Math.cos(-TWO_PI * f * t);
+      im += w * Math.sin(-TWO_PI * f * t);
+    }
+    return [re, im];
+  };
+}
+
+/** Sampled impulses: each w·δ(t − t₀) adds w·fs to the sample nearest t₀. deposit_impulses in compute.py. */
+export function depositImpulses(samples, sampleT, fs, imps) {
+  const out = [...samples];
+  for (const { t, w } of imps) {
+    const k = Math.floor((t - sampleT[0]) * fs + 0.5);
+    if (k >= 0 && k < out.length) out[k] += w * fs;
+  }
+  return out;
+}
