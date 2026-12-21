@@ -59,7 +59,8 @@ const CMP = ["<", "<=", ">", ">="];
 export const FUNCTION_NAMES = [...new Set([...Object.keys(FUNCS), ...Object.keys(DISCRETE), ...MULTI])].sort();
 export const MAX_EXPR = 200;
 export const MAX_VARS = 6;
-const RESERVED = new Set([...FUNCTION_NAMES, ...VARIABLES, "pi", "e"]);
+const SIGNAL_NAMES = ["x", "y"]; // names of signals in the views, never parameters
+const RESERVED = new Set([...FUNCTION_NAMES, ...VARIABLES, ...SIGNAL_NAMES, "pi", "e"]);
 const VAR_NAME = /^[a-z][a-z0-9_]*$/;
 
 const SUBS = { "π": "pi", "−": "-", "–": "-", "×": "*", "·": "*", "²": "^2", "³": "^3" };
@@ -167,7 +168,6 @@ function parse(chars, variable, vars, funcs) {
       const name = tk.value;
       const at = tk.at;
       if (peek() === "(" && callable(name)) {
-        const openAt = toks[i].at;
         i += 1;
         const args = [full()];
         while (peek() === ",") {
@@ -175,7 +175,7 @@ function parse(chars, variable, vars, funcs) {
           i += 1;
           args.push(full());
         }
-        if (peek() !== ")") fail(`${name}( at position {at} is never closed`, openAt);
+        if (peek() !== ")") fail(`the bracket of ${name}( at position {at} is never closed`, at);
         i += 1;
         if ((name === "min" || name === "max") && args.length < 2) fail(`${name}() at position {at} needs at least two values, e.g. ${name}(${variable}, 1)`, at);
         if (name === "pw" && args.length < 2) fail(`pw() at position {at} needs a condition and a value, e.g. pw(${variable}<0, 0, ${variable}<1, ${variable}, 1)`, at);
@@ -190,6 +190,7 @@ function parse(chars, variable, vars, funcs) {
         fail(`${name} needs brackets at position {at}, e.g. ${example}`, at);
       }
       if (VARIABLES.includes(name)) fail(`use ${variable} as the variable here, not ${name} (position {at})`, at);
+      if (SIGNAL_NAMES.includes(name)) fail(`unknown name "${name}" at position {at}; the variable here is ${variable} (${name} names a signal, not a parameter)`, at);
       if (name.length > 1 && name.endsWith(variable) && VAR_NAME.test(name.slice(0, -1))) {
         const p = name.slice(0, -1);
         fail(`unknown name "${name}" at position {at}; to multiply, write ${p}*${variable} or ${p} ${variable}`, at);
@@ -288,7 +289,7 @@ export function checkVars(vars) {
   if (names.length > MAX_VARS) return cap(`use at most ${MAX_VARS} parameters; got ${names.length}`);
   for (const name of names) {
     if (!VAR_NAME.test(name)) return cap(`parameter name "${name}" must be a lower-case letter followed by letters, digits or _`);
-    if (RESERVED.has(name)) return cap(`"${name}" is taken (a function, a variable, pi or e); pick another parameter name`);
+    if (RESERVED.has(name)) return cap(`"${name}" is taken (a function, a variable, a signal name, pi or e); pick another parameter name`);
     const v = vars[name];
     if (typeof v !== "number" || !Number.isFinite(v)) return cap(`parameter "${name}" must be a finite number`);
   }

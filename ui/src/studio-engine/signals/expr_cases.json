@@ -323,7 +323,7 @@
   {
    "text": "exp(-2x)",
    "variable": "t",
-   "error": "Unknown name \"x\" at position 7; use t, pi, e or a function such as u(t), rect(t), exp(t).",
+   "error": "Unknown name \"x\" at position 7; the variable here is t (x names a signal, not a parameter).",
    "at": 7
   },
   {
@@ -377,8 +377,8 @@
   {
    "text": "exp(-2t)*u(t",
    "variable": "t",
-   "error": "U( at position 11 is never closed.",
-   "at": 11
+   "error": "The bracket of u( at position 10 is never closed.",
+   "at": 10
   },
   {
    "text": "sin(t, 2)",
@@ -437,7 +437,7 @@
   {
    "text": "π·x",
    "variable": "t",
-   "error": "Unknown name \"x\" at position 3; use t, pi, e or a function such as u(t), rect(t), exp(t).",
+   "error": "Unknown name \"x\" at position 3; the variable here is t (x names a signal, not a parameter).",
    "at": 3
   },
   {
@@ -499,7 +499,7 @@
    "vars": {
     "t": 1
    },
-   "error": "\"t\" is taken (a function, a variable, pi or e); pick another parameter name.",
+   "error": "\"t\" is taken (a function, a variable, a signal name, pi or e); pick another parameter name.",
    "at": null
   },
   {
@@ -508,7 +508,7 @@
    "vars": {
     "sin": 1
    },
-   "error": "\"sin\" is taken (a function, a variable, pi or e); pick another parameter name.",
+   "error": "\"sin\" is taken (a function, a variable, a signal name, pi or e); pick another parameter name.",
    "at": null
   },
   {

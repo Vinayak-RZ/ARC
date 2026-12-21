@@ -213,7 +213,7 @@ export function FourierSeriesView() {
           ...(filtered ? [{ id: "y", label: `output y(t) after ${system === "lowpass" ? "low" : "high"}-pass`, style: "secondary", points: ts.map((t, i) => [t, filtered[i]]) }] : []),
           // The target goes last, dashed, so it stays visible on top of a converged sum.
           { id: "x", label: "x(t)", style: "muted", points: ts.map((t, i) => [t, target[i]]) },
-          ...(imps.length ? [{ id: "xi", label: "δ in x (area)", style: "muted", width: 2, points: impulseArrows(shownImps, arrowSpan) }] : []),
+          ...(imps.length ? [{ id: "xi", label: "δ in x (area)", style: "secondary", width: 2, points: impulseArrows(shownImps, arrowSpan) }] : []),
         ]}
         markers={[{ x: tc, label: "t" }]}
         onDragX={setTCur}

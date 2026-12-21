@@ -83,7 +83,8 @@ MULTI = ("min", "max", "pw")
 IMPULSE = ("delta", "d")
 FUNCTION_NAMES = sorted(set(FUNCS) | set(DISCRETE) | set(MULTI))
 VARIABLES = ("t", "n", "s", "z")
-RESERVED = frozenset(FUNCTION_NAMES) | frozenset(VARIABLES) | {"pi", "e"}
+SIGNAL_NAMES = ("x", "y")  # names of signals in the views, never parameters
+RESERVED = frozenset(FUNCTION_NAMES) | frozenset(VARIABLES) | frozenset(SIGNAL_NAMES) | {"pi", "e"}
 
 _NUM = re.compile(r"(\d+\.?\d*|\.\d+)(e[+-]?\d+)?")
 _ID = re.compile(r"[a-z_][a-z0-9_]*")
@@ -194,7 +195,6 @@ def _parse(src: str, variable: str, vars_: dict[str, float] | None, funcs: dict[
             pos += 1
             name = str(value)
             if peek() == "(" and name in callable_names:
-                open_at = toks[pos][2]
                 pos += 1
                 args = [full()]
                 while peek() == ",":
@@ -203,7 +203,7 @@ def _parse(src: str, variable: str, vars_: dict[str, float] | None, funcs: dict[
                     pos += 1
                     args.append(full())
                 if peek() != ")":
-                    raise _Fail(f"{name}( at position {{at}} is never closed", open_at)
+                    raise _Fail(f"the bracket of {name}( at position {{at}} is never closed", at)
                 pos += 1
                 if name in ("min", "max") and len(args) < 2:
                     raise _Fail(f"{name}() at position {{at}} needs at least two values, e.g. {name}({variable}, 1)", at)
@@ -223,6 +223,8 @@ def _parse(src: str, variable: str, vars_: dict[str, float] | None, funcs: dict[
                 raise _Fail(f"{name} needs brackets at position {{at}}, e.g. {example}", at)
             if name in VARIABLES:
                 raise _Fail(f"use {variable} as the variable here, not {name} (position {{at}})", at)
+            if name in SIGNAL_NAMES:
+                raise _Fail(f'unknown name "{name}" at position {{at}}; the variable here is {variable} ({name} names a signal, not a parameter)', at)
             if len(name) > 1 and name.endswith(variable) and VAR_NAME.fullmatch(name[:-1]):
                 p = name[:-1]
                 raise _Fail(f'unknown name "{name}" at position {{at}}; to multiply, write {p}*{variable} or {p} {variable}', at)
@@ -320,7 +322,7 @@ def check_vars(vars_: Any) -> dict[str, float]:
         if not isinstance(name, str) or not VAR_NAME.fullmatch(name):
             raise ExprError(_cap(f'parameter name "{name}" must be a lower-case letter followed by letters, digits or _'))
         if name in RESERVED:
-            raise ExprError(_cap(f'"{name}" is taken (a function, a variable, pi or e); pick another parameter name'))
+            raise ExprError(_cap(f'"{name}" is taken (a function, a variable, a signal name, pi or e); pick another parameter name'))
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
             raise ExprError(_cap(f'parameter "{name}" must be a finite number'))
         out[name] = float(v)
