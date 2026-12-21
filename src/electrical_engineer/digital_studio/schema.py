@@ -117,7 +117,7 @@ def parse_diagram(data: dict[str, Any] | None) -> dict[str, Any]:
     if data.get("logic") is not None:
         from electrical_engineer.digital_studio.timing import parse_logic
 
-        logic = parse_logic(data["logic"])
+        logic = parse_logic(data["logic"], draft=True)
     out = {
         "schema": SCHEMA,
         "id": str(data.get("id") or "diagram"),

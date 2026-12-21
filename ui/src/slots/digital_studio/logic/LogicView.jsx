@@ -113,9 +113,12 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
       }
       onMessage("");
       skipFit.current = true;
-      const id = nextId(logic, kind);
-      const n = list.length;
+      // Id and slot come from the latest logic inside the updater: two quick clicks must not
+      // both read the same render-time logic and collide on one id.
+      let id = null;
       commit((l) => {
+        id = nextId(l, kind);
+        const n = { input: l.inputs, gate: l.gates, output: l.outputs }[kind].length;
         if (kind === "input") return { ...l, inputs: [...l.inputs, { id, x: 0, y: n * 80 }] };
         if (kind === "output") return { ...l, outputs: [...l.outputs, { id, from: null, x: 640, y: n * 80 }] };
         return {
@@ -217,7 +220,7 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
 
   const updateSelected = useCallback(
     (next) => {
-      commit((l) => ({ ...l, gates: l.gates.map((g) => (g.id === next.id ? next : g)) }), "edit_gate");
+      commit((l) => ({ ...l, gates: l.gates.map((g) => (g.id === next.id ? next : g)) }), "edit_gate", next.id);
     },
     [commit],
   );

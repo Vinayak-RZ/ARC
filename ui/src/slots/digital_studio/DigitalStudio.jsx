@@ -108,7 +108,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   sessionIdRef.current = sessionId;
   liveRef.current = { session, simResult, inputString, goldenId };
 
-  const commitLogic = useCallback((fn, op = "edit_logic") => {
+  const commitLogic = useCallback((fn, op = "edit_logic", target = null) => {
     const sid = sessionIdRef.current;
     const next = fn(logicRef.current);
     logicRef.current = next;
@@ -121,7 +121,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       return fetch(`/api/digital-studio/sessions/${sid}/diagram`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diagram, author: "human", op }),
+        body: JSON.stringify({ diagram, author: "human", op, target }),
       })
         .then((r) => r.json())
         .then((p) => {
@@ -131,7 +131,9 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
             return;
           }
           diagramRef.current = p.diagram;
-          setSession((cur) => (cur ? { ...cur, revision: p.revision, diagram: p.diagram } : cur));
+          setSession((cur) =>
+            cur ? { ...cur, revision: p.revision, diagram: p.diagram, can_undo: p.can_undo, can_redo: p.can_redo } : cur,
+          );
         })
         .catch(() => setLogicMsg("Not saved yet: the studio server did not answer."));
     });
@@ -676,10 +678,18 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   function undoRedo(kind) {
     const sid = sessionIdRef.current;
     if (!sid) return;
-    putChain.current
-      .then(() => fetch(`/api/digital-studio/sessions/${sid}/${kind}`, { method: "POST", body: "{}" }))
-      .then(() => sessionApi.get(sid))
+    // Queue behind pending saves so an undo never races the edit it should undo.
+    putChain.current = putChain.current
+      .then(() =>
+        fetch(`/api/digital-studio/sessions/${sid}/${kind}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        }),
+      )
+      .then((r) => (r.ok ? sessionApi.get(sid) : null))
       .then((p) => {
+        if (!p) return;
         if (sid !== sessionIdRef.current) return;
         diagramRef.current = p.diagram;
         const lg = p.diagram?.logic || EMPTY_LOGIC;
@@ -690,6 +700,28 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       })
       .catch(() => {});
   }
+
+  // Ctrl/Cmd+Z undo; Ctrl/Cmd+Shift+Z or Ctrl+Y redo. Fields keep their own text undo.
+  const historyRef = useRef(undoRedo);
+  historyRef.current = undoRedo;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat) return;
+      const el = e.target;
+      const tag = String(el?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || el?.isContentEditable) return;
+      const k = String(e.key || "").toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        historyRef.current("undo");
+      } else if ((k === "z" && e.shiftKey) || (k === "y" && !e.shiftKey)) {
+        e.preventDefault();
+        historyRef.current("redo");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   function toggleMinterm(idx) {
     const base = diagramRef.current || session?.diagram;
@@ -835,6 +867,8 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
           onFit={() => fitApi.current?.(true)}
           onUndo={() => undoRedo("undo")}
           onRedo={() => undoRedo("redo")}
+          canUndo={session?.can_undo ?? true}
+          canRedo={session?.can_redo ?? false}
           onValidate={runValidate}
           onBuildKmap={buildFromKmap}
           onSimulate={runSimulate}

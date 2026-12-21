@@ -21,6 +21,8 @@ const ICON = { size: 15, strokeWidth: 1.75, "aria-hidden": true };
  * Left: example, history, zoom, section. Middle: context actions. Right: the one primary
  * action (Simulate in State machine) or the live status chip (Logic & timing).
  */
+const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "") ? "Cmd" : "Ctrl";
+
 export function DigitalToolbar({
   presetValue,
   presetOptions,
@@ -35,6 +37,8 @@ export function DigitalToolbar({
   logicInputCount = 0,
   onUndo,
   onRedo,
+  canUndo = true,
+  canRedo = true,
   onValidate,
   onFit,
   onBuildKmap,
@@ -68,10 +72,26 @@ export function DigitalToolbar({
       </label>
 
       <div className="cs-tool-group" role="group" aria-label="History">
-        <button type="button" className="cs-tool-btn is-icon" onClick={onUndo} title="Undo" aria-label="Undo">
+        <button
+          type="button"
+          className="cs-tool-btn is-icon"
+          onClick={onUndo}
+          disabled={!canUndo}
+          title={`Undo (${MOD}+Z)`}
+          aria-label="Undo"
+          aria-keyshortcuts="Control+Z Meta+Z"
+        >
           <Undo2 {...ICON} />
         </button>
-        <button type="button" className="cs-tool-btn is-icon" onClick={onRedo} title="Redo" aria-label="Redo">
+        <button
+          type="button"
+          className="cs-tool-btn is-icon"
+          onClick={onRedo}
+          disabled={!canRedo}
+          title={`Redo (${MOD}+Shift+Z or ${MOD}+Y)`}
+          aria-label="Redo"
+          aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z"
+        >
           <Redo2 {...ICON} />
         </button>
       </div>

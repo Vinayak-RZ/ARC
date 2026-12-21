@@ -83,14 +83,16 @@ def register_digital_studio_routes(app: FastAPI, *, root: Path) -> None:
         title = str(body.get("title") or "Digital Studio")
         seed = str(golden) if golden else None
         try:
-            return session_mod.create_session(title, root, golden=seed)
+            created = session_mod.create_session(title, root, golden=seed)
+            return {**created, **session_mod.history_flags(created)}
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
 
     @app.get("/api/digital-studio/sessions/{session_id}")
     def ds_get(session_id: str) -> dict:
         try:
-            return session_mod.load_session(session_id, root=root)
+            loaded = session_mod.load_session(session_id, root=root)
+            return {**loaded, **session_mod.history_flags(loaded)}
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
 

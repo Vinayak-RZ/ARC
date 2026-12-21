@@ -76,3 +76,59 @@ test("view switch and preset menu offer the logic goldens", async ({ page, reque
   await page.getByRole("button", { name: /Logic & timing/ }).click();
   await expect(page.getByTestId("logic-canvas")).toBeVisible();
 });
+
+test("undo and redo work from the toolbar and with Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGolden(page, request, "hazard_static1");
+  await expect(page.getByTestId("critical-delay")).toContainText("6", { timeout: 30_000 });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+
+  // Typing "5" then "9" into one gate's delay is a single undo step.
+  await page.getByTestId("gate-g3").click();
+  const tpd = page.getByLabel("Gate delay tpd_ns");
+  await tpd.fill("5");
+  await tpd.fill("9");
+  await expect(page.getByTestId("critical-delay")).toContainText("13", { timeout: 30_000 });
+  await expect(undo).toBeEnabled();
+
+  // Leave the field, then undo with the keyboard.
+  await page.getByTestId("logic-canvas").click({ position: { x: 20, y: 20 } });
+  await page.keyboard.press("Control+z");
+  await expect(page.getByTestId("critical-delay")).toContainText("6", { timeout: 30_000 });
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeEnabled();
+
+  await page.keyboard.press("Control+Shift+z");
+  await expect(page.getByTestId("critical-delay")).toContainText("13", { timeout: 30_000 });
+  await page.keyboard.press("Control+z");
+  await expect(page.getByTestId("critical-delay")).toContainText("6", { timeout: 30_000 });
+  await page.keyboard.press("Control+y");
+  await expect(page.getByTestId("critical-delay")).toContainText("13", { timeout: 30_000 });
+
+  // Toolbar buttons do the same.
+  await undo.click();
+  await expect(page.getByTestId("critical-delay")).toContainText("6", { timeout: 30_000 });
+  await redo.click();
+  await expect(page.getByTestId("critical-delay")).toContainText("13", { timeout: 30_000 });
+});
+
+test("undo removes an added gate and redo brings it back", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGolden(page, request, "full_adder_carry");
+  const gates = page.locator(".ds-gate-node");
+  await expect(gates.first()).toBeVisible({ timeout: 30_000 });
+  const before = await gates.count();
+  await page.getByRole("button", { name: "Add NOT gate" }).click();
+  await page.getByRole("button", { name: "Add AND gate" }).click();
+  await expect(gates).toHaveCount(before + 2);
+  await page.keyboard.press("Control+z");
+  await expect(gates).toHaveCount(before + 1, { timeout: 30_000 });
+  await page.keyboard.press("Control+z");
+  await expect(gates).toHaveCount(before, { timeout: 30_000 });
+  await page.keyboard.press("Control+Shift+z");
+  await page.keyboard.press("Control+Shift+z");
+  await expect(gates).toHaveCount(before + 2, { timeout: 30_000 });
+});

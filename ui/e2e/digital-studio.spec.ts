@@ -197,3 +197,17 @@ test("at 1024 the State table stays on the left and Simulation | Design are tabs
   const sel = (await page.getByLabel("Preset").boundingBox())!;
   expect(sel.width).toBeGreaterThanOrEqual(200);
 });
+
+test("state machine: undo and redo an added state with the keyboard", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGoldenSession(page, request, "sequence_detector_101");
+  const states = page.locator(".ds-state-node");
+  await expect(states.first()).toBeVisible({ timeout: 60_000 });
+  const before = await states.count();
+  await page.getByRole("button", { name: "Add state", exact: true }).click();
+  await expect(states).toHaveCount(before + 1, { timeout: 30_000 });
+  await page.keyboard.press("Control+z");
+  await expect(states).toHaveCount(before, { timeout: 30_000 });
+  await page.keyboard.press("Control+y");
+  await expect(states).toHaveCount(before + 1, { timeout: 30_000 });
+});

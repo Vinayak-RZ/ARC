@@ -41,19 +41,24 @@ def _tpd(value: Any, default: float, where: str) -> float:
     return v
 
 
-def parse_logic(raw: Any) -> dict[str, Any]:
-    """Validate and normalise a ``logic`` dict. Raises StudioError (loops included)."""
+def parse_logic(raw: Any, *, draft: bool = False) -> dict[str, Any]:
+    """Validate and normalise a ``logic`` dict. Raises StudioError (loops included).
+
+    ``draft`` is for saving work in progress: gates may have fewer inputs than they need, outputs
+    may be unwired, the circuit may be empty, and wires to deleted nodes are dropped. Analysis
+    always uses the strict form.
+    """
     if not isinstance(raw, dict):
         raise StudioError("logic must be an object")
     default = _tpd(raw.get("default_tpd_ns"), DEFAULT_TPD_NS, "logic")
     ins_in, gates_in, outs_in = (raw.get(k) or [] for k in ("inputs", "gates", "outputs"))
     if not all(isinstance(v, list) for v in (ins_in, gates_in, outs_in)):
         raise StudioError("logic.inputs, gates and outputs must be lists")
-    if not 1 <= len(ins_in) <= MAX_INPUTS:
+    if not (0 if draft else 1) <= len(ins_in) <= MAX_INPUTS:
         raise StudioError(f"logic needs 1..{MAX_INPUTS} inputs")
     if len(gates_in) > MAX_GATES:
         raise StudioError(f"at most {MAX_GATES} gates")
-    if not 1 <= len(outs_in) <= MAX_OUTPUTS:
+    if not (0 if draft else 1) <= len(outs_in) <= MAX_OUTPUTS:
         raise StudioError(f"logic needs 1..{MAX_OUTPUTS} outputs")
 
     seen: set[str] = set()
@@ -81,7 +86,7 @@ def parse_logic(raw: Any) -> dict[str, Any]:
             raise StudioError(f"gate {gid}: unknown type {gtype!r}")
         srcs = [str(s) for s in (g.get("inputs") or [])]
         lo, hi = (1, 1) if gtype in ("NOT", "BUF") else (2, 4)
-        if not lo <= len(srcs) <= hi:
+        if len(srcs) > hi or (len(srcs) < lo and not draft):
             raise StudioError(f"gate {gid} ({gtype}) needs {lo}..{hi} inputs")
         gates.append(
             {
@@ -103,12 +108,18 @@ def parse_logic(raw: Any) -> dict[str, Any]:
         for o in outs_in
     ]
     drivers = {i["id"] for i in inputs} | {g["id"] for g in gates}
+    if draft:
+        for g in gates:
+            g["inputs"] = [s for s in g["inputs"] if s in drivers]
+        for o in outputs:
+            if o["from"] not in drivers:
+                o["from"] = ""
     for g in gates:
         for s in g["inputs"]:
             if s not in drivers:
                 raise StudioError(f"gate {g['id']} input {s!r} is not an input or gate")
     for o in outputs:
-        if o["from"] not in drivers:
+        if o["from"] not in drivers and not (draft and not o["from"]):
             raise StudioError(f"output {o['id']} source {o['from']!r} is not an input or gate")
     logic = {
         "inputs": inputs,
