@@ -1,9 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useShared, useSharedMeta } from "./shared.jsx";
 import { linspace } from "../../studio-engine/signals/library.js";
-import { evalH, freqResp, impulseAt, residues, roc, stability, stepAt, toCoeffs } from "../../studio-engine/signals/laplace.js";
+import {
+  convolveAt,
+  convolveGrid,
+  evalH,
+  freqResp,
+  impulseAt,
+  responseSystem,
+  roc,
+  stability,
+  stepAt,
+  toCoeffs,
+  typedFn,
+} from "../../studio-engine/signals/laplace.js";
+import { cpoly, parseH, pfe, pfeAt, pfeText, ratioText } from "../../studio-engine/signals/sdomain.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { Select, Slider, Tex, Toggle, ViewLayout, texNum, useAnimate, wrap } from "./parts.jsx";
+import { ExprInput, Select, Slider, Tex, Toggle, ViewLayout, texNum, useAnimate, wrap } from "./parts.jsx";
 import { HELP } from "./help.js";
 
 /**
@@ -40,18 +53,40 @@ function niceUp(v) {
 
 const expand = (roots, kind) =>
   roots.filter((r) => r.kind === kind).flatMap((r) => (r.im > 0 ? [[r.re, r.im], [r.re, -r.im]] : [[r.re, 0]]));
+const MAX_ROOTS = 8;
 const valid = (roots) => {
   const p = expand(roots, "pole").length;
-  return p >= 1 && expand(roots, "zero").length <= p;
+  return roots.length <= MAX_ROOTS && p >= 1 && expand(roots, "zero").length <= p;
 };
+const INPUTS = [
+  ["step", "Step"],
+  ["impulse", "Impulse"],
+  ["typed", "Typed x(t)"],
+];
+const INPUT_NAME = { step: "to a step", impulse: "to an impulse", typed: "to x(t)" };
+const X_STARTERS = ["exp(-t)*u(t)", "cos(2t)*u(t)", "t*u(t)", "exp(-t)*sin(2t)*u(t)", "rect(t-1)", "u(t)-u(t-2)"];
+const horner = (c, s) => c.reduce((acc, a) => acc * s + a, 0);
 
 export function LaplaceView() {
-  const [roots, setRoots] = useShared("roots", PRESETS.rlc.roots);
-  const [gain, setGain] = useShared("gain", PRESETS.rlc.gain);
+  const [roots, setRootsRaw] = useShared("roots", PRESETS.rlc.roots);
+  const [gain, setGainRaw] = useShared("gain", PRESETS.rlc.gain);
   const [scale, setScale] = useShared("scale", "2");
   const [side, setSide] = useShared("side", "causal");
   const [selectedRaw, setSelected] = useState(0);
   const [t0, setT0] = useShared("t", 1);
+  const [typedH, setTypedH] = useShared("H", "");
+  const [input, setInput] = useShared("input", "step");
+  const [xExpr, setX] = useShared("x", "exp(-t)*u(t)");
+  const [w, setW] = useShared("w", 1);
+  // Any edit to the roots or gain makes the typed H(s) stale; the box then shows the current system.
+  const setRoots = (v) => {
+    setRootsRaw(v);
+    if (typedH) setTypedH("");
+  };
+  const setGain = (v) => {
+    setGainRaw(v);
+    if (typedH) setTypedH("");
+  };
   // An agent may replace the roots with fewer of them; keep the selection in range.
   const selected = Math.min(selectedRaw, roots.length - 1);
   // Typed values and presets grow the plane to fit; dragging doesn't, or a pole at the edge
@@ -88,7 +123,7 @@ export function LaplaceView() {
   const mags = sys.poles.concat(sys.zeros).map(([a, b]) => Math.hypot(a, b)).filter((m) => m > 1e-6);
   const centre = mags.length ? Math.log10(mags.reduce((s, m) => s * m, 1) ** (1 / mags.length)) : 0;
   const lw = useMemo(() => linspace(centre - 2, centre + 2, 401), [centre]);
-  const resp = useMemo(() => lw.map((l) => freqResp(sys, 10 ** l)), [lw, sys]);
+  const resp_ = useMemo(() => lw.map((l) => freqResp(sys, 10 ** l)), [lw, sys]);
 
   const dc = evalH(sys, [0, 0]);
   const finalValue = stab === "stable" ? dc[0] : NaN;
@@ -107,6 +142,9 @@ export function LaplaceView() {
       setSelected(next.length - 1);
       return next;
     });
+  }
+  function moveRoot(i, patch) {
+    update(i, patch);
   }
   function remove() {
     setRoots((rs) => {
@@ -127,7 +165,48 @@ export function LaplaceView() {
     if (Number.isFinite(k) && k > 1e-9) setGain(Number((1 / k).toPrecision(4)));
   }
 
-  const res = proper ? residues(sys) : null;
+  function applyH(h, text) {
+    setRootsRaw(h.roots);
+    setGainRaw(h.gain);
+    setTypedH(text);
+    fit(h.roots);
+    setSelected(0);
+  }
+
+  // #94: partial fractions, Bode at the test frequency ω, the response to the chosen input, X(s).
+  const hPfe = useMemo(() => pfe(num, sys.poles), [num, sys.poles]); // eslint-disable-line react-hooks/exhaustive-deps
+  const Hw = evalH(sys, [0, w]);
+  const magW = Math.hypot(...Hw);
+  const tf = { solver: "rational_tf", params: { num, den, w }, rel_tol: 1e-6 };
+  const resp = useMemo(() => responseSystem({ input, x: xExpr }, num, sys.poles), [input, xExpr, sys]); // eslint-disable-line react-hooks/exhaustive-deps
+  const xFn = useMemo(() => typedFn(xExpr), [xExpr]);
+  const yNow = resp.exact ? pfeAt(resp.terms, tCur) : convolveAt(resp.terms, resp.direct, xFn, tCur);
+  const yTs = useMemo(
+    () => (resp.exact ? ts.map((t) => pfeAt(resp.terms, t)) : convolveGrid(resp.terms, resp.direct, xFn, ts)),
+    [resp, ts, xFn],
+  );
+  const X = resp.X;
+  const s0 = X?.ok ? Math.max(0, ...X.poles.map(([re]) => re)) + 1 : 0;
+  const yReadout = resp.exact
+    ? {
+        id: "y",
+        label: `y(${fmt(tCur, 3)}) ${INPUT_NAME[resp.kind]}`,
+        value: yNow,
+        ...(Math.abs(resp.direct) > 0
+          ? { reason: "Y(s) is biproper, so y(t) also has a δ(t) term. The solver adds that term as a constant instead." }
+          : { solver: "laplace_inverse_pf", params: { num: resp.num, den: cpoly(resp.poles).map((c) => c[0]), t_eval: tCur }, rel_tol: 1e-4 }),
+      }
+    : { id: "y", label: `y(${fmt(tCur, 3)}) ${INPUT_NAME[resp.kind]}`, value: yNow, solver: "lti_response_at", rel_tol: 2e-3, params: { num, den, expr: xExpr, t_eval: tCur } };
+  const xReadouts =
+    resp.kind !== "typed"
+      ? []
+      : X.ok
+        ? [
+            { id: "X", label: "X(s)", value: 0, text: ratioText(X.num, X.den), reason: "From the library pairs: t^k·e^(at) ↔ k!/(s − a)^(k+1), with cos and sin as pairs of e^(±jωt)." },
+            { id: "X_at", label: `X(${fmt(s0)})`, value: horner(X.num, s0) / horner(X.den, s0), solver: "laplace_transform_at", rel_tol: 1e-5, params: { expr: xExpr, s0, t_max: 80 } },
+          ]
+        : [{ id: "X", label: "X(s)", value: 0, text: "not in the library", reason: `No library pair: ${X.reason.replace(/\.$/, "")}. y(t) is a numerical convolution with h(t).` }];
+
   const sel = roots[selected];
 
   return (
@@ -135,10 +214,18 @@ export function LaplaceView() {
       help={HELP.laplace}
       formula={
         <>
-          <Tex block tex={`H(s) = ${hTex(roots, gain)}`} />
+          <Tex block tex={`H(s) = ${hTex(roots, gain)}${pfeTerms(hPfe) > 1 ? ` = ${pfeTex(hPfe)}` : ""}`} />
           <div className="ss-formula-row">
-            <Tex tex={`h(t) = \\mathcal{L}^{-1}\\{H(s)\\} = ${impulseTex(res, sys)}`} />
-            <Tex tex={`H(j\\omega) = H(s)\\big|_{s = j\\omega}`} />
+            <Tex tex={`h(t) = \\mathcal{L}^{-1}\\{H(s)\\} = ${timeTex(hPfe, "\\delta(t)")}`} />
+            {resp.kind === "typed" ? (
+              X.ok ? (
+                <Tex tex={`X(s) = ${ratioTex(X.num, X.den)},\\quad y(t) = ${timeTex(resp)}`} />
+              ) : (
+                <Tex tex={`X(s):\\ \\text{no library pair, so } y = h * x \\text{ numerically}`} />
+              )
+            ) : (
+              <Tex tex={`y(t) = \\mathcal{L}^{-1}\\{H(s)${resp.kind === "step" ? "/s" : ""}\\} = ${timeTex(resp)}`} />
+            )}
           </div>
         </>
       }
@@ -153,6 +240,7 @@ export function LaplaceView() {
         <>
           <span className={`ss-status is-${stab}`}>{stab === "stable" ? "Stable" : stab === "marginal" ? "Marginally stable" : "Unstable"}</span>
           <Select label="Preset" value="" options={[["", "Choose a preset…"], ...Object.entries(PRESETS).map(([id, p]) => [id, p.label])]} onChange={(id) => id && preset(id)} />
+          <TypedH value={typedH} current={ratioText(num, den)} onApply={applyH} />
           <div className="ss-row">
             <button type="button" className="ss-button" onClick={() => add("pole", false)}>+ Pole</button>
             <button type="button" className="ss-button" onClick={() => add("pole", true)}>+ Pole pair</button>
@@ -179,6 +267,18 @@ export function LaplaceView() {
           </div>
           <Select label="Plane scale" value={scale} options={SCALES} onChange={setScale} />
           <Toggle label="Left-sided (anticausal) ROC" checked={side === "anticausal"} onChange={(v) => setSide(v ? "anticausal" : "causal")} />
+          <fieldset className="ss-group">
+            <legend>Input x(t)</legend>
+            <div className="ss-segment" role="radiogroup" aria-label="Input">
+              {INPUTS.map(([id, label]) => (
+                <button key={id} type="button" role="radio" aria-checked={input === id} className={input === id ? "is-active" : ""} onClick={() => setInput(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {input === "typed" ? <ExprInput label="Input x(t)" value={xExpr} onChange={setX} starters={X_STARTERS} /> : null}
+          </fieldset>
+          <Slider label="Test frequency ω" value={w} min={0.01} max={100} step={0.01} positive unit="rad/s" onChange={setW} />
         </>
       }
       readouts={[
@@ -190,40 +290,61 @@ export function LaplaceView() {
             ? { solver: "laplace_inverse_pf", params: { num, den, t_eval: tCur }, rel_tol: 1e-3 }
             : { reason: "H(s) is biproper, so h(t) also has a K·δ(t) term. The solver adds that term as a constant instead." }),
         },
-        { id: "dc", label: "H(0)", value: dc[0], reason: "H(s) evaluated at s = 0." },
-        { id: "fv", label: "Step final value", value: finalValue, reason: stab === "stable" ? "Final value theorem: lim s→0 of s·H(s)/s." : "No final value: the system is not stable." },
+        { id: "dc", label: "H(0)", value: dc[0], ...(Number.isFinite(dc[0]) ? { ...tf, key: "dc_gain" } : { reason: "H(s) has a pole at s = 0." }) },
+        { id: "fv", label: "Step final value", value: finalValue, ...(stab === "stable" ? { ...tf, key: "final_value" } : { reason: "No final value: the system is not stable." }) },
         { id: "os", label: "Step overshoot", value: overshoot, unit: "%", reason: "Read from the plotted step response." },
         { id: "roc", label: "ROC", value: 0, text: rocText(region), reason: "Bounded by the outermost pole on the chosen side." },
+        {
+          id: "pfe",
+          label: "Residues |rᵢ| of H(s)",
+          value: hPfe.terms.map(({ c }) => Math.hypot(...c)).sort((a, b) => b - a),
+          text: pfeText(hPfe.terms, hPfe.direct),
+          ...tf,
+          key: "residue_mags",
+        },
+        { id: "mag", label: `|H(j${fmt(w)})|`, value: magW > 0 ? 20 * Math.log10(magW) : -Infinity, unit: "dB", ...(magW > 0 ? { ...tf, key: "mag_db" } : { reason: "H has a zero on the jω axis here." }) },
+        { id: "phase", label: `∠H(j${fmt(w)})`, value: (Math.atan2(Hw[1], Hw[0]) * 180) / Math.PI, unit: "°", ...tf, key: "phase_deg" },
+        yReadout,
+        ...xReadouts,
       ]}
     >
-      <SPlane roots={roots} R={R} region={region} selected={selected} onSelect={setSelected} onMove={update} />
+      <div className="ss-pair">
+        <SPlane roots={roots} R={R} region={region} selected={selected} onSelect={setSelected} onMove={moveRoot} onRemove={remove} sys={sys} />
+        <div className="ss-pair-col">
+          <Plot
+            height={150}
+            xLog
+            xLabel="ω (rad/s)"
+            yLabel="|H(jω)| dB"
+            markers={[{ x: Math.log10(w), label: "ω" }]}
+            onDragX={(l) => setW(Number((10 ** l).toPrecision(4)))}
+            series={[{ id: "m", label: "|H(jω)|, the Fourier transform", style: "primary", points: lw.map((l, i) => [l, 20 * Math.log10(Math.max(resp_[i].mag, 1e-12))]) }]}
+            ariaLabel={`Bode magnitude of H; at ω = ${fmt(w)} rad/s it is ${fmt(magW > 0 ? 20 * Math.log10(magW) : -Infinity)} dB. Drag to move the test frequency.`}
+          />
+          <Plot
+            height={130}
+            xLog
+            xLabel="ω (rad/s)"
+            yLabel="∠H(jω) °"
+            markers={[{ x: Math.log10(w) }]}
+            onDragX={(l) => setW(Number((10 ** l).toPrecision(4)))}
+            series={[{ id: "p", label: "phase", style: "secondary", points: lw.map((l, i) => [l, resp_[i].phaseDeg]) }]}
+            ariaLabel={`Bode phase of H; at ω = ${fmt(w)} rad/s it is ${fmt((Math.atan2(Hw[1], Hw[0]) * 180) / Math.PI)} degrees.`}
+          />
+        </div>
+      </div>
       <Plot
-        height={170}
+        height={190}
         xLabel="t (s)"
         series={[
           { id: "h", label: "impulse h(t)", style: "primary", points: ts.map((t, i) => [t, hs[i]]) },
-          { id: "y", label: "step response", style: "secondary", points: ts.map((t, i) => [t, ys[i]]) },
-          { id: "now", style: "primary", kind: "dots", points: [[tCur, hNow]], r: 4 },
+          { id: "y", label: `response y(t) ${INPUT_NAME[resp.kind]}`, style: "secondary", points: ts.map((t, i) => [t, yTs[i]]) },
+          ...(input === "typed" ? [{ id: "x", label: "input x(t)", style: "muted", points: ts.map((t) => [t, xFn(t)]) }] : []),
+          { id: "now", style: "secondary", kind: "dots", points: [[tCur, yNow]], r: 4 },
         ]}
         markers={[{ x: tCur }]}
         onDragX={setT0}
-        ariaLabel="Impulse and step response"
-      />
-      <Plot
-        height={150}
-        xLog
-        xLabel="ω (rad/s)"
-        yLabel="|H(jω)| dB"
-        series={[{ id: "m", label: "|H(jω)|, the Fourier transform", style: "primary", points: lw.map((l, i) => [l, 20 * Math.log10(Math.max(resp[i].mag, 1e-12))]) }]}
-        ariaLabel="Magnitude on the j omega axis"
-      />
-      <Plot
-        height={130}
-        xLog
-        xLabel="ω (rad/s)"
-        yLabel="∠H(jω) °"
-        series={[{ id: "p", label: "phase", style: "secondary", points: lw.map((l, i) => [l, resp[i].phaseDeg]) }]}
-        ariaLabel="Phase on the j omega axis"
+        ariaLabel={`Impulse response h(t) and the response y(t) ${INPUT_NAME[resp.kind]}; at t = ${fmt(tCur)} s, y = ${fmt(yNow)}. Drag to move the cursor.`}
       />
     </ViewLayout>
   );
@@ -253,30 +374,148 @@ function hTex(roots, gain) {
   return `${k}\\frac{${n}}{${d}}`;
 }
 
-function impulseTex(res, sys) {
-  if (!res) return `${texNum(sys.gain)}\\,\\delta(t) + \\dots`;
-  const terms = [];
-  res.poles.forEach(([a, b], i) => {
-    if (b < -1e-9) return; // conjugate partner already folded into its pair
-    const [rr, ri] = res.residues[i];
-    if (Math.abs(b) > 1e-9) {
-      const m = 2 * Math.hypot(rr, ri);
-      const ph = Math.atan2(ri, rr);
-      terms.push(`${texNum(m)}\\,e^{${texNum(a)}t}\\cos(${texNum(b)}t ${ph < 0 ? "-" : "+"} ${texNum(Math.abs(ph))})`);
-    } else {
-      terms.push(`${texNum(rr)}\\,e^{${texNum(a)}t}`);
-    }
+function texPoly(c) {
+  const deg = c.length - 1;
+  const parts = [];
+  c.forEach((v, i) => {
+    const k = deg - i;
+    if (Math.abs(v) < 1e-12) return;
+    const m = Math.abs(v);
+    const coef = k > 0 && Math.abs(m - 1) < 1e-12 ? "" : texNum(m);
+    parts.push(`${v < 0 ? "-" : "+"} ${coef}${k === 0 ? "" : k === 1 ? "s" : `s^{${k}}`}`);
   });
-  return `${terms.slice(0, 4).join(" + ").replace(/\+ -/g, "- ")}${terms.length > 4 ? " + \\dots" : ""}${sys.poles.length ? ",\\ t \\ge 0" : ""}`;
+  if (!parts.length) return "0";
+  const t = parts.join(" ");
+  return t.startsWith("+ ") ? t.slice(2) : t;
+}
+
+function ratioTex(num, den) {
+  return den.length === 1 && den[0] === 1 ? texPoly(num) : `\\frac{${texPoly(num)}}{${texPoly(den)}}`;
+}
+
+/** How many fractions the expansion shows (a conjugate pair counts once). */
+const pfeTerms = ({ terms, direct }) => (Math.abs(direct) > 1e-12 ? 1 : 0) + terms.filter(({ p, c }) => p[1] >= -1e-12 && Math.hypot(...c) > 1e-12).length;
+
+/** Partial fractions of { terms, direct } as TeX, conjugate pairs folded into (As + B)/(s² + bs + c). */
+function pfeTex({ terms, direct }) {
+  const parts = [];
+  if (Math.abs(direct) > 1e-12) parts.push(texNum(direct));
+  const sorted = [...terms].sort((x, y) => -x.p[0] + y.p[0] || -x.p[1] + y.p[1] || x.k - y.k);
+  for (const { p, k, c } of sorted) {
+    if (p[1] < -1e-12 || Math.hypot(...c) < 1e-12) continue;
+    if (p[1] > 1e-12) {
+      if (k > 1) {
+        parts.push("\\dots");
+        continue;
+      }
+      const A = 2 * c[0];
+      const B = -2 * (c[0] * p[0] + c[1] * p[1]);
+      parts.push(`\\frac{${texPoly([A, B])}}{${texPoly([1, -2 * p[0], p[0] ** 2 + p[1] ** 2])}}`);
+    } else {
+      const lin = texPoly([1, -p[0]]);
+      parts.push(`\\frac{${texNum(c[0])}}{${k > 1 ? `(${lin})^{${k}}` : lin}}`);
+    }
+  }
+  return (parts.slice(0, 5).join(" + ") + (parts.length > 5 ? " + \\dots" : "")).replace(/\+ -/g, "- ") || "0";
+}
+
+/** The time function of partial fractions, t ≥ 0; `delta` names the δ(t) term of a biproper ratio. */
+function timeTex({ terms, direct }, delta = "\\delta(t)") {
+  const parts = [];
+  if (Math.abs(direct) > 1e-12) parts.push(`${texNum(direct)}\\,${delta}`);
+  const sorted = [...terms].sort((x, y) => -x.p[0] + y.p[0] || -x.p[1] + y.p[1] || x.k - y.k);
+  for (const { p, k, c } of sorted) {
+    if (p[1] < -1e-12 || Math.hypot(...c) < 1e-12) continue;
+    const tk = k === 1 ? "" : k === 2 ? "t\\," : `\\frac{t^{${k - 1}}}{${k - 1}!}`;
+    const rate = Math.abs(p[0] + 1) < 1e-12 ? "-" : texNum(p[0]);
+    const ex = Math.abs(p[0]) < 1e-12 ? "" : `e^{${rate}t}`;
+    const coef = (v, rest) => (rest && Math.abs(v - 1) < 1e-12 ? "" : rest && Math.abs(v + 1) < 1e-12 ? "-" : `${texNum(v)}${rest ? "\\," : ""}`);
+    if (p[1] > 1e-12) {
+      const ph = Math.atan2(c[1], c[0]);
+      const phase = Math.abs(ph) < 1e-9 ? "" : ` ${ph < 0 ? "-" : "+"} ${texNum(Math.abs(ph))}`;
+      parts.push(`${coef(2 * Math.hypot(...c), true)}${tk}${ex}\\cos(${texNum(p[1])}t${phase})`);
+    } else {
+      parts.push(`${coef(c[0], tk || ex)}${tk}${ex}`);
+    }
+  }
+  if (!parts.length) return "0";
+  return `${parts.slice(0, 5).join(" + ").replace(/\+ -/g, "- ")}${parts.length > 5 ? " + \\dots" : ""},\\ t \\ge 0`;
+}
+
+/**
+ * Type H(s) as a ratio of polynomials. It is read in the browser (the same grammar the server uses)
+ * and sets the poles, zeros and gain; after a drag the box shows the dragged system.
+ */
+function TypedH({ value, current, onApply }) {
+  const [text, setText] = useState(null); // null while not editing
+  const [error, setError] = useState("");
+  const cancelled = useRef(false);
+  const shown = text ?? (value || current);
+  function commit() {
+    const t = text?.trim();
+    setText(null);
+    if (cancelled.current || !t || t === (value || current)) {
+      cancelled.current = false;
+      setError("");
+      return;
+    }
+    try {
+      const h = parseH(t);
+      if (h.roots.length > MAX_ROOTS) throw new Error(`H(s) has ${h.roots.length} distinct roots and pairs; the plane takes at most ${MAX_ROOTS}`);
+      setError("");
+      onApply(h, t);
+    } catch (e) {
+      setError(`${e.message.charAt(0).toUpperCase()}${e.message.slice(1)}${e.message.endsWith(".") ? "" : "."}`);
+      setText(t);
+    }
+  }
+  return (
+    <div className="ss-field ss-expr">
+      <span className="ss-field-head">
+        <label htmlFor="ss-typed-h">Type H(s)</label>
+      </span>
+      <input
+        id="ss-typed-h"
+        type="text"
+        spellCheck={false}
+        value={shown}
+        placeholder="(s+1)/(s^2+2s+5)"
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? "ss-typed-h-error" : "ss-typed-h-hint"}
+        onChange={(e) => {
+          setText(e.target.value);
+          setError("");
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            cancelled.current = true;
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      {error ? (
+        <span id="ss-typed-h-error" className="ss-field-error" role="alert">
+          {error}
+        </span>
+      ) : (
+        <span id="ss-typed-h-hint" className="ss-hint">
+          e.g. 10/(s(s+2)) or 5/((s+1)(s+3)); press Enter
+        </span>
+      )}
+    </div>
+  );
 }
 
 /** Draggable s-plane: × poles, ○ zeros; pairs move together. */
-function SPlane({ roots, R, region, selected, onSelect, onMove }) {
+function SPlane({ roots, R, region, selected, onSelect, onMove, onRemove, sys }) {
   const W = 520;
   const H = 300;
   const PAD = 26;
   const svg = useRef(null);
   const drag = useRef(-1);
+  const [hover, setHover] = useState(null);
   const sx = (re) => PAD + ((re + R) / (2 * R)) * (W - 2 * PAD);
   const sy = (im) => H / 2 - (im / R) * (H / 2 - PAD);
   const toS = (e) => {
@@ -308,9 +547,14 @@ function SPlane({ roots, R, region, selected, onSelect, onMove }) {
         width="100%"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label="s-plane with draggable poles and zeros"
+        aria-label={`s-plane: ${roots.length} roots. Tab to a pole or zero, then move it with the arrow keys.`}
         className="ss-splane"
-        onPointerMove={(e) => drag.current >= 0 && onMove(drag.current, toS(e))}
+        onPointerMove={(e) => {
+          if (drag.current >= 0) onMove(drag.current, toS(e));
+          const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current.getScreenCTM().inverse());
+          setHover({ re: ((pt.x - PAD) / (W - 2 * PAD)) * 2 * R - R, im: ((H / 2 - pt.y) / (H / 2 - PAD)) * R });
+        }}
+        onPointerLeave={() => setHover(null)}
         onPointerUp={() => {
           drag.current = -1;
         }}
@@ -337,21 +581,30 @@ function SPlane({ roots, R, region, selected, onSelect, onMove }) {
                 className={`ss-root${active ? " is-active" : ""}`}
                 tabIndex={k === 0 ? 0 : -1}
                 role="button"
-                aria-label={`${r.kind} at ${fmt(r.re)}${r.im > 0 ? ` ± ${fmt(r.im)}j` : ""}`}
+                aria-label={`${r.kind} at ${fmt(r.re)}${r.im > 0 ? ` ± ${fmt(r.im)}j` : ""}. Arrow keys move it, Shift for bigger steps, Delete removes it.`}
+                aria-pressed={active}
                 onPointerDown={(e) => {
                   e.stopPropagation();
                   drag.current = i;
                   onSelect(i);
                   svg.current.setPointerCapture?.(e.pointerId);
                 }}
+                onFocus={() => onSelect(i)}
                 onKeyDown={(e) => {
-                  const step = R / 50;
+                  if (e.key === "Delete" || e.key === "Backspace") {
+                    e.preventDefault();
+                    onRemove();
+                    return;
+                  }
+                  const step = (R / 50) * (e.shiftKey ? 5 : 1);
                   const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
                   const m = moves[e.key];
                   if (!m) return;
                   e.preventDefault();
                   onSelect(i);
-                  onMove(i, { re: r.re + m[0], im: Math.max(0, r.im + m[1]) });
+                  const re = Math.max(-R, Math.min(R, r.re + m[0]));
+                  const im = Math.max(0, Math.min(R, r.im + m[1]));
+                  onMove(i, { re: Number(re.toFixed(6)), im: Number((im < 1e-9 ? 0 : im).toFixed(6)) });
                 }}
               >
                 <circle cx={cx} cy={cy} r="13" className="ss-root-hit" />
@@ -365,6 +618,11 @@ function SPlane({ roots, R, region, selected, onSelect, onMove }) {
           }),
         )}
       </svg>
+      {hover ? (
+        <div className="ss-splane-cursor tabular-nums" aria-hidden="true">
+          s = {fmt(hover.re)} {hover.im < 0 ? "−" : "+"} {fmt(Math.abs(hover.im))}j · |H(s)| = {fmt(Math.hypot(...evalH(sys, [hover.re, hover.im])))}
+        </div>
+      ) : null}
     </figure>
   );
 }

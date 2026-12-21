@@ -11,6 +11,9 @@ import { impulseAt, stepAt } from "./laplace.js";
 import { practicalFilter } from "./filters.js";
 import { dtfs } from "./discrete.js";
 import { exprExtent, exprFn } from "./expr.js";
+import { bandwidthOf, laplaceOf, parseH, pfe, pfeAt } from "./sdomain.js";
+import { convolveAt, responseSystem, typedFn } from "./laplace.js";
+import { tonesSampling, typedSampling } from "./sampling.js";
 
 const P = JSON.parse(readFileSync(new URL("./parity.json", import.meta.url), "utf8"));
 
@@ -110,5 +113,71 @@ describe("browser maths matches the server's (parity.json)", () => {
     const [a, b] = exprExtent("exp(-2t)*u(t)").extent;
     near(a, P.extent_exp_2t[0], 1e-9, "extent lo");
     near(b, P.extent_exp_2t[1], 1e-9, "extent hi");
+  });
+
+  it("typed H(s): polynomials, poles, partial fractions", () => {
+    for (const [text, want] of Object.entries(P.typed_h)) {
+      const h = parseH(text);
+      for (const k of ["num", "den"]) {
+        assert.equal(h[k].length, want[k].length, `${text} ${k}`);
+        h[k].forEach((v, i) => near(v, want[k][i], 1e-12, `${text} ${k}[${i}]`));
+      }
+      near(h.gain, want.gain, 1e-12, `${text} gain`);
+      const poles = [...h.poles].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      poles.forEach((p, i) => {
+        near(p[0], want.poles[i][0], 1e-8, `${text} pole ${i} re`);
+        near(p[1], want.poles[i][1], 1e-8, `${text} pole ${i} im`);
+      });
+      const { terms, direct } = pfe(h.num, h.poles);
+      const mags = terms.map(({ c }) => Math.hypot(...c)).sort((a, b) => b - a);
+      mags.forEach((m, i) => near(m, want.residue_mags[i], 1e-7, `${text} |r${i}|`));
+      near(direct, want.direct, 1e-12, `${text} direct`);
+      near(pfeAt(terms, 1), want.h1, 1e-7, `${text} h(1)`);
+    }
+  });
+
+  it("typed x(t) to X(s)", () => {
+    for (const [text, want] of Object.entries(P.laplace_of)) {
+      const X = laplaceOf(text);
+      assert.ok(X.ok, `${text}: ${X.reason}`);
+      for (const k of ["num", "den"]) {
+        assert.equal(X[k].length, want[k].length, `${text} ${k}`);
+        X[k].forEach((v, i) => near(v, want[k][i], 1e-12, `${text} ${k}[${i}]`));
+      }
+    }
+  });
+
+  it("responses to typed inputs", () => {
+    const y = (H, x, t) => {
+      const h = parseH(H);
+      const sys = responseSystem({ input: "typed", x }, h.num, h.poles);
+      return sys.exact ? pfeAt(sys.terms, t) : convolveAt(sys.terms, sys.direct, typedFn(x), t);
+    };
+    near(y("1/(s+2)", "exp(-t)*u(t)", 1), P.response.exp_into_1_over_s2, 1e-9, "e^-t into 1/(s+2)");
+    near(y("1/(s+1)", "cos(2t)*u(t)", 2), P.response.cos2t_into_1_over_s1, 1e-9, "cos 2t into 1/(s+1)");
+    near(y("1/(s+1)", "rect(t-1)", 1.5), P.response.rect_into_1_over_s1, 1e-9, "rect into 1/(s+1)");
+  });
+
+  it("band edges read from the formula", () => {
+    for (const [text, B] of Object.entries(P.bandwidth)) {
+      const got = bandwidthOf(text);
+      if (B === null) assert.equal(got.limited, false, text);
+      else near(got.B, B, 1e-12, text);
+    }
+  });
+
+  it("sampling a typed signal and a sum of tones", () => {
+    const cases = {
+      exp_abs_4: typedSampling({ expr: "exp(-abs(t))", fs: 4 }),
+      sinc2_2t_3: typedSampling({ expr: "sinc(2t)^2", fs: 3 }),
+      exp_abs_4_zoh_aa: typedSampling({ expr: "exp(-abs(t))", fs: 4, recon: "zoh", anti_alias: true }),
+    };
+    for (const [name, got] of Object.entries(cases)) {
+      near(got.band, P.typed_sampling[name].band, 1e-9, `${name} band`);
+      near(got.err, P.typed_sampling[name].err, 1e-7, `${name} err`);
+    }
+    const tones = [{ f: 1, amp: 1 }, { f: 3, amp: 0.5 }];
+    near(tonesSampling({ tones, fs: 4 }).err, P.tones.err_1_3_at_4, 1e-9, "tones at 4");
+    near(tonesSampling({ tones, fs: 10, recon: "foh" }).err, P.tones.err_1_3_at_10_foh, 1e-9, "tones at 10, foh");
   });
 });
