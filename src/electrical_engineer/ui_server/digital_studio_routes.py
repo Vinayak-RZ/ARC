@@ -8,13 +8,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from electrical_engineer.digital_studio import session as session_mod
-from electrical_engineer.digital_studio.goldens import GOLDEN_TEMPLATES
+from electrical_engineer.digital_studio import timing as timing_mod
 from electrical_engineer.digital_studio.design import design_fsm
+from electrical_engineer.digital_studio.goldens import GOLDEN_TEMPLATES
 from electrical_engineer.digital_studio.library import PALETTE, PALETTE_GROUPS
 from electrical_engineer.digital_studio.minimize import minimize_diagram
 from electrical_engineer.digital_studio.schema import StudioError
 from electrical_engineer.digital_studio.simulate import simulate_sequence
-from electrical_engineer.digital_studio import timing as timing_mod
 from electrical_engineer.digital_studio.sync import fsm_from_table, table_from_fsm
 from electrical_engineer.digital_studio.validate import validate
 from electrical_engineer.ui_server.studio_events import sse_stream

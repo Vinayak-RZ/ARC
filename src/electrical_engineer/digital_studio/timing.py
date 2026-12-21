@@ -146,10 +146,10 @@ def levelize(logic: dict[str, Any]) -> list[str]:
 
 def _find_loop(gates: dict[str, dict[str, Any]], stuck: set[str]) -> str:
     # every stuck gate has a stuck predecessor; walk back until a repeat
-    cur = sorted(stuck)[0]
+    cur = min(stuck)
     path = [cur]
     while True:
-        cur = sorted(s for s in gates[cur]["inputs"] if s in stuck)[0]
+        cur = min(s for s in gates[cur]["inputs"] if s in stuck)
         if cur in path:
             loop = path[path.index(cur):] + [cur]
             return " -> ".join(reversed(loop))
@@ -201,7 +201,7 @@ def static_timing(logic: dict[str, Any]) -> dict[str, Any]:
     for gid in order:
         g = gates[gid]
         # latest-arriving driver; ties resolved by id for determinism
-        src = sorted(g["inputs"], key=lambda s: (-arrival[s], s))[0]
+        src = min(g["inputs"], key=lambda s: (-arrival[s], s))
         arrival[gid] = round(arrival[src] + g["tpd_ns"], _EPS)
         pred[gid] = src
     for o in logic["outputs"]:
@@ -220,7 +220,7 @@ def static_timing(logic: dict[str, Any]) -> dict[str, Any]:
         {"output": o["id"], "delay_ns": _num(arrival[o["id"]]), "path": path_to(o["id"])}
         for o in logic["outputs"]
     ]
-    best = sorted(per_output, key=lambda p: (-p["delay_ns"], p["output"]))[0]
+    best = min(per_output, key=lambda p: (-p["delay_ns"], p["output"]))
     crit = float(best["delay_ns"])
     return {
         "critical_path": {"nodes": best["path"], "delay_ns": _num(crit), "output": best["output"]},

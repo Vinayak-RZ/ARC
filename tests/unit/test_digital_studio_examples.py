@@ -283,7 +283,7 @@ def test_parity_chain_vs_tree_delays() -> None:
     per = {p["output"]: p["delay_ns"] for p in st["per_output"]}
     assert per == {"Pchain": 9, "Ptree": 6}
     truth = timing.truth_table(logic)["outputs"]
-    odd = [i for i in range(16) if bin(i).count("1") % 2]
+    odd = [i for i in range(16) if i.bit_count() % 2]
     assert truth["Pchain"] == odd and truth["Ptree"] == odd
 
 

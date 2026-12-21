@@ -446,9 +446,9 @@ def layout_logic(raw: dict[str, Any]) -> dict[str, Any]:
 
     for lv in range(1, top + 1):
         place([g for g in gates if level[g] == lv], lambda n: gates[n]["inputs"])
-        for gid in gates:
+        for gid, gate in gates.items():
             if level[gid] == lv:
-                gates[gid]["x"] = lv * COL_GAP
+                gate["x"] = lv * COL_GAP
     out_src = {o["id"]: o["from"] for o in logic["outputs"]}
     place(list(out_src), lambda n: [out_src[n]])
     for o in logic["outputs"]:
