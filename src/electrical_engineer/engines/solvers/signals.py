@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import math
+import warnings
 
 import numpy as np
-from scipy import signal
+from scipy import integrate, signal
 
 from electrical_engineer.engines.solvers.spec import Param, SolverSpec
 
@@ -151,6 +152,184 @@ def laplace_inverse_pf(num: list, den: list, t_eval: float = 1.0) -> dict:
     }
 
 
+# --- Continuous-time checks by adaptive quadrature ---------------------------------------------
+# The Signals Studio computes these on fixed grids (trapezoid sums, sampled transforms). These
+# solvers integrate the same definitions with scipy's adaptive quad instead, so agreement is a
+# check on the studio's numbers, not a copy of them. Only shapes with a finite, exactly known
+# support are covered; the studio truncates sinc, step and ramp, so those stay unchecked.
+
+_FINITE_SHAPES = ("rect", "tri", "gaussian", "exp")
+_QUAD = {"limit": 400, "epsabs": 1e-12, "epsrel": 1e-10}
+
+
+def _shape_value(shape: str, u: float) -> float:
+    if shape == "rect":
+        return 1.0 if abs(u) < 0.5 else 0.5 if abs(u) == 0.5 else 0.0
+    if shape == "tri":
+        return max(0.0, 1.0 - abs(u))
+    if shape == "gaussian":
+        return math.exp(-_PI * u * u)
+    if shape == "exp":
+        return math.exp(-u) if u > 0 else 0.5 if u == 0 else 0.0
+    raise ValueError(f"no quadrature check for shape {shape!r}; covered: {', '.join(_FINITE_SHAPES)}")
+
+
+def _unit_support(shape: str) -> tuple[float, float, tuple[float, ...]]:
+    """Where the unit shape is non-negligible (to 1e-16), and its kinks."""
+    return {
+        "rect": (-0.5, 0.5, ()),
+        "tri": (-1.0, 1.0, (0.0,)),
+        "gaussian": (-3.5, 3.5, (0.0,)),
+        "exp": (0.0, 37.0, ()),
+    }[shape]
+
+
+class _Sig:
+    """x(t) = A·g(σ(t − t0)/w), the studio's signal model, evaluated pointwise."""
+
+    def __init__(self, spec: dict) -> None:
+        self.shape = str(spec.get("shape"))
+        if self.shape not in _FINITE_SHAPES:
+            raise ValueError(f"no quadrature check for shape {self.shape!r}; covered: {', '.join(_FINITE_SHAPES)}")
+        self.amp = float(spec.get("amp", 1.0))
+        self.width = float(spec.get("width", 1.0))
+        self.shift = float(spec.get("shift", 0.0))
+        self.sigma = -1.0 if spec.get("reverse") else 1.0
+        if not self.width > 0:
+            raise ValueError("width must be positive")
+        u0, u1, kinks = _unit_support(self.shape)
+        ends = sorted(self.shift + self.sigma * u * self.width for u in (u0, u1))
+        self.lo, self.hi = ends
+        self.kinks = tuple(self.shift + self.sigma * u * self.width for u in (u0, u1, *kinks))
+
+    def __call__(self, t: float) -> float:
+        return self.amp * _shape_value(self.shape, self.sigma * (t - self.shift) / self.width)
+
+
+def _quad(fn, a: float, b: float, points: tuple[float, ...] = ()) -> float:
+    if not b > a:
+        return 0.0
+    inner = sorted({p for p in points if a < p < b})
+    return float(integrate.quad(fn, a, b, points=inner or None, **_QUAD)[0])
+
+
+def ct_convolution_at(x: dict, h: dict, t_eval: float) -> dict:
+    """y(t) = ∫ x(τ) h(t − τ) dτ at one t, by adaptive quadrature over the overlap."""
+    xs, hs = _Sig(x), _Sig(h)
+    a, b = max(xs.lo, t_eval - hs.hi), min(xs.hi, t_eval - hs.lo)
+    points = (*xs.kinks, *(t_eval - k for k in hs.kinks))
+    y = _quad(lambda tau: xs(tau) * hs(t_eval - tau), a, b, points)
+    return {"y_t": y, "t_eval_s": float(t_eval), "overlap_s": [a, b] if b > a else []}
+
+
+def ct_transform_at(signal: dict, f_hz: float = 0.0, modulate: float = 0.0, fc_hz: float = 0.0) -> dict:
+    """X(f) = ∫ x(t)·m(t)·e^(−j2πft) dt and the energy ∫ |x·m|² dt, m(t) = cos(2πf_c t) when modulated."""
+    xs = _Sig(signal)
+
+    def m(t: float) -> float:
+        return math.cos(_TWO_PI * fc_hz * t) if modulate else 1.0
+
+    re = _quad(lambda t: xs(t) * m(t) * math.cos(_TWO_PI * f_hz * t), xs.lo, xs.hi, xs.kinks)
+    im = -_quad(lambda t: xs(t) * m(t) * math.sin(_TWO_PI * f_hz * t), xs.lo, xs.hi, xs.kinks)
+    energy = _quad(lambda t: (xs(t) * m(t)) ** 2, xs.lo, xs.hi, xs.kinks)
+    return {"X_re": re, "X_im": im, "X_mag": math.hypot(re, im), "energy": energy, "f_hz": float(f_hz)}
+
+
+def _ideal_h(kind: str, W: float, f0: float, td: float):
+    def sinc(x: float) -> float:
+        return 1.0 if x == 0 else math.sin(_PI * x) / (_PI * x)
+
+    if kind == "lowpass":
+        return lambda t: 2 * W * sinc(2 * W * (t - td))
+    if kind == "highpass":
+        return lambda t: -2 * W * sinc(2 * W * (t - td))
+    if kind == "bandpass":
+        return lambda t: 4 * W * sinc(2 * W * (t - td)) * math.cos(_TWO_PI * f0 * (t - td))
+    raise ValueError(f"filter type must be lowpass, highpass or bandpass, got {kind!r}")
+
+
+def windowed_filter_response(
+    kind: str, W: float, f0: float, delay: float, length: float, taper: str, n_points: float = 801
+) -> dict:
+    """The studio's practical filter: ideal h(t) cut to |t − t_d| ≤ L/2 (rect or Hamming window).
+
+    H(f) at n_points from 0 to 2.5 × the band edge, each by adaptive quadrature with the Fourier
+    kernel as a weight (QAWO). Reports the passband ripple and stopband peak the studio shows.
+    """
+    if taper not in ("rect", "hamming"):
+        raise ValueError("taper must be rect or hamming")
+    if not length > 0 or not W > 0:
+        raise ValueError("W and length must be positive")
+    h = _ideal_h(kind, W, f0, delay)
+    a, b = delay - length / 2, delay + length / 2
+
+    def hw(t: float) -> float:
+        u = (t - delay) / length
+        w = 0.54 + 0.46 * math.cos(_TWO_PI * u) if taper == "hamming" else 1.0
+        return h(t) * w
+
+    band = f0 + W if kind == "bandpass" else W
+    fs = np.linspace(0.0, 2.5 * band, int(n_points))
+    gain = np.empty_like(fs)
+    opts = {"limit": 200, "epsabs": 1e-9, "epsrel": 1e-8}
+    for i, f in enumerate(fs):
+        w = _TWO_PI * f
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", integrate.IntegrationWarning)  # roundoff near 1e-9 is fine here
+            if w == 0:
+                re, im = integrate.quad(hw, a, b, **opts)[0], 0.0
+            else:
+                re = integrate.quad(hw, a, b, weight="cos", wvar=w, **opts)[0]
+                im = -integrate.quad(hw, a, b, weight="sin", wvar=w, **opts)[0]
+        if kind == "highpass":  # δ(t − t_d) minus the low-pass part
+            re += math.cos(w * delay)
+            im -= math.sin(w * delay)
+        gain[i] = math.hypot(re, im)
+    edge = 2 / length
+    if kind == "lowpass":
+        in_pass, in_stop = fs < W - edge, fs > W + edge
+    elif kind == "highpass":
+        in_pass, in_stop = fs > W + edge, fs < W - edge
+    else:
+        in_pass, in_stop = np.abs(fs - f0) < W - edge, np.abs(fs - f0) > W + edge
+    ripple = float(np.max(np.where(in_pass, np.abs(gain - 1), 0.0), initial=0.0))
+    stop = float(np.max(np.where(in_stop, gain, 0.0), initial=0.0))
+    return {"ripple": ripple, "stop_peak": stop, "causal": bool(delay - length / 2 >= -1e-9)}
+
+
+def fourier_series_numeric(
+    waveform: str, amplitude: float, period_s: float, duty: float = 0.5, expr: str = "", n_harmonics: float = 1
+) -> dict:
+    """a₀ and |c₁| of one period by adaptive quadrature: a typed wave x(t) = A·g(t) on [0, T),
+    or a pulse train (closed form: a₀ = A·d, |c₁| = (2A/π)·|sin(πd)|)."""
+    T, A = float(period_s), float(amplitude)
+    if not T > 0:
+        raise ValueError("period_s must be positive")
+    if waveform == "pulse_train":
+        return {"a0": A * duty, "c1": abs(2 * A / _PI * math.sin(_PI * duty))}
+    if waveform != "custom":
+        raise ValueError("waveform must be custom or pulse_train")
+    from electrical_engineer.signals_studio.expr import ExprError, compile_expr
+
+    try:
+        g = compile_expr(expr, "t")
+    except ExprError as exc:
+        raise ValueError(str(exc)) from None
+
+    def x(t: float) -> float:
+        try:
+            v = float(g(t))
+        except (OverflowError, ZeroDivisionError, ValueError):
+            return 0.0
+        return A * v if math.isfinite(v) else 0.0
+
+    w0 = _TWO_PI / T
+    a0 = _quad(x, 0.0, T) / T
+    a1 = 2 / T * float(integrate.quad(x, 0.0, T, weight="cos", wvar=w0, limit=400)[0])
+    b1 = 2 / T * float(integrate.quad(x, 0.0, T, weight="sin", wvar=w0, limit=400)[0])
+    return {"a0": a0, "c1": math.hypot(a1, b1), "a1": a1, "b1": b1}
+
+
 SPECS: dict[str, SolverSpec] = {
     "fourier_series_std": SolverSpec(
         fn=fourier_series_std,
@@ -204,6 +383,45 @@ SPECS: dict[str, SolverSpec] = {
             Param("t_eval", default=1.0),
         ),
         value_key="f_t",
+        unit="1",
+    ),
+    "ct_convolution_at": SolverSpec(
+        fn=ct_convolution_at,
+        params=(Param("x", kind="matrix"), Param("h", kind="matrix"), Param("t_eval")),
+        value_key="y_t",
+        unit="1",
+    ),
+    "ct_transform_at": SolverSpec(
+        fn=ct_transform_at,
+        params=(Param("signal", kind="matrix"), Param("f_hz", default=0.0), Param("modulate", default=0.0), Param("fc_hz", default=0.0)),
+        value_key="X_re",
+        unit="1",
+    ),
+    "windowed_filter_response": SolverSpec(
+        fn=windowed_filter_response,
+        params=(
+            Param("kind", kind="str", choices=("lowpass", "highpass", "bandpass")),
+            Param("W"),
+            Param("f0", default=0.0),
+            Param("delay"),
+            Param("length"),
+            Param("taper", kind="str", choices=("rect", "hamming")),
+            Param("n_points", default=801.0),
+        ),
+        value_key="ripple",
+        unit="1",
+    ),
+    "fourier_series_numeric": SolverSpec(
+        fn=fourier_series_numeric,
+        params=(
+            Param("waveform", kind="str", choices=("custom", "pulse_train")),
+            Param("amplitude"),
+            Param("period_s"),
+            Param("duty", default=0.5),
+            Param("expr", kind="str", default=""),
+            Param("n_harmonics", default=1.0),
+        ),
+        value_key="c1",
         unit="1",
     ),
 }

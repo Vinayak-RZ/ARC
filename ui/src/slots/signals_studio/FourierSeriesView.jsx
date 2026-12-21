@@ -64,6 +64,7 @@ export function FourierSeriesView() {
   const c1 = c.harmonics[0]?.amp ?? 0;
   const checkable = SOLVER_WAVES.includes(wave);
   const solver = { waveform: wave, amplitude: amp, f0_hz: c.f0, n_harmonics: N };
+  const numeric = { waveform: wave, amplitude: amp, period_s: T, duty, expr: expr || "" };
   const powerShare = [...(c.a0 ? [[0, (100 * c.a0 ** 2) / meanSq]] : []), ...lines.map((h) => [h.n * c.f0 * k, (100 * h.amp ** 2) / 2 / meanSq])];
 
   const symText = [
@@ -156,10 +157,10 @@ export function FourierSeriesView() {
       readouts={[
         checkable
           ? { id: "a0", label: "a₀ (DC)", value: c.a0, solver: "fourier_series_std", key: "a0", params: solver }
-          : { id: "a0", label: "a₀ (DC)", value: c.a0, reason: "Numerical coefficients; the solver only knows the five standard waves." },
+          : { id: "a0", label: "a₀ (DC)", value: c.a0, solver: "fourier_series_numeric", key: "a0", params: numeric },
         checkable
           ? { id: "c1", label: "|c₁| fundamental", value: c1, solver: "fourier_series_std", params: solver }
-          : { id: "c1", label: "|c₁| fundamental", value: c1, reason: "Numerical coefficients; the solver only knows the five standard waves." },
+          : { id: "c1", label: "|c₁| fundamental", value: c1, solver: "fourier_series_numeric", params: numeric },
         { id: "peak", label: "Peak of partial sum", value: peak, reason: "Read from the plotted partial sum." },
         { id: "power", label: "Power kept", value: (100 * kept) / meanSq, unit: "%", reason: "Parseval: (a₀² + Σ(aₙ²+bₙ²)/2) / mean x²." },
         ...(system !== "none"

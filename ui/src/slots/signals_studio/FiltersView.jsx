@@ -57,6 +57,8 @@ export function FiltersView() {
   const stop = Math.max(0, ...fs.map((v, i) => (inStop(v) ? gain[i] : 0)));
   const causal = delay - L / 2 >= -1e-9;
 
+  const checkParams = { kind: type, W, f0, delay, length: L, taper };
+
   return (
     <ViewLayout
       formula={
@@ -108,10 +110,10 @@ export function FiltersView() {
         </>
       }
       readouts={[
-        { id: "causal", label: "Causal", value: causal, reason: "ĥ(t) = 0 for t < 0 exactly when t_d ≥ L/2." },
+        { id: "causal", label: "Causal", value: causal, solver: "windowed_filter_response", key: "causal", params: checkParams },
         { id: "need", label: "Delay needed", value: L / 2, unit: "s", reason: "Half the window length." },
-        { id: "ripple", label: "Passband ripple", value: ripple, reason: `Largest | |H| − 1 | in the passband, leaving 2/L = ${fmt(edge)} Hz at the edge.` },
-        { id: "stop", label: "Stopband peak |H|", value: stop, reason: `Largest |H| in the stopband, beyond 2/L of the edge.` },
+        { id: "ripple", label: "Passband ripple", value: ripple, solver: "windowed_filter_response", params: checkParams, rel_tol: 2e-3 },
+        { id: "stop", label: "Stopband peak |H|", value: stop, solver: "windowed_filter_response", key: "stop_peak", params: checkParams, rel_tol: 2e-3 },
       ]}
     >
       <Plot

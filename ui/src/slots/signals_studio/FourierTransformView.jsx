@@ -5,7 +5,7 @@ import { exprExtent } from "../../studio-engine/signals/expr.js";
 import { trapz } from "../../studio-engine/signals/convolve.js";
 import { dftMagnitude, essentialBandwidth, numericTransform } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
-import { FreqSlider, Select, SignalPicker, Tex, Toggle, ViewLayout, signalTex, texNum, useAnimate, useFreq } from "./parts.jsx";
+import { FreqSlider, QUAD_SHAPES, Select, SignalPicker, Tex, Toggle, ViewLayout, quadSig, signalTex, texNum, useAnimate, useFreq } from "./parts.jsx";
 
 const SHAPES_WITH_FT = ["rect", "tri", "gaussian", "exp", "sinc", "custom"];
 const PAIR_TEX = {
@@ -54,6 +54,7 @@ export function FourierTransformView() {
   const [compare, setCompare] = useShared("compare", false);
   const { k, axis, sym } = useFreq();
   const custom = sig.shape === "custom";
+  const quadParams = { signal: quadSig(sig), f_hz: 0, modulate: modulate ? 1 : 0, fc_hz: fc };
   // Start: swing the shift t₀ between −2 s and +2 s every 8 s. |X(f)| holds still; the phase slope tilts.
   const swing = useRef(0);
   useAnimate((dt) => {
@@ -172,8 +173,20 @@ export function FourierTransformView() {
         </>
       }
       readouts={[
-        { id: "x0", label: "X(0) = ∫x dt", value: X(0)[0], reason: "Closed-form pair. No solver covers continuous transforms." },
-        { id: "et", label: "Energy ∫|x|² dt", value: energyT, reason: `Trapezoid over ${fmt(-half)}…${fmt(half)} s.` },
+        ...(QUAD_SHAPES.includes(sig.shape)
+          ? [
+              { id: "x0", label: "X(0) = ∫x dt", value: X(0)[0], solver: "ct_transform_at", params: quadParams },
+              { id: "et", label: "Energy ∫|x|² dt", value: energyT, solver: "ct_transform_at", key: "energy", params: quadParams },
+            ]
+          : [
+              {
+                id: "x0",
+                label: "X(0) = ∫x dt",
+                value: X(0)[0],
+                reason: `${custom ? "Numerical" : "Closed-form"} transform. No solver check for ${custom ? "typed signals" : `${sig.shape} (the plot cuts it to a window)`}.`,
+              },
+              { id: "et", label: "Energy ∫|x|² dt", value: energyT, reason: `Trapezoid over ${fmt(-half)}…${fmt(half)} s.` },
+            ]),
         {
           id: "ef",
           label: "Energy ∫|X|² df",

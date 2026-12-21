@@ -230,6 +230,15 @@ def _fmt(v: float, digits: int = 3) -> str:
     return f"{v:.{digits}g}"
 
 
+# Shapes the quadrature solvers cover: finite area, support known exactly (the studio cuts sinc,
+# step and ramp to a window, so a solver over the true signal would disagree by design).
+QUAD_SHAPES = ("rect", "tri", "gaussian", "exp")
+
+
+def _quad_sig(s: dict[str, Any]) -> dict[str, Any]:
+    return {k: s[k] for k in ("shape", "amp", "width", "shift", "reverse")}
+
+
 def _conv_grids(xs: dict[str, Any], hs: dict[str, Any]) -> tuple[tuple[float, float], np.ndarray, np.ndarray, bool]:
     xa, xb = support(xs)
     ha, hb = support(hs)
@@ -271,9 +280,13 @@ def _convolution(p: dict[str, Any]) -> list[dict[str, Any]]:
     # y on the plot grid, as the browser draws it (O(N·M), blocked)
     y = np.array([trapz(taus, xt * h(t - taus)) for t in ts])
     note = " The integration grid is coarse for these widths, so this is approximate." if coarse else ""
+    if xs["shape"] in QUAD_SHAPES and hs["shape"] in QUAD_SHAPES:
+        y_check: dict[str, Any] = {"solver": "ct_convolution_at", "params": {"x": _quad_sig(xs), "h": _quad_sig(hs), "t_eval": t0}, "rel_tol": 5e-3}
+    else:
+        y_check = {"reason": "Trapezoid integral over the shaded product. Only rect, tri, gaussian and exp pairs have a solver check." + note}
     return [
         _r("t", "t", t0, unit="s", reason="Cursor position."),
-        _r("y", "y(t)", area, reason="Trapezoid integral over the shaded product. No solver covers continuous convolution." + note),
+        _r("y", "y(t)", area, **y_check),
         _r("ax", "∫x · ∫h", trapz(taus, xt) * trapz(taus, h(taus)), reason="Area property: ∫y = ∫x·∫h (window-limited)."),
         _r("ay", "∫y", trapz(ts, y), reason="Trapezoid over the plotted window."),
     ]
@@ -316,11 +329,16 @@ def _series(p: dict[str, Any]) -> list[dict[str, Any]]:
     kept = c["a0"] ** 2 + float(np.sum(c["amp"] ** 2 / 2))
     c1 = float(c["amp"][0]) if N else 0.0
     solver = {"waveform": wave, "amplitude": amp, "f0_hz": c["f0"], "n_harmonics": N}
-    numeric = "Numerical coefficients; the solver only knows the five standard waves."
-    checkable = wave in SOLVER_WAVES
+    if wave in SOLVER_WAVES:
+        a0_check: dict[str, Any] = {"solver": "fourier_series_std", "key": "a0", "params": solver}
+        c1_check: dict[str, Any] = {"solver": "fourier_series_std", "params": solver}
+    else:
+        numeric = {"waveform": wave, "amplitude": amp, "period_s": T, "duty": float(p["duty"]), "expr": p.get("expr") or ""}
+        a0_check = {"solver": "fourier_series_numeric", "key": "a0", "params": numeric}
+        c1_check = {"solver": "fourier_series_numeric", "params": numeric}
     out = [
-        _r("a0", "a₀ (DC)", c["a0"], **({"solver": "fourier_series_std", "key": "a0", "params": solver} if checkable else {"reason": numeric})),
-        _r("c1", "|c₁| fundamental", c1, **({"solver": "fourier_series_std", "params": solver} if checkable else {"reason": numeric})),
+        _r("a0", "a₀ (DC)", c["a0"], **a0_check),
+        _r("c1", "|c₁| fundamental", c1, **c1_check),
         _r("peak", "Peak of partial sum", float(approx.max()), reason="Read from the plotted partial sum."),
         _r("power", "Power kept", 100 * kept / mean_sq if mean_sq else math.nan, unit="%", reason="Parseval: (a₀² + Σ(aₙ²+bₙ²)/2) / mean x²."),
     ]
@@ -391,9 +409,17 @@ def _transform(p: dict[str, Any]) -> list[dict[str, Any]]:
     samples = x(_FT_SAMPLE_T)
     dft = dft_magnitude(samples, _FT_FS)
     band_note = " (the plotted band), so a signal with jumps comes out a little low" if custom else ""
+    if sig["shape"] in QUAD_SHAPES:
+        qp = {"signal": _quad_sig(sig), "f_hz": 0.0, "modulate": 1.0 if modulate else 0.0, "fc_hz": fc}
+        x0_check: dict[str, Any] = {"solver": "ct_transform_at", "params": qp}
+        et_check: dict[str, Any] = {"solver": "ct_transform_at", "key": "energy", "params": qp}
+    else:
+        why = "typed signals" if custom else f"{sig['shape']} (the plot cuts it to a window)"
+        x0_check = {"reason": f"{'Numerical' if custom else 'Closed-form'} transform. No solver check for {why}."}
+        et_check = {"reason": f"Trapezoid over {_fmt(-half)}…{_fmt(half)} s."}
     return [
-        _r("x0", "X(0) = ∫x dt", float(np.real(X(np.array([0.0]))[0])), reason="Closed-form pair. No solver covers continuous transforms."),
-        _r("et", "Energy ∫|x|² dt", energy_t, reason=f"Trapezoid over {_fmt(-half)}…{_fmt(half)} s."),
+        _r("x0", "X(0) = ∫x dt", float(np.real(X(np.array([0.0]))[0])), **x0_check),
+        _r("et", "Energy ∫|x|² dt", energy_t, **et_check),
         _r("ef", "Energy ∫|X|² df", energy_f, reason=f"Parseval: should match ∫|x|² dt. Summed over ±{_fmt(e_band)} Hz{band_note}."),
         _r("bw", "95% energy bandwidth", essential_bandwidth(fs, mags, energy_t), unit="Hz",
            reason="Smallest B with ∫₋B^B |X|² df ≥ 95% of the energy in time."),
@@ -646,11 +672,12 @@ def _filters(p: dict[str, Any]) -> list[dict[str, Any]]:
         in_pass, in_stop = np.abs(fs - f0) < W - edge, np.abs(fs - f0) > W + edge
     ripple = float(np.max(np.where(in_pass, np.abs(gain - 1), 0.0), initial=0.0))
     stop = float(np.max(np.where(in_stop, gain, 0.0), initial=0.0))
+    fp = {"kind": kind, "W": W, "f0": f0, "delay": td, "length": L, "taper": taper}
     return [
-        _r("causal", "Causal", bool(td - L / 2 >= -1e-9), reason="ĥ(t) = 0 for t < 0 exactly when t_d ≥ L/2."),
+        _r("causal", "Causal", bool(td - L / 2 >= -1e-9), solver="windowed_filter_response", key="causal", params=fp),
         _r("need", "Delay needed", L / 2, unit="s", reason="Half the window length."),
-        _r("ripple", "Passband ripple", ripple, reason=f"Largest | |H| − 1 | in the passband, leaving 2/L = {_fmt(edge)} Hz at the edge."),
-        _r("stop", "Stopband peak |H|", stop, reason="Largest |H| in the stopband, beyond 2/L of the edge."),
+        _r("ripple", "Passband ripple", ripple, solver="windowed_filter_response", params=fp, rel_tol=2e-3),
+        _r("stop", "Stopband peak |H|", stop, solver="windowed_filter_response", key="stop_peak", params=fp, rel_tol=2e-3),
     ]
 
 

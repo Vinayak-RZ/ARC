@@ -6,13 +6,32 @@ Shared by the browser (``POST /api/signals/check``) and the headless compute in 
 
 from __future__ import annotations
 
+import json
 import math
+from collections import OrderedDict
 from typing import Any
 
 from electrical_engineer.engines.ee_v2_runner import solve_ee_v2
 from electrical_engineer.engines.solvers.signals import SPECS as SIGNAL_SPECS
 
 SOLVERS = frozenset(SIGNAL_SPECS)
+
+# One readout set often checks several outputs of one solver run (a filter's ripple, stopband and
+# causality), and the studio asks again on every redraw. Keep the last few solver runs.
+_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_CACHE_SIZE = 64
+
+
+def _solve(sid: str, params: dict[str, Any]) -> dict[str, Any]:
+    key = json.dumps([sid, params], sort_keys=True, default=str)
+    if key in _CACHE:
+        _CACHE.move_to_end(key)
+        return _CACHE[key]
+    solved = solve_ee_v2({**params, "solver": sid})
+    _CACHE[key] = solved
+    if len(_CACHE) > _CACHE_SIZE:
+        _CACHE.popitem(last=False)
+    return solved
 
 
 def jsonable(v: Any) -> Any:
@@ -45,6 +64,14 @@ def _agrees(claimed: Any, solved: Any, rel: float) -> bool:
         return False
 
 
+def _short(v: Any) -> str:
+    if isinstance(v, float):
+        return f"{v:.6g}"
+    if isinstance(v, list) and len(v) > 6:
+        return "[" + ", ".join(_short(x) for x in v[:6]) + ", …]"
+    return str(v)
+
+
 def check_signal(item: dict) -> dict:
     """Recompute one studio readout with solvers.signals and compare it to the studio's number.
 
@@ -57,7 +84,7 @@ def check_signal(item: dict) -> dict:
     params = item.get("params") if isinstance(item.get("params"), dict) else {}
     key = item.get("key")
     try:
-        solved = solve_ee_v2({**params, "solver": sid})
+        solved = _solve(sid, params)
     except (ValueError, TypeError, KeyError, ZeroDivisionError) as exc:
         return {**out, "reason": str(exc)}
     if key and key not in solved["result"]:
@@ -67,5 +94,5 @@ def check_signal(item: dict) -> dict:
     if "value" not in item:
         return {**out, "reason": "no studio value to compare"}
     if not _agrees(jsonable(item["value"]), value, float(item.get("rel_tol") or 1e-3)):
-        return {**out, "reason": "studio value differs from the solver"}
+        return {**out, "reason": f"studio value differs from the solver ({_short(value)})"}
     return {**out, "status": "verified"}
