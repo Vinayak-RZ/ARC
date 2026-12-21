@@ -1,56 +1,51 @@
-"""MCP: syllabus studio simulate."""
+"""MCP: the syllabus simulators, one stateless tool over ``studio_kernel/simulators``."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from electrical_engineer.studio_kernel import syllabus
+from electrical_engineer.studio_kernel import simulators
 from electrical_engineer.studio_kernel.registry import StudioSpec
+
+KINDS = simulators.KINDS
+
+
+def _description() -> str:
+    lines = ["Run a one-shot syllabus simulator and get numbers plus figures. `params` per studio (all optional):"]
+    for kind in KINDS:
+        props = simulators.params_schema(kind)["properties"]
+        shown = [
+            f"{k}={'|'.join(v['enum'])}" if v.get("enum") else k
+            for k, v in props.items()
+            if k not in simulators.COMMON_PARAMS
+        ]
+        lines.append(f"- {kind}: {', '.join(shown)}")
+    return "\n".join(lines)
+
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
         "name": "syllabus_simulate",
-        "description": "Simulate a syllabus studio (dcdc, rectifier, inverter, signals, bridge, smith, machine, power, idmt, digital, circuit, meter).",
+        "description": _description(),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "studio": {"type": "string"},
-                "params": {"type": "object"},
+                "studio": {"type": "string", "enum": list(KINDS)},
+                "params": {"type": "object", "description": "Inputs for that studio; see the description."},
             },
             "required": ["studio"],
         },
     }
 ]
 
-_FNS = {
-    "dcdc": syllabus.dcdc,
-    "rectifier": syllabus.rectifier,
-    "inverter": syllabus.inverter,
-    "signals": syllabus.signals,
-    "bridge": syllabus.bridge,
-    "smith": syllabus.smith_stub,
-    "machine": syllabus.machine_case,
-    "power": syllabus.power_study,
-    "idmt": syllabus.idmt,
-    "digital": syllabus.digital_timing,
-    "circuit": syllabus.circuit_study,
-    "meter": syllabus.meter,
-}
-
-
-# The syllabus simulator kinds, for the UI catalog check and /api/studios.
-KINDS: tuple[str, ...] = tuple(_FNS)
 
 def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name != "syllabus_simulate":
         return {"ok": False, "error": "unknown tool"}
-    fn = _FNS.get(str(args.get("studio") or ""))
-    if fn is None:
-        return {"ok": False, "error": "unknown studio"}
-    try:
-        return fn(dict(args.get("params") or {}))
-    except ValueError as exc:
-        return {"ok": False, "error": str(exc)}
+    params = args.get("params") or {}
+    if not isinstance(params, dict):
+        return {"ok": False, "error": "params must be an object"}
+    return simulators.run(str(args.get("studio") or ""), params)
 
 
 STUDIO = StudioSpec(
@@ -61,6 +56,6 @@ STUDIO = StudioSpec(
     tools=tuple(TOOL_DEFS),
     handle=handle_tool,
     ui_tab=None,
-    summary="One-shot simulators: " + ", ".join(_FNS) + ".",
+    summary="One-shot simulators: " + ", ".join(KINDS) + ".",
     routes="electrical_engineer.ui_server.syllabus_routes:register_syllabus_routes",
 )

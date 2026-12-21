@@ -25,7 +25,9 @@ def test_buck_plot_is_two_periods_and_balances():
 def test_six_step_fundamental_matches_the_square_wave():
     row = inverter({"kind": "six-step", "vdc": 100, "ma": 0.8, "theme": "light"})
     assert row["figure_svg"].startswith("<svg")
-    assert "#fafa" in row["figure_svg"].lower()
+    from electrical_engineer.visual_kit.design_tokens import LL_CANVAS
+
+    assert LL_CANVAS.lower() in row["figure_svg"].lower()  # drawn in the light theme
     h1 = row["figures"][1]["bars"][0]["mag"]
     assert h1 == pytest.approx(4 * 100 / 3.141592653589793, rel=0.03)
 

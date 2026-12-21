@@ -103,7 +103,9 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("target", nargs="?", help="tools: a studio id; call: a tool name")
     st.add_argument("--args", dest="tool_args", default="{}", help="call: the tool's arguments as a JSON object")
     sy = sub.add_parser("syllabus", help="Run a syllabus studio simulator")
-    sy.add_argument("studio", choices=("dcdc", "rectifier", "inverter", "signals", "bridge", "smith", "machine", "power", "idmt", "digital", "circuit", "meter"))
+    from electrical_engineer.studio_kernel.simulators import KINDS as SIMULATOR_KINDS
+
+    sy.add_argument("studio", choices=SIMULATOR_KINDS)
     sy.add_argument("--params", default="{}", help="JSON object of studio inputs")
     lab = sub.add_parser("lab", help="Shared lab artifacts on runs (circuit)")
     lab.add_argument(
@@ -241,8 +243,9 @@ def main(argv: list[str] | None = None) -> int:
         from electrical_engineer.studio_kernel.mcp_tools import handle_tool
 
         params = json.loads(args.params)
-        print(json.dumps(handle_tool("syllabus_simulate", {"studio": args.studio, "params": params}), indent=2))
-        return 0
+        out = handle_tool("syllabus_simulate", {"studio": args.studio, "params": params})
+        print(json.dumps(out, indent=2))
+        return 1 if out.get("ok") is False else 0
     if args.cmd == "control-studio":
         import json
         from pathlib import Path

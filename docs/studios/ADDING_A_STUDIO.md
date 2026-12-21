@@ -59,6 +59,30 @@ def apply_diagram(session_id, diagram, *, author, op, target=None, root=None):
 
 The contract test creates, edits, undoes and redoes a session in every registered session studio.
 
+## A one-shot simulator instead of a studio
+
+If the topic is a calculation with a figure (a converter, a bridge, a relay curve) and nothing needs
+saving, add a **syllabus simulator** instead of a studio: one file
+`src/electrical_engineer/studio_kernel/simulators/<kind>.py` with
+
+- `KIND = "<kind>"`;
+- `PARAMS`: the JSON Schema `properties` of every input it reads (a test fails if it reads an
+  undeclared one);
+- `run(params) -> dict`: numbers plus `figures`, raising `ValueError` with a message a student can act on.
+
+Add the kind to `_MODULES` in `simulators/__init__.py`. `syllabus_simulate`, `GET /api/syllabus`,
+`POST /api/syllabus/<kind>` and `electrical-engineer syllabus <kind>` pick it up; inputs of the wrong
+type come back as `ok: false` before the simulator runs.
+
+## Where overlapping studios landed (#93)
+
+| Overlap | Decision | Why |
+|---|---|---|
+| `syllabus_simulate(studio="signals")` vs Signals Studio | Forwards to Signals Studio's compute (#94), so there is one Signals implementation | Two models of the same views drifted apart |
+| `syllabus` `digital` (gate-delay calculator) vs Digital Studio | Both stay | The simulator is a one-line delay sum; the studio designs and simulates whole machines |
+| `syllabus` `circuit` (Thevenin, load line, AC phasor) vs Circuit Studio | Both stay | Closed-form study cards vs. a drawn circuit simulated with ngspice |
+| Circuit Studio: session or run? | Stays `run` | Its graph is the evidence of a problem's run (derive-then-verify, lab verify, accept-simulated); `lab_meta` already keeps its op log and undo on the run |
+
 ## Renaming a tool
 
 Hosts and skills remember tool names, so a rename keeps the old name working for one release: put
