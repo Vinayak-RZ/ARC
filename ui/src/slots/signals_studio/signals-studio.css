@@ -810,3 +810,16 @@
   flex: 1;
   min-width: 0;
 }
+.ss-plot svg:focus-visible {
+  outline: 2px solid var(--ee-color-primary);
+  outline-offset: 2px;
+  border-radius: var(--ee-radius-s);
+}
+.ss-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
