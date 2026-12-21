@@ -23,8 +23,7 @@ def _finite(obj):
     return obj
 
 
-
-
+def register_syllabus_routes(app: FastAPI, *, root: Path | None = None) -> None:  # noqa: ARG001 - same signature as every studio
     @app.post("/api/signals/check")
     async def check_signals(request: Request) -> dict:
         body = await request.json()
