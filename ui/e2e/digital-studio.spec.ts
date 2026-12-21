@@ -22,9 +22,8 @@ for (const width of [1280, 1440]) {
     await openDigital(page, request);
     await expect(page.locator(".ds-state-node")).toHaveCount(4);
     await page.getByRole("button", { name: "Simulate", exact: true }).first().click();
-    await page.getByRole("tab", { name: "Sim" }).click();
     await expect(page.locator(".ds-timing")).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".ds-sop").first()).toContainText(/[01]/);
+    await expect(page.getByTestId("sim-summary").locator(".ds-sop")).toContainText(/[01]/);
     expect(errors).toEqual([]);
   });
 }
@@ -83,9 +82,9 @@ test("examples follow the section and switching never opens a browser dialog", a
   expect(ids).not.toContain("sequence_detector_101");
   await expect(page.getByTestId("logic-status")).toHaveText("Verified", { timeout: 30_000 });
 
-  // And back: State machine returns to the Moore default.
+  // And back: State machine returns to the Mealy machine we left, as it was.
   await page.getByRole("button", { name: "State machine" }).click();
-  await expect(preset).toHaveValue("sequence_detector_101", { timeout: 30_000 });
+  await expect(preset).toHaveValue("sequence_detector_101_mealy", { timeout: 30_000 });
   await expect(page.locator(".ds-state-node").first()).toBeVisible();
   expect(dialogs).toEqual([]);
   expect(errors).toEqual([]);
@@ -111,13 +110,78 @@ test("multi-bit input machine simulates and shows one row per input bit", async 
   await openGoldenSession(page, request, "vending_machine");
   await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Simulate", exact: true }).first().click();
-  await page.getByRole("tab", { name: "Sim" }).click();
   await expect(page.locator(".ds-timing")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".ds-timing-row")).toHaveCount(4); // n, d, out, state
+  // CLK, n, d, state and the one output row
+  await expect(page.getByTestId("fsm-timing").locator("text.ds-tg-label")).toContainText(["CLK", "n", "d", "state", "dispense"]);
   await expect(page.getByLabel("Simulation input string")).toHaveValue("10 10 10 00 01 01");
 });
 
 test("two-bit Moore outputs show their full code", async ({ page, request }) => {
   await openGoldenSession(page, request, "counter_2bit");
   await expect(page.locator(".ds-state-node .ds-out").first()).toContainText(/z=[01]{2}/, { timeout: 60_000 });
+});
+
+/** Counts how often the full-page loading screen appears from now on. */
+async function watchBootScreen(page: Page) {
+  await page.evaluate(() => {
+    (window as unknown as { __boot: number }).__boot = 0;
+    new MutationObserver(() => {
+      if (document.body.innerText.includes("Opening Digital Studio")) (window as unknown as { __boot: number }).__boot++;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+}
+const bootCount = (page: Page) => page.evaluate(() => (window as unknown as { __boot: number }).__boot);
+
+test("switching sections never shows the opening screen and keeps each sections edits", async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await openGoldenSession(page, request, "full_adder_carry");
+  await expect(page.getByTestId("logic-canvas")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("logic-status")).toHaveText("Verified", { timeout: 30_000 });
+  await watchBootScreen(page);
+
+  const gates = page.locator(".ds-gate-node");
+  const before = await gates.count();
+  await page.getByRole("button", { name: "Add NOT gate" }).click();
+  await expect(gates).toHaveCount(before + 1);
+
+  // Logic -> State machine (Moore) -> Mealy -> Logic: the added gate is still there.
+  await page.getByRole("button", { name: "State machine" }).click();
+  await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel("Preset")).toHaveValue("sequence_detector_101");
+  await page.getByRole("button", { name: "Mealy", exact: true }).click();
+  await expect(page.getByLabel("Preset")).toHaveValue("sequence_detector_101_mealy", { timeout: 30_000 });
+  await page.getByRole("button", { name: /Logic & timing/ }).click();
+  await expect(page.getByTestId("logic-canvas")).toBeVisible();
+  await expect(gates).toHaveCount(before + 1);
+  await expect(page.getByLabel("Preset")).toHaveValue("full_adder_carry");
+
+  // Picking another example in a section does not show the opening screen either.
+  await page.getByLabel("Preset").selectOption("hazard_static1");
+  await expect(page.getByLabel("Preset")).toHaveValue("hazard_static1");
+  await expect(page.getByTestId("logic-status")).toHaveText("Verified", { timeout: 30_000 });
+  expect(await bootCount(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("State machine opens with State table, Design and Simulation side by side and results already in", async ({ page, request }) => {
+  await openGoldenSession(page, request, "sequence_detector_101", 1440);
+  await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 60_000 });
+  const boxes = [];
+  for (const name of ["State table", "Design", "Simulation"]) {
+    const p = page.getByRole("region", { name, exact: true });
+    await expect(p).toBeVisible();
+    boxes.push((await p.boundingBox())!);
+  }
+  // side by side, on one row, all inside the viewport without scrolling
+  expect(boxes[0].x + boxes[0].width).toBeLessThanOrEqual(boxes[1].x + 1);
+  expect(boxes[1].x + boxes[1].width).toBeLessThanOrEqual(boxes[2].x + 1);
+  for (const b of boxes) expect(b.y + b.height).toBeLessThanOrEqual(900);
+  // results are there without pressing anything
+  await expect(page.getByTestId("sim-status")).toHaveText("Verified", { timeout: 30_000 });
+  await expect(page.getByTestId("fsm-timing")).toBeVisible();
+  await expect(page.getByTestId("sim-summary")).toContainText("0010");
+  await expect(page.getByTestId("state-table").locator("tbody tr")).toHaveCount(4);
+  await expect(page.getByTestId("eq-D1")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("design-cost")).toContainText("flip-flop");
 });

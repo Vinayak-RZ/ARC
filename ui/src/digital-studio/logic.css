@@ -1,8 +1,5 @@
 /* Digital Studio: Logic & timing view. Tokens only; 32px controls per DESIGN.md Studios. */
 
-.ds-app.digital-studio.is-logic {
-  grid-template-rows: 44px minmax(300px, 1fr) minmax(300px, 44vh);
-}
 
 .ds-sim-status {
   display: flex;
@@ -107,7 +104,8 @@
 }
 .ds-arrival {
   position: absolute;
-  right: -8px;
+  left: 50%;
+  transform: translateX(-50%);
   bottom: 100%;
   z-index: 2;
   margin-bottom: 2px;
@@ -120,10 +118,6 @@
   font-size: 10.5px;
   line-height: 14px;
   color: var(--ee-color-body);
-}
-.ds-port-node .ds-arrival {
-  right: 50%;
-  transform: translateX(50%);
 }
 .ds-gate-node.is-critical .ds-arrival,
 .ds-port-node.is-critical .ds-arrival {

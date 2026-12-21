@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -9,21 +9,28 @@ import {
   ConnectionMode,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ArrowRight, ArrowRightToLine, CircleDot } from "lucide-react";
 import { MascotState } from "../../components/MascotState.jsx";
 import { CanvasHint } from "./CanvasHint.jsx";
 import { DigitalToolbar } from "./DigitalToolbar.jsx";
+import { KmapEditor } from "./KmapEditor.jsx";
 import { studioEdgeTypes } from "./edges.jsx";
 import { studioNodeTypes } from "./nodes.jsx";
-import { allTokens, cellIndex, diagramToFlow, examplesFor, flowToDiagram, grayCodes, kmapAxes } from "./utils.js";
+import { allTokens, diagramToFlow, examplesFor, fitFsm, flowToDiagram, mergeMeasured, stateCodes, templateSection } from "./utils.js";
+import { DesignPanel } from "./fsm/DesignPanel.jsx";
+import { FsmPalette } from "./fsm/FsmPalette.jsx";
+import { FsmResults } from "./fsm/FsmResults.jsx";
+import { SimPanel } from "./fsm/SimPanel.jsx";
+import { StateTable } from "./fsm/StateTable.jsx";
+import { useDesign } from "./fsm/useDesign.js";
 import { LogicView } from "./logic/LogicView.jsx";
-import { StatusChip } from "./logic/StatusChip.jsx";
 import { EMPTY_LOGIC } from "./logic/logicModel.js";
 import { fromSop } from "./logic/timingApi.js";
 import { useLogicTiming } from "./logic/useLogicTiming.js";
+import { SECTION_KEYS, forget, readRemembered, remember, sectionKeyOf, sessionApi, snapshotOf, viewOf } from "./sections.js";
 import "../../control-studio/studio.css";
 import "../../digital-studio/studio.css";
 import "../../digital-studio/logic.css";
+import "../../digital-studio/results.css";
 
 // Used only until the server's palette lists them; each carries view: "logic".
 const LOGIC_GOLDENS = [
@@ -33,6 +40,7 @@ const LOGIC_GOLDENS = [
 ];
 
 const GRID = 16;
+const SECTION_LABEL = { "fsm:moore": "State machine, Moore", "fsm:mealy": "State machine, Mealy", logic: "Logic and timing" };
 
 function nextStateId(states) {
   let i = states.length;
@@ -45,13 +53,18 @@ function nextStateId(states) {
   return id;
 }
 
+function keyOfTemplate(t) {
+  const s = templateSection(t);
+  return s.view === "logic" ? "logic" : `fsm:${s.machine}`;
+}
+
 export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "digital" }) {
   const [templates, setTemplates] = useState([]);
   const [session, setSession] = useState(null);
-  const [booting, setBooting] = useState(false);
+  const [booting, setBooting] = useState(() => autoBoot || !!new URLSearchParams(window.location.search).get("session"));
+  const [switching, setSwitching] = useState(false);
   const [bootError, setBootError] = useState("");
   const [bootKey, setBootKey] = useState(0);
-  const [dockTab, setDockTab] = useState("table");
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [validateMsg, setValidateMsg] = useState(null);
@@ -65,50 +78,54 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   const [selectedStateId, setSelectedStateId] = useState(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState(null);
   const [connecting, setConnecting] = useState(false);
+  const [fsmReady, setFsmReady] = useState(false);
   const [activeView, setActiveView] = useState("fsm");
   const [logic, setLogic] = useState(EMPTY_LOGIC);
   const [goldenId, setGoldenId] = useState("");
   const [simRunning, setSimRunning] = useState(false);
   const [hintReopen, setHintReopen] = useState(0);
   const [logicMsg, setLogicMsg] = useState("");
+  const [encoding, setEncoding] = useState("binary");
   const logicRef = useRef(EMPTY_LOGIC);
   const diagramRef = useRef(null);
   const putChain = useRef(Promise.resolve());
   const sessionIdRef = useRef(null);
   const playRef = useRef(null);
-  const fitRef = useRef(null);
+  const fitApi = useRef(null); // set by whichever canvas is showing: (animated) => void
+  const fsmFlow = useRef(null);
+  const sectionRef = useRef("");
+  const cacheRef = useRef({}); // section key -> snapshot, so a section can be swapped in at once
+  const inflight = useRef({});
+  const liveRef = useRef({});
+  const presetRef = useRef([]);
+  const autoSimmed = useRef(new Set());
+  const switchToken = useRef(0);
   const sessionId = session?.session_id;
   const revision = session?.revision ?? 0;
   const lastSimRev = session?.last_sim_revision;
   const resultsStale = simResult && lastSimRev != null && revision > lastSimRev;
 
   sessionIdRef.current = sessionId;
-
-  const applyLogic = useCallback((p) => {
-    const next = p?.diagram?.logic || EMPTY_LOGIC;
-    logicRef.current = next;
-    setLogic(next);
-    setActiveView(p?.diagram?.meta?.active_view === "logic" ? "logic" : "fsm");
-    setGoldenId((cur) => cur || p?.diagram?.meta?.golden_id || new URLSearchParams(window.location.search).get("golden") || "");
-    diagramRef.current = p?.diagram || null;
-  }, []);
+  liveRef.current = { session, simResult, inputString, goldenId };
 
   const commitLogic = useCallback((fn, op = "edit_logic") => {
+    const sid = sessionIdRef.current;
     const next = fn(logicRef.current);
     logicRef.current = next;
     setLogic(next);
     setLogicMsg("");
     putChain.current = putChain.current.then(() => {
       const base = diagramRef.current;
-      if (!base || !sessionIdRef.current) return null;
+      if (!base || !sid) return null;
       const diagram = { ...base, logic: logicRef.current, meta: { ...base.meta, active_view: "logic" } };
-      return fetch(`/api/digital-studio/sessions/${sessionIdRef.current}/diagram`, {
+      return fetch(`/api/digital-studio/sessions/${sid}/diagram`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ diagram, author: "human", op }),
       })
         .then((r) => r.json())
         .then((p) => {
+          if (sid !== sessionIdRef.current) return;
           if (p.error) {
             setLogicMsg(`Not saved yet: ${p.error}`);
             return;
@@ -137,31 +154,97 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   const paint = useCallback(
     (diagram, active) => {
       const { nodes: n, edges: e } = diagramToFlow(diagram, active);
-      setNodes(n);
+      setNodes((prev) => mergeMeasured(prev, n));
       setEdges(e);
     },
     [setNodes, setEdges],
   );
 
-  const loadSession = useCallback(
-    (sid) =>
-      fetch(`/api/digital-studio/sessions/${sid}`)
-        .then((r) => r.json())
-        .then((p) => {
-          if (p.error) throw new Error(p.error);
-          setSession(p);
-          applyLogic(p);
-          setMachineType(p.diagram?.meta?.machine_type || "moore");
-          setInputString(p.diagram?.meta?.sim_example || "1011");
-          const panel = p.diagram?.meta?.active_panel;
-          if (panel === "kmap" || panel === "truth") setDockTab(panel === "truth" ? "truth" : "kmap");
-          else if (panel === "fsm") setDockTab("table");
-          paint(p.diagram, null);
-          if (p.last_sim) setSimResult(p.last_sim);
-          return p;
-        }),
-    [paint, applyLogic],
+  const presetList = useMemo(
+    () => [...templates, ...LOGIC_GOLDENS.filter((g) => !templates.some((t) => t.id === g.id))],
+    [templates],
   );
+  presetRef.current = presetList;
+
+  const defaultExample = useCallback((key) => {
+    const list = presetRef.current;
+    return key === "logic" ? examplesFor(list, "logic")[0] : examplesFor(list, "fsm", key.split(":")[1])[0];
+  }, []);
+
+  const syncUrl = useCallback(
+    (sid, golden) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("view", "studio");
+      url.searchParams.set("tab", urlTab);
+      url.searchParams.set("session", sid);
+      if (golden) url.searchParams.set("golden", golden);
+      window.history.replaceState({}, "", url.toString());
+    },
+    [urlTab],
+  );
+
+  /** Swap a whole section in as one React batch: no loading screen, no intermediate empty frame. */
+  const applySnapshot = useCallback(
+    (key, snap) => {
+      const p = snap.session;
+      sectionRef.current = key;
+      sessionIdRef.current = p.session_id;
+      diagramRef.current = p.diagram || null;
+      const lg = p.diagram?.logic || EMPTY_LOGIC;
+      logicRef.current = lg;
+      setLogic(lg);
+      setActiveView(viewOf(key));
+      if (key !== "logic") setMachineType(key === "fsm:mealy" ? "mealy" : "moore");
+      setSession(p);
+      setGoldenId(snap.goldenId || "");
+      setInputString(snap.inputString || "");
+      setSimResult(snap.simResult || null);
+      setMinimizeResult(null);
+      setValidateMsg(null);
+      setPlayIdx(-1);
+      setPlaying(false);
+      setSelectedStateId(null);
+      setSelectedEdgeId(null);
+      setLogicMsg("");
+      setCapMessage("");
+      paint(p.diagram, snap.simResult?.trace?.[0]?.state || null);
+      remember(key, p.session_id);
+      syncUrl(p.session_id, snap.goldenId);
+    },
+    [paint, syncUrl],
+  );
+
+  /** The section's session: cached, else the remembered one, else a fresh copy of its default example. */
+  const ensureSnapshot = useCallback((key) => {
+    if (cacheRef.current[key]) return Promise.resolve(cacheRef.current[key]);
+    if (inflight.current[key]) return inflight.current[key];
+    const job = (async () => {
+      let snap = null;
+      const sid = readRemembered()[key];
+      if (sid) {
+        try {
+          const p = await sessionApi.get(sid);
+          if (sectionKeyOf(p.diagram) === key) snap = snapshotOf(p);
+          else forget(key);
+        } catch {
+          forget(key);
+        }
+      }
+      if (!snap) {
+        const ex = defaultExample(key);
+        if (!ex) throw new Error("No example for this section.");
+        const p = await sessionApi.create(ex.id, ex.title);
+        snap = snapshotOf(p, ex.id);
+        remember(key, p.session_id);
+      }
+      cacheRef.current[key] = snap;
+      return snap;
+    })().finally(() => {
+      delete inflight.current[key];
+    });
+    inflight.current[key] = job;
+    return job;
+  }, [defaultExample]);
 
   useEffect(() => {
     fetch("/api/digital-studio/palette")
@@ -170,46 +253,49 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       .catch(() => setTemplates([]));
   }, []);
 
+  // First load: the session in the link, else the remembered/default one for this page.
   useEffect(() => {
+    let live = true;
     const params = new URLSearchParams(window.location.search);
     const sid = params.get("session");
-    if (sid) {
-      setBooting(true);
-      loadSession(sid)
-        .catch((e) => setBootError(String(e.message || e)))
-        .finally(() => setBooting(false));
-      return;
-    }
-    if (!autoBoot) return;
     setBooting(true);
-    fetch("/api/digital-studio/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        initialGolden
-          ? { title: "Digital Studio", golden: initialGolden }
-          : { title: "Sequence detector 101", golden: "sequence_detector_101" },
-      ),
-    })
-      .then((r) => r.json())
-      .then((p) => {
-        if (p.error) throw new Error(p.error);
-        const url = new URL(window.location.href);
-        url.searchParams.set("view", "studio");
-        url.searchParams.set("tab", urlTab);
-        url.searchParams.set("session", p.session_id);
-        url.searchParams.set("golden", initialGolden || "sequence_detector_101");
-        window.history.replaceState({}, "", url.toString());
-        setSession(p);
-        applyLogic(p);
-        setGoldenId(initialGolden || "sequence_detector_101");
-        setMachineType(p.diagram?.meta?.machine_type || "moore");
-        setInputString(p.diagram?.meta?.sim_example || "1011");
-        paint(p.diagram, null);
-      })
-      .catch((e) => setBootError(String(e.message || e)))
-      .finally(() => setBooting(false));
-  }, [autoBoot, bootKey, loadSession, paint, applyLogic, initialGolden, urlTab]);
+    (async () => {
+      try {
+        if (sid) {
+          const p = await sessionApi.get(sid);
+          if (live) applySnapshot(sectionKeyOf(p.diagram), snapshotOf(p, params.get("golden") || ""));
+          return;
+        }
+        if (!autoBoot) return;
+        const golden = initialGolden || "sequence_detector_101";
+        const pal = await fetch("/api/digital-studio/palette").then((r) => r.json()).catch(() => ({ templates: [] }));
+        if (!live) return;
+        setTemplates(pal.templates || []);
+        presetRef.current = [...(pal.templates || []), ...LOGIC_GOLDENS.filter((g) => !(pal.templates || []).some((t) => t.id === g.id))];
+        const tpl = presetRef.current.find((t) => t.id === golden) || { id: golden };
+        const key = keyOfTemplate(tpl);
+        let snap = null;
+        const remembered = readRemembered()[key];
+        if (remembered) {
+          try {
+            const p = await sessionApi.get(remembered);
+            if (sectionKeyOf(p.diagram) === key) snap = snapshotOf(p);
+          } catch {
+            forget(key);
+          }
+        }
+        if (!snap) snap = snapshotOf(await sessionApi.create(golden, "Digital Studio"), golden);
+        if (live) applySnapshot(sectionKeyOf(snap.session.diagram), snap);
+      } catch (e) {
+        if (live) setBootError(String(e.message || e));
+      } finally {
+        if (live) setBooting(false);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [autoBoot, bootKey, initialGolden, applySnapshot]);
 
   // A session opened by link may not say which example it came from: fall back on its title.
   useEffect(() => {
@@ -219,10 +305,41 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     if (hit) setGoldenId(hit.id);
   }, [templates, session?.diagram, goldenId]);
 
+  // Once the first section is up, fetch the other two so the first switch is instant too.
+  const booted = !!sessionId;
+  useEffect(() => {
+    if (!booted || !templates.length) return undefined;
+    let live = true;
+    (async () => {
+      for (const key of SECTION_KEYS) {
+        if (!live) return;
+        if (key === sectionRef.current || cacheRef.current[key]) continue;
+        try {
+          await ensureSnapshot(key);
+        } catch {
+          /* a section without an example just stays unfetched */
+        }
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [booted, templates, ensureSnapshot]);
+
   useEffect(() => {
     if (!session?.diagram) return;
     paint(session.diagram, activeState);
   }, [activeState, session?.diagram, paint]);
+
+  // Fit including loops and labels as soon as a different diagram is on screen, before it is painted.
+  useLayoutEffect(() => {
+    if (activeView !== "fsm") {
+      fsmFlow.current = null;
+      setFsmReady(false);
+      return;
+    }
+    if (fsmFlow.current && diagramRef.current) fitFsm(fsmFlow.current, diagramRef.current, 0);
+  }, [sessionId, activeView]);
 
   useEffect(() => {
     if (!playing || !simResult?.trace?.length) return undefined;
@@ -240,63 +357,75 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   }, [playing, simResult]);
 
   function persistDiagram(nextDiagram, op = "edit") {
-    if (!sessionId) return;
-    fetch(`/api/digital-studio/sessions/${sessionId}/diagram`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ diagram: nextDiagram, author: "human", op }),
-    })
-      .then((r) => r.json())
-      .then((p) => {
-        if (p.error) {
-          setCapMessage(p.error);
-          return;
-        }
-        diagramRef.current = p.diagram;
-        setSession((s) => ({ ...s, ...p, diagram: p.diagram, revision: p.revision }));
-        paint(p.diagram, activeState);
-      });
+    const sid = sessionIdRef.current;
+    if (!sid) return;
+    putChain.current = putChain.current.then(() =>
+      fetch(`/api/digital-studio/sessions/${sid}/diagram`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ diagram: nextDiagram, author: "human", op }),
+      })
+        .then((r) => r.json())
+        .then((p) => {
+          if (sid !== sessionIdRef.current) return;
+          if (p.error) {
+            setCapMessage(p.error);
+            return;
+          }
+          diagramRef.current = p.diagram;
+          setSession((s) => ({ ...s, ...p, diagram: p.diagram, revision: p.revision }));
+        })
+        .catch(() => setCapMessage("The studio server did not answer.")),
+    );
   }
 
   function startTemplate(e) {
     openGolden(e.currentTarget.dataset.id, e.currentTarget.dataset.title || "Digital Studio");
   }
 
-  function openGolden(id, title, section = {}) {
-    setBooting(true);
+  /** What the leaving section looks like right now (refs are ahead of state until the next render). */
+  function stash(key) {
+    const live = liveRef.current;
+    const base = diagramRef.current || live.session.diagram;
+    const diagram = key === "logic" ? { ...base, logic: logicRef.current } : base;
+    return { ...live, session: { ...live.session, diagram } };
+  }
+
+  /** Open another example of the current section: a fresh session, swapped in without a loading screen. */
+  function openGolden(id, title) {
+    const token = (switchToken.current += 1);
+    setSwitching(true);
     setBootError("");
-    fetch("/api/digital-studio/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, golden: id }),
-    })
-      .then((r) => r.json())
+    putChain.current
+      .then(() => sessionApi.create(id, title))
       .then((p) => {
-        if (p.error) throw new Error(p.error);
-        const url = new URL(window.location.href);
-        url.searchParams.set("view", "studio");
-        url.searchParams.set("tab", urlTab);
-        url.searchParams.set("session", p.session_id);
-        url.searchParams.set("golden", id);
-        window.history.replaceState({}, "", url.toString());
-        setSession(p);
-        applyLogic(p);
-        setGoldenId(id);
-        setLogicMsg("");
-        setMachineType(section.machine || p.diagram?.meta?.machine_type || "moore");
-        if (section.view) setActiveView(section.view);
-        setInputString(p.diagram?.meta?.sim_example || "");
-        paint(p.diagram, null);
-        setSimResult(null);
-        setMinimizeResult(null);
-        setValidateMsg(null);
-        setPlayIdx(-1);
-        setPlaying(false);
-        setSelectedStateId(null);
-        setSelectedEdgeId(null);
+        if (token !== switchToken.current) return;
+        const key = sectionKeyOf(p.diagram);
+        if (sessionIdRef.current && key !== sectionRef.current) cacheRef.current[sectionRef.current] = stash(sectionRef.current);
+        delete cacheRef.current[key];
+        applySnapshot(key, snapshotOf(p, id));
       })
-      .catch((err) => setBootError(String(err.message || err)))
-      .finally(() => setBooting(false));
+      .catch((err) => (session ? setCapMessage(String(err.message || err)) : setBootError(String(err.message || err))))
+      .finally(() => token === switchToken.current && setSwitching(false));
+  }
+
+  /** Go to another section (State machine Moore/Mealy, Logic and timing) keeping each one's edits. */
+  function switchSection(key) {
+    if (!sessionIdRef.current || key === sectionRef.current) return;
+    const token = (switchToken.current += 1);
+    const leaving = sectionRef.current;
+    const cached = cacheRef.current[key];
+    if (cached) setSwitching(false);
+    else setSwitching(true);
+    putChain.current
+      .then(() => (cached ? cached : ensureSnapshot(key)))
+      .then((snap) => {
+        if (token !== switchToken.current) return;
+        cacheRef.current[leaving] = stash(leaving);
+        applySnapshot(key, snap);
+      })
+      .catch((err) => setCapMessage(String(err.message || err)))
+      .finally(() => token === switchToken.current && setSwitching(false));
   }
 
   function addState(opts = {}) {
@@ -454,9 +583,9 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
 
   function setMachine(nextType) {
     if (!session?.diagram || (nextType === machineType && activeView === "fsm")) return;
-    const first = examplesFor(presetList, "fsm", nextType)[0];
-    if (first) {
-      openGolden(first.id, first.title, { view: "fsm", machine: nextType });
+    const key = `fsm:${nextType}`;
+    if (cacheRef.current[key] || defaultExample(key)) {
+      switchSection(key);
       return;
     }
     // No example of that type is published: convert the open machine in place.
@@ -476,15 +605,10 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   }
 
   function switchView(view) {
-    if (view === activeView || !diagramRef.current) return;
-    const machine = examplesFor(presetList, "fsm", machineType).length ? machineType : "moore";
-    const first = (view === "logic" ? examplesFor(presetList, "logic") : examplesFor(presetList, "fsm", machine))[0];
-    if (first) {
-      openGolden(first.id, first.title, { view, machine: view === "fsm" ? machine : undefined });
-      return;
-    }
-    setActiveView(view);
-    persistDiagram({ ...diagramRef.current, meta: { ...diagramRef.current.meta, active_view: view } }, "set_view");
+    if (view === activeView || !sessionIdRef.current) return;
+    if (view === "logic") return switchSection("logic");
+    const key = cacheRef.current[`fsm:${machineType}`] || defaultExample(`fsm:${machineType}`) ? `fsm:${machineType}` : "fsm:moore";
+    return switchSection(key);
   }
 
   function buildFromKmap() {
@@ -501,14 +625,8 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
         }
         return fromSop(vars, { F: d.sop }, 2);
       })
-      .then((r) => {
-        setActiveView("logic");
-        commitLogic(() => r.logic, "from_kmap");
-      })
-      .catch((e) => {
-        setLogicMsg(String(e.message || e));
-        setActiveView("logic");
-      });
+      .then((r) => commitLogic(() => r.logic, "from_kmap"))
+      .catch((e) => setLogicMsg(String(e.message || e)));
   }
 
   function runValidate() {
@@ -522,50 +640,62 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     if (!sessionId) return;
     fetch(`/api/digital-studio/sessions/${sessionId}/minimize`, { method: "POST" })
       .then((r) => r.json())
-      .then((d) => {
-        setMinimizeResult(d);
-        setDockTab("kmap");
-      });
+      .then(setMinimizeResult);
   }
 
   function runSimulate() {
-    if (!sessionId) return;
+    const sid = sessionIdRef.current;
+    if (!sid) return;
     setSimRunning(true);
-    fetch(`/api/digital-studio/sessions/${sessionId}/simulate`, {
+    fetch(`/api/digital-studio/sessions/${sid}/simulate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input_string: inputString }),
+      body: JSON.stringify({ input_string: liveRef.current.inputString }),
     })
       .then((r) => r.json())
       .then((d) => {
+        if (sid !== sessionIdRef.current) return;
         setSimResult(d);
         setPlayIdx(-1);
-        setDockTab("sim");
-        setSession((s) =>
-          s
-            ? {
-                ...s,
-                last_sim: d,
-                last_sim_revision: s.revision,
-              }
-            : s,
-        );
+        setPlaying(false);
+        setSession((s) => (s ? { ...s, last_sim: d, last_sim_revision: s.revision } : s));
       })
-      .finally(() => setSimRunning(false));
+      .finally(() => sid === sessionIdRef.current && setSimRunning(false));
   }
 
+  // Results are there when the studio opens: run the example's own input the first time a machine is shown.
+  useEffect(() => {
+    if (activeView !== "fsm" || !sessionId || simResult || !inputString) return;
+    if (!(session?.diagram?.fsm?.states || []).length || autoSimmed.current.has(sessionId)) return;
+    autoSimmed.current.add(sessionId);
+    runSimulate();
+    // runSimulate reads refs only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeView, sessionId, simResult, inputString, session?.diagram]);
+
   function undoRedo(kind) {
-    if (!sessionId) return;
-    fetch(`/api/digital-studio/sessions/${sessionId}/${kind}`, { method: "POST", body: "{}" })
-      .then(() => loadSession(sessionId))
+    const sid = sessionIdRef.current;
+    if (!sid) return;
+    putChain.current
+      .then(() => fetch(`/api/digital-studio/sessions/${sid}/${kind}`, { method: "POST", body: "{}" }))
+      .then(() => sessionApi.get(sid))
+      .then((p) => {
+        if (sid !== sessionIdRef.current) return;
+        diagramRef.current = p.diagram;
+        const lg = p.diagram?.logic || EMPTY_LOGIC;
+        logicRef.current = lg;
+        setLogic(lg);
+        setSession(p);
+        paint(p.diagram, null);
+      })
       .catch(() => {});
   }
 
   function toggleMinterm(idx) {
-    const diagram = session?.diagram;
-    if (!diagram) return;
-    const mt = new Set(diagram.combinational?.minterms || []);
-    const dc = new Set(diagram.combinational?.dont_cares || []);
+    const base = diagramRef.current || session?.diagram;
+    if (!base) return;
+    const mt = new Set(base.combinational?.minterms || []);
+    const dc = new Set(base.combinational?.dont_cares || []);
     if (mt.has(idx)) {
       mt.delete(idx);
       dc.add(idx);
@@ -575,14 +705,17 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       mt.add(idx);
     }
     const next = {
-      ...diagram,
+      ...base,
+      ...(activeView === "logic" ? { logic: logicRef.current } : {}),
       combinational: {
-        ...diagram.combinational,
+        ...base.combinational,
         minterms: [...mt].sort((a, b) => a - b),
         dont_cares: [...dc].sort((a, b) => a - b),
       },
-      meta: { ...diagram.meta, active_panel: "kmap", sync: "from_fsm" },
+      meta: { ...base.meta, active_panel: "kmap", sync: "from_fsm" },
     };
+    diagramRef.current = next;
+    setSession((s) => (s ? { ...s, diagram: next } : s));
     persistDiagram(next, "set_minterms");
   }
 
@@ -599,29 +732,16 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     persistDiagram(next, "edit_table");
   }
 
-  const kmap = useMemo(() => {
-    const n = session?.diagram?.combinational?.n_vars || 3;
-    const { rowBits, colBits } = kmapAxes(n);
-    const rows = grayCodes(rowBits);
-    const cols = grayCodes(colBits);
-    return { n, rows, cols, rowBits, colBits };
-  }, [session?.diagram?.combinational?.n_vars]);
+  const design = useDesign({ sessionId, revision, encoding, enabled: activeView === "fsm" && !!sessionId });
 
-  if (!sessionId && !session && !booting && bootKey === 0 && !autoBoot) {
+  if (!session && !booting && !switching && !bootError && !autoBoot) {
     return (
       <section className="ds-app digital-studio studio-idle">
         <h2>Digital: FSM and logic</h2>
         <p className="hint">Build state machines, transition tables, and K-maps. Simulate input sequences.</p>
         <div className="studio-pick-list">
           {templates.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className="studio-pick-row"
-              data-id={t.id}
-              data-title={t.title}
-              onClick={startTemplate}
-            >
+            <button key={t.id} type="button" className="studio-pick-row" data-id={t.id} data-title={t.title} onClick={startTemplate}>
               <strong>{t.title}</strong>
               <span className="hint">{t.blurb}</span>
             </button>
@@ -631,7 +751,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     );
   }
 
-  if (booting) {
+  if (!session && (booting || switching)) {
     return (
       <section className="ds-app digital-studio studio studio-booting">
         <MascotState kind="loading" title="Opening Digital Studio…" message="Loading session." />
@@ -655,8 +775,8 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       </section>
     );
   }
+  if (!session) return null;
 
-  const presetList = [...templates, ...LOGIC_GOLDENS.filter((g) => !templates.some((t) => t.id === g.id))];
   const sectionOptions = examplesFor(presetList, activeView, machineType);
   const currentExample = presetList.find((p) => p.id === goldenId);
   const summary = currentExample ? currentExample.summary || currentExample.blurb || "" : "";
@@ -664,53 +784,45 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   const diagram = session?.diagram;
   const inputNames = diagram?.inputs?.length ? diagram.inputs : ["x"];
   const outputNames = diagram?.outputs?.length ? diagram.outputs : ["z"];
-  const nBits = inputNames.length;
   const trace = simResult?.trace || [];
-  const outWidth = trace.length ? String(trace[0].output ?? "").length : 1;
-  const splitOut = outputNames.length > 1 && outWidth === outputNames.length;
   const taken = playIdx >= 0 ? trace[playIdx] : null;
   const selState = (diagram?.fsm?.states || []).find((s) => s.id === selectedStateId);
   const selEdge = (diagram?.fsm?.transitions || []).find((t) => t.id === selectedEdgeId);
+  const simStatus = simResult?.ok ? (!simResult.unchecked && !resultsStale ? "Verified" : "Unchecked") : "Idle";
+  const codes =
+    design.data && !design.loading
+      ? design.data.encoding?.codes
+      : stateCodes((diagram?.fsm?.states || []).map((s) => s.id), encoding);
 
-  const cleanInput = (v) =>
-    nBits === 1 ? v.replace(/[^01]/g, "") : v.replace(/[^01 ]/g, "").replace(/ {2,}/g, " ").replace(/^ /, "");
-  const appendToken = (tk) => setInputString((s) => (nBits === 1 || !s.trim() ? `${s.trim()}${tk}` : `${s.trim()} ${tk}`));
-  const dropToken = () =>
-    setInputString((s) => (nBits === 1 ? s.slice(0, -1) : s.trim().split(/\s+/).slice(0, -1).join(" ")));
-  const cellButton = (key, value, i, high) => (
-    <button
-      key={key}
-      type="button"
-      className={`ds-timing-cell${high ? " is-high" : ""}${playIdx === i ? " is-current" : ""}`}
-      onClick={() => {
-        setPlaying(false);
-        setPlayIdx(i);
-      }}
-    >
-      {value}
-    </button>
+  const fsmHead = (
+    <>
+      {resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
+      {validateMsg ? (
+        <span
+          className={`ds-validate${validateMsg.ok ? " is-ok" : " is-bad"}`}
+          role="status"
+          title={[...(validateMsg.errors || []), ...(validateMsg.warnings || [])].join("\n")}
+        >
+          {validateMsg.ok ? "Valid" : `Invalid: ${(validateMsg.errors || []).join("; ") || "see log"}`}
+        </span>
+      ) : null}
+    </>
   );
-  const dockTabs = [
-    ["table", "Transition table"],
-    ["truth", "Truth table"],
-    ["kmap", "K-map"],
-    ["sim", "Sim"],
-  ];
-  const simStatus = simResult?.ok
-    ? simResult.ok && !simResult.unchecked && !resultsStale
-      ? "Verified"
-      : "Unchecked"
-    : "Idle";
 
   return (
-    <section className={`ds-app digital-studio studio cs-ctl${activeView === "logic" ? " is-logic" : ""}`}>
+    <section
+      className={`ds-app digital-studio studio cs-ctl${activeView === "logic" ? " is-logic" : ""}${switching ? " is-switching" : ""}`}
+      data-section={sectionRef.current}
+      aria-busy={switching || undefined}
+      aria-label={SECTION_LABEL[sectionRef.current] || "Digital Studio"}
+    >
       <ReactFlowProvider>
         <DigitalToolbar
           presetValue={goldenId}
           presetOptions={sectionOptions}
           onPreset={(id) => {
             const g = presetList.find((p) => p.id === id);
-            if (g) openGolden(g.id, g.title, { view: activeView, machine: activeView === "fsm" ? machineType : undefined });
+            if (g) openGolden(g.id, g.title);
           }}
           view={activeView}
           onView={switchView}
@@ -720,114 +832,51 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
           simRunning={simRunning}
           logicStatus={timing.status}
           logicInputCount={logic.inputs.length}
+          onFit={() => fitApi.current?.(true)}
           onUndo={() => undoRedo("undo")}
           onRedo={() => undoRedo("redo")}
           onValidate={runValidate}
-          onMinimize={runMinimize}
           onBuildKmap={buildFromKmap}
           onSimulate={runSimulate}
         />
+        <div className="ds-progress" aria-hidden="true" />
 
         {activeView === "logic" ? (
           <LogicView
+            key={sessionId}
             logic={logic}
             commit={commitLogic}
             timing={timing}
             message={logicMsg}
             onMessage={setLogicMsg}
             caption={summary}
+            fitApi={fitApi}
+            kmap={
+              <KmapEditor
+                diagram={diagram}
+                onToggle={toggleMinterm}
+                onMinimize={runMinimize}
+                onBuild={buildFromKmap}
+                result={minimizeResult}
+              />
+            }
           />
         ) : (
           <>
             <aside className="studio-palette-pane ds-palette" aria-label="Palette">
-              <div className="studio-palette-sections">
-                <section className="studio-palette-section" aria-label="States">
-                  <h4 className="studio-palette-section-label">States</h4>
-                  <ul className="studio-palette-rows">
-                    <li>
-                      <button type="button" className="studio-palette-row" aria-label="Add state" onClick={() => addState()}>
-                        <CircleDot size={16} strokeWidth={1.6} aria-hidden />
-                        <span>State</span>
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        className="studio-palette-row"
-                        aria-label="Add initial state"
-                        onClick={() => addState({ initial: true })}
-                      >
-                        <ArrowRightToLine size={16} strokeWidth={1.6} aria-hidden />
-                        <span>Initial state</span>
-                      </button>
-                    </li>
-                  </ul>
-                </section>
-                <section className="studio-palette-section" aria-label="Transitions">
-                  <h4 className="studio-palette-section-label">Transitions</h4>
-                  <ul className="studio-palette-rows">
-                    <li>
-                      <button
-                        type="button"
-                        className="studio-palette-row"
-                        title="Drag from a dot on one state onto another state"
-                        onClick={() => setHintReopen((n) => n + 1)}
-                      >
-                        <ArrowRight size={16} strokeWidth={1.6} aria-hidden />
-                        <span>Transition</span>
-                      </button>
-                    </li>
-                  </ul>
-                </section>
-                {capMessage ? (
-                  <p className="hint ds-error-hint" role="status">
-                    {capMessage}
-                  </p>
-                ) : null}
-
-                {selState ? (
-                  <section className="studio-palette-section ds-inspector" aria-label="State inspector">
-                    <h4 className="studio-palette-section-label">State {selState.id}</h4>
-                    <label className="ds-inspector-field">
-                      Label
-                      <input type="text" value={selState.label || ""} onChange={(e) => updateSelectedState({ label: e.target.value })} />
-                    </label>
-                    {machineType === "moore" ? (
-                      <label className="ds-inspector-field">
-                        Output {outputNames.join("")}
-                        <input type="text" value={selState.output ?? ""} onChange={(e) => updateSelectedState({ output: e.target.value })} />
-                      </label>
-                    ) : null}
-                    <label className="ds-inspector-check">
-                      <input
-                        type="checkbox"
-                        checked={!!selState.initial}
-                        onChange={(e) => updateSelectedState({ initial: e.target.checked })}
-                      />
-                      Initial state
-                    </label>
-                    <button type="button" className="cs-btn cs-btn-secondary" onClick={deleteSelectedState}>
-                      Delete state
-                    </button>
-                  </section>
-                ) : null}
-
-                {selEdge ? (
-                  <section className="studio-palette-section ds-inspector" aria-label="Transition inspector">
-                    <h4 className="studio-palette-section-label">Transition</h4>
-                    <p className="hint">
-                      {selEdge.from} → {selEdge.to} on{" "}
-                      <span className="ds-sop">{machineType === "mealy" && selEdge.output != null ? `${selEdge.input}/${selEdge.output}` : selEdge.input}</span>
-                    </p>
-                    <button type="button" className="cs-btn cs-btn-secondary" onClick={() => cycleEdgeInput(selectedEdgeId)}>
-                      Flip input / label
-                    </button>
-                    <button type="button" className="cs-btn cs-btn-secondary" onClick={deleteSelectedEdge}>
-                      Delete transition
-                    </button>
-                  </section>
-                ) : null}
-              </div>
+              <FsmPalette
+                capMessage={capMessage}
+                onAddState={addState}
+                onHintReopen={() => setHintReopen((n) => n + 1)}
+                selState={selState}
+                selEdge={selEdge}
+                machineType={machineType}
+                outputNames={outputNames}
+                onUpdateState={updateSelectedState}
+                onDeleteState={deleteSelectedState}
+                onCycleEdge={() => cycleEdgeInput(selectedEdgeId)}
+                onDeleteEdge={deleteSelectedEdge}
+              />
             </aside>
 
             <div className={`ds-canvas${connecting ? " is-connecting" : ""}`}>
@@ -847,352 +896,122 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
                   </button>
                 </div>
               ) : null}
-              <div className="ds-canvas-flow">
-              <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                nodeTypes={studioNodeTypes}
-                edgeTypes={studioEdgeTypes}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChange}
-                onConnect={onConnect}
-                onConnectStart={() => setConnecting(true)}
-                onConnectEnd={() => setConnecting(false)}
-                onEdgesDelete={onEdgesDelete}
-                onNodeDragStop={onNodeDragStop}
-                onNodeClick={(_e, node) => {
-                  setSelectedStateId(node.id);
-                  setSelectedEdgeId(null);
-                }}
-                onEdgeClick={(_e, edge) => {
-                  setSelectedEdgeId(edge.id);
-                  setSelectedStateId(null);
-                }}
-                onEdgeDoubleClick={(_e, edge) => {
-                  setSelectedEdgeId(edge.id);
-                  cycleEdgeInput(edge.id);
-                }}
-                onNodesDelete={(deleted) => {
-                  if (!session?.diagram || !deleted?.length) return;
-                  const ids = new Set(deleted.map((n) => n.id));
-                  const states = (session.diagram.fsm?.states || []).filter((s) => !ids.has(s.id));
-                  const transitions = (session.diagram.fsm?.transitions || []).filter(
-                    (t) => !ids.has(t.from) && !ids.has(t.to),
-                  );
-                  if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
-                  setSelectedStateId(null);
-                  persistDiagram(
-                    {
-                      ...session.diagram,
-                      fsm: { states, transitions },
-                      meta: { ...session.diagram.meta, sync: "from_fsm" },
-                    },
-                    "delete_state",
-                  );
-                }}
-                onPaneClick={() => {
-                  setSelectedStateId(null);
-                  setSelectedEdgeId(null);
-                }}
-                deleteKeyCode={["Backspace", "Delete"]}
-                connectionMode={ConnectionMode.Loose}
-                connectionRadius={28}
-                snapToGrid
-                snapGrid={[GRID, GRID]}
-                connectionLineType={ConnectionLineType.Straight}
-                defaultEdgeOptions={{ type: "fsm" }}
-                minZoom={0.2}
-                maxZoom={1.5}
-                fitView
-                fitViewOptions={{ padding: 0.3, maxZoom: 1.1 }}
-                proOptions={{ hideAttribution: true }}
-                onInit={(inst) => {
-                  fitRef.current = () => inst.fitView({ padding: 0.3, maxZoom: 1.1 });
-                }}
-              >
-                <Background gap={8} color="var(--cs-border)" size={1} />
-                <Background gap={32} color="var(--cs-border-strong)" size={1} offset={0} />
-              </ReactFlow>
+              <div className={`ds-canvas-flow${fsmReady ? " is-ready" : ""}`}>
+                <ReactFlow
+                  nodes={nodes}
+                  edges={edges}
+                  nodeTypes={studioNodeTypes}
+                  edgeTypes={studioEdgeTypes}
+                  onNodesChange={onNodesChange}
+                  onEdgesChange={onEdgesChange}
+                  onConnect={onConnect}
+                  onConnectStart={() => setConnecting(true)}
+                  onConnectEnd={() => setConnecting(false)}
+                  onEdgesDelete={onEdgesDelete}
+                  onNodeDragStop={onNodeDragStop}
+                  onNodeClick={(_e, node) => {
+                    setSelectedStateId(node.id);
+                    setSelectedEdgeId(null);
+                  }}
+                  onEdgeClick={(_e, edge) => {
+                    setSelectedEdgeId(edge.id);
+                    setSelectedStateId(null);
+                  }}
+                  onEdgeDoubleClick={(_e, edge) => {
+                    setSelectedEdgeId(edge.id);
+                    cycleEdgeInput(edge.id);
+                  }}
+                  onNodesDelete={(deleted) => {
+                    if (!session?.diagram || !deleted?.length) return;
+                    const ids = new Set(deleted.map((n) => n.id));
+                    const states = (session.diagram.fsm?.states || []).filter((s) => !ids.has(s.id));
+                    const transitions = (session.diagram.fsm?.transitions || []).filter((t) => !ids.has(t.from) && !ids.has(t.to));
+                    if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
+                    setSelectedStateId(null);
+                    persistDiagram(
+                      { ...session.diagram, fsm: { states, transitions }, meta: { ...session.diagram.meta, sync: "from_fsm" } },
+                      "delete_state",
+                    );
+                  }}
+                  onPaneClick={() => {
+                    setSelectedStateId(null);
+                    setSelectedEdgeId(null);
+                  }}
+                  deleteKeyCode={["Backspace", "Delete"]}
+                  connectionMode={ConnectionMode.Loose}
+                  connectionRadius={28}
+                  snapToGrid
+                  snapGrid={[GRID, GRID]}
+                  connectionLineType={ConnectionLineType.Straight}
+                  defaultEdgeOptions={{ type: "fsm" }}
+                  minZoom={0.2}
+                  maxZoom={1.5}
+                  proOptions={{ hideAttribution: true }}
+                  onInit={(inst) => {
+                    fsmFlow.current = inst;
+                    fitApi.current = (animated) => fitFsm(inst, diagramRef.current, animated ? 160 : 0);
+                    fitFsm(inst, diagramRef.current, 0);
+                    setFsmReady(true);
+                  }}
+                >
+                  <Background gap={8} color="var(--cs-border)" size={1} />
+                  <Background gap={32} color="var(--cs-border-strong)" size={1} offset={0} />
+                </ReactFlow>
               </div>
             </div>
 
-            <div className="ds-dock">
-              <div className="ds-dock-head">
-                <h3 className="ds-dock-title">Results</h3>
-                <div className="ds-dock-tabs" role="tablist">
-                  {dockTabs.map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={dockTab === id}
-                      className={dockTab === id ? "is-active" : ""}
-                      onClick={() => setDockTab(id)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <span className="ds-dock-spacer" />
-                {resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
-                <StatusChip status={simStatus} testId="sim-status" />
-              </div>
-              <div className="ds-dock-body">
-                {dockTab === "table" ? (
-                  <table className="ds-table ds-table-compact">
-                    <thead>
-                      <tr>
-                        <th>State</th>
-                        <th>Input</th>
-                        <th>Next</th>
-                        <th>Output</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(diagram?.transition_table?.rows || []).map((row, i) => {
-                        const hit = taken && String(taken.state) === String(row.state) && String(taken.input) === String(row.input);
-                        return (
-                          <tr key={`${row.state}-${row.input}-${i}`} className={hit ? "is-current" : ""} aria-current={hit ? "step" : undefined}>
-                            <td>{row.state}</td>
-                            <td>{row.input}</td>
-                            <td>
-                              <input
-                                className="ds-table-input"
-                                aria-label={`Next state for ${row.state} / ${row.input}`}
-                                value={row.next || ""}
-                                onChange={(e) => updateTableCell(i, "next", e.target.value)}
-                              />
-                            </td>
-                            <td>{row.output ?? "\u2014"}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                ) : null}
-
-                {dockTab === "truth" ? (
-                  <table className="ds-table ds-table-compact">
-                    <thead>
-                      <tr>
-                        <th>m</th>
-                        <th>F</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {Array.from({ length: 2 ** (diagram?.combinational?.n_vars || 3) }, (_, i) => {
-                        const mt = new Set(diagram?.combinational?.minterms || []);
-                        const dc = new Set(diagram?.combinational?.dont_cares || []);
-                        const val = mt.has(i) ? "1" : dc.has(i) ? "X" : "0";
-                        return (
-                          <tr key={i}>
-                            <td>{i}</td>
-                            <td
-                              className="ds-cell-btn"
-                              tabIndex={0}
-                              onClick={() => toggleMinterm(i)}
-                              onKeyDown={(e) => {
-                                if (e.key === " " || e.key === "Enter") {
-                                  e.preventDefault();
-                                  toggleMinterm(i);
-                                }
-                              }}
-                            >
-                              {val}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                ) : null}
-
-                {dockTab === "kmap" ? (
-                  <div>
-                    <div
-                      className="ds-kmap"
-                      style={{
-                        gridTemplateColumns: `48px repeat(${kmap.cols.length}, 48px)`,
-                      }}
-                    >
-                      <div />
-                      {kmap.cols.map((c) => (
-                        <div key={c} className="hint" style={{ textAlign: "center" }}>
-                          {c}
-                        </div>
-                      ))}
-                      {kmap.rows.map((r) => (
-                        <Fragment key={`row-${r}`}>
-                          <div className="hint">{r}</div>
-                          {kmap.cols.map((c) => {
-                            const idx = cellIndex(r, c);
-                            const mt = new Set(diagram?.combinational?.minterms || []);
-                            const dc = new Set(diagram?.combinational?.dont_cares || []);
-                            const val = mt.has(idx) ? "1" : dc.has(idx) ? "X" : "0";
-                            return (
-                              <button
-                                key={`${r}-${c}`}
-                                type="button"
-                                className={`ds-kmap-cell${val === "1" ? " is-one" : ""}${val === "X" ? " is-x" : ""}`}
-                                onClick={() => toggleMinterm(idx)}
-                              >
-                                {val}
-                              </button>
-                            );
-                          })}
-                        </Fragment>
-                      ))}
-                    </div>
-                    <button type="button" className="cs-btn cs-btn-secondary ds-kmap-build" onClick={buildFromKmap}>
-                      Build gates from K-map
-                    </button>
-                    {minimizeResult?.sop ? (
-                      <p className="ds-results ds-results-inline">
-                        SOP: <span className="ds-sop">{minimizeResult.sop}</span> · literals {minimizeResult.literal_count}
-                      </p>
-                    ) : (
-                      <p className="hint" style={{ marginTop: 8 }}>
-                        Paint 1 / X cells, then Minimize.
-                      </p>
-                    )}
-                  </div>
-                ) : null}
-
-                {dockTab === "sim" ? (
-                  <div className="ds-sim">
-                    <div className="ds-sim-controls">
-                      <label className="ds-sim-input-label">
-                        Input sequence{nBits > 1 ? ` (${inputNames.join("")}, one ${nBits}-bit group per cycle)` : ""}
-                        <input
-                          type="text"
-                          value={inputString}
-                          onChange={(e) => setInputString(cleanInput(e.target.value))}
-                          aria-label="Simulation input string"
-                          placeholder={nBits > 1 ? "e.g. 10 01 11" : "e.g. 1011"}
-                        />
-                      </label>
-                      <div className="ds-sim-bitpad" role="group" aria-label="Append bit">
-                        {allTokens(nBits).map((tk) => (
-                          <button key={tk} type="button" className="cs-btn cs-btn-secondary" onClick={() => appendToken(tk)}>
-                            +{tk}
-                          </button>
-                        ))}
-                        <button type="button" className="cs-btn cs-btn-secondary" onClick={dropToken} aria-label="Backspace">
-                          {"\u232B"}
-                        </button>
-                      </div>
-                      <button type="button" className="cs-btn cs-btn-primary" onClick={runSimulate}>
-                        Run
-                      </button>
-                      <div className="ds-sim-transport">
-                        <button
-                          type="button"
-                          className="cs-btn cs-btn-secondary"
-                          onClick={() => {
-                            setPlaying(false);
-                            setPlayIdx(-1);
-                          }}
-                          disabled={!trace.length}
-                        >
-                          Reset
-                        </button>
-                        <button
-                          type="button"
-                          className="cs-btn cs-btn-secondary"
-                          onClick={() => {
-                            setPlaying(false);
-                            setPlayIdx((i) => Math.max(-1, i - 1));
-                          }}
-                          disabled={!trace.length}
-                        >
-                          Prev
-                        </button>
-                        <button type="button" className="cs-btn cs-btn-secondary" onClick={() => setPlaying((p) => !p)} disabled={!trace.length}>
-                          {playing ? "Pause" : "Play"}
-                        </button>
-                        <button
-                          type="button"
-                          className="cs-btn cs-btn-secondary"
-                          onClick={() => {
-                            setPlaying(false);
-                            setPlayIdx((i) => Math.min((trace.length || 1) - 1, i + 1));
-                          }}
-                          disabled={!trace.length}
-                        >
-                          Step
-                        </button>
-                      </div>
-                    </div>
-                    {simResult && !simResult.ok ? (
-                      <p className="hint ds-error-hint" role="alert">
-                        {(simResult.errors || []).join("; ") || simResult.error}
-                      </p>
-                    ) : null}
-                    {simResult?.ok ? (
-                      <>
-                        <div className="ds-sim-summary">
-                          <div>
-                            <span className="hint">Output</span>
-                            <strong className="ds-sop">
-                              {trace.length ? trace.map((t) => t.output).join(outWidth > 1 ? " " : "") : "\u2014"}
-                            </strong>
-                          </div>
-                          <div>
-                            <span className="hint">Final state</span>
-                            <strong>{simResult.final_state || "\u2014"}</strong>
-                          </div>
-                          <div>
-                            <span className="hint">Step</span>
-                            <strong>
-                              {playIdx < 0 ? "\u2014" : playIdx + 1}/{trace.length}
-                            </strong>
-                          </div>
-                        </div>
-                        <div
-                          className={`ds-timing${resultsStale ? " is-stale" : ""}`}
-                          style={{ "--ds-steps": Math.max(1, trace.length || 1) }}
-                        >
-                          {playIdx >= 0 ? (
-                            <div className="ds-playhead" style={{ left: `${72 + playIdx * 44 + 20}px` }} />
-                          ) : null}
-                          {inputNames.map((nm, k) => (
-                            <div className="ds-timing-row" key={`in-${nm}`}>
-                              <span>{nBits > 1 ? nm : "in"}</span>
-                              {trace.map((t, i) => cellButton(`in-${k}-${t.t}`, String(t.input)[k] ?? t.input, i, String(t.input)[k] === "1"))}
-                            </div>
-                          ))}
-                          {splitOut ? (
-                            outputNames.map((nm, k) => (
-                              <div className="ds-timing-row" key={`out-${nm}`}>
-                                <span>{nm}</span>
-                                {trace.map((t, i) => cellButton(`out-${k}-${t.t}`, String(t.output)[k], i, String(t.output)[k] === "1"))}
-                              </div>
-                            ))
-                          ) : (
-                            <div className="ds-timing-row">
-                              <span>out</span>
-                              {trace.map((t, i) => cellButton(`out-${t.t}`, t.output, i, outWidth === 1 && t.output === "1"))}
-                            </div>
-                          )}
-                          <div className="ds-timing-row">
-                            <span>state</span>
-                            {trace.map((t, i) => cellButton(`st-${t.t}`, t.next, i, false))}
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <p className="hint">Enter an input sequence, then Run. The active state highlights on the canvas.</p>
-                    )}
-                  </div>
-                ) : null}
-              </div>
-              {validateMsg ? (
-                <div className="ds-results" role="status">
-                  {validateMsg.ok ? "Valid" : "Invalid"}: {(validateMsg.errors || []).join("; ") || "ok"}
-                  {(validateMsg.warnings || []).length ? ` · warnings: ${validateMsg.warnings.slice(0, 3).join("; ")}` : ""}
-                </div>
-              ) : null}
-            </div>
+            <FsmResults
+              head={fsmHead}
+              panels={{
+                table: (
+                  <StateTable
+                    diagram={diagram}
+                    codes={codes}
+                    activeState={activeState}
+                    taken={taken}
+                    outputNames={outputNames}
+                    onSelectState={(id) => {
+                      setSelectedStateId(id);
+                      setSelectedEdgeId(null);
+                    }}
+                    onEditCell={updateTableCell}
+                  />
+                ),
+                design: <DesignPanel design={design} encoding={encoding} onEncoding={setEncoding} />,
+                sim: (
+                  <SimPanel
+                    diagram={diagram}
+                    inputNames={inputNames}
+                    outputNames={outputNames}
+                    inputString={inputString}
+                    onInput={setInputString}
+                    simResult={simResult}
+                    simStatus={simStatus}
+                    stale={!!resultsStale}
+                    running={simRunning}
+                    onRun={runSimulate}
+                    playIdx={playIdx}
+                    playing={playing}
+                    onPlay={() => {
+                      if (!playing && playIdx >= trace.length - 1) setPlayIdx(-1);
+                      setPlaying((p) => !p);
+                    }}
+                    onPick={(i) => {
+                      setPlaying(false);
+                      setPlayIdx(Math.min(i, trace.length - 1));
+                    }}
+                    onStep={(d) => {
+                      setPlaying(false);
+                      setPlayIdx((i) => Math.max(-1, Math.min(trace.length - 1, i + d)));
+                    }}
+                    onReset={() => {
+                      setPlaying(false);
+                      setPlayIdx(-1);
+                    }}
+                  />
+                ),
+              }}
+            />
           </>
         )}
       </ReactFlowProvider>

@@ -200,3 +200,88 @@ export function allTokens(nBits) {
   const n = Math.max(1, nBits || 1);
   return Array.from({ length: 2 ** n }, (_, i) => i.toString(2).padStart(n, "0"));
 }
+
+/**
+ * Bounds of everything an FSM drawing occupies: state discs, the entry arrow, self-loops with their
+ * labels and bowed transitions. React Flow's own fit only sees the node boxes, so loops were clipped.
+ */
+export function fsmBounds(diagram) {
+  const states = diagram?.fsm?.states || [];
+  if (!states.length) return null;
+  const S = 84;
+  const c = S / 2;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  const take = (x, y, m = 0) => {
+    x0 = Math.min(x0, x - m);
+    x1 = Math.max(x1, x + m);
+    y0 = Math.min(y0, y - m);
+    y1 = Math.max(y1, y + m);
+  };
+  const by = {};
+  for (const s of states) {
+    by[s.id] = s;
+    take(s.x || 0, s.y || 0);
+    take((s.x || 0) + S, (s.y || 0) + S);
+  }
+  const { nodes, edges } = diagramToFlow(diagram, null);
+  for (const n of nodes) {
+    if (!n.data.initial) continue;
+    const a = ((n.data.entryAngle ?? 180) * Math.PI) / 180;
+    take(n.position.x + c + Math.cos(a) * (c + 34), n.position.y + c + Math.sin(a) * (c + 34), 4);
+  }
+  for (const e of edges) {
+    const a = by[e.source];
+    const b = by[e.target];
+    if (!a || !b) continue;
+    if (e.source === e.target) {
+      const top = (a.y || 0) + c - c - 44 - (e.data.loopIdx || 0) * 28;
+      take((a.x || 0) + c, top - 12, 26);
+      continue;
+    }
+    const bend = e.data.bend || 0;
+    if (!bend) continue;
+    const dx = (b.x || 0) - (a.x || 0);
+    const dy = (b.y || 0) - (a.y || 0);
+    const len = Math.hypot(dx, dy) || 1;
+    take(((a.x || 0) + (b.x || 0)) / 2 + c + (-dy / len) * bend, ((a.y || 0) + (b.y || 0)) / 2 + c + (dx / len) * bend, 18);
+  }
+  return { x: x0, y: y0, width: Math.max(1, x1 - x0), height: Math.max(1, y1 - y0) };
+}
+
+/** Fit an FSM drawing including loops and labels. `duration` 0 = instant (section switches). */
+export function fitFsm(inst, diagram, duration = 0) {
+  const b = fsmBounds(diagram);
+  if (!b) return;
+  // Extra room below for the hint chip that floats over the canvas bottom.
+  inst.fitBounds({ ...b, height: b.height + 40 }, { padding: 0.1, maxZoom: 1.1, duration });
+}
+
+/** Binary / Gray / one-hot codes in state order; mirrors the design service so chips show instantly. */
+export function stateCodes(stateIds, kind = "binary") {
+  const n = stateIds.length;
+  const out = {};
+  if (kind === "one_hot") {
+    stateIds.forEach((id, i) => {
+      out[id] = Array.from({ length: n }, (_, k) => (k === n - 1 - i ? "1" : "0")).join("");
+    });
+    return out;
+  }
+  const bits = Math.max(1, Math.ceil(Math.log2(Math.max(2, n))));
+  stateIds.forEach((id, i) => {
+    const v = kind === "gray" ? i ^ (i >> 1) : i;
+    out[id] = v.toString(2).padStart(bits, "0");
+  });
+  return out;
+}
+
+/** New node objects keep the size React Flow already measured, so repainting never blanks them for a frame. */
+export function mergeMeasured(prev, next) {
+  const by = new Map((prev || []).map((n) => [n.id, n]));
+  return next.map((n) => {
+    const p = by.get(n.id);
+    return p && p.measured ? { ...n, measured: p.measured, width: p.width, height: p.height } : n;
+  });
+}

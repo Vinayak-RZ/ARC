@@ -3,7 +3,6 @@ import {
   CircuitBoard,
   Grid3x3,
   LoaderCircle,
-  Minimize2,
   Minus,
   Play,
   Plus,
@@ -36,11 +35,11 @@ export function DigitalToolbar({
   onUndo,
   onRedo,
   onValidate,
-  onMinimize,
+  onFit,
   onBuildKmap,
   onSimulate,
 }) {
-  const { zoomIn, zoomOut, fitView } = useReactFlow();
+  const { zoomIn, zoomOut } = useReactFlow();
   const zoom = useStore((s) => s.transform[2]);
   const pct = Math.round((zoom || 1) * 100);
   const inList = presetOptions.some((p) => p.id === presetValue);
@@ -101,7 +100,7 @@ export function DigitalToolbar({
         <button
           type="button"
           className="cs-tool-btn"
-          onClick={() => fitView({ padding: 0.28, maxZoom: 1.1, duration: 150 })}
+          onClick={onFit}
           title="Fit the diagram to the canvas"
           aria-label="Fit"
         >
@@ -131,8 +130,7 @@ export function DigitalToolbar({
       </div>
 
       {view === "fsm" ? (
-        <>
-          <div className="cs-tool-group" role="group" aria-label="Machine type">
+        <div className="cs-tool-group ds-fade" role="group" aria-label="Machine type">
             {["moore", "mealy"].map((m) => (
               <button
                 key={m}
@@ -144,14 +142,15 @@ export function DigitalToolbar({
                 <span>{m === "moore" ? "Moore" : "Mealy"}</span>
               </button>
             ))}
-          </div>
+        </div>
+      ) : null}
+
+      <div className="ds-bar-actions">
+        {view === "fsm" ? (
+          <>
           <button type="button" className="cs-btn cs-btn-secondary ds-bar-btn" onClick={onValidate} aria-label="Validate" title="Validate the machine">
             <ShieldCheck {...ICON} />
             <span>Validate</span>
-          </button>
-          <button type="button" className="cs-btn cs-btn-secondary ds-bar-btn" onClick={onMinimize} aria-label="Minimize" title="Minimize the K-map">
-            <Minimize2 {...ICON} />
-            <span>Minimize</span>
           </button>
           <button
             type="button"
@@ -163,9 +162,9 @@ export function DigitalToolbar({
             {simRunning ? <LoaderCircle {...ICON} className="cs-spin" /> : <Play {...ICON} fill="currentColor" />}
             <span>{simRunning ? "Simulating\u2026" : resultsStale ? "Simulate again" : "Simulate"}</span>
           </button>
-        </>
-      ) : (
-        <>
+          </>
+        ) : (
+          <>
           <button
             type="button"
             className="cs-btn cs-btn-secondary ds-bar-btn"
@@ -176,15 +175,16 @@ export function DigitalToolbar({
             <Grid3x3 {...ICON} />
             <span>Build from K-map</span>
           </button>
-          <span className="ds-bar-status">
+          <span className="ds-bar-status ds-fade">
             <StatusChip
               status={logicStatus || "Unchecked"}
               testId="logic-status"
               title={statusTitle(logicStatus, logicInputCount)}
             />
           </span>
-        </>
-      )}
+          </>
+        )}
+      </div>
     </header>
   );
 }

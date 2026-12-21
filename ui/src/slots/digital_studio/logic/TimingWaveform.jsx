@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { fmtNs } from "./logicModel.js";
 
 const LABEL_W = 72;
-const ROW_H = 28;
-const AXIS_H = 28;
+const AXIS_H = 24;
 const PAD_R = 16;
-const PAD_T = 30;
+const PAD_T = 26;
 const GROUP_GAP = 8;
 const KIND_ORDER = { input: 0, gate: 1, output: 2 };
 
@@ -87,6 +86,9 @@ export function TimingWaveform({
       (KIND_ORDER[a.kind] ?? 1) - (KIND_ORDER[b.kind] ?? 1) ||
       (topo.get(a.id) ?? 0) - (topo.get(b.id) ?? 0),
   );
+
+  // Row pitch shrinks with the number of signals so the whole waveform fits the dock.
+  const ROW_H = signals.length > 9 ? 21 : signals.length > 7 ? 23 : signals.length > 5 ? 25 : 28;
 
   // Row tops, with a gap between kind groups.
   const tops = [];

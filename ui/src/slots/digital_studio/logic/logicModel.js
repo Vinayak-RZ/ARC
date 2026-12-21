@@ -138,35 +138,58 @@ export function logicToFlow(logic, analysis, selectedId) {
   }
 
   const edges = [];
-  for (const g of logic.gates || []) {
+  const pos = new Map();
+  for (const n of [...(logic.inputs || []), ...(logic.gates || []), ...(logic.outputs || [])]) pos.set(n.id, { x: n.x ?? 0, y: n.y ?? 0 });
+  const wires = [];
+  (logic.gates || []).forEach((g) => {
     (g.inputs || []).forEach((src, k) => {
-      const hot = critEdges.has(`${src}>${g.id}`);
-      edges.push({
-        id: `${src}>${g.id}:${k}`,
-        source: src,
-        sourceHandle: "out",
-        target: g.id,
-        targetHandle: `in-${k}`,
-        type: "smoothstep",
-        className: hot ? "is-critical" : "",
-        style: hot ? { stroke: "var(--ee-color-accent)", strokeWidth: 2.5 } : undefined,
-        data: { kind: "gate", target: g.id, k },
-      });
+      wires.push({ id: `${src}>${g.id}:${k}`, src, target: g.id, targetHandle: `in-${k}`, data: { kind: "gate", target: g.id, k } });
     });
-  }
+  });
   for (const o of logic.outputs || []) {
-    if (!o.from) continue;
-    const hot = critEdges.has(`${o.from}>${o.id}`);
+    if (o.from) wires.push({ id: `${o.from}>${o.id}:out`, src: o.from, target: o.id, targetHandle: "in", data: { kind: "output", target: o.id } });
+  }
+  // Channels: sources feeding one column get one vertical lane each, nearest-the-column first, so wires
+  // from different sources never run on top of each other.
+  const columns = new Map();
+  for (const w of wires) {
+    const tx = pos.get(w.target)?.x ?? 0;
+    const col = Math.round(tx / 16);
+    if (!columns.has(col)) columns.set(col, new Set());
+    columns.get(col).add(w.src);
+  }
+  const laneOf = new Map();
+  for (const [col, srcs] of columns) {
+    [...srcs]
+      .sort((a, b) => (pos.get(a)?.y ?? 0) - (pos.get(b)?.y ?? 0) || String(a).localeCompare(String(b)))
+      .forEach((s, i) => laneOf.set(`${col}|${s}`, i));
+  }
+  const bySource = new Map();
+  for (const w of wires) {
+    const t = pos.get(w.target) || { x: 0, y: 0 };
+    const col = Math.round(t.x / 16);
+    w.bendX = t.x - 20 - (laneOf.get(`${col}|${w.src}`) || 0) * 12;
+    if (!bySource.has(w.src)) bySource.set(w.src, []);
+    bySource.get(w.src).push(w);
+  }
+  for (const list of bySource.values()) {
+    if (list.length < 2) continue;
+    const first = list.reduce((a, b) => (b.bendX < a.bendX ? b : a));
+    first.dot = true;
+    for (const w of list) w.dotX = first.bendX;
+  }
+  for (const w of wires) {
+    const hot = critEdges.has(`${w.src}>${w.target}`);
     edges.push({
-      id: `${o.from}>${o.id}:out`,
-      source: o.from,
+      id: w.id,
+      source: w.src,
       sourceHandle: "out",
-      target: o.id,
-      targetHandle: "in",
-      type: "smoothstep",
+      target: w.target,
+      targetHandle: w.targetHandle,
+      type: "wire",
       className: hot ? "is-critical" : "",
       style: hot ? { stroke: "var(--ee-color-accent)", strokeWidth: 2.5 } : undefined,
-      data: { kind: "output", target: o.id },
+      data: { ...w.data, bendX: w.bendX, dot: !!w.dot, dotX: w.dotX },
     });
   }
   return { nodes, edges };

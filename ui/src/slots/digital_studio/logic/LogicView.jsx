@@ -9,6 +9,8 @@ import {
   useNodesState,
 } from "@xyflow/react";
 import { logicNodeTypes } from "./gateNodes.jsx";
+import { logicEdgeTypes } from "./wireEdge.jsx";
+import { mergeMeasured } from "../utils.js";
 import { GateSymbol } from "./gateNodes.jsx";
 import { HazardPanel } from "./HazardPanel.jsx";
 import { LogicInspector } from "./LogicInspector.jsx";
@@ -30,19 +32,19 @@ import {
 
 const GRID = 16;
 
-export function LogicView({ logic, commit, timing, onMessage, message, caption }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+export function LogicView({ logic, commit, timing, onMessage, message, caption, fitApi, kmap }) {
   const [selectedId, setSelectedId] = useState(null);
-  const [dockTab, setDockTab] = useState("timing");
   const { analysis, stim, setStim, pending, error, notice, fixedHazard } = timing;
+  const flow = useMemo(() => logicToFlow(logic, analysis, selectedId), [logic, analysis, selectedId]);
+  const [nodes, setNodes, onNodesChange] = useNodesState(flow.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(flow.edges);
+  const [dockTab, setDockTab] = useState("timing");
   const [pickedKey, setPickedKey] = useState(null);
   const fitRef = useRef(null);
   const skipFit = useRef(false);
 
-  const flow = useMemo(() => logicToFlow(logic, analysis, selectedId), [logic, analysis, selectedId]);
   useEffect(() => {
-    setNodes(flow.nodes);
+    setNodes((prev) => mergeMeasured(prev, flow.nodes));
     setEdges(flow.edges);
   }, [flow, setNodes, setEdges]);
 
@@ -50,12 +52,17 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption }
     () => [...logic.inputs, ...logic.gates, ...logic.outputs].map((n) => n.id).sort().join("|"),
     [logic],
   );
+  const [ready, setReady] = useState(false);
+  const firstIds = useRef(idSig);
   useEffect(() => {
+    // The view is keyed by session, so the first signature is already fitted by onInit.
+    if (firstIds.current === idSig) return undefined;
+    firstIds.current = idSig;
     if (skipFit.current) {
       skipFit.current = false;
       return undefined;
     }
-    const t = setTimeout(() => fitRef.current?.(), 60);
+    const t = setTimeout(() => fitRef.current?.(false), 60);
     return () => clearTimeout(t);
   }, [idSig]);
 
@@ -214,7 +221,7 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption }
   return (
     <>
       <aside className="studio-palette-pane ds-palette" aria-label="Logic palette">
-        <div className="studio-palette-sections">
+        <div className="studio-palette-sections ds-fade">
           <section className="studio-palette-section" aria-label="Gates">
             <h4 className="studio-palette-section-label">Gates</h4>
             <div className="ds-gate-palette">
@@ -273,11 +280,12 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption }
             <p className="hint">Add an input, a gate and an output, then wire them together.</p>
           </div>
         ) : null}
-        <div className="ds-canvas-flow">
+        <div className={`ds-canvas-flow${ready ? " is-ready" : ""}`}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={logicNodeTypes}
+          edgeTypes={logicEdgeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
@@ -294,10 +302,13 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption }
           minZoom={0.2}
           maxZoom={1.5}
           fitView
-          fitViewOptions={{ padding: 0.25, maxZoom: 1.1 }}
+          fitViewOptions={{ padding: 0.25, maxZoom: 1.1, duration: 0 }}
           proOptions={{ hideAttribution: true }}
           onInit={(inst) => {
-            fitRef.current = () => inst.fitView({ padding: 0.25, maxZoom: 1.1 });
+            fitRef.current = (animated) => inst.fitView({ padding: 0.25, maxZoom: 1.1, duration: animated ? 160 : 0 });
+            if (fitApi) fitApi.current = fitRef.current;
+            inst.fitView({ padding: 0.25, maxZoom: 1.1, duration: 0 });
+            setReady(true);
           }}
         >
           <Background gap={8} color="var(--cs-border)" size={1} />
@@ -313,6 +324,7 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption }
             {[
               ["timing", "Timing"],
               ["hazards", `Hazards${analysis ? ` (${hazards.length})` : ""}`],
+              ["kmap", "K-map"],
             ].map(([id, label]) => (
               <button
                 key={id}
@@ -328,7 +340,7 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption }
           </div>
         </div>
         <div className="ds-dock-body">
-          {error ? (
+          {error && dockTab !== "kmap" ? (
             <p className="hint" role="status" data-testid="logic-error">
               {error}
             </p>
@@ -419,6 +431,8 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption }
           {dockTab === "timing" && !analysis && !error ? (
             <p className="hint">{pending ? "Checking timing..." : "Wire the circuit to see its timing."}</p>
           ) : null}
+
+          {dockTab === "kmap" ? kmap : null}
 
           {dockTab === "hazards" ? (
             <HazardPanel

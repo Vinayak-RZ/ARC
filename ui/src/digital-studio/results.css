@@ -1,0 +1,670 @@
+/* Digital Studio: State machine results dock (three panels), section-switch polish. Tokens only. */
+
+/* ---- one grid for both sections: same palette width, same dock height ---- */
+.ds-app.digital-studio.studio,
+.ds-app.digital-studio.studio.is-logic {
+  grid-template-rows: 44px minmax(260px, 1fr) clamp(250px, 38vh, 400px);
+}
+.ds-app.digital-studio.studio {
+  position: relative;
+}
+
+/* ---- soft swap: new content fades in; while the next section loads the old one dims in place ---- */
+@keyframes ds-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ds-fade {
+  animation: ds-fade-in 140ms ease-out both;
+}
+.ds-dock-body,
+.ds-panels {
+  animation: ds-fade-in 140ms ease-out both;
+}
+.ds-app .ds-canvas-flow,
+.ds-app .ds-dock,
+.ds-app .ds-palette {
+  transition: opacity 120ms ease;
+}
+.ds-app.is-switching .ds-canvas-flow,
+.ds-app.is-switching .ds-dock,
+.ds-app.is-switching .ds-palette {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.ds-progress {
+  position: absolute;
+  z-index: 6;
+  top: 44px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.ds-app.is-switching .ds-progress {
+  opacity: 1;
+}
+.ds-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  background: var(--ee-color-primary);
+  animation: ds-progress 900ms ease-in-out infinite;
+}
+@keyframes ds-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-fade,
+  .ds-dock-body,
+  .ds-panels {
+    animation: none;
+  }
+  .ds-progress::after {
+    animation: none;
+    width: 100%;
+  }
+}
+
+/* ---- toolbar: contextual actions pinned right in both sections ---- */
+.ds-app .ds-bar .ds-bar-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.ds-app .ds-bar .ds-bar-status {
+  margin-left: 0;
+}
+
+/* ---- the three-panel results dock ---- */
+.ds-fsm-dock {
+  container-type: inline-size;
+  container-name: dsdock;
+}
+.ds-panels {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr) minmax(0, 1.5fr);
+}
+.ds-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ds-panel + .ds-panel {
+  border-left: 1px solid var(--ee-color-hairline);
+}
+.ds-panel-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 14px 4px;
+}
+.ds-panel-head h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+.ds-panel-head span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--ee-color-muted);
+}
+.ds-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 14px 10px;
+}
+.ds-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.ds-scroll.is-refreshing {
+  opacity: 0.55;
+  transition: opacity 120ms ease;
+}
+.ds-panel-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.ds-panel-note {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--ee-color-muted);
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-panel-tools .cs-status-chip {
+  margin-left: auto;
+}
+.ds-panel-empty {
+  margin: 4px 0;
+}
+.ds-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* segmented control */
+.ds-seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: var(--cs-ctl-radius, 10px);
+  background: var(--ee-color-surface-soft);
+}
+.ds-seg button {
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ee-color-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-seg button:hover {
+  color: var(--ee-color-ink);
+}
+.ds-seg button.is-active {
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-primary-ink);
+  box-shadow: 0 0 0 1px var(--ee-color-hairline);
+}
+.ds-seg button:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 1px;
+}
+
+/* state table */
+.ds-state-table {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.ds-state-table td.is-left,
+.ds-state-table th.is-left {
+  text-align: left;
+  white-space: nowrap;
+}
+.ds-state-table tbody tr {
+  cursor: pointer;
+}
+.ds-state-table tbody tr:hover td {
+  background: var(--ee-color-surface-soft);
+}
+.ds-state-table tbody tr.is-current:hover td {
+  background: var(--ee-color-primary-tint);
+}
+.ds-state-table td.is-taken {
+  box-shadow: inset 0 0 0 1.5px var(--ee-color-copper);
+  border-radius: 4px;
+}
+.ds-st-name {
+  font-weight: 600;
+}
+.ds-st-init {
+  margin-left: 6px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ee-color-muted);
+}
+.ds-code {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--ee-color-surface-soft);
+  border: 1px solid var(--ee-color-hairline);
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--ee-color-body);
+}
+.ds-state-table tr.is-current .ds-code {
+  background: var(--ee-color-surface-card);
+  border-color: var(--ee-color-primary);
+  color: var(--ee-color-primary-ink);
+}
+
+/* design panel */
+.ds-assign {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ds-assign-item .ds-code {
+  margin-left: 4px;
+}
+.ds-eq-head {
+  margin: 8px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ee-color-muted);
+}
+.ds-eq-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ds-eq {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--ee-color-hairline);
+}
+.ds-eq:last-child {
+  border-bottom: 0;
+}
+.ds-eq-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ds-eq-tex {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  font-size: 15px;
+  color: var(--ee-color-ink);
+}
+.ds-eq-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ee-color-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-eq-toggle:hover {
+  color: var(--ee-color-primary-ink);
+  background: var(--ee-color-primary-tint);
+}
+.ds-eq-toggle svg {
+  transition: transform 100ms ease;
+}
+.ds-eq-toggle.is-open svg {
+  transform: rotate(90deg);
+}
+.ds-eq-toggle:focus-visible {
+  outline: 2px solid var(--cs-accent);
+}
+.ds-minik {
+  display: inline-grid;
+  gap: 2px;
+  margin: 4px 0 6px;
+  align-items: center;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+.ds-minik-h,
+.ds-minik-corner {
+  text-align: center;
+  color: var(--ee-color-muted);
+  padding: 0 4px;
+}
+.ds-minik-c {
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 4px;
+  color: var(--ee-color-muted);
+}
+.ds-minik-c.is-one {
+  background: var(--ee-color-primary-tint);
+  border-color: var(--ee-color-primary);
+  color: var(--ee-color-primary-ink);
+  font-weight: 700;
+}
+.ds-minik-c.is-x {
+  background: var(--ee-color-surface-soft);
+}
+.ds-cost {
+  margin: 8px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--ee-color-hairline);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ee-color-body);
+}
+
+/* simulation panel */
+.ds-sim-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.ds-sim-field input {
+  width: 150px;
+  height: var(--cs-ctl-h, 32px);
+  padding: 0 10px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: var(--cs-ctl-radius, 10px);
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+.ds-sim-field input:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 1px;
+}
+.ds-sim-bitpad,
+.ds-sim-transport {
+  display: inline-flex;
+  gap: 2px;
+}
+.ds-chip-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--ee-color-hairline);
+  border-radius: 8px;
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-body);
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  cursor: pointer;
+}
+.ds-chip-btn:hover {
+  border-color: var(--ee-color-primary);
+  color: var(--ee-color-primary-ink);
+}
+.ds-sim-run {
+  height: var(--cs-ctl-h, 32px);
+  padding: 0 14px;
+}
+.ds-sim-chip {
+  margin-left: auto;
+}
+.ds-sim-line {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ee-color-muted);
+}
+.ds-sim-line strong {
+  color: var(--ee-color-ink);
+  font-size: 13px;
+}
+.ds-scroll-x {
+  overflow-x: auto;
+  overflow-y: auto;
+}
+.ds-timing {
+  position: relative;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+}
+.ds-timing svg {
+  display: block;
+}
+.ds-timing.is-stale {
+  opacity: 0.5;
+}
+.ds-tg-grid {
+  stroke: var(--ee-color-hairline);
+  stroke-width: 1;
+}
+.ds-tg-now {
+  fill: var(--ee-color-primary-tint);
+}
+.ds-tg-label {
+  fill: var(--ee-color-body);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-tg-tick {
+  fill: var(--ee-color-muted);
+  font-size: 10.5px;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-tg-wave {
+  fill: none;
+  stroke: var(--ee-color-body);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+.ds-tg-clk {
+  stroke: var(--ee-color-muted);
+  stroke-width: 1.5;
+}
+.ds-tg-out .ds-tg-wave {
+  stroke: var(--ee-color-accent);
+  stroke-width: 2.25;
+}
+.ds-tg-unknown {
+  stroke: var(--ee-color-muted);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+.ds-tg-bus {
+  fill: var(--ee-color-surface-soft);
+  stroke: var(--ee-color-body);
+  stroke-width: 1.25;
+}
+.ds-tg-out .ds-tg-bus {
+  stroke: var(--ee-color-accent);
+}
+.ds-tg-text {
+  fill: var(--ee-color-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ds-tg-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+/* dock head extras */
+.ds-validate {
+  max-width: 46ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.ds-validate.is-ok {
+  background: var(--ee-semantic-up-tint);
+  color: var(--ee-semantic-up-text);
+}
+.ds-validate.is-bad {
+  background: var(--ee-semantic-warn-tint);
+  color: var(--ee-semantic-warn-text);
+}
+.ds-dock-head .ds-badge-stale {
+  margin-left: 0;
+}
+.ds-narrow-tabs {
+  display: none;
+}
+
+/* wide: all three at once; narrow: tabs */
+@container dsdock (max-width: 1099px) {
+  .ds-narrow-tabs {
+    display: flex;
+  }
+  .ds-panels {
+    display: block;
+  }
+  .ds-panel {
+    display: none;
+    height: 100%;
+  }
+  .ds-panel.is-tab-active {
+    display: flex;
+  }
+  .ds-panel + .ds-panel {
+    border-left: 0;
+  }
+  .ds-panel-head {
+    display: none;
+  }
+}
+
+/* ---- Logic dock: K-map tab ---- */
+.ds-kmap-view {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.ds-kmap-truth {
+  max-height: 100%;
+}
+.ds-kmap-view .ds-table-compact {
+  min-width: 0;
+  width: 100%;
+}
+.ds-kmap-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ds-kmap-view .ds-kmap {
+  gap: 3px;
+}
+.ds-kmap-view .ds-kmap-cell {
+  min-width: 44px;
+  min-height: 36px;
+  color: var(--ee-color-ink);
+}
+.ds-kmap-axis,
+.ds-kmap-corner {
+  text-align: center;
+  margin: 0;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+.ds-kmap-actions {
+  display: flex;
+  gap: 8px;
+}
+.ds-kmap-result {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* ---- logic wires ---- */
+.ds-logic-canvas .ds-junction {
+  fill: var(--ee-color-ink);
+  pointer-events: none;
+}
+
+/* The canvas shows only once it is fitted, then fades in: no unfitted frame, no zoom animation. */
+.ds-app .ds-canvas-flow {
+  opacity: 0;
+}
+.ds-app .ds-canvas-flow.is-ready {
+  opacity: 1;
+  animation: ds-fade-in 120ms ease-out both;
+}
+.ds-app.is-switching .ds-canvas-flow.is-ready {
+  opacity: 0.55;
+}
+.ds-tg-sub {
+  fill: var(--ee-color-muted);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.ds-state-table td,
+.ds-state-table th {
+  white-space: nowrap;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.ds-state-table th {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.ds-state-table td,
+.ds-state-table th {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.ds-kmap-view .ds-kmap {
+  align-self: flex-start;
+  justify-content: start;
+}
+
+/* Very narrow windows: keep the primary action reachable. */
+@media (max-width: 1100px) {
+  .ds-app .ds-bar .cs-preset-select {
+    width: 132px;
+  }
+  .ds-app .ds-bar .cs-simulate-btn span,
+  .ds-app .ds-bar .cs-tool-readout {
+    display: none;
+  }
+  .ds-app .ds-bar .cs-simulate-btn {
+    width: var(--cs-ctl-h);
+    padding: 0;
+    justify-content: center;
+  }
+  .ds-app .ds-bar .cs-preset-label {
+    display: none;
+  }
+}

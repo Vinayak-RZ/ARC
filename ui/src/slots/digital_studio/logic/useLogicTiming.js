@@ -16,6 +16,7 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const seq = useRef(0);
+  const store = useRef({}); // resetKey -> last good analysis, so returning to a section shows it at once
   const pendingFix = useRef(null);
   const autoStim = useRef(true); // until the user (or a hazard replay) picks a stimulus
   const [fixedHazard, setFixedHazard] = useState(null);
@@ -33,13 +34,14 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
   useEffect(() => {
     seq.current += 1;
     pendingFix.current = null;
-    autoStim.current = true;
+    const hit = store.current[resetKey];
+    autoStim.current = !hit;
     setFixedHazard(null);
-    setAnalysis(null);
+    setAnalysis(hit ? hit.analysis : null);
     setError("");
     setNotice("");
     setPending(false);
-    setStim(DEFAULT_STIM);
+    setStim(hit ? hit.stim : DEFAULT_STIM);
   }, [resetKey]);
 
   useEffect(() => {
@@ -55,6 +57,12 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
       setPending(false);
       return undefined;
     }
+    const hit = store.current[resetKey];
+    if (hit && hit.logic === logic && hit.stimKey === stimKey) {
+      seq.current += 1;
+      setPending(false);
+      return undefined;
+    }
     setPending(true);
     const mine = (seq.current += 1);
     const timer = setTimeout(() => {
@@ -63,6 +71,7 @@ export function useLogicTiming({ logic, active, resetKey, commit }) {
           if (mine !== seq.current) return;
           setAnalysis(d);
           setError("");
+          store.current[resetKey] = { analysis: d, logic, stim: effStim, stimKey };
           const pf = pendingFix.current;
           if (pf) {
             pendingFix.current = null;
