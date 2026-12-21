@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import importlib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Literal
 
@@ -68,6 +68,8 @@ class StudioSpec:
     # The studio's HTTP routes for the local UI, as "module:function"; the function takes
     # (app, *, root). Named, not imported, so the MCP server never loads FastAPI.
     routes: str | None = None
+    # Old tool name -> current name. Old names are still routed (not listed) for one release.
+    aliases: dict[str, str] = field(default_factory=dict, compare=False, hash=False)
 
     @property
     def tool_names(self) -> tuple[str, ...]:
@@ -87,6 +89,13 @@ def check_spec(spec: StudioSpec) -> None:
         raise RegistryError(f"{where}: state must be one of {', '.join(STATE_KINDS)}")
     if not spec.tools:
         raise RegistryError(f"{where}: a studio needs at least one tool")
+    if not spec.tool_prefix.startswith(spec.id.split("_")[0]):
+        raise RegistryError(f"{where}: tool_prefix must start with the studio id (e.g. {spec.id}_studio_)")
+    for old, new in spec.aliases.items():
+        if new not in spec.tool_names:
+            raise RegistryError(f"{where}: alias {old!r} points to {new!r}, which is not one of its tools")
+        if old in spec.tool_names:
+            raise RegistryError(f"{where}: alias {old!r} is also a current tool name")
     if spec.routes is not None and (spec.routes.count(":") != 1 or not all(spec.routes.split(":"))):
         raise RegistryError(f"{where}: routes must be 'package.module:function'")
     if spec.state == "session":
@@ -135,6 +144,10 @@ def check_all(specs: tuple[StudioSpec, ...]) -> None:
         if dup:
             raise RegistryError(f"tool names used by two studios: {sorted(dup)}")
         names |= set(spec.tool_names)
+    old = [a for spec in specs for a in spec.aliases]
+    clash = (set(old) & names) | {a for a in old if old.count(a) > 1}
+    if clash:
+        raise RegistryError(f"old tool names that clash with a tool or another alias: {sorted(clash)}")
 
 
 @lru_cache(maxsize=1)
@@ -188,7 +201,15 @@ def studio_tools() -> list[dict[str, Any]]:
 
 @lru_cache(maxsize=1)
 def _routes() -> dict[str, StudioSpec]:
-    return {name: s for s in studios() for name in s.tool_names}
+    out = {name: s for s in studios() for name in s.tool_names}
+    out.update({old: s for s in studios() for old in s.aliases})
+    return out
+
+
+def current_name(tool_name: str) -> str:
+    """The current name of a tool, given a current or an old (aliased) name."""
+    spec = owner(tool_name)
+    return spec.aliases.get(tool_name, tool_name) if spec else tool_name
 
 
 def owner(tool_name: str) -> StudioSpec | None:
@@ -221,6 +242,14 @@ def call_tool(name: str, args: dict[str, Any] | None) -> dict[str, Any]:
     spec = owner(name)
     if spec is None:
         return _fail(f"unknown tool {name}")
+    current = spec.aliases.get(name, name)
+    out = _run(spec, current, args)
+    if current != name:
+        out["renamed"] = {"from": name, "to": current, "note": "the old name works until the next release"}
+    return out
+
+
+def _run(spec: StudioSpec, name: str, args: dict[str, Any] | None) -> dict[str, Any]:
     if args is not None and not isinstance(args, dict):
         return _fail("arguments must be an object")
     try:

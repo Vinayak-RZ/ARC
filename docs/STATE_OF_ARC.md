@@ -23,7 +23,7 @@ Headline on `main` (PR #61): Learn curriculum, Studio workspaces, 80 workflow re
 | Teaching sim labs | Rectifier, converter, IDMT, lead in `ui/src/studio-engine/labs/` |
 | Learn page | `learn/curriculum.yaml`, `ui_server/learn_routes.py`, Playwright `learn.spec.ts` |
 | MCP core verbs | `mcp/server.py`: `list_workflows`, `retrieve`, `open_ui`, `simulate_attachment`, `propose_composition`, `label`, `run_workflow`, reference and trap tools |
-| Circuit MCP | `arc_circuit_derive_verify`, image-to-netlist (confirm path), unit benchmark |
+| Circuit MCP | `circuit_studio_derive_verify`, image-to-netlist (confirm path), unit benchmark |
 | Reference library | `reference/data/`, CLI `reference search|get|engine`, MCP `arc_reference_*` |
 | Eval / benchmark | `eval/gold/` (48 `task.md` files on disk per `find eval/gold -name task.md \| wc -l`), `scripts/check_circuit_evals.py`, `benchmark_v01/` |
 
@@ -73,8 +73,8 @@ Control Studio: MCP/CLI/UI → session JSON under .electrical-engineer/control_s
 |-------|----------|
 | `lab_meta.json` + op_log on runs | `collab/lab_meta.py`, `circuit/run_session.py` |
 | Verify-after-derive (flag mismatch only when sim runs) | `collab/workflow.py`, node `seed-circuit-lab`, `derive-circuit.yaml` |
-| Circuit MCP lab tools | `arc_circuit_lab_*` in `circuit/mcp_lab.py` |
-| Control finish on run | MCP `arc_lab_finish_control` |
+| Circuit MCP lab tools | `circuit_studio_*` in `circuit/mcp_lab.py` |
+| Control finish on run | MCP `lab_collab_finish_control` |
 | CLI | `electrical-engineer lab get|finish|simulate|open` |
 | API | `GET /api/runs/{id}/lab`, `GET /api/runs/{id}/events` (SSE), enriched run detail `lab` |
 | UI | Problem **Open in lab**; Studio `circuits` with `?run=` shared save + SSE; Diagram tab SSE refresh |

@@ -25,7 +25,7 @@ SPECS = registry.studios()
 STUDIO_TOOL_NAMES = [name for s in SPECS for name in s.tool_names]
 # Tools that start a workflow or a subprocess when called; they still get the envelope checks
 # with a missing argument, but not a blind empty call.
-_HEAVY = {"arc_circuit_derive_verify", "arc_circuit_unit_benchmark"}
+_HEAVY = {"circuit_studio_derive_verify", "circuit_studio_unit_benchmark"}
 
 
 def _ui_tabs() -> set[str]:
@@ -314,3 +314,26 @@ def test_stdio_loop_survives_bad_lines_and_unknown_methods() -> None:
     assert replies[4]["id"] == 3 and len(replies[4]["result"]["tools"]) == len(TOOLS)
     assert replies[5]["id"] == 4 and replies[5]["result"]["isError"] is True  # missing session_id: a result, not a crash
     assert len(replies) == 6
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [(old, new) for s in registry.studios() for old, new in s.aliases.items()],
+)
+def test_old_tool_names_still_route_and_say_they_were_renamed(old: str, new: str) -> None:
+    assert old not in {t["name"] for t in TOOLS}  # not listed
+    assert registry.current_name(old) == new
+    if new in _HEAVY:
+        return
+    out = registry.call_tool(old, {"run_id": "nope-run"} if "finish" not in new else {})
+    assert out["renamed"] == {"from": old, "to": new, "note": "the old name works until the next release"}
+
+
+def test_prefix_must_start_with_the_studio_id() -> None:
+    with pytest.raises(RegistryError, match="start with the studio id"):
+        check_spec(_spec(tool_prefix="other_", tools=({"name": "other_run", "description": "x", "inputSchema": {"type": "object"}},)))
+
+
+def test_alias_must_point_at_a_tool() -> None:
+    with pytest.raises(RegistryError, match="not one of its tools"):
+        check_spec(_spec(aliases={"old_run": "demo_studio_missing"}))

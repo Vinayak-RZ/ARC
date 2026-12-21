@@ -10,7 +10,7 @@ from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
-        "name": "arc_lab_finish_control",
+        "name": "lab_collab_finish_control",
         "description": "Seed Control Studio for a run, simulate, optional derive check.",
         "inputSchema": {
             "type": "object",
@@ -27,7 +27,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
 
 
 def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
-    if name != "arc_lab_finish_control":
+    if name != "lab_collab_finish_control":
         return {"error": f"unknown {name}", "waits": False}
     root = project_root()
     rid = str(args.get("run_id") or new_run_id())
@@ -46,10 +46,11 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
 STUDIO = StudioSpec(
     id="lab",
     title="Lab collaboration",
-    tool_prefix="arc_lab_",
+    tool_prefix="lab_collab_",
     state="run",
     tools=tuple(TOOL_DEFS),
     handle=handle_tool,
+    aliases={"arc_lab_finish_control": "lab_collab_finish_control"},  # old name, kept for one release
     ui_tab=None,
     summary="Finish a shared control lab on a run and verify it against the golden answer.",
 )

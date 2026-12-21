@@ -24,7 +24,7 @@ Tracking issue: [#93](https://github.com/Vinayak-RZ/ARC/issues/93).
 | Rule | Why |
 |---|---|
 | Unique `id` (lower case, `_` allowed) | One name across docs, CLI, UI |
-| Unique `tool_prefix` ending in `_`, not overlapping another prefix | Agents and routing can tell studios apart |
+| Unique `tool_prefix` ending in `_`, starting with the studio id (`<id>_studio_` by convention), not overlapping another prefix | Agents and routing can tell studios apart |
 | Every tool name starts with the prefix | Same |
 | Every tool has a description and an `inputSchema` of `type: object`; every `required` key is in `properties` | Hosts validate arguments from the schema |
 | `state` is `session`, `singleton`, `run` or `stateless` | Says where shared state lives (below) |
@@ -58,6 +58,21 @@ def apply_diagram(session_id, diagram, *, author, op, target=None, root=None):
 ```
 
 The contract test creates, edits, undoes and redoes a session in every registered session studio.
+
+## Renaming a tool
+
+Hosts and skills remember tool names, so a rename keeps the old name working for one release: put
+`{"old_name": "new_name"}` in the spec's `aliases`. The old name is no longer listed, still routes to
+the new tool, and its result carries `renamed: {from, to, note}` so the agent learns the new name.
+Remove the alias in the release after, with a line in the release notes.
+
+Renamed in #93 (old names work until the next release):
+
+| Old | New |
+|---|---|
+| `arc_circuit_lab_<verb>` (open, set_graph, add_part, connect, simulate, finish_solve, re_derive, get) | `circuit_studio_<verb>` |
+| `arc_circuit_derive_verify`, `arc_circuit_image_to_netlist`, `arc_circuit_unit_benchmark` | `circuit_studio_derive_verify`, `circuit_studio_image_to_netlist`, `circuit_studio_unit_benchmark` |
+| `arc_lab_finish_control` | `lab_collab_finish_control` |
 
 ## Naming tools
 

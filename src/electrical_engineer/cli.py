@@ -333,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
         if not run_dir.is_dir():
             create_run_dir(root, rid)
         if args.action == "get":
-            out = mcp_lab.handle_tool("arc_circuit_lab_get", {"run_id": rid})
+            out = mcp_lab.handle_tool("circuit_studio_get", {"run_id": rid})
             print(json.dumps(out, indent=2))
             return 0 if "error" not in out else 1
         if args.action == "finish":
@@ -348,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if verify.get("ok") else 1
         if args.action == "simulate":
             prob = json.loads(args.problem) if args.problem else {}
-            out = mcp_lab.handle_tool("arc_circuit_lab_simulate", {"run_id": rid, "problem": prob})
+            out = mcp_lab.handle_tool("circuit_studio_simulate", {"run_id": rid, "problem": prob})
             print(json.dumps(out, indent=2))
             return 0 if out.get("ok") else 1
         if args.action == "open":
