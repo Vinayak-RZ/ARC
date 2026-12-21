@@ -92,6 +92,45 @@ def _lti() -> dict[str, Any]:
     return out
 
 
+ANALOG_F = [0.0, 0.4, 1.0, 2.7]
+ANALOG = {
+    "butter_lp4": {"design": "butterworth", "type": "lowpass", "order": 4},
+    "butter_hp3": {"design": "butterworth", "type": "highpass", "order": 3},
+    "butter_bp2": {"design": "butterworth", "type": "bandpass", "order": 2, "f0": 3.0, "W": 1.0},
+    "cheby_lp5": {"design": "chebyshev1", "type": "lowpass", "order": 5, "ripple_db": 0.5},
+    "cheby_hp4": {"design": "chebyshev1", "type": "highpass", "order": 4, "ripple_db": 2.0},
+    "rc_lp_parts": {"design": "rc", "type": "lowpass", "by": "parts", "R_ohm": 1000.0, "C_farad": 159e-6},
+    "rlc_bp_q5": {"design": "rlc", "type": "bandpass", "by": "fc", "f0": 3.0, "Q": 5.0},
+    "rlc_lp_critical": {"design": "rlc", "type": "lowpass", "by": "fc", "W": 1.0, "Q": 0.5},
+}
+ANALOG_INPUT = "(u(t)-u(t-2))*(1+0.5*sin(3t))"
+
+
+def _analog(spec: dict[str, Any]) -> dict[str, Any]:
+    from electrical_engineer.signals_studio.schema import DEFAULTS
+
+    p = {**DEFAULTS["filters"], **spec, "input": ANALOG_INPUT}
+    d = c.analog_design(p)
+    curves = c.filter_curves(p)
+    y = curves["y"]
+    return {
+        "mag": [float(v) for v in np.abs(c.zpk_response(d["zeros"], d["poles"], d["gain"], np.array(ANALOG_F)))],
+        "gd": [float(v) for v in c.group_delay(d["zeros"], d["poles"], np.array(ANALOG_F))],
+        "h": [float(v) for v in c.analog_impulse(d["zeros"], d["poles"], d["gain"], np.array([0.1, 0.5, 1.3]))],
+        "f_ref": d["f_ref"],
+        "t0": float(curves["tx"][0]),
+        "t1": float(curves["tx"][-1]),
+        "y_peak": float(np.max(np.abs(y))),
+        "y_energy": c.trapz(curves["ty"], y * y),
+        "y_at": [float(y[i]) for i in (500, 1500, 3000)],
+    }
+
+
+def _ideal_out(kind: str, taper: str) -> dict[str, Any]:
+    _, _, ty, y = c.ideal_output(kind, 1.0, 3.0, 4.0, 8.0, taper, "u(t)-u(t-2)")
+    return {"n": int(y.size), "t0": float(ty[0]), "y_peak": float(np.max(np.abs(y))), "y_energy": c.trapz(ty, y * y)}
+
+
 def cases() -> dict[str, Any]:
     pulse = c._vectorize("u(n)-u(n-3)", "n")(np.arange(8))
     return {
@@ -129,6 +168,15 @@ def cases() -> dict[str, Any]:
         "extent_exp_2t": list(c.expr_extent("exp(-2t)*u(t)")[0]),
         "zdomain": _zdomain(),
         "lti": _lti(),
+        "analog_f": ANALOG_F,
+        "analog": {k: _analog(v) for k, v in ANALOG.items()},
+        "ideal_out": {"lowpass_rect": _ideal_out("lowpass", "rect"), "highpass_hamming": _ideal_out("highpass", "hamming")},
+        "seq_formula": {
+            "exp_0_8": list(c.formula_sequence("0.8^n*u(n)", -3, 10)),
+            "pulse_5": list(c.formula_sequence("u(n)-u(n-5)", -4, 12)),
+            "delta_avg": list(c.formula_sequence("0.5*(delta(n)+delta(n-1))", -2, 6)),
+            "zero": list(c.formula_sequence("0*n", 2, 9)),
+        },
     }
 
 

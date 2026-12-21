@@ -5,10 +5,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makePeriodic, makeSignal, transformOf } from "./library.js";
-import { convDT, convGrids, overlapAt } from "./convolve.js";
+import { convDT, convGrids, overlapAt, sequenceFromFormula } from "./convolve.js";
 import { aliasOf, seriesCoeffs } from "./fourier.js";
 import { impulseAt, stepAt } from "./laplace.js";
-import { practicalFilter } from "./filters.js";
+import { analogDesign, analogImpulse, analogOutput, analogWindow, groupDelay, idealOutput, practicalFilter, trapzSq, zpkAt } from "./filters.js";
 import { dtfs } from "./discrete.js";
 import { exprExtent, exprFn } from "./expr.js";
 
@@ -110,5 +110,67 @@ describe("browser maths matches the server's (parity.json)", () => {
     const [a, b] = exprExtent("exp(-2t)*u(t)").extent;
     near(a, P.extent_exp_2t[0], 1e-9, "extent lo");
     near(b, P.extent_exp_2t[1], 1e-9, "extent hi");
+  });
+
+  it("practical analog filters: |H|, group delay, h(t) and the output to a typed input", () => {
+    // Same specs and input as ANALOG / ANALOG_INPUT in parity.py.
+    const DEF = { type: "lowpass", W: 1, f0: 3, order: 4, ripple_db: 1, by: "fc", Q: 0.707, R_ohm: 100, L_henry: 0.01, C_farad: 1e-6 };
+    const SPECS = {
+      butter_lp4: { design: "butterworth", type: "lowpass", order: 4 },
+      butter_hp3: { design: "butterworth", type: "highpass", order: 3 },
+      butter_bp2: { design: "butterworth", type: "bandpass", order: 2, f0: 3, W: 1 },
+      cheby_lp5: { design: "chebyshev1", type: "lowpass", order: 5, ripple_db: 0.5 },
+      cheby_hp4: { design: "chebyshev1", type: "highpass", order: 4, ripple_db: 2 },
+      rc_lp_parts: { design: "rc", type: "lowpass", by: "parts", R_ohm: 1000, C_farad: 159e-6 },
+      rlc_bp_q5: { design: "rlc", type: "bandpass", by: "fc", f0: 3, Q: 5 },
+      rlc_lp_critical: { design: "rlc", type: "lowpass", by: "fc", W: 1, Q: 0.5 },
+    };
+    const input = "(u(t)-u(t-2))*(1+0.5*sin(3t))";
+    const x = makeSignal("custom", { expr: input });
+    for (const [name, spec] of Object.entries(SPECS)) {
+      const want = P.analog[name];
+      const sys = analogDesign({ ...DEF, ...spec });
+      near(sys.fRef, want.f_ref, 1e-12, `${name} f_ref`);
+      P.analog_f.forEach((f, i) => {
+        near(Math.hypot(...zpkAt(sys, f)), want.mag[i], 1e-9, `${name} |H(${f})|`);
+        near(groupDelay(sys, f), want.gd[i], 1e-9, `${name} τ(${f})`);
+      });
+      [0.1, 0.5, 1.3].forEach((t, i) => near(analogImpulse(sys, t), want.h[i], 1e-7, `${name} h(${t})`));
+      const ts = analogWindow(sys, exprExtent(input).extent);
+      near(ts[0], want.t0, 1e-12, `${name} t0`);
+      near(ts[ts.length - 1], want.t1, 1e-12, `${name} t1`);
+      const y = analogOutput(sys, ts, ts.map(x));
+      near(Math.max(...y.map(Math.abs)), want.y_peak, 1e-8, `${name} peak`);
+      near(trapzSq(ts, y), want.y_energy, 1e-8, `${name} energy`);
+      [500, 1500, 3000].forEach((k, i) => near(y[k], want.y_at[i], 1e-8, `${name} y[${k}]`));
+    }
+  });
+
+  it("typed input through the windowed ideal filter", () => {
+    const x = makeSignal("custom", { expr: "u(t)-u(t-2)" });
+    const extent = exprExtent("u(t)-u(t-2)").extent;
+    for (const [name, type, taper] of [["lowpass_rect", "lowpass", "rect"], ["highpass_hamming", "highpass", "hamming"]]) {
+      const out = idealOutput({ type, W: 1, f0: 3, td: 4, L: 8, taper }, x, extent);
+      const want = P.ideal_out[name];
+      assert.equal(out.y.length, want.n, `${name} samples`);
+      near(out.ty[0], want.t0, 1e-12, `${name} t0`);
+      near(Math.max(...out.y.map(Math.abs)), want.y_peak, 1e-9, `${name} peak`);
+      near(trapzSq(out.ty, out.y), want.y_energy, 1e-9, `${name} energy`);
+    }
+  });
+
+  it("sequences typed as formulas in n", () => {
+    const got = {
+      exp_0_8: sequenceFromFormula("0.8^n*u(n)", -3, 10),
+      pulse_5: sequenceFromFormula("u(n)-u(n-5)", -4, 12),
+      delta_avg: sequenceFromFormula("0.5*(delta(n)+delta(n-1))", -2, 6),
+      zero: sequenceFromFormula("0*n", 2, 9),
+    };
+    for (const [name, { values, start }] of Object.entries(got)) {
+      const [wv, ws] = P.seq_formula[name];
+      assert.equal(start, ws, `${name} start`);
+      assert.equal(values.length, wv.length, `${name} length`);
+      values.forEach((v, i) => near(v, wv[i], 1e-12, `${name}[${i}]`));
+    }
   });
 });

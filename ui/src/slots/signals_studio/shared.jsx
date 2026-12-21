@@ -42,6 +42,21 @@ export const SharedProvider = SharedContext.Provider;
 
 /** Field names the change notice uses, in students' terms. */
 const FIELD_LABEL = {
+  design: "filter design",
+  order: "order N",
+  ripple_db: "ripple",
+  by: "set by",
+  Q: "quality factor Q",
+  R_ohm: "R",
+  L_henry: "L",
+  C_farad: "C",
+  input: "input x(t)",
+  f_test: "test frequency",
+  seq: "sequence source",
+  x_expr: "x[n] formula",
+  h_expr: "h[n] formula",
+  k_lo: "first sample",
+  k_hi: "last sample",
   mode: "analysis",
   z_source: "H(z) or difference equation",
   hz: "H(z)",

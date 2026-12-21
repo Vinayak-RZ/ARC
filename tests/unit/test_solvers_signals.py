@@ -135,3 +135,60 @@ def test_numeric_fourier_series() -> None:
     assert sq["a0"] == pytest.approx(0, abs=1e-9) and sq["c1"] == pytest.approx(4 / math.pi, rel=1e-6)
     pt = _solve("fourier_series_numeric", waveform="pulse_train", amplitude=2, period_s=1, duty=0.25)["result"]
     assert pt["a0"] == pytest.approx(0.5) and pt["c1"] == pytest.approx(4 / math.pi * math.sin(math.pi / 4))
+
+
+# --- Practical analog filters (scipy.signal design; closed-form goldens) ---
+
+
+@pytest.mark.parametrize("order", [1, 2, 3, 4, 6, 8])
+def test_butterworth_is_3db_down_at_cutoff_with_textbook_dc_delay(order: int) -> None:
+    res = _solve("analog_filter_response", design="butterworth", kind="lowpass", W=2.0, order=order)["result"]
+    assert res["gain_db"] == pytest.approx(-10 * math.log10(2), abs=1e-9)
+    # τ(0) = 1 / (ω_c sin(π / 2N))
+    assert res["group_delay_s"] == pytest.approx(1 / (2 * math.pi * 2.0 * math.sin(math.pi / (2 * order))), rel=1e-6)
+
+
+@pytest.mark.parametrize(("order", "ripple"), [(3, 0.5), (4, 1.0), (5, 3.0)])
+def test_chebyshev_is_down_by_the_ripple_at_its_edge(order: int, ripple: float) -> None:
+    res = _solve("analog_filter_response", design="chebyshev1", kind="lowpass", W=1.0, order=order, ripple_db=ripple)["result"]
+    assert res["gain_db"] == pytest.approx(-ripple, abs=1e-9)
+
+
+def test_butterworth_bandpass_edges_and_highpass() -> None:
+    bp = _solve("analog_filter_response", design="butterworth", kind="bandpass", W=1.0, f0=3.0, order=3)["result"]
+    assert bp["f_ref_hz"] == 4.0 and bp["gain_db"] == pytest.approx(-3.0103, abs=1e-4)
+    hp = _solve("analog_filter_response", design="butterworth", kind="highpass", W=1.0, order=2)["result"]
+    assert hp["gain_db"] == pytest.approx(-3.0103, abs=1e-4)
+
+
+def test_rc_cutoff_delay_and_step_output() -> None:
+    # R = 1 kΩ, C = 100 µF: f_c = 1/(2πRC), τ(0) = RC; a 2 s pulse: peak 1 − e^(−2/RC), ∫y² closed form
+    RC = 0.1
+    res = _solve(
+        "analog_filter_response", design="rc", kind="lowpass", W=1.0, by="parts", R_ohm=1000, C_farad=1e-4,
+        expr="u(t)-u(t-2)", t0=0.0, t1=6.0, n_points=60001,
+    )["result"]
+    assert res["f3db_hz"] == pytest.approx(1 / (2 * math.pi * RC), rel=1e-10)
+    assert res["group_delay_s"] == pytest.approx(RC, rel=1e-8)
+    assert res["y_peak"] == pytest.approx(1 - math.exp(-2 / RC), rel=1e-6)
+    a = 1 - math.exp(-2 / RC)
+    # ∫₀² (1 − e^(−t/RC))² dt + ∫ (a e^(−t/RC))² dt over the tail
+    rise = 2 - 2 * RC * (1 - math.exp(-2 / RC)) + RC / 2 * (1 - math.exp(-4 / RC))
+    tail = a * a * RC / 2 * (1 - math.exp(-8 / RC))
+    assert res["y_energy"] == pytest.approx(rise + tail, rel=5e-5)  # the jumps are drawn over one sample
+
+
+@pytest.mark.parametrize("kind", ["lowpass", "highpass", "bandpass"])
+def test_rlc_resonance_and_peak_gain(kind: str) -> None:
+    # L = 1 H, C = 10 mF, R = 5 Ω: ω₀ = 10 rad/s, Q = √(L/C)/R = 2
+    res = _solve("analog_filter_response", design="rlc", kind=kind, W=1.0, by="parts", R_ohm=5, L_henry=1, C_farad=0.01)["result"]
+    assert res["f_res_hz"] == pytest.approx(10 / (2 * math.pi), rel=1e-10)
+    want = 0.0 if kind == "bandpass" else 20 * math.log10(2)  # |H(jω₀)| = Q for low- and high-pass
+    assert res["gain_db"] == pytest.approx(want, abs=1e-9)
+    if kind == "lowpass":
+        assert res["group_delay_s"] == pytest.approx(1 / (2 * 10), rel=1e-6)  # τ(0) = 1/(Q ω₀)
+
+
+def test_analog_filter_refuses_an_rc_bandpass() -> None:
+    with pytest.raises(ValueError, match="no band-pass"):
+        _solve("analog_filter_response", design="rc", kind="bandpass", W=1.0)

@@ -514,3 +514,66 @@ export function texText(text) {
     ({ "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", "^": "\\textasciicircum{}", _: "\\_", "%": "\\%", "#": "\\#", "&": "\\&", $: "\\$", "~": "\\textasciitilde{}" })[c],
   );
 }
+
+/**
+ * Keyboard path and text readout for a plot cursor. It is a focusable slider: ←/→ move the cursor
+ * by `step` (Shift: ×10), Home/End jump to the ends. The values at the cursor are shown under the
+ * plot and read out by screen readers. `items`: [{ label, value, unit }].
+ */
+export function CursorReadout({ label, value, min, max, step, unit = "", onChange, items, symbol = "t", digits = 4 }) {
+  const clamp = (v) => Math.min(max, Math.max(min, v));
+  const text = items.map((it) => `${it.label} = ${fmt(it.value, digits)}${it.unit ? ` ${it.unit}` : ""}`).join(", ");
+  const at = `${symbol} = ${fmt(value, digits)}${unit ? ` ${unit}` : ""}`;
+  return (
+    <div
+      className="ss-cursor"
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      aria-valuetext={`${at}: ${text}`}
+      title="Arrow keys move the cursor (Shift: 10 steps); Home and End jump to the ends"
+      onKeyDown={(e) => {
+        const big = e.shiftKey ? 10 : 1;
+        let next = null;
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") next = value + step * big;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowDown") next = value - step * big;
+        else if (e.key === "PageUp") next = value + step * 10;
+        else if (e.key === "PageDown") next = value - step * 10;
+        else if (e.key === "Home") next = min;
+        else if (e.key === "End") next = max;
+        if (next === null) return;
+        e.preventDefault();
+        onChange(clamp(Math.round(next / step) * step));
+      }}
+    >
+      <span className="ss-cursor-at">{at}</span>
+      {items.map((it) => (
+        <span key={it.label} className="ss-cursor-item tabular-nums">
+          {it.label} = <b>{fmt(it.value, digits)}</b>
+          {it.unit ? ` ${it.unit}` : ""}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Buttons that pick one of a few options (radio group), e.g. Values / Formula. */
+export function Segment({ label, value, options, onChange }) {
+  return (
+    <div className="ss-field">
+      <span className="ss-field-head">
+        <span>{label}</span>
+      </span>
+      <div className="ss-segment" role="radiogroup" aria-label={label}>
+        {options.map(([id, text]) => (
+          <button key={id} type="button" role="radio" aria-checked={value === id} className={value === id ? "is-active" : ""} onClick={() => onChange(id)}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
