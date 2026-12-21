@@ -15,6 +15,7 @@ import math
 from typing import Any
 
 from electrical_engineer.signals_studio.expr import FUNCTION_NAMES, ExprError, check_expr
+from electrical_engineer.signals_studio.sdomain import SDomainError, parse_h
 
 VIEWS = ("convolution", "series", "transform", "laplace", "sampling", "filters", "discrete")
 
@@ -30,6 +31,9 @@ MAX_DISCRETE_SPAN = 400
 SCALES = ("2", "5", "10", "50")
 MAX_SEQ = 32
 MAX_ROOTS = 8
+LAPLACE_INPUTS = ("step", "impulse", "typed")
+SAMPLING_MODES = ("tone", "pulse", "typed", "tones")
+MAX_TONES = 8
 
 
 class SignalsStudioError(ValueError):
@@ -72,8 +76,21 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "scale": "2",
         "side": "causal",
         "t": 1.0,
+        "H": "",
+        "input": "step",
+        "x": "exp(-t)*u(t)",
+        "w": 1.0,
     },
-    "sampling": {"mode": "tone", "f": 3.0, "B": 2.0, "fs": 4.0, "recon": "ideal", "anti_alias": False},
+    "sampling": {
+        "mode": "tone",
+        "f": 3.0,
+        "B": 2.0,
+        "fs": 4.0,
+        "recon": "ideal",
+        "anti_alias": False,
+        "expr": "exp(-abs(t))",
+        "tones": [{"f": 1.0, "amp": 1.0}, {"f": 3.0, "amp": 0.5}],
+    },
     "filters": {"type": "lowpass", "W": 1.0, "f0": 3.0, "delay": 0.0, "length": 8.0, "taper": "rect"},
     "discrete": {"expr": "0.8^n*u(n)", "n0": -5, "n1": 30, "periodic": False, "N0": 8, "omega0": math.pi / 4},
 }
@@ -124,9 +141,30 @@ FIELDS: dict[str, dict[str, str]] = {
         "scale": "s-plane half-width shown: 2, 5, 10 or 50 (it grows on its own to fit roots)",
         "side": '"causal" (right-sided ROC) or "anticausal" (left-sided)',
         "t": "cursor time in seconds (≥ 0)",
+        "H": (
+            "type H(s) as a ratio of polynomials in s, e.g. (s+1)/(s^2+2s+5), 10/(s(s+2)), 5/((s+1)(s+3)); "
+            "implicit products bind first, so 10/s(s+2) = 10/(s(s+2)). Sets roots and gain (degree ≤ 8, "
+            "no more zeros than poles); setting roots or gain afterwards clears it"
+        ),
+        "input": '"step", "impulse" or "typed": the input whose response y(t) is plotted and read at t',
+        "x": (
+            "typed input x(t) for input = typed (taken for t ≥ 0). Sums of u(t), e^(at), t^k, sin, cos, sinh, "
+            "cosh and ramp(t) get an exact X(s) and y(t) by partial fractions; anything else (rect, a delay "
+            "u(t−1), …) is convolved numerically with h(t). " + _TYPED
+        ),
+        "w": "test frequency ω in rad/s (> 0) for the Bode readouts |H(jω)| and ∠H(jω)",
     },
     "sampling": {
-        "mode": '"tone" (a cosine) or "pulse" (sinc²(Bt), bandwidth B)',
+        "mode": (
+            '"tone" (a cosine), "pulse" (sinc²(Bt), bandwidth B), "typed" (any typed x(t) in expr) '
+            'or "tones" (a sum of cosines, tones)'
+        ),
+        "expr": (
+            "typed x(t) for mode typed. Band-limited formulas (cos/sin of a·t, sinc, their sums and products) "
+            "get an exact band edge B and Nyquist rate 2B; anything else is flagged not band-limited and shows "
+            "its 99 % energy bandwidth. " + _TYPED
+        ),
+        "tones": f"mode tones: list of {{f (Hz, > 0), amp}}, 1 to {MAX_TONES} cosines summed",
         "f": "tone frequency in Hz (> 0)",
         "B": "pulse bandwidth in Hz (> 0)",
         "fs": "sampling rate in Hz (> 0)",
@@ -212,6 +250,26 @@ EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
             "label": "sinc²(5t) at 5 Hz with an anti-aliasing filter",
             "params": {"mode": "pulse", "B": 5.0, "fs": 5.0, "anti_alias": True},
         },
+        "typed_sinc_4t": {
+            "label": "Typed sinc(4t): band edge 2 Hz, sampled at 10 Hz",
+            "params": {"mode": "typed", "expr": "sinc(4t)", "fs": 10.0},
+        },
+        "typed_sinc2_under": {
+            "label": "Typed sinc²(2t) at 3 Hz: below the 4 Hz Nyquist rate",
+            "params": {"mode": "typed", "expr": "sinc(2t)^2", "fs": 3.0},
+        },
+        "typed_exp_abs": {
+            "label": "Typed e^(−|t|) at 4 Hz: not band-limited",
+            "params": {"mode": "typed", "expr": "exp(-abs(t))", "fs": 4.0},
+        },
+        "tones_1_3_at_4": {
+            "label": "Tones 1 Hz + 3 Hz at 4 Hz: 3 Hz folds onto 1 Hz",
+            "params": {"mode": "tones", "tones": [{"f": 1.0, "amp": 1.0}, {"f": 3.0, "amp": 0.5}], "fs": 4.0},
+        },
+        "tones_1_3_at_10_zoh": {
+            "label": "Tones 1 Hz + 3 Hz at 10 Hz, zero-order hold",
+            "params": {"mode": "tones", "tones": [{"f": 1.0, "amp": 1.0}, {"f": 3.0, "amp": 0.5}], "fs": 10.0, "recon": "zoh"},
+        },
     },
     "laplace": {
         "exp_2t": {"label": "e^(−2t)u(t) ↔ 1/(s+2)", "params": {"roots": [{"kind": "pole", "re": -2.0, "im": 0.0}], "gain": 1.0}},
@@ -225,6 +283,30 @@ EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
         },
         "rlc_zeta_0_5": {"label": "Series RLC, ζ = 0.5", "params": {"roots": [{"kind": "pole", "re": -0.5, "im": 0.866}], "gain": 1.0}},
         "unstable": {"label": "Unstable: pole +0.5", "params": {"roots": [{"kind": "pole", "re": 0.5, "im": 0.0}], "gain": 1.0}},
+        "typed_h_damped": {
+            "label": "Typed H(s) = (s+1)/(s²+2s+5), step response",
+            "params": {"H": "(s+1)/(s^2+2s+5)", "input": "step", "t": 1.0, "w": 2.0},
+        },
+        "typed_h_integrator": {
+            "label": "Typed H(s) = 10/(s(s+2)): a pole at the origin",
+            "params": {"H": "10/(s(s+2))", "input": "impulse", "t": 1.0},
+        },
+        "typed_h_two_real": {
+            "label": "Typed H(s) = 5/((s+1)(s+3)), partial fractions 2.5/(s+1) − 2.5/(s+3)",
+            "params": {"H": "5/((s+1)(s+3))", "input": "step", "t": 1.0},
+        },
+        "typed_x_exp": {
+            "label": "1/(s+2) driven by e^(−t)u(t): y = e^(−t) − e^(−2t)",
+            "params": {"H": "1/(s+2)", "input": "typed", "x": "exp(-t)*u(t)", "t": 1.0},
+        },
+        "typed_x_cos": {
+            "label": "1/(s+1) driven by cos(2t)u(t)",
+            "params": {"H": "1/(s+1)", "input": "typed", "x": "cos(2t)*u(t)", "t": 2.0, "w": 2.0},
+        },
+        "typed_x_rect": {
+            "label": "1/(s+1) driven by a pulse rect(t−1): no library pair, numerical convolution",
+            "params": {"H": "1/(s+1)", "input": "typed", "x": "rect(t-1)", "t": 1.5},
+        },
     },
 }
 
@@ -342,6 +424,20 @@ def _roots(v: Any) -> list[dict[str, Any]]:
     return out
 
 
+def _tones(v: Any) -> list[dict[str, float]]:
+    if not isinstance(v, list) or not v:
+        raise SignalsStudioError('sampling.tones must be a non-empty list of {"f": Hz, "amp": amplitude}')
+    if len(v) > MAX_TONES:
+        raise SignalsStudioError(f"sampling.tones takes at most {MAX_TONES} tones, got {len(v)}")
+    out = []
+    for i, tone in enumerate(v):
+        if not isinstance(tone, dict) or set(tone) - {"f", "amp"} or "f" not in tone:
+            raise SignalsStudioError(f'sampling.tones[{i}] must be an object {{"f": Hz, "amp": amplitude}}')
+        out.append({"f": _num("sampling", f"tones[{i}].f", tone["f"], positive=True),
+                    "amp": _num("sampling", f"tones[{i}].amp", tone.get("amp", 1.0))})
+    return out
+
+
 def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Apply ``patch`` to ``current`` for one view. Returns (new params, the fields that changed).
 
@@ -418,7 +514,27 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
             else:
                 out[key] = _num(view, key, v)
         elif view == "laplace":
-            if key == "roots":
+            if key == "H":
+                if isinstance(v, str) and not v.strip():
+                    out[key] = ""
+                else:
+                    try:
+                        h = parse_h(v)
+                    except SDomainError as exc:
+                        raise SignalsStudioError(f"laplace.H: {exc}") from None
+                    try:
+                        out["roots"] = _roots(h["roots"])
+                    except SignalsStudioError as exc:
+                        raise SignalsStudioError(str(exc).replace("laplace.roots", "laplace.H")) from None
+                    out["gain"] = h["gain"]
+                    out[key] = v.strip()
+            elif key == "input":
+                out[key] = _choice(view, key, v, LAPLACE_INPUTS)
+            elif key == "x":
+                out[key] = _expr(view, key, v, "t")
+            elif key == "w":
+                out[key] = _num(view, key, v, positive=True)
+            elif key == "roots":
                 out[key] = _roots(v)
             elif key == "gain":
                 out[key] = _num(view, key, v)
@@ -430,7 +546,11 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
                 out[key] = _num(view, key, v, lo=0.0)
         else:  # sampling
             if key == "mode":
-                out[key] = _choice(view, key, v, ("tone", "pulse"))
+                out[key] = _choice(view, key, v, SAMPLING_MODES)
+            elif key == "expr":
+                out[key] = _expr(view, key, v, "t")
+            elif key == "tones":
+                out[key] = _tones(v)
             elif key == "recon":
                 out[key] = _choice(view, key, v, RECON)
             elif key == "anti_alias":
@@ -442,5 +562,11 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
             raise SignalsStudioError(f"discrete.n1 must be above n0 ({out['n0']}), got {out['n1']}")
         if out["n1"] - out["n0"] + 1 > MAX_DISCRETE_SPAN:
             raise SignalsStudioError(f"discrete shows at most {MAX_DISCRETE_SPAN} samples; n1 − n0 + 1 is {out['n1'] - out['n0'] + 1}")
+    if view == "laplace":
+        if patch.get("H"):
+            patch = {**patch, "roots": out["roots"], "gain": out["gain"]}  # report what H set
+        elif ("roots" in patch or "gain" in patch) and "H" not in patch and out.get("H"):
+            out["H"] = ""  # the typed H(s) no longer describes the roots
+            patch = {**patch, "H": ""}
     changed = {k: out[k] for k in patch if out[k] != current.get(k)}
     return out, changed

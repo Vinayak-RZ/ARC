@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 import warnings
 
@@ -127,14 +128,21 @@ def sampling_alias(f_signal_hz: float, fs_hz: float) -> dict:
     }
 
 
-def _inverse_laplace_at_t(num: list[float], den: list[float], t_eval: float) -> float:
+def _residue_powers(num: list[float], den: list[float]) -> tuple[np.ndarray, np.ndarray, list[int], np.ndarray]:
+    """scipy residues with the power of each term: a repeated pole is listed once per power, in
+    increasing order, so r_i/(s − p_i)^k_i ↔ r_i·t^(k_i−1)/(k_i−1)!·e^(p_i t)."""
     r, p, k = signal.residue(num, den)
-    f_t = 0.0
-    if k is not None and len(k):
-        for ki in np.atleast_1d(k):
-            f_t += float(ki)
-    for ri, pi in zip(r, p):
-        f_t += float(np.real(ri * np.exp(pi * t_eval)))
+    powers: list[int] = []
+    for i in range(len(p)):
+        powers.append(powers[-1] + 1 if i and p[i] == p[i - 1] else 1)
+    return r, p, powers, np.atleast_1d(k) if k is not None else np.array([])
+
+
+def _inverse_laplace_at_t(num: list[float], den: list[float], t_eval: float) -> float:
+    r, p, powers, k = _residue_powers(num, den)
+    f_t = float(np.sum(np.real(k))) if k.size else 0.0
+    for ri, pi, m in zip(r, p, powers):
+        f_t += float(np.real(ri * t_eval ** (m - 1) / math.factorial(m - 1) * np.exp(pi * t_eval)))
     return f_t
 
 
@@ -150,6 +158,93 @@ def laplace_inverse_pf(num: list, den: list, t_eval: float = 1.0) -> dict:
         "direct_terms": [] if k is None else list(np.atleast_1d(k)),
         "t_eval_s": t_eval,
     }
+
+
+def rational_tf(num: list, den: list, w: float = 1.0) -> dict:
+    """A rational H(s) checked with scipy: DC gain, Bode magnitude and phase at ω, stability, the
+    step's final value and the partial-fraction residue magnitudes (largest first)."""
+    n = np.trim_zeros(np.asarray(num, dtype=float), "f")
+    d = np.trim_zeros(np.asarray(den, dtype=float), "f")
+    if not n.size or d.size < 2:
+        raise ValueError("H(s) needs a non-zero numerator and at least one pole")
+    poles = np.roots(d)
+    d0 = float(np.polyval(d, 0.0))
+    dc = float(np.polyval(n, 0.0)) / d0 if d0 != 0 else math.inf
+    _, H = signal.freqs(n, d, worN=[float(w)])
+    mag = abs(H[0])
+    stable = bool(np.all(poles.real < -1e-9))
+    r, _, _ = signal.residue(n, d)
+    return {
+        "dc_gain": dc,
+        "mag_db": 20 * math.log10(mag) if mag > 0 else -math.inf,
+        "phase_deg": math.degrees(math.atan2(H[0].imag, H[0].real)),
+        "stable": stable,
+        "final_value": dc if stable else math.nan,
+        "residue_mags": sorted((float(abs(x)) for x in r), reverse=True),
+        "w_rad_s": float(w),
+    }
+
+
+def _typed(expr: str):
+    from electrical_engineer.signals_studio.expr import ExprError, compile_expr
+
+    try:
+        g = compile_expr(expr, "t")
+    except ExprError as exc:
+        raise ValueError(str(exc)) from None
+
+    def x(t: float) -> float:
+        try:
+            v = float(g(t))
+        except (OverflowError, ZeroDivisionError, ValueError):
+            return 0.0
+        return v if math.isfinite(v) else 0.0
+
+    return x
+
+
+def laplace_transform_at(expr: str, s0: float, t_max: float = 80.0) -> dict:
+    """X(s₀) = ∫₀^∞ x(t)·e^(−s₀t) dt for a typed x(t) at a real s₀ inside the ROC, by adaptive
+    quadrature over [0, t_max] in unit pieces (the tail is below e^(−t_max) for s₀ one past the
+    abscissa)."""
+    x = _typed(expr)
+    edges = np.linspace(0.0, float(t_max), int(max(8, t_max)) + 1)
+    total = 0.0
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", integrate.IntegrationWarning)
+        for a, b in itertools.pairwise(edges):
+            total += integrate.quad(lambda t: x(t) * math.exp(-s0 * t), a, b, limit=200)[0]
+    return {"X": total, "s0": float(s0)}
+
+
+def lti_response_at(num: list, den: list, expr: str, t_eval: float) -> dict:
+    """y(t) = ∫₀^t h(τ)·x(t − τ) dτ (+ D·x(t) when H is biproper), h from scipy's residues, by
+    adaptive quadrature: the response of H(s) to a typed input that has no library transform."""
+    r, p, powers, k = _residue_powers([float(v) for v in num], [float(v) for v in den])
+    x = _typed(expr)
+
+    def h(tau: float) -> float:
+        return float(sum(np.real(ri * tau ** (m - 1) / math.factorial(m - 1) * np.exp(pi * tau)) for ri, pi, m in zip(r, p, powers)))
+
+    t = float(t_eval)
+    y = 0.0
+    if t > 0:
+        edges = np.linspace(0.0, t, 33)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", integrate.IntegrationWarning)
+            for a, b in itertools.pairwise(edges):
+                y += integrate.quad(lambda tau: h(tau) * x(t - tau), a, b, limit=200)[0]
+    if k.size:
+        y += float(np.real(k[0])) * x(t)
+    return {"y_t": y, "t_eval_s": t}
+
+
+def sampling_alias_tones(f_hz: list, fs_hz: float) -> dict:
+    """Apparent frequency of each tone sampled at fₛ, and whether fₛ > 2·(highest tone)."""
+    fs = float(fs_hz)
+    fl = [abs(float(f)) for f in f_hz]
+    aliases = [abs(f - fs * round(f / fs)) for f in fl]
+    return {"aliases": aliases, "nyquist_ok": fs >= 2.0 * max(fl), "f_max_hz": max(fl)}
 
 
 # --- Continuous-time checks by adaptive quadrature ---------------------------------------------
@@ -384,6 +479,30 @@ SPECS: dict[str, SolverSpec] = {
         ),
         value_key="f_t",
         unit="1",
+    ),
+    "rational_tf": SolverSpec(
+        fn=rational_tf,
+        params=(Param("num", kind="list"), Param("den", kind="list"), Param("w", default=1.0)),
+        value_key="dc_gain",
+        unit="1",
+    ),
+    "laplace_transform_at": SolverSpec(
+        fn=laplace_transform_at,
+        params=(Param("expr", kind="str"), Param("s0"), Param("t_max", default=80.0)),
+        value_key="X",
+        unit="1",
+    ),
+    "lti_response_at": SolverSpec(
+        fn=lti_response_at,
+        params=(Param("num", kind="list"), Param("den", kind="list"), Param("expr", kind="str"), Param("t_eval")),
+        value_key="y_t",
+        unit="1",
+    ),
+    "sampling_alias_tones": SolverSpec(
+        fn=sampling_alias_tones,
+        params=(Param("f_hz", kind="list"), Param("fs_hz")),
+        value_key="f_max_hz",
+        unit="Hz",
     ),
     "ct_convolution_at": SolverSpec(
         fn=ct_convolution_at,

@@ -135,3 +135,49 @@ def test_numeric_fourier_series() -> None:
     assert sq["a0"] == pytest.approx(0, abs=1e-9) and sq["c1"] == pytest.approx(4 / math.pi, rel=1e-6)
     pt = _solve("fourier_series_numeric", waveform="pulse_train", amplitude=2, period_s=1, duty=0.25)["result"]
     assert pt["a0"] == pytest.approx(0.5) and pt["c1"] == pytest.approx(4 / math.pi * math.sin(math.pi / 4))
+
+
+def test_laplace_inverse_pf_repeated_pole() -> None:
+    # 1/(s+1)² ↔ t·e^(−t)
+    out = _solve("laplace_inverse_pf", num=[1], den=[1, 2, 1], t_eval=2.0)
+    assert out["value"] == pytest.approx(2 * math.exp(-2), rel=1e-6)
+    # 1/(s³(s+1))... step of 1/(s(s+1)): t − 1 + e^(−t)
+    out = _solve("laplace_inverse_pf", num=[1], den=[1, 1, 0, 0], t_eval=1.5)
+    assert out["value"] == pytest.approx(1.5 - 1 + math.exp(-1.5), rel=1e-6)
+
+
+def test_rational_tf_closed_form() -> None:
+    # (s+1)/(s²+2s+5): H(0) = 1/5, residues ½ ± …, |H(j2)| = |1+2j|/|1+4j|
+    r = _solve("rational_tf", num=[1, 1], den=[1, 2, 5], w=2.0)["result"]
+    assert r["dc_gain"] == pytest.approx(0.2)
+    assert r["mag_db"] == pytest.approx(20 * math.log10(math.sqrt(5) / math.sqrt(17)))
+    assert r["phase_deg"] == pytest.approx(math.degrees(math.atan(2) - math.atan(4)))
+    assert r["stable"] is True and r["final_value"] == pytest.approx(0.2)
+    assert r["residue_mags"] == pytest.approx([0.5, 0.5])
+    # 10/(s(s+2)): residues 5 and −5; not stable (pole at 0)
+    r = _solve("rational_tf", num=[10], den=[1, 2, 0], w=1.0)["result"]
+    assert r["residue_mags"] == pytest.approx([5.0, 5.0]) and r["stable"] is False and math.isinf(r["dc_gain"])
+
+
+def test_laplace_transform_at_library_pairs() -> None:
+    # L{e^(−t)} = 1/(s+1); L{cos 2t} = s/(s²+4); L{t²e^(−3t)} = 2/(s+3)³
+    assert _solve("laplace_transform_at", expr="exp(-t)*u(t)", s0=1.0)["value"] == pytest.approx(0.5, rel=1e-8)
+    assert _solve("laplace_transform_at", expr="cos(2t)*u(t)", s0=1.0)["value"] == pytest.approx(0.2, rel=1e-8)
+    assert _solve("laplace_transform_at", expr="t^2*exp(-3t)", s0=1.0)["value"] == pytest.approx(2 / 64, rel=1e-8)
+
+
+def test_lti_response_at_convolution() -> None:
+    # 1/(s+2) with x = e^(−t)u(t): y = e^(−t) − e^(−2t)
+    out = _solve("lti_response_at", num=[1], den=[1, 2], expr="exp(-t)*u(t)", t_eval=1.0)
+    assert out["value"] == pytest.approx(math.exp(-1) - math.exp(-2), rel=1e-8)
+    # 1/(s+1) with x = rect(t − 1): y(1.5) = 1 − e^(−1)
+    out = _solve("lti_response_at", num=[1], den=[1, 1], expr="rect(t-1)", t_eval=1.5)
+    assert out["value"] == pytest.approx(1 - math.exp(-1), rel=1e-8)
+    # biproper (s+3)/(s+1) = 1 + 2/(s+1) with a unit step: y = 3 − 2e^(−t)
+    out = _solve("lti_response_at", num=[1, 3], den=[1, 1], expr="u(t)", t_eval=1.0)
+    assert out["value"] == pytest.approx(3 - 2 * math.exp(-1), rel=1e-8)
+
+
+def test_sampling_alias_tones() -> None:
+    r = _solve("sampling_alias_tones", f_hz=[1, 3, 7], fs_hz=10)["result"]
+    assert r["aliases"] == pytest.approx([1, 3, 3]) and r["nyquist_ok"] is False and r["f_max_hz"] == 7
