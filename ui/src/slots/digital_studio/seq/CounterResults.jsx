@@ -1,5 +1,8 @@
 import { useMemo } from "react";
 import { WaveCanvas } from "./WaveCanvas.jsx";
+import { Tex } from "../../control_studio/Tex.jsx";
+import { Sym } from "../../../components/rich.jsx";
+import { counterTex } from "./formulas.js";
 import { fmtN } from "./seqModel.js";
 
 function countAt(byId, bits, t) {
@@ -45,7 +48,7 @@ function Chip({ label, value, tone, testId }) {
   );
 }
 
-function CounterPanel({ kind, title, data, bits, cursor, stale, availH = 0, transientsFallback }) {
+function CounterPanel({ kind, title, data, seq, bits, cursor, stale, availH = 0, transientsFallback }) {
   const wf = data?.waveforms;
   const glitches = data?.glitches || [];
   const transients = data?.transients || transientsFallback || [];
@@ -59,7 +62,7 @@ function CounterPanel({ kind, title, data, bits, cursor, stale, availH = 0, tran
     return r;
   }, [wf, byId, bits, transients]);
   const n = rows.length;
-  const fit = availH ? Math.floor((availH - 20 - 78 - 20 - 24) / Math.max(1, n)) : 0;
+  const fit = availH ? Math.floor((availH - 20 - 78 - 20 - 24 - 26) / Math.max(1, n)) : 0;
   const rowH = Math.max(20, Math.min(34, fit || (n <= 6 ? 28 : n <= 7 ? 25 : n <= 8 ? 22 : 20)));
   const fails = !!data?.fails;
   const reason = data?.fail_reason || data?.fails_reason || data?.reason || "The count does not settle within one clock period.";
@@ -69,7 +72,7 @@ function CounterPanel({ kind, title, data, bits, cursor, stale, availH = 0, tran
       <header className="ds-counter-head">
         <h4>{title}</h4>
         <Chip label="settles" value={`${fmtN(data?.settle_ns, 1)} ns`} testId={`settle-${kind}`} />
-        <Chip label="f_max" value={`${fmtN(data?.fmax_mhz, 1)} MHz`} testId={`fmax-${kind}`} />
+        <Chip label={<Sym k="fmax" />} value={`${fmtN(data?.fmax_mhz, 1)} MHz`} testId={`fmax-${kind}`} />
         <Chip label="min period" value={`${fmtN(data?.min_period_ns, 2)} ns`} />
         {fails ? (
           <span className="ds-seq-chip is-bad" data-testid={`fails-${kind}`} title={reason}>
@@ -85,10 +88,16 @@ function CounterPanel({ kind, title, data, bits, cursor, stale, availH = 0, tran
           </span>
         )}
       </header>
-      {data?.critical || data?.formula ? (
-        <p className="ds-counter-line" title={data.formula || data.critical}>
-          {data.critical ? <span>{`Critical: ${data.critical}`}</span> : null}
-          {data.formula ? <code>{data.formula}</code> : null}
+      {data?.formula && data?.min_period_ns != null ? (
+        <div className="ds-counter-formula" data-testid={`formula-${kind}`}>
+          {counterTex(kind, seq, data).map((l, i) => (
+            <Tex key={i} tex={l.tex} plain={l.plain} className="ds-formula-line" />
+          ))}
+        </div>
+      ) : null}
+      {data?.critical ? (
+        <p className="ds-counter-line" title={data.critical}>
+          <span>{`Critical path: ${data.critical.replace(/->/g, "\u2192").replace(/\.\.\./g, "\u2026")}`}</span>
         </p>
       ) : null}
       {fails ? <p className="ds-counter-line is-bad">{reason}</p> : null}
@@ -145,8 +154,8 @@ export function CounterResults({ seq, analysis, error, stale, cursor, availH }) 
       ) : null}
       {analysis ? (
         <div className="ds-counter-cols">
-          <CounterPanel kind="ripple" title="Ripple" data={analysis.ripple} bits={seq.bits} cursor={cursor} stale={stale} availH={availH} />
-          <CounterPanel kind="sync" title="Synchronous" data={analysis.sync} bits={seq.bits} cursor={cursor} stale={stale} availH={availH} />
+          <CounterPanel kind="ripple" title="Ripple" data={analysis.ripple} seq={seq} bits={seq.bits} cursor={cursor} stale={stale} availH={availH} />
+          <CounterPanel kind="sync" title="Synchronous" data={analysis.sync} seq={seq} bits={seq.bits} cursor={cursor} stale={stale} availH={availH} />
         </div>
       ) : !error ? (
         <p className="hint">Checking both counters...</p>

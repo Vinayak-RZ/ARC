@@ -2,9 +2,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { WaveCanvas } from "./WaveCanvas.jsx";
 import { fmtN, signed } from "./seqModel.js";
+import { Tex } from "../../control_studio/Tex.jsx";
+import { setupTex, holdTex } from "./formulas.js";
 
 const SNAP = 0.05;
 const snap = (v) => Math.round(v / SNAP) * SNAP;
+
+function Formula({ lines }) {
+  return (
+    <div className="ds-seq-formula" data-testid="formula">
+      {lines.map((l, i) => (
+        <Tex key={i} tex={l.tex} plain={l.plain} className="ds-formula-line" />
+      ))}
+    </div>
+  );
+}
 
 function Stat({ label, value, tone, formula, testId, note, info }) {
   return (
@@ -13,7 +25,7 @@ function Stat({ label, value, tone, formula, testId, note, info }) {
         <span className="ds-seq-stat-label">{label}</span>
         <strong className="ds-seq-stat-value">{value}</strong>
       </div>
-      {formula ? <code className="ds-seq-formula">{formula}</code> : null}
+      {formula ? <Formula lines={formula} /> : null}
       {note ? <span className="ds-seq-note">{note}</span> : null}
       {info ? <span className="ds-seq-info">{info}</span> : null}
     </div>
@@ -116,7 +128,7 @@ export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, ava
             testId="setup-slack"
             value={setup ? `${signed(setup.slack_ns)} ns` : "-"}
             tone={setup ? (setup.ok ? "ok" : "bad") : null}
-            formula={setup?.formula}
+            formula={setup ? setupTex(seq, setup) : null}
             info={dPinned ? `D is pinned by hand at ${signed(seq.d_offset_ns)} ns from the CLK2 edge, so Q2 can fail even though the logic path has slack. Reset D to follow the logic.` : null}
           />
           <Stat
@@ -124,14 +136,14 @@ export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, ava
             testId="hold-slack"
             value={hold ? `${signed(hold.slack_ns)} ns` : "-"}
             tone={hold ? (hold.ok ? "ok" : "bad") : null}
-            formula={hold?.formula}
+            formula={hold ? holdTex(seq, hold) : null}
             note={hold && !hold.ok ? "Hold does not depend on the period: a slower clock will not fix it." : null}
           />
           <Stat
-            label="f_max"
+            label="Max clock frequency"
             testId="fmax"
             value={analysis?.fmax_mhz != null ? `${fmtN(analysis.fmax_mhz, 1)} MHz` : "-"}
-            formula={analysis?.min_period_ns != null ? `min period ${fmtN(analysis.min_period_ns)} ns` : null}
+            formula={analysis?.min_period_ns != null ? [{ tex: `T_{\\min} = ${fmtN(analysis.min_period_ns)}\\ \\text{ns}`, plain: `min period ${fmtN(analysis.min_period_ns)} ns` }] : null}
           />
         </div>
       </div>

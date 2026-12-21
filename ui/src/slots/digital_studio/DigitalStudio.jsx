@@ -48,7 +48,7 @@ const LOGIC_GOLDENS = [
 // Used only until the server lists the sequential-timing examples; each carries view: "seq".
 const SEQ_GOLDENS = [
   { id: "setup_hold_window", title: "Setup and hold: drag D against the clock", view: "seq" },
-  { id: "register_path_fmax", title: "Register path and f_max", view: "seq" },
+  { id: "register_path_fmax", title: "Register path and max frequency", view: "seq" },
   { id: "setup_violation_fast_clock", title: "Setup violation: clock too fast", view: "seq" },
   { id: "hold_violation_skew", title: "Hold violation from clock skew", view: "seq" },
   { id: "ripple_vs_sync_3bit", title: "3-bit ripple vs synchronous counter", view: "seq" },

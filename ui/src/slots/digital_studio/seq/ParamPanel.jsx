@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { HelpButton } from "../../../components/HelpButton.jsx";
+import { HELP, groupHelpKey } from "../help.js";
+import { Sym, SYMS } from "../../../components/rich.jsx";
 import { getPath, paramGroups } from "./seqModel.js";
 
 /** Number field that lets you type freely and commits any valid in-range value as you go. */
@@ -43,7 +46,10 @@ export function ParamPanel({ seq, onParam }) {
     <div className="studio-palette-sections ds-fade ds-params" data-testid="seq-params">
       {groups.map(([title, params]) => (
         <section key={title} className="studio-palette-section" aria-label={title}>
-          <h4 className="studio-palette-section-label">{title}</h4>
+          <div className="ds-param-head">
+            <h4 className="studio-palette-section-label">{title}</h4>
+            <HelpButton topic={HELP[groupHelpKey(seq.kind, title)]} label="What do these mean?" testId={`help-${title.split(" ")[0].toLowerCase()}`} />
+          </div>
           <div className="ds-param-rows">
             {params.map((p) => {
               const value = Number(getPath(seq, p.path));
@@ -52,7 +58,7 @@ export function ParamPanel({ seq, onParam }) {
               const hi = Math.max(max, value);
               return (
                 <div key={p.id} className="ds-param" title={p.title}>
-                  <span className="ds-param-label">{p.label}</span>
+                  <span className="ds-param-label">{SYMS[p.id] ? <Sym k={p.id} /> : p.label}</span>
                   <input
                     type="range"
                     className="ds-param-range"

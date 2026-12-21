@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { StatusChip } from "../logic/StatusChip.jsx";
+import { HelpButton } from "../../../components/HelpButton.jsx";
+import { HELP } from "../help.js";
+import { Sym } from "../../../components/rich.jsx";
 import { fmtN, signed } from "../seq/seqModel.js";
 
 const F_MIN = 10;
@@ -8,10 +11,10 @@ const F_MAX = 500;
 const toPos = (f) => Math.log(f / F_MIN) / Math.log(F_MAX / F_MIN);
 const fromPos = (p) => F_MIN * (F_MAX / F_MIN) ** p;
 
-function Num({ label, value, onChange, step = 0.1, unit = "ns" }) {
+function Num({ label, sym, value, onChange, step = 0.1, unit = "ns" }) {
   return (
     <label className="ds-delay">
-      <span>{label}</span>
+      <span>{sym ? <Sym k={sym} /> : label}</span>
       <input
         type="number"
         aria-label={`${label} delay`}
@@ -33,7 +36,7 @@ function SlackRow({ p, scale, params }) {
   const pct = (v) => `${Math.max(0, Math.min(100, (v / scale) * 100))}%`;
   const g = params.gates;
   const gateNs = { NOT: g.not_ns, AND: g.and_ns, OR: g.or_ns };
-  const segs = [{ label: "tcq", ns: params.ff.tcq_ns, kind: "ff" }, ...(p.levels || []).map((l) => ({ label: l, ns: gateNs[l] ?? 0, kind: "gate" }))];
+  const segs = [{ label: <Sym k="tcq" />, ns: params.ff.tcq_ns, kind: "ff" }, ...(p.levels || []).map((l) => ({ label: l, ns: gateNs[l] ?? 0, kind: "gate" }))];
   let at = 0;
   return (
     <li className={`ds-slack-row${bad ? " is-bad" : ""}${p.critical ? " is-critical" : ""}`} data-testid={`slack-${p.target}`} data-bad={bad ? "1" : "0"} title={p.source || p.sop}>
@@ -76,7 +79,9 @@ export function FsmSlack({ timing, params, onParams }) {
       <div className="ds-slack-controls">
         <label className="ds-slack-f">
           <span className="ds-sr">Clock frequency</span>
-          <span className="ds-slack-flabel">f_clk</span>
+          <span className="ds-slack-flabel">
+            <Sym k="fclk" />
+          </span>
           <input
             type="range"
             aria-label="Clock frequency"
@@ -98,13 +103,14 @@ export function FsmSlack({ timing, params, onParams }) {
         </button>
         <span className="ds-slack-chip">
           <StatusChip status={status} testId="fsm-timing-status" title="Each equation's slack is checked against the state table" />
+          <HelpButton topic={HELP["fsm.timing"]} label="How to read the timing tab" extra={data?.assumptions} />
         </span>
       </div>
       {open ? (
         <div className="ds-delays" data-testid="fsm-delays">
-          <Num label="tcq" value={params.ff.tcq_ns} onChange={(v) => onParams((p) => ({ ...p, ff: { ...p.ff, tcq_ns: v } }))} />
-          <Num label="tsu" value={params.ff.tsu_ns} onChange={(v) => onParams((p) => ({ ...p, ff: { ...p.ff, tsu_ns: v } }))} />
-          <Num label="th" value={params.ff.th_ns} onChange={(v) => onParams((p) => ({ ...p, ff: { ...p.ff, th_ns: v } }))} />
+          <Num label="tcq" sym="tcq" value={params.ff.tcq_ns} onChange={(v) => onParams((p) => ({ ...p, ff: { ...p.ff, tcq_ns: v } }))} />
+          <Num label="tsu" sym="tsu" value={params.ff.tsu_ns} onChange={(v) => onParams((p) => ({ ...p, ff: { ...p.ff, tsu_ns: v } }))} />
+          <Num label="th" sym="th" value={params.ff.th_ns} onChange={(v) => onParams((p) => ({ ...p, ff: { ...p.ff, th_ns: v } }))} />
           <Num label="NOT" value={params.gates.not_ns} onChange={(v) => onParams((p) => ({ ...p, gates: { ...p.gates, not_ns: v } }))} />
           <Num label="AND" value={params.gates.and_ns} onChange={(v) => onParams((p) => ({ ...p, gates: { ...p.gates, and_ns: v } }))} />
           <Num label="OR" value={params.gates.or_ns} onChange={(v) => onParams((p) => ({ ...p, gates: { ...p.gates, or_ns: v } }))} />
@@ -131,17 +137,29 @@ export function FsmSlack({ timing, params, onParams }) {
             </p>
           )}
           <p className="ds-slack-legend">
-            <i className="ds-lg is-ff" /> flip-flop tcq <i className="ds-lg is-gate" /> logic gates <i className="ds-lg is-req" /> required: T {"\u2212"} tsu <i className="ds-lg is-over" /> too late
+            <i className="ds-lg is-ff" /> flip-flop <Sym k="tcq" /> <i className="ds-lg is-gate" /> logic gates <i className="ds-lg is-req" /> required: T {"\u2212"} <Sym k="tsu" /> <i className="ds-lg is-over" /> too late
           </p>
           <p className="ds-slack-foot" data-testid="fsm-fmax">
             <span className={worst && worst.slack_ns < 0 ? "is-bad" : ""}>
-              {worst ? `Worst ${worst.target} ${signed(worst.slack_ns, 1)} ns` : "-"}
+              <i>Worst slack</i>
+              <b>{worst ? `${worst.target} ${signed(worst.slack_ns, 1)} ns` : "-"}</b>
             </span>
-            <span>{`f_max ${fmtN(data.fmax_mhz, 1)} MHz`}</span>
-            <span>{`min period ${fmtN(data.min_period_ns, 2)} ns`}</span>
-            {data.hold ? <span className={data.hold.ok ? "" : "is-bad"}>{`hold ${signed(data.hold.slack_ns, 1)} ns`}</span> : null}
+            <span>
+              <i>Max clock frequency</i>
+              <b>{`${fmtN(data.fmax_mhz, 1)} MHz`}</b>
+            </span>
+            <span>
+              <i>Min period</i>
+              <b>{`${fmtN(data.min_period_ns, 2)} ns`}</b>
+            </span>
+            {data.hold ? (
+              <span className={data.hold.ok ? "" : "is-bad"}>
+                <i>Hold slack</i>
+                <b>{`${signed(data.hold.slack_ns, 1)} ns`}</b>
+              </span>
+            ) : null}
           </p>
-          {data.assumptions?.length ? <p className="ds-slack-assume">Assumes {data.assumptions.join("; ")}.</p> : null}
+          {data.assumptions?.length ? <p className="ds-slack-assume">Simple delay model; the ? button lists what it assumes.</p> : null}
         </div>
       ) : null}
     </div>

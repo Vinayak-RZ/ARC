@@ -118,3 +118,39 @@ test("undo after a slider change restores the value", async ({ page, request }) 
   await page.keyboard.press("Control+Shift+Z");
   await expect(period).not.toHaveValue(before, { timeout: 15_000 });
 });
+
+test("parameter-group help opens a dialog; Esc closes it and focus returns", async ({ page, request }) => {
+  await open(page, request, "register_path_fmax");
+  const help = page.getByRole("button", { name: "What do these mean?" }).first();
+  await expect(help).toBeVisible({ timeout: 30_000 });
+  await help.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Flip-flop timing" })).toBeVisible();
+  await expect(dialog).toContainText("Setup time");
+  await expect(dialog).toContainText("Raise it");
+  await expect(dialog).toContainText("Lower it");
+  await expect(page.getByRole("button", { name: "Close" })).toBeFocused();
+  // Tab stays inside the dialog
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(help).toBeFocused();
+  // the Clock group explains skew and the hold rule
+  await page.getByRole("button", { name: "What do these mean?" }).nth(2).click();
+  await expect(page.getByRole("dialog")).toContainText("hold fails when skew");
+  const fits = await page.locator(".hd-body").evaluate((el) => el.scrollHeight <= el.clientHeight + 1);
+  expect(fits).toBe(true);
+  await page.mouse.click(5, 5);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("timing formulas are typeset on one line each", async ({ page, request }) => {
+  await open(page, request, "register_path_fmax");
+  const lines = page.getByTestId("setup-slack").locator(".ds-formula-line");
+  await expect(lines).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.getByTestId("setup-slack").locator(".katex-html").first()).toBeVisible();
+  const boxes = await lines.evaluateAll((els) => els.map((e) => (e as HTMLElement).getBoundingClientRect().height));
+  expect(Math.max(...boxes)).toBeLessThan(40);
+});

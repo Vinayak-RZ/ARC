@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, StepForward } from "lucide-react";
 import { CanvasHint } from "../CanvasHint.jsx";
+import { HelpButton } from "../../../components/HelpButton.jsx";
+import { HELP } from "../help.js";
 import { CounterResults } from "./CounterResults.jsx";
 import { CounterSchematic } from "./CounterSchematic.jsx";
 import { ParamPanel } from "./ParamPanel.jsx";
@@ -99,6 +101,7 @@ export function SeqView({ seq, commit, timing, caption, fitApi, resetKey }) {
       <div className="ds-dock ds-seq-dock">
         <div className="ds-dock-head">
           <h3 className="ds-dock-title">Results</h3>
+          <HelpButton topic={HELP[isCounter ? "seq.counter" : "seq.path"]} label="How to read these results" />
           {isCounter ? (
             <span className="ds-dock-sub">Same parameters, both counters</span>
           ) : (

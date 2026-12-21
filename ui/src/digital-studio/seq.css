@@ -14,17 +14,44 @@
 }
 .ds-param {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 58px;
+  grid-template-columns: 48px minmax(0, 1fr) 58px;
   align-items: center;
   gap: 8px;
   min-height: 32px;
   padding: 0 8px;
 }
+.ds-param-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+}
 .ds-param-label {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--ee-color-body);
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  white-space: nowrap;
+}
+/* timing symbols (t with a cq subscript) in the UI sans font */
+.ds-sym {
+  white-space: nowrap;
+  font-style: normal;
+}
+.ds-sub {
+  font-size: 0.74em;
+  line-height: 0;
+  vertical-align: baseline;
+  position: relative;
+  top: 0.32em;
+  margin-left: 0.04em;
+  font-weight: inherit;
+}
+.ds-formula-line {
+  display: block;
+  white-space: nowrap;
+}
+.ds-formula-line .katex {
+  white-space: nowrap;
 }
 .ds-param-range {
   width: 100%;
@@ -233,7 +260,7 @@
 .ds-seq-grid {
   min-height: 100%;
   display: grid;
-  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
   gap: 20px;
   align-items: stretch;
 }
@@ -270,15 +297,15 @@
   gap: 8px;
 }
 .ds-seq-stat-label {
-  font-size: 11px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ee-color-muted);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ee-color-body);
 }
 .ds-seq-stat-value {
-  font-size: 17px;
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 19px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--ee-color-ink);
 }
 .ds-seq-stat.is-ok .ds-seq-stat-value {
@@ -288,11 +315,16 @@
   color: var(--ee-semantic-down);
 }
 .ds-seq-formula {
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--ee-color-body);
-  overflow-wrap: anywhere;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.ds-seq-formula .katex,
+.ds-counter-formula .katex {
+  font-size: 1.12em;
 }
 .ds-seq-note {
   font-size: 11.5px;
@@ -489,8 +521,8 @@
 }
 .ds-seq-chip strong {
   color: var(--ee-color-ink);
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .ds-seq-chip.is-ok {
   background: var(--ee-semantic-up-tint);
@@ -517,11 +549,14 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.ds-counter-line code {
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
-  color: var(--ee-color-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
+.ds-counter-formula {
+  margin: 0 0 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ee-color-body);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
 .ds-counter-line.is-bad {
   color: var(--ee-semantic-down);
@@ -625,21 +660,22 @@
   color: var(--ee-color-muted);
 }
 .ds-slack-flabel {
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 500;
   color: var(--ee-color-body);
 }
 .ds-slack-fnum {
   width: 66px;
 }
 .ds-slack-period {
-  font-size: 12px;
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
   color: var(--ee-color-muted);
 }
 .ds-slack-chip {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .ds-delays {
   flex: 0 0 auto;
@@ -782,8 +818,7 @@
   border-radius: 1px;
 }
 .ds-slack-val {
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   text-align: right;
   color: var(--ee-semantic-up-text);
@@ -799,12 +834,25 @@
   margin: 8px 0 0;
   padding-top: 6px;
   border-top: 1px solid var(--ee-color-hairline);
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
   color: var(--ee-color-body);
 }
-.ds-slack-foot .is-bad {
+.ds-slack-foot > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ds-slack-foot i {
+  font-style: normal;
+  color: var(--ee-color-muted);
+}
+.ds-slack-foot b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ee-color-ink);
+}
+.ds-slack-foot .is-bad b {
   color: var(--ee-semantic-down);
 }
 .ds-slack-assume {
@@ -835,7 +883,6 @@
   .ds-seq-stat-value {
     font-size: 15px;
   }
-  .ds-seq-formula,
   .ds-seq-info,
   .ds-seq-note {
     font-size: 10.5px;
@@ -844,7 +891,7 @@
     display: none;
   }
   .ds-seq-grid {
-    grid-template-columns: minmax(230px, 270px) minmax(0, 1fr);
+    grid-template-columns: minmax(270px, 310px) minmax(0, 1fr);
     gap: 14px;
   }
 }

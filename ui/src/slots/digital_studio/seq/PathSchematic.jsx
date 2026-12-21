@@ -1,4 +1,5 @@
 import { fmtN, signed } from "./seqModel.js";
+import { svgRich } from "../../../components/rich.jsx";
 
 function Ff({ x, y, w = 100, h = 80, name, line1, line2, bad }) {
   const cx = x + w / 2;
@@ -9,10 +10,10 @@ function Ff({ x, y, w = 100, h = 80, name, line1, line2, bad }) {
         {name}
       </text>
       <text className="ds-sch-sub" x={cx} y={y + 47} textAnchor="middle">
-        {line1}
+        {svgRich(line1)}
       </text>
       <text className="ds-sch-sub" x={cx} y={y + 62} textAnchor="middle">
-        {line2}
+        {svgRich(line2)}
       </text>
       <text className="ds-sch-pin" x={x + 7} y={y + 14}>
         D
@@ -86,11 +87,11 @@ export function PathSchematic({ seq, analysis, stale }) {
         Logic
       </text>
       <text className="ds-sch-sub" x="400" y="156" textAnchor="middle">
-        {`tmin ${fmtN(logic.tmin_ns)} \u00b7 tmax ${fmtN(logic.tmax_ns)} ns`}
+        {svgRich(`t_{min} ${fmtN(logic.tmin_ns)} \u00b7 t_{max} ${fmtN(logic.tmax_ns)} ns`)}
       </text>
 
-      <Ff x={90} y={100} name="FF1" line1={`tcq ${fmtN(ff.tcq_ns)} ns`} line2="launch" />
-      <Ff x={600} y={100} name="FF2" line1={`tsu ${fmtN(ff.tsu_ns)} ns`} line2={`th ${fmtN(ff.th_ns)} ns`} bad={bad} />
+      <Ff x={90} y={100} name="FF1" line1={`t_{cq} ${fmtN(ff.tcq_ns)} ns`} line2="launch" />
+      <Ff x={600} y={100} name="FF2" line1={`t_{su} ${fmtN(ff.tsu_ns)} ns`} line2={`t_{h} ${fmtN(ff.th_ns)} ns`} bad={bad} />
 
       {/* arrival bracket */}
       <line className="ds-sch-dim" x1="190" y1="70" x2="600" y2="70" markerEnd="url(#sch-arrow)" markerStart="url(#sch-arrow)" />

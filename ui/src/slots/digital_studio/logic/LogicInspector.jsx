@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sym } from "../../../components/rich.jsx";
 import { GATE_TYPES, changeGateType } from "./logicModel.js";
 
 export function LogicInspector({ selected, onChange, onDelete }) {
@@ -31,7 +32,7 @@ export function LogicInspector({ selected, onChange, onDelete }) {
             </select>
           </label>
           <label className="ds-inspector-field">
-            Delay tpd (ns)
+            Delay <Sym k="tpd" /> (ns)
             <input
               type="number"
               aria-label="Gate delay tpd_ns"

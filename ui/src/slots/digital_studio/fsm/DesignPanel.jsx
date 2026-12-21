@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { HelpButton } from "../../../components/HelpButton.jsx";
+import { HELP } from "../help.js";
 import { Tex } from "../../control_studio/Tex.jsx";
 import { StatusChip } from "../logic/StatusChip.jsx";
 import { cellIndex, grayCodes, kmapAxes } from "../utils.js";
@@ -101,6 +103,7 @@ export function DesignPanel({ design, encoding, onEncoding, failing }) {
           ))}
         </div>
         {status !== "Idle" ? <StatusChip status={status} testId="design-status" title={checkText || "Equations checked against the state table"} /> : null}
+        <HelpButton topic={HELP["fsm.design"]} label="How the design is derived" />
       </div>
 
       {error && !data ? (
