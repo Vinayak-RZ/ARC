@@ -89,7 +89,6 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         import subprocess
         import sys
 
-        root = project_root()
         script = root / "scripts" / "run_circuit_benchmark.py"
         proc = subprocess.run(
             [sys.executable, str(script)],

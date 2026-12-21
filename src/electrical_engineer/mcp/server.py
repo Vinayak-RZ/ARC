@@ -178,10 +178,6 @@ CORE_TOOLS = [
 TOOLS = CORE_TOOLS + registry.studio_tools()
 
 
-class MethodNotFound(ValueError):
-    """A JSON-RPC method this server does not implement."""
-
-
 def fail_closed(run_id: str | None = None) -> dict[str, Any]:
     from electrical_engineer.ui_server.app import ui_page_url
 
@@ -452,47 +448,20 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             out = registry.call_tool(str(name), args)
             return _ok(out, error=registry.is_error(out))
         return _ok({"ok": False, "error": f"unknown tool {name}", "waits": False}, error=True)
-    if method == "ping":
-        return {}
-    if method.startswith("notifications/"):
+    if method == "notifications/initialized":
         return None
-    raise MethodNotFound(method)
-
-
-def _reply(msg_id: Any, *, result: Any = None, error: dict[str, Any] | None = None) -> str:
-    body: dict[str, Any] = {"jsonrpc": "2.0", "id": msg_id}
-    if error is not None:
-        body["error"] = error
-    else:
-        body["result"] = result
-    return json.dumps(body) + "\n"
+    raise ValueError(method)
 
 
 def serve(stdin=None, stdout=None) -> None:
-    """Read JSON-RPC lines until EOF. A bad line or a failing call gets an error reply; the loop goes on."""
     stdin = stdin or sys.stdin
     stdout = stdout or sys.stdout
     for line in stdin:
         line = line.strip()
         if not line:
             continue
-        try:
-            msg = json.loads(line)
-        except json.JSONDecodeError as exc:
-            stdout.write(_reply(None, error={"code": -32700, "message": f"parse error: {exc}"}))
-            stdout.flush()
-            continue
-        if not isinstance(msg, dict):
-            stdout.write(_reply(None, error={"code": -32600, "message": "request must be an object"}))
-            stdout.flush()
-            continue
-        try:
-            result = handle(str(msg.get("method") or ""), msg.get("params"))
-            reply = _reply(msg.get("id"), result=result)
-        except MethodNotFound as exc:
-            reply = _reply(msg.get("id"), error={"code": -32601, "message": f"method not found: {exc}"})
-        except Exception as exc:  # noqa: BLE001 - keep serving; report the failure to the host
-            reply = _reply(msg.get("id"), error={"code": -32603, "message": f"{type(exc).__name__}: {exc}"})
+        msg = json.loads(line)
+        result = handle(msg.get("method", ""), msg.get("params"))
         if "id" in msg:
-            stdout.write(reply)
+            stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}) + "\n")
             stdout.flush()

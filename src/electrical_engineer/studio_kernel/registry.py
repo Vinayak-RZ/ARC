@@ -8,7 +8,7 @@ The registry enforces the contract (unique ids, prefixes and tool names; every t
 studio's prefix; schemas are objects) and wraps every call in one response envelope:
 
 - every result is a JSON object with ``ok`` (bool) and ``waits`` (bool);
-- a failed call has ``ok: false`` and an ``error`` string, and the server marks it ``isError``;
+- a failed call has an ``error`` string (and ``ok: false``), and the server marks it ``isError``;
 - a handler that raises (a missing argument, a bad value, a bug) becomes an error result instead
   of taking the stdio server down.
 
@@ -159,8 +159,8 @@ def owner(tool_name: str) -> StudioSpec | None:
 
 
 def is_error(payload: dict[str, Any]) -> bool:
-    """True when a studio result reports a failed call (``ok: false`` with an ``error``)."""
-    return payload.get("ok") is False and bool(payload.get("error"))
+    """True when a studio result carries an ``error``: the server then sets ``isError``."""
+    return bool(payload.get("error"))
 
 
 def _fail(message: str) -> dict[str, Any]:

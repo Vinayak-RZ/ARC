@@ -5,14 +5,13 @@ See docs/studios/ADDING_A_STUDIO.md.
 
 from __future__ import annotations
 
-import io
 import json
 import re
 from pathlib import Path
 
 import pytest
 
-from electrical_engineer.mcp.server import CORE_TOOLS, TOOLS, handle, serve
+from electrical_engineer.mcp.server import CORE_TOOLS, TOOLS, handle
 from electrical_engineer.studio_kernel import registry
 from electrical_engineer.studio_kernel.registry import (
     RegistryError,
@@ -175,30 +174,18 @@ def test_envelope_turns_raises_and_bad_results_into_errors(monkeypatch) -> None:
     assert registry.call_tool("demo_studio_ok", "nope")["ok"] is False  # type: ignore[arg-type]
 
 
-def test_is_error_only_for_failed_calls() -> None:
+def test_is_error_whenever_there_is_an_error() -> None:
     assert registry.is_error({"ok": False, "error": "bad"})
+    assert registry.is_error({"error": "unknown tool"})  # older handlers: no "ok", still an error
     assert not registry.is_error({"ok": False, "issues": ["open loop"]})  # a validation result, not a failure
-    assert not registry.is_error({"ok": True, "compiled": False, "error": "partial"})
+    assert not registry.is_error({"ok": True, "result": 1})
 
 
-def test_stdio_loop_survives_bad_lines_and_unknown_methods() -> None:
-    lines = "\n".join(
-        [
-            "{not json",
-            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "no/such/method"}),
-            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"}),
-            json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled"}),
-            json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/list"}),
-        ]
-    )
-    out = io.StringIO()
-    serve(io.StringIO(lines + "\n"), out)
-    replies = [json.loads(x) for x in out.getvalue().splitlines()]
-    assert replies[0]["error"]["code"] == -32700
-    assert replies[1]["id"] == 1 and replies[1]["error"]["code"] == -32601
-    assert replies[2] == {"jsonrpc": "2.0", "id": 2, "result": {}}
-    assert replies[3]["id"] == 3 and len(replies[3]["result"]["tools"]) == len(TOOLS)
-    assert len(replies) == 4
+def test_envelope_only_adds_fields() -> None:
+    raw = {"error": "bad", "detail": 3}
+    out = registry.envelope(raw)
+    assert out == {"error": "bad", "detail": 3, "ok": False, "waits": False}
+    assert registry.envelope({"ok": True, "waits": True}) == {"ok": True, "waits": True}
 
 
 def test_template_studio_meets_the_contract(monkeypatch) -> None:

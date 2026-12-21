@@ -24,7 +24,20 @@ def _finite(obj):
     return obj
 
 
-_FNS = syllabus.SIMULATORS
+_FNS = {
+    "dcdc": syllabus.dcdc,
+    "rectifier": syllabus.rectifier,
+    "inverter": syllabus.inverter,
+    "signals": syllabus.signals,
+    "bridge": syllabus.bridge,
+    "smith": syllabus.smith_stub,
+    "machine": syllabus.machine_case,
+    "power": syllabus.power_study,
+    "idmt": syllabus.idmt,
+    "digital": syllabus.digital_timing,
+    "circuit": syllabus.circuit_study,
+    "meter": syllabus.meter,
+}
 
 
 _SIGNAL_SOLVERS = frozenset(SIGNAL_SPECS)
