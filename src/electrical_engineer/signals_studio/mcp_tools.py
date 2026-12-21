@@ -291,6 +291,6 @@ STUDIO = StudioSpec(
     handle=handle_tool,
     sessions=state_mod.STORE,
     ui_tab="signals",
-    summary="Convolution, Fourier series and transform, Laplace, sampling, filters, discrete signals.",
+    summary="Convolution, Fourier series and transform, Laplace, sampling, filters, discrete signals (DTFT, Z, DFT), LTI systems.",
     routes="electrical_engineer.ui_server.signals_studio_routes:register_signals_studio_routes",
 )

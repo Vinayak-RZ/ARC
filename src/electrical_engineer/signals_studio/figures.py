@@ -109,6 +109,8 @@ def draw(title: str, items: list[Panel], out: Path, *, theme_name: str = "light"
         ax.set_ylabel(p.get("y_label", "") + unit(p.get("y_unit")), fontsize=8)
         ax.set_title(p.get("title", ""), fontsize=9.5, color=theme.ink, loc="left")
         ax.tick_params(labelsize=7.5)
+        if p.get("equal_aspect"):
+            ax.set_aspect("equal", adjustable="datalim")  # a z- or s-plane: circles stay round
         if len(p["series"]) > 1:
             ax.legend(frameon=False, fontsize=7, loc="upper right", labelcolor=theme.ink)
     if not items:

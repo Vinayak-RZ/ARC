@@ -46,7 +46,7 @@ def discrete_panels(params: dict[str, Any]) -> list[Panel]:
         om = np.linspace(-PI, PI, 601)
         H = [abs(zd.freq_z(m["b"], m["a"], float(w))) for w in om]
         return [
-            _panel("zplane", "z-plane: poles, zeros and the ROC (outside the ROC edge, causal)", "Re z", "Im z", series),
+            {**_panel("zplane", "z-plane: poles, zeros and the ROC (outside the ROC edge, causal)", "Re z", "Im z", series), "equal_aspect": True},
             _panel("h", "Impulse and step response", "n", "h[n]", [_s("h[n]", ns, h, "stem"), _s("step s[n]", ns, step, "points")]),
             _panel("H", "|H(e^jΩ)|", "Ω", "|H|", [_s("|H(e^jΩ)|", om, H)], x_unit="rad/sample"),
         ]

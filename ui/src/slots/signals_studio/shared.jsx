@@ -42,10 +42,22 @@ export const SharedProvider = SharedContext.Provider;
 
 /** Field names the change notice uses, in students' terms. */
 const FIELD_LABEL = {
+  mode: "analysis",
+  z_source: "H(z) or difference equation",
+  hz: "H(z)",
+  diff_eq: "difference equation",
+  z_n: "n",
+  z_omega: "Ω",
+  dft_L: "signal length L",
+  dft_N: "DFT size N",
+  system: "system",
+  hs: "H(s)",
+  xn: "x[n]",
+  w: "ω",
+  omega: "Ω",
   x: "x(t)",
   h: "h(t)",
   t: "time t",
-  mode: "mode",
   x_values: "x[k]",
   h_values: "h[k]",
   x_start: "x start",
