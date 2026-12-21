@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from electrical_engineer.digital_studio import seqtiming as seq_mod
 from electrical_engineer.digital_studio import session as session_mod
 from electrical_engineer.digital_studio import timing as timing_mod
 from electrical_engineer.digital_studio.minimize import minimize_diagram
@@ -134,6 +135,41 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "digital_studio_seq_analyze",
+        "description": (
+            "Sequential timing: a register-to-register path (setup/hold slack, f_max, violation "
+            "waveforms) or a ripple vs synchronous counter (settle time, transients, decoder glitches). "
+            "Give a seq object or a session_id whose diagram has one; optional cycles."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string"},
+                "seq": {"type": "object"},
+                "cycles": {"type": "integer"},
+            },
+        },
+    },
+    {
+        "name": "digital_studio_fsm_timing",
+        "description": (
+            "Setup/hold slack of the open state machine's minimised next-state (and Mealy output) "
+            "logic at a clock frequency. Params: encoding, ff {tcq_ns,tsu_ns,th_ns}, "
+            "gates {not_ns,and_ns,or_ns}, f_clk_mhz."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string"},
+                "encoding": {"type": "string"},
+                "ff": {"type": "object"},
+                "gates": {"type": "object"},
+                "f_clk_mhz": {"type": "number"},
+            },
+            "required": ["session_id"],
+        },
+    },
+    {
         "name": "digital_studio_export",
         "description": "Export diagram JSON.",
         "inputSchema": {
@@ -163,6 +199,8 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             }
         if name in ("digital_studio_timing_analyze", "digital_studio_fix_hazard"):
             return _timing_tool(name, args)
+        if name == "digital_studio_seq_analyze":
+            return _seq_tool(args)
         sid = str(args.get("session_id") or "")
         if not sid:
             return {"error": "session_id required", "waits": False}
@@ -237,6 +275,11 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             result["ui_url"] = f"{ui_page_url()}?view=studio&tab=digital&session={sid}"
             result["waits"] = False
             return result
+        if name == "digital_studio_fsm_timing":
+            result = seq_mod.fsm_slack(diagram, args)
+            result["ui_url"] = f"{ui_page_url()}?view=studio&tab=digital&session={sid}"
+            result["waits"] = False
+            return result
         if name == "digital_studio_export":
             path = Path(str(args["path"])) if args.get("path") else Path(f"{sid}.diagram.json")
             path.write_text(json.dumps(diagram, indent=2), encoding="utf-8")
@@ -276,3 +319,18 @@ def _timing_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         )
         out["revision"] = saved["revision"]
     return out
+
+
+def _seq_tool(args: dict[str, Any]) -> dict[str, Any]:
+    from electrical_engineer.ui_server.app import ui_page_url
+
+    sid = str(args.get("session_id") or "")
+    seq = args.get("seq")
+    if seq is None and sid:
+        seq = (session_mod.load_session(sid)["diagram"]).get("seq")
+    if not seq:
+        return {"error": "session_id with a seq diagram, or a seq object, is required", "waits": False}
+    result = seq_mod.analyze(seq, args.get("cycles"))
+    result["ui_url"] = f"{ui_page_url()}?view=studio&tab=digital&session={sid}" if sid else None
+    result["waits"] = False
+    return result

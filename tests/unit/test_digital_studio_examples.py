@@ -136,7 +136,7 @@ def test_templates_cover_all_goldens_with_metadata() -> None:
     assert len(FSM_IDS) == 12 and len(LOGIC_IDS) >= 6
     for t in GOLDEN_TEMPLATES:
         assert t["title"] and len(t["summary"]) > 20
-        assert t["view"] in ("fsm", "logic")
+        assert t["view"] in ("fsm", "logic", "seq")
         if t["view"] == "fsm":
             assert t["machine_type"] in ("moore", "mealy")
         else:

@@ -92,9 +92,23 @@
         "default_tpd_ns": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 }
       }
     },
+    "seq": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["path", "counter"] },
+        "ff": { "type": "object" },
+        "logic": { "type": "object" },
+        "clock": { "type": "object" },
+        "d_offset_ns": { "type": ["number", "null"] },
+        "bits": { "type": "integer", "minimum": 2, "maximum": 5 },
+        "gate_tpd_ns": { "type": "number", "minimum": 0 },
+        "decode": { "type": "integer", "minimum": 0 }
+      }
+    },
     "meta": {
       "type": "object",
-      "properties": { "active_view": { "enum": ["fsm", "logic"] } }
+      "properties": { "active_view": { "enum": ["fsm", "logic", "seq"] } }
     }
   }
 }
