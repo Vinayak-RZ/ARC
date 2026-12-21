@@ -729,3 +729,21 @@
   overflow-x: auto;
   scrollbar-width: thin;
 }
+
+.ss-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+  margin: -6px 0 -10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ee-color-muted);
+}
+.ss-results-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

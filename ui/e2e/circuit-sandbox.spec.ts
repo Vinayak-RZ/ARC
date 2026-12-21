@@ -4,6 +4,26 @@ import { circuitLayoutProblem, prepareTheme, reinforceTheme, svgAxisOverlapProbl
 const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
 
 test.describe("Circuit sandbox", () => {
+  test("results help dialog explains the measured values; Esc closes it and focus returns", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1536, height: 864 });
+    await page.goto(`${BASE}/?view=studio&tab=circuits`);
+    await page.locator("#cs-preset").selectOption("rlc");
+    await page.locator(".part-ref", { hasText: "V1" }).waitFor();
+    const help = page.getByTestId("help-circuit-results");
+    await expect(help).toBeVisible();
+    const box = await help.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(31);
+    await help.click();
+    const dialog = page.getByRole("dialog", { name: "Reading the circuit results" });
+    await expect(dialog.getByRole("heading", { name: "Reading the circuit results" })).toBeVisible();
+    await expect(dialog).toContainText("Settling time (2%)");
+    expect(await dialog.locator(".hd-body").evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("help-dialog")).toHaveCount(0);
+    await expect(help).toBeFocused();
+  });
+
   test("Series RLC simulate reports Vc,peak near 11.630 V with unit", async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });

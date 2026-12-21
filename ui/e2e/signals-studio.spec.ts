@@ -233,3 +233,42 @@ test("frequency axes switch to ω and the plot reads values on hover", async ({ 
   await page.getByRole("radio", { name: "f Hz" }).click();
   expect(errors).toEqual([]);
 });
+
+test("every view has a ? that explains its parameters; Esc closes it and focus returns", async ({ page }) => {
+  const errors = await open(page);
+  const views: [string, string, string][] = [
+    ["convolution", "Continuous convolution", "Flip h, slide it by t"],
+    ["series", "Fourier series", "Gibbs"],
+    ["transform", "Fourier transform", "Only the phase tilts"],
+    ["laplace", "Poles and zeros", "Faster ringing"],
+    ["sampling", "Sampling", "The copies crowd together"],
+    ["filters", "Ideal vs practical filters", "causal"],
+    ["discrete", "Discrete-time spectra", "N₀ coefficients"],
+  ];
+  for (const size of [{ width: 1536, height: 864 }, { width: 1024, height: 768 }]) {
+    await page.setViewportSize(size);
+    for (const [id, heading, sentence] of views) {
+      await page.goto(`${BASE}/?view=studio&tab=signals&sv=${id}`);
+      await expect(page.getByTestId("signals-studio")).toBeVisible({ timeout: 60_000 });
+      const help = page.getByTestId("help-params");
+      await expect(help).toBeVisible();
+      const box = await help.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(31);
+      await help.click();
+      const dialog = page.getByRole("dialog", { name: heading });
+      await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
+      await expect(dialog).toContainText(sentence);
+      if (size.width > 1200) {
+        expect(await dialog.locator(".hd-body").evaluate((el) => el.scrollHeight <= el.clientHeight + 1), `${id} fits without scrolling`).toBe(true);
+      }
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("help-dialog")).toHaveCount(0);
+      await expect(help).toBeFocused();
+    }
+  }
+  // the Results card explains Verified / Unchecked
+  await page.getByTestId("help-results").click();
+  await expect(page.getByRole("dialog")).toContainText("an independent solver recomputed the number");
+  await page.keyboard.press("Escape");
+  expect(errors).toEqual([]);
+});

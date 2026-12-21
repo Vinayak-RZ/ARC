@@ -14,7 +14,9 @@ function Param({ p }) {
             <Sym k={p.sym} />
           </span>
         ) : null}
-        <span>{p.name}</span>
+        <span>
+          <Rich text={p.name} />
+        </span>
         {p.unit ? <span className="hd-param-unit">{p.unit}</span> : null}
       </div>
       <p>

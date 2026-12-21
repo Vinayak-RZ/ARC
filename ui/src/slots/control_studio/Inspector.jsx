@@ -1,3 +1,6 @@
+import { HelpButton } from "../../components/HelpButton.jsx";
+import { blockHelp } from "./help.js";
+
 function Field({ label, type = "text", value, onChange, error }) {
   return (
     <label className={`studio-field${error ? " has-error" : ""}`}>
@@ -27,11 +30,15 @@ export function StudioInspector({ selected, blockIssues, onPatch, floating = fal
   const t = selected.data?.blockType;
   const p = selected.data?.params || {};
   const issues = blockIssues[selected.id] || [];
+  const help = blockHelp(t);
 
   return (
     <aside className={`studio-inspector${floating ? " studio-inspector-float" : ""}`}>
       <div className="studio-inspector-id">
-        <h3>{selected.data?.label || t}</h3>
+        <div className="cs-help-row">
+          <h3>{selected.data?.label || t}</h3>
+          {help ? <HelpButton topic={help} label={help.params ? "What do these mean?" : "What does this mean?"} testId="help-block" /> : null}
+        </div>
         <p className="cs-margins-hint">{t}</p>
       </div>
       <div className="studio-inspector-fields">

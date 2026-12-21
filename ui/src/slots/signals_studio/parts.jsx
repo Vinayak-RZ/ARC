@@ -5,6 +5,8 @@ import { CUSTOM, DEFAULT_EXPR, SHAPES } from "../../studio-engine/signals/librar
 import { FUNCTION_NAMES, compileExpr } from "../../studio-engine/signals/expr.js";
 import { parseNumber } from "../../studio-engine/signals/parseNumber.js";
 import { useSharedMeta } from "./shared.jsx";
+import { HelpButton } from "../../components/HelpButton.jsx";
+import { HELP } from "./help.js";
 import { fmt } from "./Plot.jsx";
 
 /** True while the studio's Start/Stop clock runs. */
@@ -226,7 +228,7 @@ export function Readouts({ readouts }) {
  * Frame of every view: formula band and plots in the middle; on the right, the results card
  * (pinned, so the numbers stay in sight beside the controls that change them) over the parameters.
  */
-export function ViewLayout({ formula, children, inspector, readouts, note }) {
+export function ViewLayout({ formula, children, inspector, readouts, note, help }) {
   const fonts = useFontsReady();
   return (
     <div className="ss-body">
@@ -238,7 +240,10 @@ export function ViewLayout({ formula, children, inspector, readouts, note }) {
       <aside className="ss-side">
         <section className={`ss-results${readouts.length > 4 ? " is-roomy" : ""}`} aria-label="Results">
           <h3 className="ss-results-title">
-            Results
+            <span className="ss-results-name">
+              Results
+              <HelpButton topic={HELP.results} label="What does this mean?" testId="help-results" />
+            </span>
             <span className="ss-results-key">
               Each value is tagged once a solver cross-checks it
             </span>
@@ -246,6 +251,12 @@ export function ViewLayout({ formula, children, inspector, readouts, note }) {
           <Readouts readouts={readouts} />
         </section>
         <div className="ss-inspector" aria-label="Parameters">
+          {help ? (
+            <div className="ss-inspector-head">
+              <span>Parameters</span>
+              <HelpButton topic={help} label="What do these mean?" testId="help-params" />
+            </div>
+          ) : null}
           {inspector}
         </div>
       </aside>

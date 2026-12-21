@@ -6,6 +6,7 @@ import { trapz } from "../../studio-engine/signals/convolve.js";
 import { dftMagnitude, essentialBandwidth, numericTransform } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { FreqSlider, Select, SignalPicker, Tex, Toggle, ViewLayout, signalTex, texNum, useAnimate, useFreq } from "./parts.jsx";
+import { HELP } from "./help.js";
 
 const SHAPES_WITH_FT = ["rect", "tri", "gaussian", "exp", "sinc", "custom"];
 const PAIR_TEX = {
@@ -137,6 +138,7 @@ export function FourierTransformView() {
 
   return (
     <ViewLayout
+      help={HELP.transform}
       formula={
         <>
           <Tex block tex={`A\\,g\\!\\left(\\tfrac{t-t_0}{w}\\right) \\;\\Longleftrightarrow\\; A\\,w\\,G(wf)\\,e^{-j2\\pi f t_0}${modulate ? `,\\qquad x(t)\\cos(2\\pi f_c t) \\Longleftrightarrow \\tfrac12\\big[X(f-f_c)+X(f+f_c)\\big]` : ""}`} />

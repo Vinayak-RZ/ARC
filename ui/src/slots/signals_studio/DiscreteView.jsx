@@ -6,6 +6,7 @@ import { trapz } from "../../studio-engine/signals/convolve.js";
 import { dtft, dtfs, discretePeriod } from "../../studio-engine/signals/discrete.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { ExprInput, Select, Slider, Tex, Toggle, ViewLayout, texNum, texText, useAnimate, wrap } from "./parts.jsx";
+import { HELP } from "./help.js";
 
 const PI = Math.PI;
 const STARTERS = ["0.8^n*u(n)", "u(n+2)-u(n-3)", "cos(pi*n/4)", "delta(n)", "(-0.5)^n*u(n)", "n*0.9^n*u(n)"];
@@ -84,6 +85,7 @@ export function DiscreteView() {
 
   return (
     <ViewLayout
+      help={HELP.discrete}
       formula={
         <>
           <Tex

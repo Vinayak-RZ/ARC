@@ -4,6 +4,7 @@ import { SHAPES, makePeriodic, linspace } from "../../studio-engine/signals/libr
 import { seriesCoeffs, partialSum, symmetry, filterSeries, firstOrder } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { ExprInput, FreqSlider, Select, Slider, Tex, Toggle, ViewLayout, texNum, texText, useAnimate, useFreq, wrap } from "./parts.jsx";
+import { HELP } from "./help.js";
 
 // solvers.signals.fourier_series_std knows these five, so a0 and c1 can be checked for them.
 const SOLVER_WAVES = ["square", "triangle", "sawtooth", "half_rect_sine", "full_rect_sine"];
@@ -80,6 +81,7 @@ export function FourierSeriesView() {
 
   return (
     <ViewLayout
+      help={HELP.series}
       formula={
         <>
           <Tex block tex={`x(t) \\approx a_0 + \\sum_{n=1}^{${N}} \\big(a_n\\cos n\\omega_0 t + b_n \\sin n\\omega_0 t\\big),\\qquad \\omega_0 = \\frac{2\\pi}{T} = ${texNum(2 * Math.PI * c.f0)}\\ \\text{rad/s}`} />

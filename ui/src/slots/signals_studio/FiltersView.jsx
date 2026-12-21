@@ -4,6 +4,7 @@ import { linspace } from "../../studio-engine/signals/library.js";
 import { idealGain, idealImpulse, practicalFilter } from "../../studio-engine/signals/filters.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { FreqSlider, Select, Slider, Tex, ViewLayout, texNum, useAnimate, useFreq } from "./parts.jsx";
+import { HELP } from "./help.js";
 
 const TYPES = [
   ["lowpass", "Low-pass"],
@@ -59,6 +60,7 @@ export function FiltersView() {
 
   return (
     <ViewLayout
+      help={HELP.filters}
       formula={
         <>
           <Tex block tex={IDEAL_TEX[type]} />

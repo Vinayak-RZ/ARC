@@ -46,3 +46,32 @@ test("Control Studio step chart visible and block labels not clipped", async ({ 
   });
   expect(clipped, `label clipped: ${clipped}`).toBeNull();
 });
+test("Control Studio help dialogs: block, results and step response", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1536, height: 864 });
+  await page.goto(`${await studioUrl(request)}&tab=control`);
+  await page.locator(".studio-results").waitFor();
+  await page.locator(".cs-simulate-btn").click();
+  await page.locator(".studio-results-stage.is-step .studio-step-svg").waitFor({ timeout: 120000 });
+
+  const check = async (testId: string, heading: string, sentence: string) => {
+    const help = page.getByTestId(testId);
+    await expect(help).toBeVisible();
+    const box = await help.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(31);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(31);
+    await help.click();
+    const dialog = page.getByRole("dialog", { name: heading });
+    await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(dialog).toContainText(sentence);
+    expect(await dialog.locator(".hd-body").evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("help-dialog")).toHaveCount(0);
+    await expect(help).toBeFocused();
+  };
+
+  await check("help-results", "Reading the results", "Any pole in the right half-plane means unstable");
+  await check("help-step", "Step response", "Settling time (2%)");
+  await page.locator(".react-flow__node").filter({ hasText: "PID" }).first().click();
+  await check("help-block", "PID gains", "Removes steady error faster");
+});

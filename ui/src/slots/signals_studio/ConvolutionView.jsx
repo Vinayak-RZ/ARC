@@ -4,6 +4,7 @@ import { linspace, makeSignal } from "../../studio-engine/signals/library.js";
 import { convCT, convDT, convGrids, overlapAt, trapz } from "../../studio-engine/signals/convolve.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { Select, SignalPicker, Slider, Tex, ViewLayout, signalTex, texNum, useAnimate, wrap } from "./parts.jsx";
+import { HELP } from "./help.js";
 
 // ponytail: steps and ramps never end, so their convolution is cut where support() stops drawing them.
 
@@ -59,6 +60,7 @@ function Continuous({ mode, setMode }) {
 
   return (
     <ViewLayout
+      help={HELP.convolution}
       formula={
         <>
           <Tex block tex={`y(t) = (x * h)(t) = \\int_{-\\infty}^{\\infty} x(\\tau)\\,h(t-\\tau)\\,d\\tau`} />
@@ -191,6 +193,7 @@ function Discrete({ mode, setMode }) {
 
   return (
     <ViewLayout
+      help={HELP.convolution_dt}
       formula={
         <>
           <Tex block tex={`y[n] = \\sum_{k=-\\infty}^{\\infty} x[k]\\,h[n-k]`} />
