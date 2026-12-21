@@ -2646,3 +2646,15 @@
   font-size: 12px;
   color: var(--cs-text-muted);
 }
+
+/* Title + "?" help button on one line. */
+.cs-help-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.cs-help-row h3,
+.cs-help-row h4 {
+  margin: 0;
+}

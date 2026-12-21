@@ -13,6 +13,9 @@ import { logicEdgeTypes } from "./wireEdge.jsx";
 import { mergeMeasured } from "../utils.js";
 import { GateSymbol } from "./gateNodes.jsx";
 import { HazardPanel } from "./HazardPanel.jsx";
+import { HelpButton } from "../../../components/HelpButton.jsx";
+import { HELP } from "../help.js";
+import { Sym } from "../../../components/rich.jsx";
 import { LogicInspector } from "./LogicInspector.jsx";
 import { TimingWaveform } from "./TimingWaveform.jsx";
 import {
@@ -351,6 +354,7 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
       <div className="ds-dock ds-logic-dock">
         <div className="ds-dock-head">
           <h3 className="ds-dock-title">Results</h3>
+          <HelpButton topic={HELP["logic.timing"]} label="How to read timing and hazards" />
           <div className="ds-dock-tabs" role="tablist">
             {[
               ["timing", "Timing"],
@@ -392,7 +396,9 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
                     <dd data-testid="critical-delay">{fmtNs(crit?.delay_ns)} ns</dd>
                   </div>
                   <div>
-                    <dt>f_max</dt>
+                    <dt>
+                      <Sym k="fmax" />
+                    </dt>
                     <dd>{sp?.fmax_mhz != null ? `${+Number(sp.fmax_mhz).toFixed(1)} MHz` : "-"}</dd>
                   </div>
                   <div>

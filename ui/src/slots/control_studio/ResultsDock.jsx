@@ -4,6 +4,8 @@ import { Expand, X } from "lucide-react";
 import { marginLine } from "../../control-studio/marginFormat.js";
 import { StepChart } from "./StepChart.jsx";
 import { StatusChip } from "./StudioToolbar.jsx";
+import { HelpButton } from "../../components/HelpButton.jsx";
+import { HELP } from "./help.js";
 
 const PLOT_TABS = [
   { id: "bode", label: "Bode" },
@@ -169,6 +171,7 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
       <div className="studio-results-layout">
         <div className="studio-results-head">
           <h3>Results</h3>
+          <HelpButton topic={HELP.results} label="What does this mean?" testId="help-results" />
           <span className="studio-results-note">{marginNote(margins)}</span>
           <StatusChip status={status} testId="cs-results-status" />
         </div>

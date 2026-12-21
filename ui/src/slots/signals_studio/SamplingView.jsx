@@ -4,6 +4,7 @@ import { linspace, sinc } from "../../studio-engine/signals/library.js";
 import { aliasOf, holdResponse, reconstruct, sample } from "../../studio-engine/signals/fourier.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { FreqSlider, Select, Tex, Toggle, ViewLayout, texNum, useAnimate, useFreq } from "./parts.jsx";
+import { HELP } from "./help.js";
 
 const KS = [-3, -2, -1, 0, 1, 2, 3];
 
@@ -65,6 +66,7 @@ export function SamplingView() {
 
   return (
     <ViewLayout
+      help={HELP.sampling}
       formula={
         <>
           <Tex block tex={`x_s(t) = \\sum_n x(nT_s)\\,\\delta(t - nT_s) \\;\\Longleftrightarrow\\; X_s(f) = f_s \\sum_k X(f - k f_s)`} />

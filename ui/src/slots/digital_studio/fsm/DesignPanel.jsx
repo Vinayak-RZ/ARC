@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { HelpButton } from "../../../components/HelpButton.jsx";
+import { HELP } from "../help.js";
 import { Tex } from "../../control_studio/Tex.jsx";
 import { StatusChip } from "../logic/StatusChip.jsx";
 import { cellIndex, grayCodes, kmapAxes } from "../utils.js";
@@ -55,11 +57,11 @@ function MiniRow({ r, cols, mt, dc }) {
   );
 }
 
-function Equation({ eq }) {
+function Equation({ eq, failing }) {
   const [open, setOpen] = useState(false);
   const canMap = eq.vars.length >= 2 && eq.vars.length <= 6;
   return (
-    <li className="ds-eq" data-testid={`eq-${eq.target}`}>
+    <li className={`ds-eq${failing ? " is-failing" : ""}`} data-testid={`eq-${eq.target}`} data-failing={failing ? "1" : undefined}>
       <div className="ds-eq-row">
         <span className="ds-eq-tex">
           <Tex tex={eq.latex} plain={`${eq.target} = ${eq.sop}`} />
@@ -83,7 +85,7 @@ function Equation({ eq }) {
   );
 }
 
-export function DesignPanel({ design, encoding, onEncoding }) {
+export function DesignPanel({ design, encoding, onEncoding, failing }) {
   const { data, error, loading } = design;
   const checks = data?.checks || [];
   const status = loading && !data ? "Checking" : data?.ok && data.unchecked === false ? "Verified" : data ? "Unchecked" : "Idle";
@@ -101,6 +103,7 @@ export function DesignPanel({ design, encoding, onEncoding }) {
           ))}
         </div>
         {status !== "Idle" ? <StatusChip status={status} testId="design-status" title={checkText || "Equations checked against the state table"} /> : null}
+        <HelpButton topic={HELP["fsm.design"]} label="How the design is derived" />
       </div>
 
       {error && !data ? (
@@ -125,13 +128,13 @@ export function DesignPanel({ design, encoding, onEncoding }) {
               {nextEq.length ? <h4 className="ds-eq-head">Next state (D flip-flops)</h4> : null}
               <ul className="ds-eq-list">
                 {nextEq.map((e) => (
-                  <Equation key={e.target} eq={e} />
+                  <Equation key={e.target} eq={e} failing={failing?.has(e.target)} />
                 ))}
               </ul>
               {outEq.length ? <h4 className="ds-eq-head">Output</h4> : null}
               <ul className="ds-eq-list">
                 {outEq.map((e) => (
-                  <Equation key={e.target} eq={e} />
+                  <Equation key={e.target} eq={e} failing={failing?.has(e.target)} />
                 ))}
               </ul>
             </>
