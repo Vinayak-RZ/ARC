@@ -95,7 +95,9 @@ def build_parser() -> argparse.ArgumentParser:
     ds.add_argument("--input-string", default="")
     ds.add_argument("--out")
     sy = sub.add_parser("syllabus", help="Run a syllabus studio simulator")
-    sy.add_argument("studio", choices=("dcdc", "rectifier", "inverter", "signals", "bridge", "smith", "machine", "power", "idmt", "digital", "circuit", "meter"))
+    from electrical_engineer.studio_kernel.syllabus import SIMULATORS
+
+    sy.add_argument("studio", choices=tuple(SIMULATORS))
     sy.add_argument("--params", default="{}", help="JSON object of studio inputs")
     lab = sub.add_parser("lab", help="Shared lab artifacts on runs (circuit)")
     lab.add_argument(

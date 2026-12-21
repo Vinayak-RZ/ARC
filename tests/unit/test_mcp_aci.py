@@ -1,12 +1,16 @@
 import json
 from pathlib import Path
 
-from electrical_engineer.mcp.server import TOOLS, fail_closed, handle
+from electrical_engineer.mcp.server import CORE_TOOLS, TOOLS, fail_closed, handle
+from electrical_engineer.studio_kernel import registry
 
 
-def test_tools_list_is_five_to_nine() -> None:
+def test_core_verbs_stay_small_and_studios_come_from_the_registry() -> None:
     names = [t["name"] for t in TOOLS]
-    assert 8 <= len(names) <= 40
+    # The always-on ACI verbs stay a short list; studio tools grow with the studio registry.
+    assert 8 <= len(CORE_TOOLS) <= 20
+    assert names == [t["name"] for t in CORE_TOOLS] + [t["name"] for t in registry.studio_tools()]
+    assert len(names) == len(set(names))
     assert "control_studio_create_diagram" in names
     assert "arc_web_evidence_request" in names
     assert "arc_web_evidence_submit" in names

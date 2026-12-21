@@ -986,3 +986,21 @@ def meter(body: dict[str, Any]) -> dict[str, Any]:
             }
         ],
     }
+
+
+# One map from simulator kind to function: MCP (`syllabus_simulate`), HTTP (`/api/syllabus/{kind}`)
+# and the CLI (`electrical-engineer syllabus <kind>`) all read it.
+SIMULATORS = {
+    "dcdc": dcdc,
+    "rectifier": rectifier,
+    "inverter": inverter,
+    "signals": signals,
+    "bridge": bridge,
+    "smith": smith_stub,
+    "machine": machine_case,
+    "power": power_study,
+    "idmt": idmt,
+    "digital": digital_timing,
+    "circuit": circuit_study,
+    "meter": meter,
+}

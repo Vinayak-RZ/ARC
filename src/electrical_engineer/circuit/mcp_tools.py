@@ -15,6 +15,7 @@ from electrical_engineer.engines.circuit_multimodal import (
 from electrical_engineer.engines.circuit_verify import verify_after_derive
 from electrical_engineer.runner.execute import execute
 from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
     *mcp_lab.TOOL_DEFS,
@@ -88,6 +89,7 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         import subprocess
         import sys
 
+        root = project_root()
         script = root / "scripts" / "run_circuit_benchmark.py"
         proc = subprocess.run(
             [sys.executable, str(script)],
@@ -105,3 +107,15 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         contract["waits"] = False
         return contract
     return {"error": f"unknown tool {name}", "waits": False}
+
+
+STUDIO = StudioSpec(
+    id="circuit",
+    title="Circuit Studio",
+    tool_prefix="arc_circuit_",
+    state="run",
+    tools=tuple(TOOL_DEFS),
+    handle=handle_tool,
+    ui_tab="circuits",
+    summary="Circuit graphs on a run: parts, wiring, simulate, derive-then-verify, schematic ingest.",
+)

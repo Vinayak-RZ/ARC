@@ -177,7 +177,7 @@ Canonical numbering stays **0–3**. A fifth layer is not earned (eval stays 2e;
 | 2 Domain kernel | Capabilities, providers, validator, attachments, **kernel hooks**, gates, eval, RAG ingest/index, memory files, `observation.json`, `unchecked` | A unique host-incompatible chat loop (H5); long YAML as the chat brain; compaction; token billing |
 | 3 Surfaces | Localhost UI; two-band files; observation excerpt | ChatGPT-clone UI; WAN bind; KiCad clone; treating the UI stack as the domain |
 
-As-built sub-pieces (still true): CLI glue, pack `SKILL.md` **method** files, stdio MCP (`list_workflows` + `run_workflow` only), UI, RAG sidecar, registered **provider** nodes. Target: this section + [`PRD.md`](PRD.md) §5–§6. Capability→provider bind in the runner is a later code plan; today graphs still name provider keys.
+As-built sub-pieces (still true): CLI glue, pack `SKILL.md` **method** files, stdio MCP (core verbs + registered studio tools, §2.2.1), UI, RAG sidecar, registered **provider** nodes. Target: this section + [`PRD.md`](PRD.md) §5–§6. Capability→provider bind in the runner is a later code plan; today graphs still name provider keys.
 
 **H3 falsifier:** if the CLI grows a custom harness hosts cannot share, stop and return to the owner. Layer 0 stays rented. A **Python multi-turn composition dialog** (interview/plan loop inside the CLI) **or a Python specialist fan-out** is that falsifier. `propose_composition` is one write verb, not a chat product.
 
@@ -199,7 +199,7 @@ Student-without-host is Layer 0 *absence*: CLI + engines + UI remain a complete 
 
 ### 2.2 Layer 1 — Attach (required for hybrid)
 
-Always-on ACI, **5–7 verbs** (names illustrative; implementation is a later code plan). As-built today is `list_workflows` + `run_workflow`.
+Always-on ACI, **5–7 verb kinds** (names illustrative). As-built, the core verbs are `CORE_TOOLS` in `mcp/server.py`; studio tools are a second, separate group (§2.2.1).
 
 | Verb | Kind | Notes |
 |------|------|--------|
@@ -218,6 +218,17 @@ Always-on ACI, **5–7 verbs** (names illustrative; implementation is a later co
 Do **not** wrap individual providers (`run-spice`, `run-matlab-if-present`, `run-simulink-if-present`, `run-load-flow`, `retrieve-passage`, `solve-explain`) as extra MCP tools. Capabilities are reached through the verbs above. The host names `lumped-circuit-sim`, not a new `run_ngspice` MCP tool.
 
 CLI inner, MCP outer, PTC/Code Mode later and **reads only**. Dual MATLAB MCP: peer scalars untrusted until an EE engine recomputes (FR20).
+
+#### 2.2.1 Studio tools (registry)
+
+Studios (Control, Digital, Signals, Circuit, syllabus simulators, lab collab) are interactive surfaces a student and an agent share. Each registers one `StudioSpec` in `studio_kernel/registry.py` (`STUDIO_MODULES`); `mcp/server.py` lists `CORE_TOOLS` followed by every registered studio's tools and routes studio calls through `registry.call_tool`. It never imports a studio by name.
+
+- **Contract (enforced at import and by `tests/unit/test_studio_registry_contract.py`):** unique studio id; unique, non-overlapping `tool_prefix`; every tool name carries its prefix; every `inputSchema` is a JSON Schema object whose `required` names are declared; `state` is one of `session` | `singleton` | `run` | `stateless`.
+- **Envelope:** every studio result has `ok` and `waits`; a failure is `ok: false` + `error` and is marked `isError`. A handler that raises returns an error result; it never takes the stdio server down.
+- **Verbs are the studio's own.** Shared names (`create`, `get_state`, `validate`, `simulate`, `analyze`, `export`, `show`) are conventions used when a studio has that concept, not a required set.
+- Studio tools edit a studio's own state. They are not provider wrappers: the rule above against `run_ngspice`-style tools still holds.
+
+How to add one: [`docs/studios/ADDING_A_STUDIO.md`](studios/ADDING_A_STUDIO.md).
 
 ### 2.3 Layer 2 — Domain kernel (main)
 

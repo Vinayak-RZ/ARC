@@ -5,15 +5,16 @@ from __future__ import annotations
 from typing import Any
 
 from electrical_engineer.studio_kernel import syllabus
+from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
         "name": "syllabus_simulate",
-        "description": "Simulate a syllabus studio (dcdc, rectifier, inverter, signals, bridge, smith, machine, power, idmt, digital, circuit, meter).",
+        "description": "Simulate a syllabus studio (" + ", ".join(syllabus.SIMULATORS) + ").",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "studio": {"type": "string"},
+                "studio": {"type": "string", "enum": list(syllabus.SIMULATORS)},
                 "params": {"type": "object"},
             },
             "required": ["studio"],
@@ -21,20 +22,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
     }
 ]
 
-_FNS = {
-    "dcdc": syllabus.dcdc,
-    "rectifier": syllabus.rectifier,
-    "inverter": syllabus.inverter,
-    "signals": syllabus.signals,
-    "bridge": syllabus.bridge,
-    "smith": syllabus.smith_stub,
-    "machine": syllabus.machine_case,
-    "power": syllabus.power_study,
-    "idmt": syllabus.idmt,
-    "digital": syllabus.digital_timing,
-    "circuit": syllabus.circuit_study,
-    "meter": syllabus.meter,
-}
+_FNS = syllabus.SIMULATORS
 
 
 def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -47,3 +35,15 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return fn(dict(args.get("params") or {}))
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
+
+
+STUDIO = StudioSpec(
+    id="syllabus",
+    title="Syllabus simulators",
+    tool_prefix="syllabus_",
+    state="stateless",
+    tools=tuple(TOOL_DEFS),
+    handle=handle_tool,
+    ui_tab=None,
+    summary="One-shot simulators: " + ", ".join(_FNS) + ".",
+)

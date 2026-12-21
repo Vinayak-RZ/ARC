@@ -19,6 +19,7 @@ from electrical_engineer.signals_studio.schema import (
     VIEWS,
     SignalsStudioError,
 )
+from electrical_engineer.studio_kernel.registry import StudioSpec
 
 _VIEW_PROP = {"type": "string", "enum": list(VIEWS), "description": "Studio view: " + ", ".join(VIEWS)}
 
@@ -174,3 +175,15 @@ def handle_tool(name: str, args: dict[str, Any], *, root: Path | None = None) ->
         return {"error": f"unknown tool {name}", "waits": False}
     except SignalsStudioError as exc:
         return {"error": str(exc), "waits": False}
+
+
+STUDIO = StudioSpec(
+    id="signals",
+    title="Signals Studio",
+    tool_prefix="signals_studio_",
+    state="singleton",
+    tools=tuple(TOOL_DEFS),
+    handle=handle_tool,
+    ui_tab="signals",
+    summary="Convolution, Fourier series and transform, Laplace, sampling, filters, discrete signals.",
+)

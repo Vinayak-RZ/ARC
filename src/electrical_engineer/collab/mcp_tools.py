@@ -6,6 +6,7 @@ from typing import Any
 
 from electrical_engineer.collab.workflow import finish_control_lab
 from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
@@ -40,3 +41,15 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         derived_value=args.get("derived_value"),
     )
     return {"run_id": rid, "verify": verify, "mismatch": verify.get("mismatch"), "waits": False}
+
+
+STUDIO = StudioSpec(
+    id="lab",
+    title="Lab collaboration",
+    tool_prefix="arc_lab_",
+    state="run",
+    tools=tuple(TOOL_DEFS),
+    handle=handle_tool,
+    ui_tab=None,
+    summary="Finish a shared control lab on a run and verify it against the golden answer.",
+)
