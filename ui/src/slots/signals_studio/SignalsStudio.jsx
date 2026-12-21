@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ClockContext, FreqContext } from "./parts.jsx";
 import { SharedProvider, ViewProvider, useSharedStudio } from "./shared.jsx";
 import { ConvolutionView } from "./ConvolutionView.jsx";
@@ -63,6 +63,26 @@ export function SignalsStudio() {
   const studio = useSharedStudio({ view, setView, running, setRunning, viewLabel });
   const shared = useRef(studio);
   shared.current = studio;
+
+  // Ctrl/Cmd+Z undo; Ctrl/Cmd+Shift+Z or Ctrl+Y redo. Text fields keep their own undo.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat) return;
+      const el = e.target;
+      const tag = String(el?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || el?.isContentEditable) return;
+      const k = String(e.key || "").toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        shared.current.undo();
+      } else if ((k === "z" && e.shiftKey) || (k === "y" && !e.shiftKey)) {
+        e.preventDefault();
+        shared.current.redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <div className="ss-studio" data-testid="signals-studio">

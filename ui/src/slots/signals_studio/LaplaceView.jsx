@@ -151,6 +151,7 @@ export function LaplaceView() {
         <>
           <span className={`ss-status is-${stab}`}>{stab === "stable" ? "Stable" : stab === "marginal" ? "Marginally stable" : "Unstable"}</span>
           <Select label="Preset" value="" options={[["", "Choose a preset…"], ...Object.entries(PRESETS).map(([id, p]) => [id, p.label])]} onChange={(id) => id && preset(id)} />
+          <TypedH />
           <div className="ss-row">
             <button type="button" className="ss-button" onClick={() => add("pole", false)}>+ Pole</button>
             <button type="button" className="ss-button" onClick={() => add("pole", true)}>+ Pole pair</button>
@@ -364,5 +365,53 @@ function SPlane({ roots, R, region, selected, onSelect, onMove }) {
         )}
       </svg>
     </figure>
+  );
+}
+
+/**
+ * Type H(s) as a ratio of polynomials. The server reads it (the same parser agents use) and sets the
+ * poles, zeros and gain, so the plane, the plots and the formula all follow.
+ */
+function TypedH() {
+  const [shared] = useShared("H", "");
+  const { apply, remoteRev } = useSharedMeta();
+  const [text, setText] = useState(shared || "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  // An agent's typed H(s) shows up here too.
+  useEffect(() => {
+    if (shared) setText(shared);
+  }, [shared, remoteRev]);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!apply || !text.trim()) return;
+    setBusy(true);
+    const out = await apply("laplace", { H: text });
+    setBusy(false);
+    setError(out.error || "");
+  };
+  return (
+    <form className="ss-field ss-typed-h" onSubmit={submit}>
+      <label className="ss-field-head" htmlFor="ss-typed-h">Type H(s)</label>
+      <div className="ss-row">
+        <input
+          id="ss-typed-h"
+          value={text}
+          placeholder="(s+1)/(s^2+2s+5)"
+          spellCheck={false}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "ss-typed-h-error" : undefined}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button type="submit" className="ss-button" disabled={busy || !apply || !text.trim()}>
+          Set
+        </button>
+      </div>
+      {error ? (
+        <p id="ss-typed-h-error" className="ss-field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </form>
   );
 }

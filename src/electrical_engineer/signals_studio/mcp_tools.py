@@ -1,16 +1,20 @@
 """MCP tools for the Signals Studio: read and change everything the student sees.
 
 An agent changes the same shared state the open studio polls, so its edits appear in the
-student's browser within about a second, with a note saying the agent made them. The numbers
-the studio computes come back through ``signals_studio_get_state``, each still marked Verified
-(a Python solver agreed) or unchecked, and flagged stale until the studio has recomputed them.
+student's browser within about a second, with a note saying the agent made them. Readouts are
+computed on the server (``compute.py``) for the current revision, so they are never stale and need
+no browser; each is marked verified (a Python solver agreed) or unchecked.
 """
 
 from __future__ import annotations
 
+import csv
+import io
+import json
 from pathlib import Path
 from typing import Any
 
+from electrical_engineer.signals_studio import compute as compute_mod
 from electrical_engineer.signals_studio import state as state_mod
 from electrical_engineer.signals_studio.schema import (
     DEFAULTS,
@@ -18,6 +22,7 @@ from electrical_engineer.signals_studio.schema import (
     FIELDS,
     VIEWS,
     SignalsStudioError,
+    validate_patch,
 )
 from electrical_engineer.studio_kernel.registry import StudioSpec
 
@@ -39,9 +44,8 @@ TOOL_DEFS: list[dict[str, Any]] = [
     {
         "name": "signals_studio_get_state",
         "description": (
-            "Read the Signals Studio: which view is open, every parameter, and the readouts the open studio "
-            "last computed (each Verified by a Python solver or unchecked, with a stale flag). Call after a change, "
-            "giving the studio a second or two to recompute."
+            "Read the Signals Studio: which view is open, every parameter, and the readouts for the current values, "
+            "computed on the server (no browser needed), each verified by a Python solver or unchecked."
         ),
         "inputSchema": {"type": "object", "properties": {"view": {**_VIEW_PROP, "description": "Only this view (optional)"}}},
     },
@@ -83,6 +87,46 @@ TOOL_DEFS: list[dict[str, Any]] = [
         "description": "Put one view, or every view when none is given, back to its default values.",
         "inputSchema": {"type": "object", "properties": {"view": _VIEW_PROP}},
     },
+    {
+        "name": "signals_studio_compute",
+        "description": (
+            "Compute a view's readouts for the given values without changing what the student sees. "
+            "Missing fields take the view's current values (or defaults with from_defaults). Same fields as signals_studio_set."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "view": _VIEW_PROP,
+                "params": {"type": "object", "description": "Fields to use, e.g. {\"wave\": \"triangle\", \"N\": 9}"},
+                "from_defaults": {"type": "boolean", "description": "Start from the view's defaults, not its current values"},
+            },
+            "required": ["view"],
+        },
+    },
+    {
+        "name": "signals_studio_undo",
+        "description": "Undo the last change to any view's values (the student's or an agent's). The open view stays.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "signals_studio_redo",
+        "description": "Redo the last undone change.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "signals_studio_export",
+        "description": (
+            "Export a view's (or every view's) values and readouts as JSON, and the readouts as CSV. "
+            "Writes files when a directory is given; always returns the content."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "view": {**_VIEW_PROP, "description": "Only this view (optional)"},
+                "directory": {"type": "string", "description": "Folder to write signals_<view>.json and .csv into (optional)"},
+            },
+        },
+    },
 ]
 
 TOOL_NAMES = frozenset(t["name"] for t in TOOL_DEFS)
@@ -94,38 +138,66 @@ def studio_url(view: str | None = None) -> str:
     return f"{ui_page_url()}?view=studio&tab=signals" + (f"&sv={view}" if view else "")
 
 
-def _results_for(view: str, state: dict[str, Any], results: dict[str, Any]) -> dict[str, Any]:
-    r = results.get(view)
-    if not r:
-        return {
-            "readouts": [],
-            "stale": True,
-            "note": "No readouts yet: open the studio on this view and they appear within a couple of seconds.",
-        }
-    stale = int(r.get("revision") or 0) < int(state["revision"])
-    out = {"readouts": r.get("readouts") or [], "revision": r.get("revision"), "stale": stale}
-    if stale:
-        out["note"] = (
-            "These readouts are from before the latest change. The studio recomputes when it is open on this view; "
-            "read again in a moment. Don't present them as current."
-        )
-    return out
+def _results_for(view: str, state: dict[str, Any]) -> dict[str, Any]:
+    try:
+        rs = compute_mod.readouts(view, state["views"][view])
+    except SignalsStudioError as exc:
+        return {"readouts": [], "revision": state["revision"], "stale": False, "error": str(exc)}
+    return {"readouts": rs, "revision": state["revision"], "stale": False, "source": "server"}
 
 
 def _summary(state: dict[str, Any], *, view: str | None = None, root: Path | None = None) -> dict[str, Any]:
-    results = state_mod.load_results(root)
     views = [view] if view else list(VIEWS)
     return {
         "revision": state["revision"],
         "open_view": state["view"],
         "running": bool(state.get("running")),
         "last_author": state.get("last_author"),
+        "undo": int(state.get("undo") or 0),
+        "redo": int(state.get("redo") or 0),
         "views": {v: state["views"][v] for v in views},
-        "results": {v: _results_for(v, state, results) for v in views},
+        "results": {v: _results_for(v, state) for v in views},
         "ui_url": studio_url(view or state["view"]),
         "rule": "Only readouts with status 'verified' were checked by a solver; quote anything else as unchecked.",
         "waits": False,
     }
+
+
+def _csv(rows: list[dict[str, Any]]) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["view", "id", "label", "value", "unit", "status", "reason"])
+    for r in rows:
+        value = r.get("text") if r.get("text") is not None else r.get("value")
+        if isinstance(value, list):
+            value = " ".join(str(v) for v in value)
+        w.writerow([r["view"], r["id"], r["label"], value, r.get("unit") or "", r["status"], r.get("reason") or ""])
+    return buf.getvalue()
+
+
+def export(view: str | None = None, directory: str | None = None, *, root: Path | None = None) -> dict[str, Any]:
+    """Values and readouts of one view (or all) as JSON and CSV; written to ``directory`` when given."""
+    if view is not None and view not in VIEWS:
+        raise SignalsStudioError(f"unknown view {view!r}; use one of {', '.join(VIEWS)}")
+    st = state_mod.load_state(root)
+    views = [view] if view else list(VIEWS)
+    doc = {
+        "schema": "arc.signals_studio.export.v1",
+        "revision": st["revision"],
+        "views": {v: {"params": st["views"][v], "readouts": _results_for(v, st)["readouts"]} for v in views},
+    }
+    rows = [{"view": v, **r} for v in views for r in doc["views"][v]["readouts"]]
+    text = _csv(rows)
+    out: dict[str, Any] = {"export": doc, "csv": text, "waits": False}
+    if directory:
+        d = Path(directory)
+        d.mkdir(parents=True, exist_ok=True)
+        stem = f"signals_{view or 'all'}"
+        jp, cp = d / f"{stem}.json", d / f"{stem}.csv"
+        jp.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        cp.write_text(text, encoding="utf-8")
+        out["paths"] = [str(jp), str(cp)]
+    return out
 
 
 def handle_tool(name: str, args: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
@@ -164,6 +236,21 @@ def handle_tool(name: str, args: dict[str, Any], *, root: Path | None = None) ->
                 raise SignalsStudioError("give a view to open, running true/false, or both")
             st = state_mod.apply_change(author="agent", view=view, show=view is not None, running=running, op="show", root=root)
             return _summary(st, view=view, root=root)
+
+        if name == "signals_studio_compute":
+            view = args.get("view")
+            if view not in VIEWS:
+                raise SignalsStudioError(f"unknown view {view!r}; use one of {', '.join(VIEWS)}")
+            base = DEFAULTS[view] if args.get("from_defaults") else state_mod.load_state(root)["views"][view]
+            params, _ = validate_patch(view, dict(base), args.get("params") or {})
+            return {"view": view, "params": params, "readouts": compute_mod.readouts(view, params), "waits": False}
+
+        if name in ("signals_studio_undo", "signals_studio_redo"):
+            st = state_mod.step_history(name.rsplit("_", 1)[1], author="agent", root=root)
+            return _summary(st, view=st["view"], root=root)
+
+        if name == "signals_studio_export":
+            return export(args.get("view"), args.get("directory"), root=root)
 
         if name == "signals_studio_reset":
             view = args.get("view")

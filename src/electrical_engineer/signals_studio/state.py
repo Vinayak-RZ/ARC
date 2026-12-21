@@ -5,9 +5,9 @@ Layout under ``<project>/.electrical-engineer/signals_studio/``:
 - ``state.json``: revision, which view is open, whether the animation runs, every view's
   parameters, and a short log of who changed what. Each change bumps the revision; the open
   studio polls it and applies anything newer.
-- ``results.json``: the readouts the open studio last computed for each view, with their
-  Verified / unchecked status and the revision they belong to. Kept apart so reporting
-  results never bumps the revision (which would make the studio reload its own numbers).
+- ``history.json``: undo and redo stacks of every view's parameters (up to ``UNDO_KEEP`` steps).
+  Kept apart so the studio's once-a-second poll stays small; ``state.json`` carries only the
+  counts, ``undo`` and ``redo``, for the toolbar buttons.
 
 Writes go to a temporary file and are renamed into place, so a reader never sees half a file.
 """
@@ -29,6 +29,7 @@ from electrical_engineer.signals_studio.schema import (
 )
 
 LOG_KEEP = 50
+UNDO_KEEP = 30
 
 
 def _dir(root: Path | None) -> Path:
@@ -78,7 +79,33 @@ def load_state(root: Path | None = None) -> dict[str, Any]:
     return data
 
 
-def _commit(state: dict[str, Any], author: str, entry: dict[str, Any], root: Path | None) -> dict[str, Any]:
+def _snapshot(views: dict[str, Any]) -> dict[str, Any]:
+    return json.loads(json.dumps(views))
+
+
+def _history(root: Path | None) -> dict[str, list[dict[str, Any]]]:
+    data = _read(_dir(root) / "history.json") or {}
+    return {k: [x for x in data.get(k) or [] if isinstance(x, dict)] for k in ("undo", "redo")}
+
+
+def _commit(
+    state: dict[str, Any],
+    author: str,
+    entry: dict[str, Any],
+    root: Path | None,
+    *,
+    before: dict[str, Any] | None = None,
+    history: dict[str, list[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """Write a change. ``before`` (the views as they were) becomes an undo step when the views moved;
+    ``history`` replaces the stacks outright (undo and redo pass their own)."""
+    if history is None and before is not None and before != state["views"]:
+        history = _history(root)
+        history["undo"] = (history["undo"] + [before])[-UNDO_KEEP:]
+        history["redo"] = []
+    if history is not None:
+        _write(_dir(root) / "history.json", history)
+        state["undo"], state["redo"] = len(history["undo"]), len(history["redo"])
     state["revision"] = int(state.get("revision") or 0) + 1
     state["updated_at_ms"] = _now_ms()
     state["last_author"] = author
@@ -112,6 +139,7 @@ def apply_change(
     """
     author = _author(author)
     state = load_state(root)
+    before = _snapshot(state["views"])
     changed: dict[str, Any] = {}
     if view is not None and view not in VIEWS:
         raise SignalsStudioError(f"unknown view {view!r}; use one of {', '.join(VIEWS)}")
@@ -139,7 +167,7 @@ def apply_change(
         entry["opened"] = view
     if moved_running:
         entry["running"] = running
-    state = _commit(state, author, entry, root)
+    state = _commit(state, author, entry, root, before=before)
     state["changed"] = changed
     return state
 
@@ -148,31 +176,37 @@ def reset(*, author: str, view: str | None = None, root: Path | None = None) -> 
     """Put one view (or every view) back to its defaults."""
     author = _author(author)
     state = load_state(root)
+    before = _snapshot(state["views"])
     base = defaults()
     if view is not None and view not in VIEWS:
         raise SignalsStudioError(f"unknown view {view!r}; use one of {', '.join(VIEWS)}")
     for v in [view] if view else VIEWS:
         state["views"][v] = base[v]
     state["running"] = False
-    return _commit(state, author, {"op": "reset", "view": view or "all"}, root)
+    return _commit(state, author, {"op": "reset", "view": view or "all"}, root, before=before)
 
 
-def save_results(view: str, revision: int, readouts: list[dict[str, Any]], root: Path | None = None) -> None:
-    """Record the readouts the open studio computed for ``view`` at ``revision``."""
-    if view not in VIEWS:
-        raise SignalsStudioError(f"unknown view {view!r}")
-    if not isinstance(readouts, list) or len(readouts) > 32:
-        raise SignalsStudioError("readouts must be a list of at most 32 items")
-    clean = []
-    for r in readouts:
-        if not isinstance(r, dict):
-            continue
-        clean.append({k: r.get(k) for k in ("id", "label", "value", "text", "unit", "status", "reason", "solver") if k in r})
-    path = _dir(root) / "results.json"
-    data = _read(path) or {}
-    data[view] = {"revision": int(revision), "at_ms": _now_ms(), "readouts": clean}
-    _write(path, data)
+def step_history(direction: str, *, author: str, root: Path | None = None) -> dict[str, Any]:
+    """Undo or redo one change to the views' parameters (``direction`` is "undo" or "redo").
 
-
-def load_results(root: Path | None = None) -> dict[str, Any]:
-    return _read(_dir(root) / "results.json") or {}
+    Which view is open and whether the animation runs are left as they are. Raises
+    ``SignalsStudioError`` when there is nothing to undo or redo.
+    """
+    if direction not in ("undo", "redo"):
+        raise SignalsStudioError('direction must be "undo" or "redo"')
+    author = _author(author)
+    state = load_state(root)
+    history = _history(root)
+    other = "redo" if direction == "undo" else "undo"
+    if not history[direction]:
+        raise SignalsStudioError(f"nothing to {direction}")
+    target = history[direction].pop()
+    history[other] = (history[other] + [_snapshot(state["views"])])[-UNDO_KEEP:]
+    base = defaults()
+    restored = {v: {**base[v], **(target.get(v) or {})} for v in VIEWS}
+    changed_views = [v for v in VIEWS if restored[v] != state["views"][v]]
+    state["views"] = restored
+    entry: dict[str, Any] = {"op": direction, "view": changed_views[0] if len(changed_views) == 1 else state["view"]}
+    if changed_views:
+        entry["views"] = changed_views
+    return _commit(state, author, entry, root, history=history)

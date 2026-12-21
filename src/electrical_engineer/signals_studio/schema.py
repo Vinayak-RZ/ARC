@@ -12,9 +12,13 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 from typing import Any
 
+import numpy as np
+
 from electrical_engineer.signals_studio.expr import FUNCTION_NAMES, ExprError, check_expr
+from electrical_engineer.studio_kernel.rational import TfParseError, tf_high_first
 
 VIEWS = ("convolution", "series", "transform", "laplace", "sampling", "filters", "discrete")
 
@@ -72,6 +76,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "scale": "2",
         "side": "causal",
         "t": 1.0,
+        "H": "",
     },
     "sampling": {"mode": "tone", "f": 3.0, "B": 2.0, "fs": 4.0, "recon": "ideal", "anti_alias": False},
     "filters": {"type": "lowpass", "W": 1.0, "f0": 3.0, "delay": 0.0, "length": 8.0, "taper": "rect"},
@@ -124,6 +129,8 @@ FIELDS: dict[str, dict[str, str]] = {
         "scale": "s-plane half-width shown: 2, 5, 10 or 50 (it grows on its own to fit roots)",
         "side": '"causal" (right-sided ROC) or "anticausal" (left-sided)',
         "t": "cursor time in seconds (≥ 0)",
+        "H": "type H(s) as a ratio of polynomials in s, e.g. (s+1)/(s^2+2s+5) or 10/(s(s+2)); sets roots and gain "
+        "(at most 8 roots, no more zeros than poles). Dragging roots or changing gain clears it",
     },
     "sampling": {
         "mode": '"tone" (a cosine) or "pulse" (sinc²(Bt), bandwidth B)',
@@ -342,6 +349,48 @@ def _roots(v: Any) -> list[dict[str, Any]]:
     return out
 
 
+_IMPLICIT = [
+    (re.compile(r"(\d|\.)\s*(?=[s(])"), r"\1*"),  # 2s, 2(s+1)
+    (re.compile(r"\)\s*(?=[\ds(])"), ")*"),  # (s+1)(s+2), (s+1)s
+    (re.compile(r"s\s*(?=[\d(s])"), "s*"),  # s(s+2), ss
+]
+
+
+def parse_h(text: Any) -> tuple[list[dict[str, Any]], float]:
+    """A typed H(s) as (roots, gain) in the studio's form: complex roots as one entry with im > 0."""
+    if not isinstance(text, str) or not text.strip():
+        raise SignalsStudioError("laplace.H: type H(s), e.g. (s+1)/(s^2+2s+5)")
+    src = text.strip().lower().replace("·", "*").replace("−", "-").replace("**", "^")
+    if len(src) > 200:
+        raise SignalsStudioError("laplace.H: keep it under 200 characters")
+    for pat, rep in _IMPLICIT:
+        src = pat.sub(rep, src)
+    try:
+        num, den = tf_high_first(src)
+    except (TfParseError, ValueError, ZeroDivisionError) as exc:
+        raise SignalsStudioError(f"laplace.H: {exc}") from None
+    num = np.trim_zeros(np.asarray(num, dtype=float), "f")
+    den = np.trim_zeros(np.asarray(den, dtype=float), "f")
+    if not num.size:
+        raise SignalsStudioError("laplace.H: H(s) is zero everywhere")
+    if den.size < 2:
+        raise SignalsStudioError("laplace.H: H(s) needs at least one pole (an s in the denominator)")
+    gain = float(num[0] / den[0])
+    roots: list[dict[str, Any]] = []
+    for kind, poly in (("pole", den), ("zero", num)):
+        for r in np.roots(poly) if poly.size > 1 else []:
+            re_, im = float(np.real(r)), float(np.imag(r))
+            if abs(im) < 1e-9 * max(1.0, abs(r)):
+                im = 0.0
+            if im < 0:
+                continue  # the conjugate of a root already listed
+            roots.append({"kind": kind, "re": round(re_, 12) + 0.0, "im": round(im, 12) + 0.0})
+    try:
+        return _roots(roots), gain
+    except SignalsStudioError as exc:
+        raise SignalsStudioError(str(exc).replace("laplace.roots has", "laplace.H: H(s) has")) from None
+
+
 def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Apply ``patch`` to ``current`` for one view. Returns (new params, the fields that changed).
 
@@ -418,7 +467,13 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
             else:
                 out[key] = _num(view, key, v)
         elif view == "laplace":
-            if key == "roots":
+            if key == "H":
+                if isinstance(v, str) and not v.strip():
+                    out[key] = ""
+                else:
+                    out["roots"], out["gain"] = parse_h(v)
+                    out[key] = str(v).strip()
+            elif key == "roots":
                 out[key] = _roots(v)
             elif key == "gain":
                 out[key] = _num(view, key, v)
@@ -442,5 +497,13 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
             raise SignalsStudioError(f"discrete.n1 must be above n0 ({out['n0']}), got {out['n1']}")
         if out["n1"] - out["n0"] + 1 > MAX_DISCRETE_SPAN:
             raise SignalsStudioError(f"discrete shows at most {MAX_DISCRETE_SPAN} samples; n1 − n0 + 1 is {out['n1'] - out['n0'] + 1}")
+    if view == "laplace":
+        if "H" in patch and out["H"]:
+            for k in ("roots", "gain"):  # report what H set
+                if out[k] != current.get(k):
+                    patch = {**patch, k: out[k]}
+        elif ("roots" in patch or "gain" in patch) and "H" not in patch:
+            out["H"] = ""  # the typed H no longer describes the roots
+            patch = {**patch, "H": ""}
     changed = {k: out[k] for k in patch if out[k] != current.get(k)}
     return out, changed

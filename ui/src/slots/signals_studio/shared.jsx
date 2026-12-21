@@ -68,6 +68,7 @@ const FIELD_LABEL = {
 function describe(entries, viewLabel) {
   const parts = entries.map((e) => {
     if (e.op === "reset") return `reset ${e.view === "all" ? "every view" : viewLabel(e.view)}`;
+    if (e.op === "undo" || e.op === "redo") return `${e.op === "undo" ? "undid" : "redid"} a change in ${viewLabel(e.view)}`;
     if (e.op?.startsWith("example:")) return `loaded an example in ${viewLabel(e.view)}`;
     const fields = Object.keys(e.changed || {}).map((k) => FIELD_LABEL[k] || k);
     const bits = [];
@@ -94,38 +95,44 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
   const online = useRef(false);
   const [revision, setRevision] = useState(0);
 
-  const save = useCallback(() => {
-    const batch = pending.current;
-    pending.current = {};
-    for (const [v, params] of Object.entries(batch)) {
-      fetch("/api/signals/state", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ view: v, params }),
-      })
-        .then((r) => r.json())
-        .then((st) => {
-          if (typeof st.revision === "number" && st.revision > rev.current) {
-            rev.current = st.revision;
-            setRevision(st.revision);
-          }
-        })
-        .catch(() => {});
+  const [history, setHistory] = useState({ undo: 0, redo: 0 });
+  const track = useCallback((st) => {
+    if (typeof st?.undo === "number") setHistory({ undo: st.undo, redo: st.redo || 0 });
+    if (typeof st?.revision === "number" && st.revision > rev.current) {
+      rev.current = st.revision;
+      setRevision(st.revision);
     }
   }, []);
 
-  const put = useCallback((body) => {
-    if (!online.current) return;
-    fetch("/api/signals/state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      .then((r) => r.json())
-      .then((st) => {
-        if (typeof st.revision === "number" && st.revision > rev.current) {
-          rev.current = st.revision;
-          setRevision(st.revision);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  // Returns a promise that settles once every pending edit is saved, so undo can wait for them.
+  const save = useCallback(() => {
+    clearTimeout(timer.current);
+    const batch = pending.current;
+    pending.current = {};
+    return Promise.all(
+      Object.entries(batch).map(([v, params]) =>
+        fetch("/api/signals/state", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ view: v, params }),
+        })
+          .then((r) => r.json())
+          .then(track)
+          .catch(() => {}),
+      ),
+    );
+  }, [track]);
+
+  const put = useCallback(
+    (body) => {
+      if (!online.current) return;
+      fetch("/api/signals/state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then((r) => r.json())
+        .then(track)
+        .catch(() => {});
+    },
+    [track],
+  );
 
   // Apply a state document from the server, keeping any edits not yet saved on top.
   const adopt = useCallback((st) => {
@@ -137,6 +144,7 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
     rev.current = st.revision;
     setRevision(st.revision);
     setRemoteRev((n) => n + 1);
+    if (typeof st.undo === "number") setHistory({ undo: st.undo, redo: st.redo || 0 });
   }, []);
 
   // First load: take the shared values; the view in the URL (if any) wins and is reported back.
@@ -217,8 +225,47 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
     [save],
   );
 
+  // Undo or redo one change to the shared values (anyone's), after any edit still waiting to save.
+  const step = useCallback(
+    async (direction) => {
+      if (!online.current) return;
+      await save();
+      try {
+        const r = await fetch(`/api/signals/${direction}`, { method: "POST" });
+        if (r.ok) adopt(await r.json());
+      } catch {
+        // offline: nothing to undo on the server
+      }
+    },
+    [save, adopt],
+  );
+
+  // Send fields the server turns into others (a typed H(s) becomes roots and gain) and take the
+  // result at once. Resolves to { error } when the server refuses the value.
+  const apply = useCallback(
+    async (v, params) => {
+      if (!online.current) return { error: "The studio is offline, so a typed H(s) can't be read." };
+      await save();
+      try {
+        const r = await fetch("/api/signals/state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ view: v, params }) });
+        const st = await r.json();
+        if (!r.ok) return { error: st.error || `HTTP ${r.status}` };
+        adopt(st);
+        return {};
+      } catch {
+        return { error: "Could not reach the studio server." };
+      }
+    },
+    [save, adopt],
+  );
+
+  const undo = useCallback(() => step("undo"), [step]);
+  const redo = useCallback(() => step("redo"), [step]);
+
   return {
-    value: { views, set, revision, remoteRev, online, put, dirty },
+    value: { views, set, revision, remoteRev, online, put, dirty, apply, history, undo, redo },
+    undo,
+    redo,
     notice,
     clearNotice: () => setNotice(""),
     reportView: (v) => put({ view: v, show: true }),
@@ -251,5 +298,14 @@ export function useSharedMeta() {
     online: ctx?.online?.current ?? false,
     view,
     dirty: ctx?.dirty ?? NEVER_DIRTY,
+    apply: ctx?.apply,
   };
+}
+
+/** Undo / redo for the shared values, and the open view (for the export link). Null with no studio around. */
+export function useHistory() {
+  const ctx = useContext(SharedContext);
+  const view = useContext(ViewContext);
+  if (!ctx) return null;
+  return { undo: ctx.history.undo, redo: ctx.history.redo, onUndo: ctx.undo, onRedo: ctx.redo, view, online: ctx.online.current };
 }

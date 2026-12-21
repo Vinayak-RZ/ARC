@@ -4,7 +4,7 @@ import "katex/dist/katex.min.css";
 import { CUSTOM, DEFAULT_EXPR, SHAPES } from "../../studio-engine/signals/library.js";
 import { FUNCTION_NAMES, compileExpr } from "../../studio-engine/signals/expr.js";
 import { parseNumber } from "../../studio-engine/signals/parseNumber.js";
-import { useSharedMeta } from "./shared.jsx";
+import { useHistory } from "./shared.jsx";
 import { fmt } from "./Plot.jsx";
 
 /** True while the studio's Start/Stop clock runs. */
@@ -93,43 +93,6 @@ export function wrap(v, lo, hi) {
   return lo + ((((v - lo) % span) + span) % span);
 }
 
-/**
- * Send the readouts, with their Verified / unchecked status, to the shared state, so an MCP agent
- * reads the same numbers the student sees. Waits until checks finish and edits are saved, so
- * each report belongs to the revision it is filed under.
- */
-function useReportResults(readouts, checks) {
-  const { revision, online, view, dirty } = useSharedMeta();
-  const report = readouts.map((r) => {
-    const c = r.solver ? checks[r.id] : { status: "unchecked", reason: r.reason };
-    const status = r.solver && !c ? "checking" : c?.status === "verified" ? "verified" : "unchecked";
-    return {
-      id: r.id,
-      label: r.label,
-      value: r.value,
-      text: r.text,
-      unit: r.unit,
-      status,
-      solver: r.solver,
-      reason: status === "verified" ? `Matches ${c.solver}` : c?.reason || r.reason,
-    };
-  });
-  const payload = JSON.stringify(report);
-  const settled = !report.some((r) => r.status === "checking");
-  useEffect(() => {
-    if (!online || !view || !settled) return undefined;
-    const id = setTimeout(() => {
-      if (dirty()) return;
-      fetch("/api/signals/results", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ view, revision, readouts: JSON.parse(payload) }),
-      }).catch(() => {});
-    }, 700);
-    return () => clearTimeout(id);
-  }, [payload, revision, online, view, settled, dirty]);
-}
-
 /** KaTeX formula. The TeX is built from our own numbers, and KaTeX escapes anything it can't parse. */
 export function Tex({ tex, block = false, className = "" }) {
   const html = useMemo(
@@ -191,7 +154,6 @@ export function useChecks(readouts) {
 /** Bottom dock: each number with a Verified or `unchecked` chip. */
 export function Readouts({ readouts }) {
   const checks = useChecks(readouts);
-  useReportResults(readouts, checks);
   const { k, u } = useFreq();
   return (
     <dl className={`ss-readouts${readouts.length > 4 ? " is-compact" : ""}`} aria-live="polite">
@@ -246,9 +208,29 @@ export function ViewLayout({ formula, children, inspector, readouts, note }) {
           <Readouts readouts={readouts} />
         </section>
         <div className="ss-inspector" aria-label="Parameters">
+          <HistoryBar />
           {inspector}
         </div>
       </aside>
+    </div>
+  );
+}
+
+/** Undo / Redo for every change to the values (a student's or an agent's), and a CSV of this view. */
+function HistoryBar() {
+  const h = useHistory();
+  if (!h || !h.online) return null;
+  return (
+    <div className="ss-history" role="group" aria-label="History">
+      <button type="button" className="ss-button" onClick={h.onUndo} disabled={!h.undo} title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z">
+        Undo
+      </button>
+      <button type="button" className="ss-button" onClick={h.onRedo} disabled={!h.redo} title="Redo (Ctrl+Shift+Z or Ctrl+Y)" aria-keyshortcuts="Control+Shift+Z Control+Y">
+        Redo
+      </button>
+      <a className="ss-button ss-export" href={`/api/signals/export?view=${h.view}&format=csv`} download title="Download this view's values and readouts as CSV">
+        Export CSV
+      </a>
     </div>
   );
 }

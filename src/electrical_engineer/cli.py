@@ -18,6 +18,7 @@ COMMANDS = (
     "hosts",
     "control-studio",
     "digital-studio",
+    "signals-studio",
     "lab",
     "reference",
 )
@@ -94,6 +95,17 @@ def build_parser() -> argparse.ArgumentParser:
     ds.add_argument("--golden", default=None)
     ds.add_argument("--input-string", default="")
     ds.add_argument("--out")
+    ss = sub.add_parser("signals-studio", help="Signals Studio CLI (same shared state and readouts as the UI and MCP)")
+    ss.add_argument(
+        "action",
+        nargs="?",
+        default="get",
+        choices=("get", "set", "example", "compute", "show", "reset", "undo", "redo", "export"),
+    )
+    ss.add_argument("--view", default=None)
+    ss.add_argument("--params", default=None, help="JSON object of fields, e.g. '{\"f\": 7, \"fs\": 10}'")
+    ss.add_argument("--example", default=None)
+    ss.add_argument("--dir", dest="directory", default=None, help="export: folder for the JSON and CSV")
     sy = sub.add_parser("syllabus", help="Run a syllabus studio simulator")
     from electrical_engineer.studio_kernel.syllabus import SIMULATORS
 
@@ -235,6 +247,26 @@ def main(argv: list[str] | None = None) -> int:
         params = json.loads(args.params)
         print(json.dumps(handle_tool("syllabus_simulate", {"studio": args.studio, "params": params}), indent=2))
         return 0
+    if args.cmd == "signals-studio":
+        import json
+
+        from electrical_engineer.signals_studio.mcp_tools import handle_tool as signals_tool
+        from electrical_engineer.studio_kernel.registry import envelope
+
+        tool = {"example": "load_example"}.get(args.action, args.action)
+        tool = "get_state" if tool == "get" else tool
+        call: dict = {}
+        if args.view:
+            call["view"] = args.view
+        if args.params:
+            call["params"] = json.loads(args.params)
+        if args.example:
+            call["example"] = args.example
+        if args.directory:
+            call["directory"] = args.directory
+        out = envelope(signals_tool(f"signals_studio_{tool}", call))
+        print(json.dumps(out, indent=2, allow_nan=False, default=str))
+        return 0 if out["ok"] else 1
     if args.cmd == "control-studio":
         import json
         from pathlib import Path

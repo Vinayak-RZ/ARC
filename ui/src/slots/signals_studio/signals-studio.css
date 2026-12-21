@@ -333,6 +333,17 @@
   flex-wrap: wrap;
   gap: var(--ee-space-s);
 }
+.ss-typed-h .ss-row {
+  flex-wrap: nowrap;
+}
+.ss-typed-h input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+}
+.ss-typed-h .ss-field-error {
+  margin: 0;
+}
 .ss-button {
   font: inherit;
   font-size: 13px;
@@ -345,6 +356,22 @@
 }
 .ss-button:hover {
   background: var(--ee-color-surface-soft);
+}
+.ss-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: var(--ee-color-surface-card);
+}
+a.ss-button {
+  text-decoration: none;
+  display: inline-block;
+}
+.ss-history {
+  display: flex;
+  gap: var(--ee-space-s);
+}
+.ss-history .ss-export {
+  margin-left: auto;
 }
 .ss-button.is-active {
   border-color: var(--ee-color-primary);
