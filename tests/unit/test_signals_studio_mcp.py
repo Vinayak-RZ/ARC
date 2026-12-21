@@ -22,7 +22,7 @@ def call(root, name, **args):
 
 def test_get_state_starts_from_defaults(tmp_path):
     out = call(tmp_path, "signals_studio_get_state")
-    assert out["revision"] == 0
+    assert out["revision"] == 1
     assert out["open_view"] == "convolution"
     assert out["views"]["series"] == DEFAULTS["series"]
     assert out["results"]["convolution"]["stale"] is False
@@ -44,7 +44,7 @@ def test_set_changes_any_value_in_any_valid_range(tmp_path):
     assert conv["h"]["width"] == pytest.approx(0.2)
     assert conv["h"]["shift"] == 2
     assert conv["t"] == 3.25
-    assert out["revision"] == 1
+    assert out["revision"] == 2
     assert set(out["changed"]) == {"x", "h", "t"}
 
     out = call(tmp_path, "signals_studio_set", view="laplace", params={"roots": [{"kind": "pole", "re": -120, "im": 75}], "gain": 1e4})
@@ -77,7 +77,7 @@ def test_set_changes_any_value_in_any_valid_range(tmp_path):
 def test_bad_values_are_refused_and_nothing_changes(tmp_path, view, params, message):
     out = call(tmp_path, "signals_studio_set", view=view, params=params)
     assert message in out["error"]
-    assert state_mod.load_state(tmp_path)["revision"] == 0
+    assert state_mod.load_state(tmp_path)["revision"] == 1
 
 
 def test_examples_show_and_reset(tmp_path):
@@ -107,7 +107,7 @@ def test_readouts_follow_every_change_with_no_browser(tmp_path):
     call(tmp_path, "signals_studio_set", view="sampling", params={"fs": 20})
     second = call(tmp_path, "signals_studio_get_state", view="sampling")["results"]["sampling"]
     alias = next(r for r in second["readouts"] if r["id"] == "alias")
-    assert second["revision"] == 2 and alias["value"] == 3 and alias["status"] == "verified"
+    assert second["revision"] == 3 and alias["value"] == 3 and alias["status"] == "verified"
 
 
 def test_mcp_server_lists_and_routes_the_tools(tmp_path, monkeypatch):
@@ -124,21 +124,21 @@ def test_mcp_server_lists_and_routes_the_tools(tmp_path, monkeypatch):
 def test_studio_routes_share_the_same_state(tmp_path):
     client = TestClient(create_app(tmp_path))
     first = client.get("/api/signals/state").json()
-    assert first["revision"] == 0
+    assert first["revision"] == 1
 
     # A student's edit, then an agent's: the studio sees both through the same document.
     r = client.put("/api/signals/state", json={"view": "series", "params": {"wave": "triangle", "N": 12}})
     assert r.status_code == 200 and r.json()["last_author"] == "human"
     call(tmp_path, "signals_studio_set", view="series", params={"N": 99})
     st = client.get("/api/signals/state", params={"since": 1}).json()
-    assert st["revision"] == 2 and st["last_author"] == "agent"
+    assert st["revision"] == 3 and st["last_author"] == "agent"
     assert st["views"]["series"] == {**DEFAULTS["series"], "wave": "triangle", "N": 99}
-    assert client.get("/api/signals/state", params={"since": 2}).json() == {"revision": 2, "unchanged": True}
+    assert client.get("/api/signals/state", params={"since": 3}).json() == {"revision": 3, "unchanged": True}
 
     assert client.put("/api/signals/state", json={"view": "series", "params": {"N": -3}}).status_code == 400
 
     # The studio still posts what it computed; agents get server readouts either way.
-    r = client.post("/api/signals/results", json={"view": "series", "revision": 2, "readouts": [{"id": "a0", "value": 0, "status": "verified"}]})
+    r = client.post("/api/signals/results", json={"view": "series", "revision": 3, "readouts": [{"id": "a0", "value": 0, "status": "verified"}]})
     assert r.status_code == 200
     assert call(tmp_path, "signals_studio_get_state", view="series")["results"]["series"]["source"] == "server"
 

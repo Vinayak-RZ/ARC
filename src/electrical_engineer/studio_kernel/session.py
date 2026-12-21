@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Any
 
 UNDO_KEEP = 64
+# The op log keeps the last LOG_KEEP entries (a slider drag logs every step).
+LOG_KEEP = 500
 
 
 class SessionError(ValueError):
@@ -47,9 +49,14 @@ def append_op(
         if strict:
             raise SessionError("author must be human or agent")
         author = "agent"
-    entry = {"id": f"op-{len(payload.get('op_log') or []) + 1}", "ts_ms": _now_ms(), "author": author, **op}
-    payload.setdefault("op_log", []).append(entry)
-    payload["revision"] = int(payload.get("revision") or 0) + 1
+    revision = int(payload.get("revision") or 0) + 1
+    # Same ids as before (op-1, op-2, ...: the revision); they stay unique once the log is trimmed.
+    entry = {"id": f"op-{revision}", "ts_ms": _now_ms(), "author": author, **op}
+    log = payload.setdefault("op_log", [])
+    log.append(entry)
+    if len(log) > LOG_KEEP:
+        del log[: len(log) - LOG_KEEP]
+    payload["revision"] = revision
     payload["updated_at_ms"] = entry["ts_ms"]
     if snapshot and payload.get("diagram") is not None:
         payload.setdefault("undo_stack", []).append(_copy(payload["diagram"]))
@@ -242,14 +249,18 @@ class SessionStore:
         target: str | None = None,
         detail: dict[str, Any] | None = None,
         agent_hold_ms: int = 0,
+        also: Callable[[dict[str, Any]], None] | None = None,
         root: Path | None = None,
     ) -> dict[str, Any]:
         """Save an edited diagram as one undo step (or fold it into the last, see merge_window_ms).
 
         An edit that changes nothing is logged but adds no undo step. ``agent_hold_ms`` keeps the
-        "agent is editing" badge up that long after an agent's edit.
+        "agent is editing" badge up that long after an agent's edit. ``also(payload)`` changes
+        fields outside the diagram (which view is open) in the same revision; they are not undone.
         """
         payload = self.load(session_id, root)
+        if also is not None:
+            also(payload)
         unchanged = diagram == payload.get("diagram")
         merge = self._merges_with_last(payload, op, target, author)
         payload["diagram"] = diagram
@@ -276,6 +287,35 @@ class SessionStore:
             "presence": presence,
             **history_flags(payload),
         }
+
+    def update(
+        self,
+        session_id: str,
+        change: Callable[[dict[str, Any]], None],
+        *,
+        author: str,
+        op: str,
+        target: str | None = None,
+        detail: dict[str, Any] | None = None,
+        root: Path | None = None,
+    ) -> dict[str, Any]:
+        """Change the session outside the diagram (which view is open, a note): logged, not an undo step.
+
+        ``change(payload)`` edits the payload in place; it must not touch ``diagram`` or the stacks.
+        """
+        payload = self.load(session_id, root)
+        before = (_copy(payload.get("diagram")), list(payload.get("undo_stack") or []))
+        change(payload)
+        if (payload.get("diagram"), list(payload.get("undo_stack") or [])) != before:
+            raise self.error("update() must not change the diagram; use commit()")
+        body: dict[str, Any] = {"op": op, "target": target}
+        if detail:
+            body["detail"] = detail
+        append_op(payload, body, author, snapshot=False, strict=False)
+        presence = payload.setdefault("presence", {"agent_editing": False, "last_author": author, "highlight_until_ms": 0})
+        presence["last_author"] = author
+        self.save(session_id, payload, root)
+        return payload
 
     def undo(self, session_id: str, *, author: str = "human", root: Path | None = None) -> dict[str, Any]:
         payload = self.load(session_id, root)

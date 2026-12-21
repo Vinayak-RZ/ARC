@@ -153,7 +153,7 @@ def test_defaults_compute_and_are_json(view):
 def test_agent_gets_current_readouts_with_no_browser(tmp_path):
     out = call(tmp_path, "signals_studio_set", view="sampling", params={"f": 7, "fs": 10})
     res = out["results"]["sampling"]
-    assert res["stale"] is False and res["revision"] == out["revision"] == 1
+    assert res["stale"] is False and res["revision"] == out["revision"] == 2
     alias = next(r for r in res["readouts"] if r["id"] == "alias")
     assert alias["value"] == pytest.approx(3) and alias["status"] == "verified"
 
@@ -162,7 +162,7 @@ def test_compute_does_not_change_the_shared_state(tmp_path):
     out = call(tmp_path, "signals_studio_compute", view="series", params={"wave": "triangle", "N": 9})
     c1 = next(r for r in out["readouts"] if r["id"] == "c1")
     assert c1["value"] == pytest.approx(8 / math.pi**2, rel=1e-4) and c1["status"] == "verified"
-    assert call(tmp_path, "signals_studio_get_state")["revision"] == 0
+    assert call(tmp_path, "signals_studio_get_state")["revision"] == 1
     bad = call(tmp_path, "signals_studio_compute", view="series", params={"N": 0})
     assert "error" in bad
 
