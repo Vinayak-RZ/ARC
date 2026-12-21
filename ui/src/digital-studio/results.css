@@ -100,7 +100,7 @@
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr) minmax(0, 1.5fr);
+  grid-template-columns: clamp(300px, 31%, 400px) minmax(0, 1fr) minmax(0, 1.35fr);
 }
 .ds-panel {
   min-width: 0;
@@ -539,26 +539,58 @@
 .ds-narrow-tabs {
   display: none;
 }
+.ds-narrow-tabs button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ee-color-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-narrow-tabs button:hover {
+  color: var(--ee-color-ink);
+}
+.ds-narrow-tabs button.is-active {
+  background: var(--ee-color-primary-tint, var(--ee-color-surface-soft));
+  color: var(--ee-color-primary-ink, var(--ee-color-ink));
+}
 
 /* wide: all three at once; narrow: tabs */
-@container dsdock (max-width: 1099px) {
+/* narrower: State table stays on the left, Simulation | Design share the right column as tabs */
+@container dsdock (max-width: 1179px) {
+  .ds-panels {
+    grid-template-columns: clamp(300px, 40%, 420px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
   .ds-narrow-tabs {
     display: flex;
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 14px 0;
+    border-left: 1px solid var(--ee-color-hairline);
   }
-  .ds-panels {
-    display: block;
+  .ds-panel[data-panel="table"] {
+    grid-column: 1;
+    grid-row: 1 / span 2;
   }
-  .ds-panel {
+  .ds-panel[data-panel="sim"],
+  .ds-panel[data-panel="design"] {
+    grid-column: 2;
+    grid-row: 2;
     display: none;
-    height: 100%;
+    border-left: 1px solid var(--ee-color-hairline);
   }
   .ds-panel.is-tab-active {
     display: flex;
   }
-  .ds-panel + .ds-panel {
-    border-left: 0;
-  }
-  .ds-panel-head {
+  .ds-panel[data-panel="sim"] .ds-panel-head,
+  .ds-panel[data-panel="design"] .ds-panel-head {
     display: none;
   }
 }
@@ -651,12 +683,16 @@
 }
 
 /* Very narrow windows: keep the primary action reachable. */
+@media (max-width: 1200px) {
+  .ds-app .ds-bar .cs-tool-readout {
+    display: none;
+  }
+}
 @media (max-width: 1100px) {
   .ds-app .ds-bar .cs-preset-select {
-    width: 132px;
+    width: 208px;
   }
-  .ds-app .ds-bar .cs-simulate-btn span,
-  .ds-app .ds-bar .cs-tool-readout {
+  .ds-app .ds-bar .cs-simulate-btn span {
     display: none;
   }
   .ds-app .ds-bar .cs-simulate-btn {

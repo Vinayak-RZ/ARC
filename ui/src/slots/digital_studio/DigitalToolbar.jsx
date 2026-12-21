@@ -3,6 +3,7 @@ import {
   CircuitBoard,
   Grid3x3,
   LoaderCircle,
+  Maximize2,
   Minus,
   Play,
   Plus,
@@ -99,12 +100,12 @@ export function DigitalToolbar({
         </button>
         <button
           type="button"
-          className="cs-tool-btn"
+          className="cs-tool-btn is-icon"
           onClick={onFit}
           title="Fit the diagram to the canvas"
           aria-label="Fit"
         >
-          <span>Fit</span>
+          <Maximize2 {...ICON} />
         </button>
       </div>
 

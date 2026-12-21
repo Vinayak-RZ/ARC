@@ -880,14 +880,18 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
             </aside>
 
             <div className={`ds-canvas${connecting ? " is-connecting" : ""}`}>
-              {summary ? (
-                <p className="ds-caption" data-testid="example-summary" title={summary}>
-                  {summary}
-                </p>
-              ) : null}
-              <CanvasHint storageKey="arc.digital.fsmHintDismissed" reopenKey={hintReopen}>
-                Drag from a state's dot onto another state. Click a transition, then Delete, to remove it.
-              </CanvasHint>
+              <div className="ds-caption-row">
+                {summary ? (
+                  <p className="ds-caption" data-testid="example-summary" title={summary}>
+                    {summary}
+                  </p>
+                ) : (
+                  <span className="ds-caption" />
+                )}
+                <CanvasHint storageKey="arc.digital.fsmHintDismissed" reopenKey={hintReopen}>
+                  Drag a state's dot onto another state to connect
+                </CanvasHint>
+              </div>
               {statesEmpty ? (
                 <div className="ds-empty-canvas">
                   <p className="hint">Add a state to begin</p>

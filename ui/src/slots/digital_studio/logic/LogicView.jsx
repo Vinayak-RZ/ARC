@@ -32,6 +32,32 @@ import {
 
 const GRID = 16;
 
+// Gate labels hang below the symbol and arrival pills above it, outside the node box, so the fit
+// adds that room (in flow units) to the node bounds; nothing is ever cropped.
+function fitLogic(inst, duration) {
+  const nodes = inst.getNodes();
+  if (!nodes.length) {
+    inst.fitView({ padding: 0.25, maxZoom: 1.1, duration });
+    return;
+  }
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const n of nodes) {
+    const w = n.measured?.width ?? n.width ?? 64;
+    const h = n.measured?.height ?? n.height ?? 44;
+    x0 = Math.min(x0, n.position.x);
+    y0 = Math.min(y0, n.position.y);
+    x1 = Math.max(x1, n.position.x + w);
+    y1 = Math.max(y1, n.position.y + h);
+  }
+  inst.fitBounds(
+    { x: x0 - 8, y: y0 - 26, width: x1 - x0 + 16, height: y1 - y0 + 26 + 28 },
+    { padding: 0.06, maxZoom: 1.1, duration },
+  );
+}
+
 export function LogicView({ logic, commit, timing, onMessage, message, caption, fitApi, kmap }) {
   const [selectedId, setSelectedId] = useState(null);
   const { analysis, stim, setStim, pending, error, notice, fixedHazard } = timing;
@@ -267,14 +293,16 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
       </aside>
 
       <div className="ds-canvas ds-logic-canvas" data-testid="logic-canvas">
-        {caption ? (
-          <p className="ds-caption" data-testid="example-summary" title={caption}>
-            {caption}
-          </p>
-        ) : null}
-        <CanvasHint storageKey="arc.digital.logicHintDismissed">
-          Drag from a pin onto another pin. Select a gate to change its type or delay.
-        </CanvasHint>
+        <div className="ds-caption-row">
+          {caption ? (
+            <p className="ds-caption" data-testid="example-summary" title={caption}>
+              {caption}
+            </p>
+          ) : (
+            <span className="ds-caption" />
+          )}
+          <CanvasHint storageKey="arc.digital.logicHintDismissed">Drag from a pin onto another pin to wire</CanvasHint>
+        </div>
         {empty ? (
           <div className="ds-empty-canvas">
             <p className="hint">Add an input, a gate and an output, then wire them together.</p>
@@ -302,12 +330,12 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
           minZoom={0.2}
           maxZoom={1.5}
           fitView
-          fitViewOptions={{ padding: 0.25, maxZoom: 1.1, duration: 0 }}
+          fitViewOptions={{ padding: 0.12, maxZoom: 1.1, duration: 0 }}
           proOptions={{ hideAttribution: true }}
           onInit={(inst) => {
-            fitRef.current = (animated) => inst.fitView({ padding: 0.25, maxZoom: 1.1, duration: animated ? 160 : 0 });
+            fitRef.current = (animated) => fitLogic(inst, animated ? 160 : 0);
             if (fitApi) fitApi.current = fitRef.current;
-            inst.fitView({ padding: 0.25, maxZoom: 1.1, duration: 0 });
+            fitLogic(inst, 0);
             setReady(true);
           }}
         >

@@ -185,3 +185,15 @@ test("State machine opens with State table, Design and Simulation side by side a
   await expect(page.getByTestId("eq-D1")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("design-cost")).toContainText("flip-flop");
 });
+
+test("at 1024 the State table stays on the left and Simulation | Design are tabs beside it", async ({ page, request }) => {
+  await openGoldenSession(page, request, "vending_machine", 1024);
+  await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 60_000 });
+  const table = (await page.getByRole("region", { name: "State table", exact: true }).boundingBox())!;
+  const sim = (await page.getByRole("region", { name: "Simulation", exact: true }).boundingBox())!;
+  expect(table.x + table.width).toBeLessThanOrEqual(sim.x + 1);
+  await page.getByRole("tab", { name: "Design" }).click();
+  await expect(page.getByRole("region", { name: "Design", exact: true })).toBeVisible();
+  const sel = (await page.getByLabel("Preset").boundingBox())!;
+  expect(sel.width).toBeGreaterThanOrEqual(200);
+});
