@@ -62,7 +62,10 @@ export const HELP = {
       p("Imag part ω", "rad/s", "The height above the axis, which is the ringing frequency. Complex poles come in conjugate pairs.", "Faster ringing and a lower damping ratio, so more overshoot.", "Slower and smoother. At 0 the pole is real and does not oscillate."),
       p("Gain K", "", "Scales H(s) overall. The poles and zeros stay put.", "The step response and H(0) scale up by K.", "Smaller, and a negative K flips the sign."),
     ],
-    bullets: ["Stable and causal needs every pole left of the vertical axis. The ROC is bounded by the outermost pole, and left-sided flips it to an anticausal h(t)."],
+    bullets: [
+      "Stable and causal needs every pole left of the vertical axis. The ROC is bounded by the outermost pole, and left-sided flips it to an anticausal h(t).",
+      "Type H(s), e.g. 10/s(s+2), to set the roots. On the plane, Tab to a root and move it with the arrow keys.",
+    ],
   },
   sampling: {
     title: "Sampling",
@@ -74,6 +77,7 @@ export const HELP = {
     bullets: [
       "Reconstruction: ideal sinc is exact for a band-limited signal. A zero-order hold draws a staircase, a first-order hold straight lines, and both leave more error.",
       "The anti-aliasing filter removes everything above fₛ/2 before sampling, so nothing can fold back.",
+      "Typed x(t): cos, sin and sinc of a·t have an exact band edge B, so Nyquist is 2B. Anything with u, rect, exp or abs is not band-limited; the studio shows its 99 % energy bandwidth.",
     ],
   },
   filters: {

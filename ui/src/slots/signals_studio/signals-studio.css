@@ -901,3 +901,53 @@
   font-size: 12px;
   color: var(--ee-color-body);
 }
+
+/* Laplace: s-plane beside the Bode plots (#94) */
+.ss-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--ee-space-s);
+  align-items: start;
+}
+.ss-pair-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ee-space-s);
+  min-width: 0;
+}
+@media (max-width: 1180px) {
+  .ss-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ss-pair > .ss-plot {
+  position: relative;
+  min-width: 0;
+}
+.ss-splane-cursor {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-size: 11px;
+  color: var(--ee-color-muted);
+  background: var(--ee-color-surface-card);
+  padding: 1px 6px;
+  border-radius: var(--ee-radius-xl);
+  pointer-events: none;
+}
+/* Sampling: one row per tone */
+.ss-tone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--ee-space-s);
+  align-items: end;
+}
+.ss-warn {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ee-color-ink);
+  background: var(--ee-color-surface-soft);
+  border-left: 3px solid var(--ee-color-copper);
+  padding: 6px 10px;
+  border-radius: var(--ee-radius-xl);
+}

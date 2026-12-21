@@ -38,6 +38,8 @@ def _close(got, want, path=""):
         assert len(got) == len(want), path
         for i, (g, w) in enumerate(zip(got, want)):
             _close(g, w, f"{path}[{i}]")
+    elif want is None:
+        assert got is None, f"{path}: {got} != None"
     else:
         assert math.isclose(got, want, rel_tol=1e-9, abs_tol=1e-12), f"{path}: {got} != {want}"
 
@@ -113,6 +115,86 @@ def test_golden_laplace():
     assert os_ == pytest.approx(100 * math.exp(-math.pi * 0.5 / math.sqrt(0.75)), rel=1e-2)
     unstable = {r["id"]: r for r in compute.readouts("laplace", {"roots": [{"kind": "pole", "re": 0.5, "im": 0.0}]})}
     assert unstable["stability"]["value"] == "unstable" and unstable["fv"]["value"] is None
+
+
+def _rs(view: str, patch: dict) -> dict:
+    from electrical_engineer.signals_studio.schema import validate_patch
+
+    params = validate_patch(view, DEFAULTS[view], patch)[0]
+    return {r["id"]: r for r in compute.readouts(view, params)}
+
+
+def test_golden_typed_h():
+    # (s+1)/(s²+2s+5): zero −1, poles −1 ± 2j; residues ½ each; h(t) = e^(−t)cos 2t; H(0) = 1/5
+    out = _rs("laplace", {"H": "(s+1)/(s^2+2s+5)", "t": 1.0, "w": 2.0})
+    assert out["h"]["value"] == pytest.approx(math.exp(-1) * math.cos(2), rel=1e-9)
+    assert out["dc"]["value"] == pytest.approx(0.2) and out["dc"]["status"] == "verified"
+    assert out["pfe"]["value"] == pytest.approx([0.5, 0.5]) and out["pfe"]["status"] == "verified"
+    H = (2j + 1) / ((2j) ** 2 + 4j + 5)
+    assert out["mag"]["value"] == pytest.approx(20 * math.log10(abs(H))) and out["mag"]["status"] == "verified"
+    assert out["phase"]["value"] == pytest.approx(math.degrees(math.atan2(H.imag, H.real)))
+    # 10/(s(s+2)) = 5/s − 5/(s+2): impulse response 5 − 5e^(−2t); a pole at 0, so no DC gain
+    out = _rs("laplace", {"H": "10/s(s+2)", "input": "impulse", "t": 1.0})
+    assert out["y"]["value"] == pytest.approx(5 - 5 * math.exp(-2)) and out["y"]["status"] == "verified"
+    assert out["stability"]["value"] == "marginal" and out["dc"]["value"] is None
+    # 5/((s+1)(s+3)): step response 5/3 − 2.5e^(−t) + (5/6)e^(−3t)
+    out = _rs("laplace", {"H": "5/((s+1)(s+3))", "input": "step", "t": 1.0})
+    assert out["y"]["value"] == pytest.approx(5 / 3 - 2.5 * math.exp(-1) + 5 / 6 * math.exp(-3)) and out["y"]["status"] == "verified"
+    assert out["pfe"]["text"] == "2.5/(s + 1) − 2.5/(s + 3)"
+    assert out["fv"]["value"] == pytest.approx(5 / 3) and out["fv"]["status"] == "verified"
+
+
+def test_golden_typed_input():
+    # 1/(s+2) driven by e^(−t)u(t): y = e^(−t) − e^(−2t); X(s) = 1/(s+1), X(1) = ½
+    out = _rs("laplace", {"H": "1/(s+2)", "input": "typed", "x": "exp(-t)*u(t)", "t": 1.0})
+    assert out["y"]["value"] == pytest.approx(math.exp(-1) - math.exp(-2), rel=1e-9) and out["y"]["status"] == "verified"
+    assert out["X"]["text"] == "1/(s + 1)" and out["X_at"]["value"] == pytest.approx(0.5) and out["X_at"]["status"] == "verified"
+    # repeated pole: 1/(s+1) driven by e^(−t)u(t) gives t·e^(−t)
+    out = _rs("laplace", {"H": "1/(s+1)", "input": "typed", "x": "exp(-t)u(t)", "t": 2.0})
+    assert out["y"]["value"] == pytest.approx(2 * math.exp(-2), rel=1e-9) and out["y"]["status"] == "verified"
+    # no library pair: rect(t − 1) into 1/(s+1) is 1 − e^(−(t−0.5)) at t = 1.5, by numerical convolution
+    out = _rs("laplace", {"H": "1/(s+1)", "input": "typed", "x": "rect(t-1)", "t": 1.5})
+    assert out["y"]["value"] == pytest.approx(1 - math.exp(-1), rel=1e-3) and out["y"]["status"] == "verified"
+    assert out["X"]["text"] == "not in the library" and "rect" in out["X"]["reason"]
+    assert "delay" in _rs("laplace", {"input": "typed", "x": "u(t-1)"})["X"]["reason"]
+
+
+def test_typed_h_validation_and_dragging_clears_it():
+    from electrical_engineer.signals_studio.schema import SignalsStudioError, validate_patch
+
+    params, changed = validate_patch("laplace", DEFAULTS["laplace"], {"H": "(s+1)/(s^2+2s+5)"})
+    assert params["roots"] == [{"kind": "zero", "re": -1.0, "im": 0.0}, {"kind": "pole", "re": -1.0, "im": 2.0}]
+    assert params["gain"] == 1.0 and {"H", "roots"} <= set(changed)
+    moved, changed = validate_patch("laplace", params, {"roots": [{"kind": "pole", "re": -2.0, "im": 0.0}]})
+    assert moved["H"] == "" and changed["H"] == ""
+    for bad, msg in [("s^2/(s+1)", "no more zeros"), ("1/(s+1", "never closed"), ("sin(s)", "polynomials"), ("s+1", "at least one pole")]:
+        with pytest.raises(SignalsStudioError, match=msg):
+            validate_patch("laplace", DEFAULTS["laplace"], {"H": bad})
+
+
+def test_golden_typed_sampling():
+    # sinc(4t) ↔ ¼·rect(f/4): band edge 2 Hz, Nyquist rate 4 Hz
+    out = _rs("sampling", {"mode": "typed", "expr": "sinc(4t)", "fs": 10.0})
+    assert out["bw"]["value"] == 2.0 and out["rate"]["value"] == 4.0 and out["bl"]["value"] is True
+    assert out["ok"]["value"] is True and out["ok"]["status"] == "verified"
+    assert out["err"]["value"] < 1e-4  # oversampled: ideal reconstruction is exact up to truncation
+    # sinc²(2t) at 3 Hz: band edge 2 Hz folds to 1 Hz
+    out = _rs("sampling", {"mode": "typed", "expr": "sinc(2t)^2", "fs": 3.0})
+    assert out["ok"]["value"] is False and out["alias"]["value"] == pytest.approx(1.0) and out["alias"]["status"] == "verified"
+    # e^(−|t|) ↔ 2/(1 + (2πf)²): not band-limited; 99 % of the energy lies below B where
+    # (2/π)(atan u + u/(1+u²)) = 0.99, u = 2πB  →  B ≈ 0.551 Hz
+    out = _rs("sampling", {"mode": "typed", "expr": "exp(-abs(t))", "fs": 4.0})
+    assert out["bl"]["value"] is False and out["rate"]["value"] is None and "not band-limited" in out["rate"]["reason"].lower()
+    assert out["bw"]["value"] == pytest.approx(0.551, abs=0.01)
+
+
+def test_golden_tones():
+    # 1 Hz + 3 Hz at 4 Hz: 3 Hz aliases to 1 Hz; Nyquist needs 6 Hz
+    out = _rs("sampling", {"mode": "tones", "tones": [{"f": 1, "amp": 1}, {"f": 3, "amp": 0.5}], "fs": 4.0})
+    assert out["aliases"]["value"] == [1.0, 1.0] and out["aliases"]["status"] == "verified"
+    assert out["ok"]["value"] is False and out["rate"]["value"] == 6.0
+    out = _rs("sampling", {"mode": "tones", "tones": [{"f": 1, "amp": 1}, {"f": 3, "amp": 0.5}], "fs": 10.0})
+    assert out["ok"]["value"] is True and out["err"]["value"] < 1e-9
 
 
 def test_golden_sampling_filters_discrete():

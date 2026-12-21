@@ -15,6 +15,7 @@ from __future__ import annotations
 import csv
 import importlib
 import io
+import math
 import pkgutil
 from collections.abc import Callable
 from pathlib import Path
@@ -75,6 +76,8 @@ def to_csv(view: str, items: list[Panel]) -> str:
     for p in items:
         for s in p["series"]:
             for x, y in zip(s["x"], s["y"]):
+                if not (math.isfinite(x) and math.isfinite(y)):
+                    continue  # NaN gaps separate drawn segments (spectral replicas); they are not data
                 w.writerow([view, p["id"], s["label"], f"{x:.9g}", f"{y:.9g}", p.get("x_unit", ""), p.get("y_unit", "")])
     return buf.getvalue()
 

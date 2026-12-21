@@ -18,6 +18,7 @@ from typing import Any
 
 import numpy as np
 
+from electrical_engineer.signals_studio import sdomain
 from electrical_engineer.signals_studio import zdomain as zd
 from electrical_engineer.signals_studio.check import check_signal, jsonable
 from electrical_engineer.signals_studio.expr import ExprError, compile_expr
@@ -559,15 +560,110 @@ def _laplace(p: dict[str, Any]) -> list[dict[str, Any]]:
         if proper
         else {"reason": "H(s) is biproper, so h(t) also has a K·δ(t) term. The solver adds that term as a constant instead."}
     )
+    tf = {"solver": "rational_tf", "params": {"num": num, "den": den, "w": float(p.get("w", 1.0))}, "rel_tol": 1e-6}
     return [
         _r("h", f"h({_fmt(t_cur)})", h_now, **h_extra),
-        _r("dc", "H(0)", dc, reason="H(s) evaluated at s = 0."),
+        _r("dc", "H(0)", dc, **({**tf, "key": "dc_gain"} if math.isfinite(dc) else {"reason": "H(s) has a pole at s = 0."})),
         _r("fv", "Step final value", final,
-           reason="Final value theorem: lim s→0 of s·H(s)/s." if stab == "stable" else "No final value: the system is not stable."),
+           **({**tf, "key": "final_value"} if stab == "stable" else {"reason": "No final value: the system is not stable."})),
         _r("os", "Step overshoot", overshoot, unit="%", reason="Read from the step response."),
         _r("roc", "ROC", 0, text=roc, reason="Bounded by the outermost pole on the chosen side."),
         _r("stability", "Stability", stab, text=stab, reason="Poles in the open left half-plane: stable; any in the right: unstable."),
+        *laplace_more(p, zeros, poles, num, den, t_cur, tf),
     ]
+
+
+def h_jw(num: list[float], den: list[float], w: float) -> complex:
+    s = 1j * w
+    return complex(np.polyval(num, s) / np.polyval(den, s))
+
+
+def response_system(p: dict[str, Any], num: list[float], poles: list[complex]) -> dict[str, Any]:
+    """What the response plot and readout need for the chosen input: exact partial fractions of
+    Y(s) = H(s)·X(s) when X(s) is in the library, else h(t) for a numerical convolution with x(t)."""
+    kind = p.get("input", "step")
+    if kind == "impulse":
+        terms, direct = sdomain.pfe(num, poles)
+        return {"kind": kind, "exact": True, "terms": terms, "direct": direct, "num": num, "poles": poles}
+    if kind == "typed":
+        X = sdomain.laplace_of(p.get("x") or DEFAULTS["laplace"]["x"])
+        if not X["ok"]:
+            terms, direct = sdomain.pfe(num, poles)
+            return {"kind": kind, "exact": False, "terms": terms, "direct": direct, "X": X}
+        num_y = [float(v) for v in np.polymul(num, X["num"])]
+        poles_y = [*poles, *X["poles"]]
+        terms, direct = sdomain.pfe(num_y, poles_y)
+        return {"kind": kind, "exact": True, "terms": terms, "direct": direct, "num": num_y, "poles": poles_y, "X": X}
+    poles_y = [*poles, 0j]
+    terms, direct = sdomain.pfe(num, poles_y)
+    return {"kind": "step", "exact": True, "terms": terms, "direct": direct, "num": num, "poles": poles_y}
+
+
+def convolve_at(terms: list, direct: float, x: Fn, t: float, n: int = 4001) -> float:
+    """y(t) = ∫₀^t h(τ)·x(t − τ) dτ + D·x(t), trapezoid on n points."""
+    if t <= 0:
+        return float(direct * x(np.array([t]))[0]) if t == 0 else 0.0
+    taus = np.linspace(0.0, t, n)
+    return trapz(taus, sdomain.pfe_at(terms, taus) * x(t - taus)) + float(direct * x(np.array([t]))[0])
+
+
+def convolve_grid(terms: list, direct: float, x: Fn, ts: np.ndarray) -> np.ndarray:
+    """y on a uniform grid starting at t = 0: trapezoid sums of h[j]·x[i − j]."""
+    h, xs = sdomain.pfe_at(terms, ts), x(ts)
+    dt = float(ts[1] - ts[0]) if ts.size > 1 else 0.0
+    y = np.empty_like(ts)
+    for i in range(ts.size):
+        prod = h[: i + 1] * xs[i::-1]
+        y[i] = dt * (prod.sum() - 0.5 * (prod[0] + prod[-1])) if i else 0.0
+    return y + direct * xs
+
+
+_INPUT_NAME = {"step": "to a step", "impulse": "to an impulse", "typed": "to x(t)"}
+
+
+def laplace_more(p: dict[str, Any], zeros: list[complex], poles: list[complex], num: list[float], den: list[float],
+                 t_cur: float, tf: dict[str, Any]) -> list[dict[str, Any]]:
+    """Readouts for #94: partial fractions, Bode at ω, the response to the chosen input, X(s)."""
+    w = float(p.get("w", 1.0))
+    terms, direct = sdomain.pfe(num, poles)
+    H = h_jw(num, den, w)
+    mag = abs(H)
+    out = [
+        _r("pfe", "Residues |rᵢ| of H(s)", sorted((abs(c) for _, _, c in terms), reverse=True),
+           text=sdomain.pfe_text(terms, direct), **tf, key="residue_mags"),
+        _r("mag", f"|H(j{_fmt(w)})|", 20 * math.log10(mag) if mag > 0 else -math.inf, unit="dB",
+           **({**tf, "key": "mag_db"} if mag > 0 else {"reason": "H has a zero on the jω axis here."})),
+        _r("phase", f"∠H(j{_fmt(w)})", math.degrees(math.atan2(H.imag, H.real)), unit="°", **tf, key="phase_deg"),
+    ]
+    sysy = response_system(p, num, poles)
+    label = f"y({_fmt(t_cur)}) {_INPUT_NAME[sysy['kind']]}"
+    if sysy["exact"]:
+        y = float(sdomain.pfe_at(sysy["terms"], np.array([t_cur]))[0])
+        if abs(sysy["direct"]) > 0:
+            extra: dict[str, Any] = {"reason": "Y(s) is biproper, so y(t) also has a δ(t) term. The solver adds that term as a constant instead."}
+        else:
+            den_y = [float(v.real) for v in sdomain.cpoly(sysy["poles"])]
+            extra = {"solver": "laplace_inverse_pf", "params": {"num": sysy["num"], "den": den_y, "t_eval": t_cur}, "rel_tol": 1e-4}
+        out.append(_r("y", label, y, **extra))
+    else:
+        x = _vectorize(p["x"])
+        y = convolve_at(sysy["terms"], sysy["direct"], x, t_cur)
+        out.append(_r("y", label, y, solver="laplace_response_at", rel_tol=2e-3,
+                      params={"num": num, "den": den, "expr": p["x"], "t_eval": t_cur}))
+    if sysy["kind"] == "typed":
+        X = sysy["X"]
+        if X["ok"]:
+            out.append(_r("X", "X(s)", 0, text=sdomain.ratio_text(X["num"], X["den"]),
+                          reason="From the library pairs: t^k·e^(at) ↔ k!/(s − a)^(k+1), with cos and sin as pairs of e^(±jωt)."))
+            s0 = max([0.0, *[q.real for q in X["poles"]]]) + 1.0
+            xv = float(np.polyval(X["num"], s0) / np.polyval(X["den"], s0))
+            out.append(_r("X_at", f"X({_fmt(s0)})", xv, solver="laplace_transform_at", rel_tol=1e-5,
+                          params={"expr": p["x"], "s0": s0, "t_max": 80.0}))
+        else:
+            out.append(_r("X", "X(s)", 0, text="not in the library",
+                          reason=f"No library pair: {X['reason'].rstrip('.')}. y(t) is a numerical convolution with h(t)."))
+    return out
+
 
 
 # --- Sampling (fourier.js aliasOf / reconstruct) ---
@@ -619,7 +715,122 @@ def filtered_pulse(B: float, fc: float) -> Fn:
     return x
 
 
+MAX_SAMPLES = 4000
+
+
+def lowpassed(X: CFn, fc: float, n: int = 801) -> Fn:
+    """x after an ideal low-pass at fc, from its spectrum: ∫_{−fc}^{fc} X(f)·e^(j2πft) df (trapezoid)."""
+    fg = np.linspace(-fc, fc, n)
+    w = X(fg) * np.where((np.arange(n) == 0) | (np.arange(n) == n - 1), 0.5, 1.0) * (fg[1] - fg[0])
+
+    def x(t: np.ndarray) -> np.ndarray:
+        t = np.atleast_1d(np.asarray(t, dtype=float))
+        return np.real(np.exp(1j * TWO_PI * np.outer(t, fg)) @ w)
+
+    return x
+
+
+def typed_sampling(p: dict[str, Any]) -> dict[str, Any]:
+    """Sample a typed x(t): band edge (exact from the formula, or the 99 % energy bandwidth),
+    samples, reconstruction and its error. The panels draw the same arrays."""
+    expr, fs, recon = p.get("expr") or DEFAULTS["sampling"]["expr"], float(p["fs"]), p["recon"]
+    x = _vectorize(expr)
+    (lo, hi), endless = expr_extent(expr)
+    L = hi - lo
+    if fs * L > MAX_SAMPLES:
+        raise SignalsStudioError(f"sampling: fₛ = {fs:g} Hz over a {L:g} s window is more than {MAX_SAMPLES} samples; lower fₛ")
+    bw = sdomain.bandwidth_of(expr)
+    tt = np.linspace(lo, hi, 2001)
+    energy = trapz(tt, x(tt) ** 2)
+    X = numeric_transform(x, lo, hi, 2001)
+    fe = np.linspace(0.0, 200.0 / L, 1001)
+    b99 = essential_bandwidth(fe, np.abs(X(fe)), energy, 0.99)
+    band = bw["B"] if bw["limited"] else b99
+    sampled: Fn = x
+    if p.get("anti_alias") and not (bw["limited"] and band <= fs / 2):
+        sampled = lowpassed(X, min(fs / 2, 500.0 / L))
+    pad = max(0.0, min(L / 2, (MAX_SAMPLES / fs - L) / 2))
+    tn, xs = _sample(sampled, fs, lo - pad, hi + pad)
+    ts = np.linspace(lo, hi, 801)
+    rebuilt = _reconstruct(recon, tn, xs, fs, ts)
+    xo = x(ts)
+    return {"x": x, "X": X, "lo": lo, "hi": hi, "endless": endless, "bw": bw, "b99": b99, "band": band,
+            "tn": tn, "xs": xs, "ts": ts, "xo": xo, "rebuilt": rebuilt, "sampled": sampled,
+            "err": float(np.max(np.abs(rebuilt - xo)))}
+
+
+def tones_sum(tones: list[dict[str, float]]) -> Fn:
+    return lambda t: sum(tn["amp"] * np.cos(TWO_PI * tn["f"] * np.asarray(t, dtype=float)) for tn in tones) + 0 * np.asarray(t, dtype=float)
+
+
+def tones_sampling(p: dict[str, Any]) -> dict[str, Any]:
+    tones, fs, recon = p.get("tones") or DEFAULTS["sampling"]["tones"], float(p["fs"]), p["recon"]
+    kept = [tn for tn in tones if not (p.get("anti_alias") and tn["f"] >= fs / 2)]
+    aliases = [alias_of(tn["f"], fs)[0] for tn in tones]
+    f_max = max(tn["f"] for tn in tones)
+    slowest = min(min(tn["f"], a if a > 1e-6 else tn["f"]) for tn, a in zip(tones, aliases))
+    T = min(4.0, max(0.5, 3 / slowest))
+    ts = np.linspace(0, T, 1201)
+    xo = tones_sum(tones)(ts)
+    if recon == "ideal":
+        rebuilt = sum((tn["amp"] * np.cos(TWO_PI * alias_of(tn["f"], fs)[0] * ts) for tn in kept), np.zeros_like(ts))
+    else:
+        tn_, xs_ = _sample(tones_sum(kept), fs, -1 / fs, T)
+        rebuilt = _reconstruct(recon, tn_, xs_, fs, ts)
+    tn_, xs_ = _sample(tones_sum(kept), fs, 0.0, T)
+    return {"tones": tones, "kept": kept, "aliases": aliases, "f_max": f_max, "T": T, "ts": ts, "xo": xo,
+            "rebuilt": rebuilt, "tn": tn_, "xs": xs_, "err": float(np.max(np.abs(rebuilt - xo)))}
+
+
+def _sampling_typed(p: dict[str, Any]) -> list[dict[str, Any]]:
+    fs, recon = float(p["fs"]), p["recon"]
+    a = typed_sampling(p)
+    band, bl = a["band"], a["bw"]["limited"]
+    alias, ok = alias_of(band, fs)
+    check = {"f_signal_hz": band, "fs_hz": fs}
+    why = a["bw"].get("reason", "")
+    nbl = f"Not band-limited: {why}." if not bl else ""
+    per = fs / band if band > 0 else math.inf
+    return [
+        _r("ok", "Meets Nyquist", ok, solver="sampling_alias", key="nyquist_ok", params=check) if bl
+        else _r("ok", "Meets Nyquist", False, reason=f"{nbl} Some of the spectrum always folds back, whatever fₛ."),
+        _r("alias", "Band edge folds to" if bl else "99 % band edge folds to", alias, unit="Hz", solver="sampling_alias", params=check),
+        _r("rate", "Nyquist rate", 2 * band, unit="Hz", reason="2 × the band edge B read from the formula.") if bl
+        else _r("rate", "Nyquist rate", None, text="none", reason=f"{nbl} 2 × the 99 % energy bandwidth is {_fmt(2 * band)} Hz."),
+        _r("per", "fₛ / B", per, reason="fₛ divided by the band edge." if bl else "fₛ divided by the 99 % energy bandwidth."),
+        _r("err", "Max reconstruction error", a["err"],
+           reason=f"Largest |x(t) − x̂(t)| over the plotted window, {_RECON_NAME.get(recon, recon)}; samples cover a wider window."),
+        _r("bw", "Band edge B" if bl else "99 % energy bandwidth", band, unit="Hz",
+           reason="Exact, read from the formula: cos(2πft) is a line at f, sinc(at) ends at |a|/2, products add band edges, sums take the larger."
+           if bl else "Numerical: the f below which 99 % of ∫|X(f)|² df lies (X(f) by a numerical transform)."),
+        _r("bl", "Band-limited", bl, text="yes" if bl else "no", reason="Read from the formula." if bl else nbl),
+    ]
+
+
+def _sampling_tones(p: dict[str, Any]) -> list[dict[str, Any]]:
+    fs, recon = float(p["fs"]), p["recon"]
+    a = tones_sampling(p)
+    f_max = a["f_max"]
+    alias, ok = alias_of(f_max, fs)
+    fl = [tn["f"] for tn in a["tones"]]
+    multi = {"f_hz": fl, "fs_hz": fs}
+    return [
+        _r("ok", "Meets Nyquist", ok, solver="sampling_alias_tones", key="nyquist_ok", params=multi),
+        _r("alias", "Highest tone appears at", alias, unit="Hz", solver="sampling_alias", params={"f_signal_hz": f_max, "fs_hz": fs}),
+        _r("rate", "Nyquist rate", 2 * f_max, unit="Hz", reason="2 × the highest tone."),
+        _r("per", "fₛ / f_max", fs / f_max, reason="fₛ divided by the highest tone frequency."),
+        _r("err", "Max reconstruction error", a["err"], reason=f"Largest |x(t) − x̂(t)| over the plotted window, {_RECON_NAME.get(recon, recon)}."),
+        _r("aliases", "Each tone appears at", a["aliases"], unit="Hz",
+           text=", ".join(f"{_fmt(f)} → {_fmt(al)}" for f, al in zip(fl, a["aliases"])),
+           solver="sampling_alias_tones", key="aliases", params=multi),
+    ]
+
+
 def _sampling(p: dict[str, Any]) -> list[dict[str, Any]]:
+    if p["mode"] == "typed":
+        return _sampling_typed(p)
+    if p["mode"] == "tones":
+        return _sampling_tones(p)
     mode, f, B, fs, recon = p["mode"], float(p["f"]), float(p["B"]), float(p["fs"]), p["recon"]
     band = f if mode == "tone" else B
     alias, ok = alias_of(band, fs)
