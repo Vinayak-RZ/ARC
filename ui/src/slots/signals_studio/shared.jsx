@@ -42,6 +42,7 @@ export const SharedProvider = SharedContext.Provider;
 
 /** Field names the change notice uses, in students' terms. */
 const FIELD_LABEL = {
+  vars: "formula parameters",
   H: "H(s)",
   tones: "tones",
   design: "filter design",

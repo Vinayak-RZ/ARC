@@ -165,6 +165,36 @@ def _typed_sampling(expr: str, fs: float, recon: str = "ideal", anti_alias: bool
     return {"band": a["band"], "err": a["err"]}
 
 
+def _conv_impulses(x: dict[str, Any], h: dict[str, Any], t: float) -> float:
+    terms, _ = c.conv_impulse_terms(c.make_signal(x), c.make_signal(h), c.signal_impulses(x), c.signal_impulses(h))
+    return _conv(x, h, t) + float(terms(np.array([t]))[0])
+
+
+def _series_typed(expr: str, T: float, N: int, vars_: dict[str, float]) -> dict[str, float]:
+    m = c.series_model({"wave": "custom", "amp": 1.0, "T": T, "N": N, "duty": 0.5, "expr": expr, "vars": vars_})
+    return {"a0": m["c"]["a0"], "c1": float(m["c"]["amp"][0]), "c3": float(m["c"]["amp"][2])}
+
+
+def _typed_transform(sig: dict[str, Any], fs: list[float]) -> list[float]:
+    return [float(v) for v in np.abs(c.transform_model({"signal": sig, "modulate": False})["X"](np.array(fs)))]
+
+
+def typed_cases() -> dict[str, Any]:
+    """Expression-language additions: parameters, impulses, piecewise."""
+    return {
+        "conv_rect_delta_shift_t1": _conv_impulses(RECT, _typed("delta(t-1)"), 1.0),
+        "conv_rect_delta_shift_t0_7": _conv_impulses(RECT, _typed("delta(t-1)"), 0.7),
+        "conv_param_exp_t1": _conv({**_typed("exp(-a t)*u(t)"), "vars": {"a": 2.0}}, RECT, 1.0),
+        "series_impulse_train": _series_typed("delta(t)", 1.0, 5, {}),
+        "series_param_ramp": _series_typed("k*t", 2.0, 5, {"k": 0.5}),
+        "series_pw": _series_typed("pw(t<0.5, 1, 0)", 1.0, 5, {}),
+        "transform_f": [0.0, 0.3, 1.1],
+        "transform_delta_minus_exp": _typed_transform(_typed("delta(t) - exp(-t)*u(t)"), [0.0, 0.3, 1.1]),
+        "transform_delta_shifted_scaled": _typed_transform({**_typed("2*delta(t-1)"), "width": 0.5, "shift": 0.25}, [0.0, 0.3, 1.1]),
+        "extent_rect_delta_3": list(c.expr_extent("rect(t) + delta(t-3)")[0]),
+    }
+
+
 def cases() -> dict[str, Any]:
     pulse = c._vectorize("u(n)-u(n-3)", "n")(np.arange(8))
     return {
@@ -205,6 +235,7 @@ def cases() -> dict[str, Any]:
         "analog_f": ANALOG_F,
         "analog": {k: _analog(v) for k, v in ANALOG.items()},
         "ideal_out": {"lowpass_rect": _ideal_out("lowpass", "rect"), "highpass_hamming": _ideal_out("highpass", "hamming")},
+        "typed": typed_cases(),
         "seq_formula": {
             "exp_0_8": list(c.formula_sequence("0.8^n*u(n)", -3, 10)),
             "pulse_5": list(c.formula_sequence("u(n)-u(n-5)", -4, 12)),

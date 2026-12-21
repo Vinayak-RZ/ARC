@@ -40,7 +40,7 @@ def parse_ast(text: str, variable: str = "t", *, tight: bool = False) -> Node:
 
     ``tight``: implicit products (``2s``, ``s(s+2)``) bind tighter than ``*`` and ``/``.
     """
-    src = _normalise(str(text)).strip()
+    src = _normalise(str(text))[0].strip()  # (text, source positions) since the expr rewrite
     if not src:
         raise ExprError("type a formula")
     funcs = {**FUNCS, **DISCRETE} if variable == "n" else FUNCS

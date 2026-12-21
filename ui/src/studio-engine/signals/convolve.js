@@ -96,3 +96,20 @@ export function dtWindow(x, x0, h, h0, yLen) {
   const end = start + Math.max(0, yLen - 1);
   return [Math.min(x0, h0, start) - 2, Math.max(x0 + x.length, h0 + h.length, end) + 2];
 }
+
+/**
+ * The exact part of y = x * h that impulses bring: Σ b·x(t − s) + Σ a·h(t − τ) for x's impulses
+ * a·δ(t − τ) and h's b·δ(t − s) (x and h being the ordinary parts), and the impulses of y itself,
+ * a·b at τ + s. Same as conv_impulse_terms in compute.py.
+ */
+export function impulseTerms(x, h, xi, hi) {
+  const terms = (t) => {
+    let acc = 0;
+    for (const { t: s, w } of hi) acc += w * x(t - s);
+    for (const { t: tau, w } of xi) acc += w * h(t - tau);
+    return acc;
+  };
+  const out = [];
+  for (const a of xi) for (const b of hi) out.push({ t: a.t + b.t, w: a.w * b.w });
+  return { terms, impulses: out };
+}

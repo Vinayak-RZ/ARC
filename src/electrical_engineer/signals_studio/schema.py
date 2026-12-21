@@ -14,7 +14,12 @@ import copy
 import math
 from typing import Any
 
-from electrical_engineer.signals_studio.expr import FUNCTION_NAMES, ExprError, check_expr
+from electrical_engineer.signals_studio.expr import (
+    FUNCTION_NAMES,
+    ExprError,
+    check_expr,
+    check_vars,
+)
 from electrical_engineer.signals_studio.sdomain import SDomainError, parse_h
 from electrical_engineer.signals_studio.zdomain import (
     ZDomainError,
@@ -86,6 +91,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "show_phase": False,
         "duty": 0.5,
         "expr": "exp(-t/2)",
+        "vars": {},
         "system": "none",
         "cutoff": 2.0,
         "show_error": False,
@@ -163,17 +169,21 @@ DEFAULTS: dict[str, dict[str, Any]] = {
 }
 
 _TYPED = (
-    "a typed signal, e.g. exp(-2t)*u(t), rect(t/4)*cos(10t), 3t*rect(t-0.5); "
+    "a typed signal, e.g. exp(-2t)*u(t), rect(t/4)*cos(10t), 3t*rect(t-0.5), pw(t<0, 0, t<1, t, 1); "
     "functions: " + ", ".join(n for n in FUNCTION_NAMES if n not in ("delta", "d"))
+    + "; comparisons t<1, t>=0 give 1 or 0; named parameters such as a in exp(-a t)*u(t) take their values from vars"
 )
+_IMPULSE = "; delta(t - t0) is an impulse of area 1 at t0 (scale it, e.g. 2*delta(t-1)), convolved and transformed exactly"
+_VARS = 'named parameters for expr, e.g. {"a": 2, "w0": 6.28}: at most 6 lower-case names that are not functions, t, n, s, z, pi or e'
+
 
 # What each field means, for tool descriptions and error messages.
 FIELDS: dict[str, dict[str, str]] = {
     "convolution": {
         "mode": '"ct" (continuous) or "dt" (discrete)',
         "x": (
-            "input signal {shape (" + " | ".join(CONV_SHAPES) + "), amp, width (s, > 0), shift (s), reverse, expr}; "
-            "for shape exp you may give rate a instead of width; shape custom draws expr, " + _TYPED
+            "input signal {shape (" + " | ".join(CONV_SHAPES) + "), amp, width (s, > 0), shift (s), reverse, expr, vars}; "
+            "for shape exp you may give rate a instead of width; shape custom draws expr, " + _TYPED + _IMPULSE + "; vars: " + _VARS
         ),
         "h": "impulse response, same fields as x",
         "t": "cursor time in seconds (continuous mode)",
@@ -196,14 +206,16 @@ FIELDS: dict[str, dict[str, str]] = {
         "N": "number of harmonics, 1 to 300",
         "show_phase": "show the phase spectrum",
         "duty": "pulse_train duty cycle d, 0 < d < 1 (pulse of width dT centred on t = 0)",
-        "expr": "custom wave over one period 0 ≤ t < T, in seconds, e.g. exp(-t/2) with T = pi; " + _TYPED,
+        "expr": "custom wave over one period 0 ≤ t < T, in seconds, e.g. exp(-t/2) with T = pi, or delta(t) for an impulse train; " + _TYPED + _IMPULSE,
+        "vars": _VARS,
         "system": "pass the wave through a first-order RC filter: " + " | ".join(SYSTEMS),
         "cutoff": "filter cutoff in Hz (> 0)",
         "show_error": "plot x(t) minus the partial sum (Gibbs, convergence)",
         "show_power": "plot the power in each harmonic (Parseval)",
     },
     "transform": {
-        "signal": f"{{shape ({' | '.join(FT_SHAPES)}), amp, width (s, > 0), shift (s), reverse, expr}}; exp may use rate a; shape custom draws expr, " + _TYPED,
+        "signal": f"{{shape ({' | '.join(FT_SHAPES)}), amp, width (s, > 0), shift (s), reverse, expr, vars}}; exp may use rate a; shape custom draws expr, "
+        + _TYPED + _IMPULSE + "; vars: " + _VARS,
         "modulate": "multiply by cos(2π f_c t)",
         "fc": "carrier frequency f_c in Hz (> 0)",
         "compare": "keep the unshifted, unscaled signal and its spectrum as a faded trace, to compare a property's effect",
@@ -322,6 +334,10 @@ EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
             "label": "cos(πn/4) through a 2-point average",
             "params": {"mode": "dt", "seq": "formula", "x_expr": "cos(pi*n/4)*u(n)", "h_expr": "0.5*(delta(n)+delta(n-1))", "k_lo": 0, "k_hi": 16, "n": 6},
         },
+        "rect_conv_delta_shift": {
+            "label": "rect(t) * δ(t − 1): a shifted copy",
+            "params": {"mode": "ct", "x": _signal("rect"), "h": _signal("custom", "delta(t-1)"), "t": 1.0},
+        },
     },
     "series": {
         "exp_half_period_pi": {
@@ -332,6 +348,14 @@ EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
         "square_through_rc": {
             "label": "Square wave through a low-pass RC, f_c = 2 Hz",
             "params": {"wave": "square", "T": 1.0, "amp": 1.0, "system": "lowpass", "cutoff": 2.0},
+        },
+        "impulse_train": {
+            "label": "Impulse train δ(t) every T = 1 s: a₀ = 1/T, every aₙ = 2/T",
+            "params": {"wave": "custom", "expr": "delta(t)", "vars": {}, "T": 1.0, "amp": 1.0, "system": "none"},
+        },
+        "sawtooth_param": {
+            "label": "Typed ramp k·t over 0 ≤ t < 2 with k = 0.5",
+            "params": {"wave": "custom", "expr": "k*t", "vars": {"k": 0.5}, "T": 2.0, "amp": 1.0, "system": "none"},
         },
     },
     "filters": {
@@ -401,6 +425,14 @@ EXAMPLES: dict[str, dict[str, dict[str, Any]]] = {
         "typed_exp_2": {
             "label": "Typed: e^(−2t)u(t)",
             "params": {"signal": _signal("custom", "exp(-2t)*u(t)"), "modulate": False},
+        },
+        "exp_param_a_3": {
+            "label": "Typed with a parameter: e^(−at)u(t), a = 3",
+            "params": {"signal": {**_signal("custom", "exp(-a t)*u(t)"), "vars": {"a": 3.0}}, "modulate": False},
+        },
+        "delta_minus_exp": {
+            "label": "δ(t) − e^(−t)u(t) ↔ j2πf/(1 + j2πf): a high-pass",
+            "params": {"signal": _signal("custom", "delta(t) - exp(-t)*u(t)"), "modulate": False},
         },
         "rect_tau_2": {"label": "rect(t/τ) with τ = 2", "params": {"signal": {**_signal("rect"), "width": 2.0}, "modulate": False}},
         "exp_a_2": {"label": "e^(−at)u(t) with a = 2", "params": {"signal": {**_signal("exp"), "width": 0.5}, "modulate": False}},
@@ -550,7 +582,7 @@ def _choice(view: str, key: str, v: Any, options: tuple[str, ...]) -> str:
 def _signal_patch(view: str, key: str, current: dict[str, Any], patch: Any, shapes: tuple[str, ...]) -> dict[str, Any]:
     if not isinstance(patch, dict):
         raise SignalsStudioError(f"{view}.{key} must be an object like {{\"shape\": \"rect\", \"width\": 2}}")
-    unknown = set(patch) - {"shape", "amp", "width", "shift", "reverse", "rate", "expr"}
+    unknown = set(patch) - {"shape", "amp", "width", "shift", "reverse", "rate", "expr", "vars"}
     if unknown:
         raise SignalsStudioError(f"{view}.{key} has unknown fields: {', '.join(sorted(unknown))}")
     out = dict(current)
@@ -568,17 +600,26 @@ def _signal_patch(view: str, key: str, current: dict[str, Any], patch: Any, shap
         out["shift"] = _num(view, f"{key}.shift", patch["shift"])
     if "reverse" in patch:
         out["reverse"] = _bool(view, f"{key}.reverse", patch["reverse"])
-    if "expr" in patch:
-        out["expr"] = _expr(view, f"{key}.expr", patch["expr"], "t")
-        if "shape" not in patch:
+    if "vars" in patch:
+        out["vars"] = _vars_field(view, f"{key}.vars", patch["vars"])
+    if "expr" in patch or "vars" in patch:
+        out["expr"] = _expr(view, f"{key}.expr", patch.get("expr", out.get("expr", DEFAULT_EXPR)), "t", out.get("vars") or {}, impulses=True)
+        if "expr" in patch and "shape" not in patch:
             out["shape"] = "custom"  # giving a formula means "draw this formula"
     out.setdefault("expr", DEFAULT_EXPR)
     return out
 
 
-def _expr(view: str, key: str, v: Any, variable: str) -> str:
+def _vars_field(view: str, key: str, v: Any) -> dict[str, float]:
     try:
-        return check_expr(v, variable)
+        return check_vars(v)
+    except ExprError as exc:
+        raise SignalsStudioError(f"{view}.{key}: {exc}") from None
+
+
+def _expr(view: str, key: str, v: Any, variable: str, vars: dict[str, float] | None = None, *, impulses: bool = False) -> str:
+    try:
+        return check_expr(v, variable, vars, impulses=impulses)
     except ExprError as exc:
         raise SignalsStudioError(f"{view}.{key}: {exc}") from None
 
@@ -703,7 +744,9 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
                     raise SignalsStudioError(f"series.duty must be below 1, got {d:g}")
                 out[key] = d
             elif key == "expr":
-                out[key] = _expr(view, key, v, "t")
+                pass  # checked below, with this patch's vars
+            elif key == "vars":
+                out[key] = _vars_field(view, key, v)
             elif key == "system":
                 out[key] = _choice(view, key, v, SYSTEMS)
             else:
@@ -836,6 +879,8 @@ def validate_patch(view: str, current: dict[str, Any], patch: dict[str, Any]) ->
             raise SignalsStudioError(
                 f"filters: the band-pass edges are f0 ± W, so W ({out['W']:g}) must be below f0 ({out['f0']:g})"
             )
+    if view == "series" and ("expr" in patch or "vars" in patch):
+        out["expr"] = _expr(view, "expr", patch.get("expr", out.get("expr")), "t", out.get("vars") or {}, impulses=True)
     if view == "discrete":
         if out["n1"] <= out["n0"]:
             raise SignalsStudioError(f"discrete.n1 must be above n0 ({out['n0']}), got {out['n1']}")

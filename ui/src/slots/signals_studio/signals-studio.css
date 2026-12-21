@@ -951,3 +951,41 @@
   padding: 6px 10px;
   border-radius: var(--ee-radius-xl);
 }
+
+/* Where a typed formula stops reading: the text again with a caret under the position. */
+.ss-expr-caret {
+  margin: 0;
+  padding: 0 9px;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: pre;
+  overflow-x: auto;
+  color: var(--ee-semantic-down-text, var(--ee-semantic-down));
+}
+
+/* Sliders for a formula's named parameters, set off from the shape's own sliders. */
+.ss-params {
+  display: grid;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--ee-color-primary);
+}
+
+/* A cursor slider and the values the plots take there. */
+.ss-cursor-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ee-color-ink);
+}
+.ss-cursor-values b {
+  font-weight: 600;
+}
+.ss-cursors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px 20px;
+}
