@@ -28,11 +28,11 @@ electrical-engineer eval --pack power
 |-------|------|
 | `solver` | Required for v2 recipes (`run-ee-v2-solver`). Same id as `check_kind` for verify. |
 | `value_key` | Scalar in the engine result to surface as `value` (optional; has defaults). |
-| `unit` | Documented on output (e.g. `V`, `A`, `MW/MW`). |
+| `unit` | Documented on output (e.g. `V`, `A`, `cost/MWh`). |
 | `expected` | Gold answer for `check-numeric`. |
 | `tol` | Numeric tolerance (default `1e-6`). |
 
-Inputs are plain numbers or `{"value": 10, "unit": "V"}` objects.
+Inputs are plain numbers or `{"value": 10, "unit": "kohm"}` objects. The unit is converted to what the parameter expects; one that is unknown or does not fit is rejected.
 
 ## Solver → recipe → pack
 

@@ -37,7 +37,7 @@ def test_ieee80_eq32_touch_annex_style() -> None:
 
 
 def test_matpower_case9_economic_dispatch_golden() -> None:
-    """MATPOWER case9.m gencost; gen3 out of service -> lambda 33.06 MW/MW."""
+    """MATPOWER case9.m gencost; gen3 out of service -> lambda 33.06 cost/MWh."""
     out = economic_dispatch(
         "IEEE_CASE_9_GENCOST",
         total_load_mw=315.0,
