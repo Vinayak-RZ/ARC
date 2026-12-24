@@ -22,7 +22,7 @@ export function coordination(p) {
   });
   const { k, a } = CURVES[p.r2_curve] || CURVES.standard;
   const psm2 = p.i_fault_a / (p.r2_ct_primary_a * p.r2_plug_setting);
-  const t2Needed = t1 + (p.cti_s || 0.3);
+  const t2Needed = t1 + (p.cti_s ?? 0.3);
   const r2_tms = (t2Needed * (psm2 ** a - 1)) / k;
   const t2 = idmtTime({
     i_fault_a: p.i_fault_a,
