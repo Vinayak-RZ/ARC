@@ -58,7 +58,7 @@ Allowlist. Host and CLI may name these ids. Session-defined ids (`lookup_vout_gu
 | Capability | What it checks or produces | Typical packs | This-pass default provider | Other legal providers (examples, not a promise) |
 |------------|----------------------------|---------------|----------------------------|--------------------------------------------------|
 | `algebraic-check` | Laws, identities, last-line numeric/symbolic | all | `check-numeric` (sympy/hand) | MATLAB symbolic if present |
-| `lumped-circuit-sim` | DC / AC / transient of a **netlist artifact** | circuits, electronics, power_electronics | `run-spice` (ngspice) | LTspice, MATLAB Simscape if present |
+| `lumped-circuit-sim` | DC / AC / transient of a **netlist artifact** | circuits, electronics, power_electronics | `run-spice` (ngspice; LTspice when ngspice is not installed) | MATLAB Simscape if present |
 | `lti-analysis` | TF/SS, step, Bode, Nyquist, root locus | control, signals | `run-python-control` | MATLAB Control Toolbox if present |
 | `power-network-study` | Study-level load flow / fault / per-unit | power | `run-load-flow` (pandapower) | MATPOWER / MATLAB if present |
 | `machine-model` | Transformer and rotating-machine eq. circuits, phasors, tests | machines | `check-numeric` (+ optional numeric) | MATLAB if present |
@@ -230,6 +230,7 @@ Studios (Control, Digital, Signals, Circuit, syllabus simulators, lab collab) ar
 - **Names:** every studio tool starts with its studio's prefix (`<id>_studio_`, `syllabus_`, `lab_collab_`). Renamed tools keep their old name as a routed, unlisted alias for one release, and the result says `renamed`. The stdio loop answers a bad line or a failing call with a JSON-RPC error and keeps serving.
 - **Syllabus simulators:** one module per kind in `studio_kernel/simulators/` (`KIND`, `PARAMS`, `run`), with a JSON Schema per kind served at `GET /api/syllabus`; `studio_kernel/syllabus.py` only re-exports them. Overlap decisions are in [`studios/ADDING_A_STUDIO.md`](studios/ADDING_A_STUDIO.md).
 - **Verbs are the studio's own.** Shared names (`create`, `get_state`, `validate`, `simulate`, `analyze`, `export`, `show`) are conventions used when a studio has that concept, not a required set.
+- **Circuit import:** `circuit_studio_import`, `electrical-engineer circuit import FILE` and Circuit Studio's Import item share `circuit/spice_import.py`. They bring a `.cir`, `.net`, `.sp` or `.asc` file into `arc.circuit.v1` and may run the file's own cleaned netlist through `lumped-circuit-sim`'s providers. The caller never picks the program (`CD-SPICE-IMPORT`).
 - Studio tools edit a studio's own state. They are not provider wrappers: the rule above against `run_ngspice`-style tools still holds.
 
 How to add one: [`docs/studios/ADDING_A_STUDIO.md`](studios/ADDING_A_STUDIO.md).

@@ -33,7 +33,7 @@ const NGSPICE = {
 
 const ENGINE_HELP = [
   { match: "numeric", plain: "Basic calculations", unlocks: "Algebraic checks on every workflow." },
-  { match: "spice", plain: "Circuit simulation (ngspice)", unlocks: "Runs your circuits and plots their waveforms.", install: NGSPICE },
+  { match: "spice", plain: "Circuit simulation (ngspice or LTspice)", unlocks: "Runs your circuits and plots their waveforms.", install: NGSPICE },
   { match: "control", plain: "Control systems", unlocks: "Step, Bode and margin checks in Control Studio.", install: pip("control") },
   { match: "pandapower", plain: "Power systems (pandapower)", unlocks: "Load flow and fault studies.", install: pip("pandapower") },
   { match: "matlab", plain: "MATLAB", unlocks: "Optional second opinion through Arc.", note: "Needs a licensed MATLAB on this machine. Arc works without it." },

@@ -1,0 +1,8 @@
+* divider with parameters
+.param vin=12 top=4k7
+V1 IN gnd {vin}
+R1 in OUT {top}
+R2 out 0 1MEG
+R3 out 0 'top'
+.op
+.end

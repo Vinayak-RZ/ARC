@@ -7,21 +7,28 @@ export function useRun(id) {
     if (!id) {
       setData(null);
       setError("");
-      return;
+      return undefined;
     }
+    // A slow answer for the last problem must not land on this one.
+    let current = true;
     fetch(`/api/runs/${id}`)
       .then((r) => {
         if (!r.ok) throw new Error("failed");
         return r.json();
       })
       .then((d) => {
+        if (!current) return;
         setData(d);
         setError("");
       })
       .catch(() => {
+        if (!current) return;
         setData(null);
         setError("failed");
       });
+    return () => {
+      current = false;
+    };
   }, [id]);
   return { data, error };
 }

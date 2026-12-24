@@ -70,26 +70,35 @@ def rectifier_3ph(
     vm_ph = vll_pk / _SQRT3
     if topology == "half":
         continuous = load != "R" or alpha_deg <= 30.0
-        if continuous:
+        if load == "R" and alpha_deg >= 150.0:
+            vo = 0.0  # fired past the phase zero crossing
+        elif continuous:
             vo = (3.0 * _SQRT3 * vm_ph / (2.0 * _PI)) * cos_a - (3.0 * w * ls_h * io_a) / (2.0 * _PI)
         else:
             vo = (3.0 * vm_ph / (2.0 * _PI)) * (1.0 + math.cos(alpha + _PI / 6.0))
             vo -= (3.0 * w * ls_h * io_a) / (2.0 * _PI)
     elif topology == "full":
-        vo = (3.0 * vll_pk / _PI) * cos_a - (3.0 * w * ls_h * io_a) / _PI
+        if load == "R" and alpha_deg > 60.0:
+            # Each pulse conducts from 60 + alpha to the line-voltage zero at 180 deg.
+            continuous = False
+            vo = (3.0 * vll_pk / _PI) * (1.0 + math.cos(alpha + _PI / 3.0)) if alpha_deg < 120.0 else 0.0
+        else:
+            continuous = True
+            vo = (3.0 * vll_pk / _PI) * cos_a - (3.0 * w * ls_h * io_a) / _PI
     elif topology == "semi":
         vo = (3.0 * vll_pk / (2.0 * _PI)) * (1.0 + cos_a) - (3.0 * w * ls_h * io_a) / (2.0 * _PI)
     else:
         raise ValueError(f"topology must be half, semi, or full, got {topology!r}")
-    pf = (3.0 / _PI) * cos_a if topology == "full" else None
+    pf = (3.0 / _PI) * cos_a if topology == "full" and continuous else None
     is_rms = math.sqrt(2.0 / 3.0) * io_a if io_a else 0.0
     out = {
         "Vo_V": vo,
         "PF": pf,
         "Is_rms_A": is_rms,
         "topology": topology,
+        "load": load,
     }
-    if topology == "full":
+    if topology == "full" and continuous:
         out["mu_deg"] = _mu_deg(cos_a, 2.0 * w * ls_h * io_a, vll_pk, alpha)
     return out
 
@@ -163,6 +172,7 @@ SPECS: dict[str, SolverSpec] = {
             Param("io_a", default=0.0),
             Param("ls_h", default=0.0),
             Param("f_hz", default=50.0),
+            Param("load", kind="str", choices=("R", "continuous"), default="R"),
         ),
         value_key="Vo_V",
         unit="V",

@@ -24,11 +24,34 @@ def test_sequence_ll_matches_formula() -> None:
 
 @pytest.mark.parametrize("fault_type", ["LG", "LL", "LLG", "3PH"])
 def test_power_study_writes_tables(tmp_path: Path, fault_type: str) -> None:
-    out = run_power_study(tmp_path, {"fault_type": fault_type})
+    out = run_power_study(tmp_path, {"fault_type": fault_type, "z1_pu": 0.1, "z2_pu": 0.1, "z0_pu": 0.3})
     assert out["ok"] is True
     assert (tmp_path / "power_tables.json").is_file()
     data = json.loads((tmp_path / "power_tables.json").read_text(encoding="utf-8"))
     assert "fault" in data
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [{}, {"fault_type": "LG"}, {"fault_type": "LL", "z1_pu": 0.1}, {"z1_pu": 0.1, "z2_pu": 0.1, "z0_pu": 0.3}],
+)
+def test_power_study_rejects_missing_input(tmp_path: Path, problem: dict) -> None:
+    out = run_power_study(tmp_path, problem)
+    assert out["ok"] is False and out["unchecked"] is True
+    assert "value" not in out and out["error"]
+
+
+def test_power_study_three_phase_needs_only_z1(tmp_path: Path) -> None:
+    assert run_power_study(tmp_path, {"fault_type": "3PH", "z1_pu": "0.2j"})["value"] == pytest.approx(5.0)
+
+
+def test_power_study_unverified_fault_is_unchecked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from electrical_engineer.engines import sequence_fault
+
+    monkeypatch.setattr(sequence_fault, "_phase_domain_verify", lambda *a: {"ok": False, "error": "forced"})
+    out = run_power_study(tmp_path, {"fault_type": "3PH", "z1_pu": 0.1})
+    assert out["ok"] is False and out["unchecked"] is True
+    assert "value" not in out
 
 
 def test_simulate_power_fault_recipe(tmp_path: Path) -> None:

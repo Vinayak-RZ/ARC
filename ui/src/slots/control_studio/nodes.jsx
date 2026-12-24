@@ -61,8 +61,10 @@ const SCOPE_GLYPH_BIG = (
 );
 
 export function SumNode({ data, selected }) {
-  const signs = String(data?.params?.signs || "+-");
-  const neg = signs.includes("-");
+  // Position n is the sign of input n, as the server reads it.
+  const raw = String(data?.params?.signs || "+-");
+  const [first = "+", second = "-"] = raw === "trap_plus_plus" ? "++" : raw.replace(/[^+-]/g, "");
+  const shown = (sign) => (sign === "-" ? "−" : "+");
   return shell(
     "studio-sum",
     selected,
@@ -72,10 +74,10 @@ export function SumNode({ data, selected }) {
     </span>,
     <>
       <div className="studio-port-col studio-port-col-left">
-        <InPort id="in1" sign="+" />
+        <InPort id="in1" sign={shown(first)} />
       </div>
       <div className="studio-port-col studio-port-col-bottom">
-        <InPort id="feedback" position={Position.Bottom} sign={neg ? "−" : "+"} />
+        <InPort id="feedback" position={Position.Bottom} sign={shown(second)} />
       </div>
       <OutPort id="out" />
     </>,

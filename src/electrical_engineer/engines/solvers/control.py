@@ -116,17 +116,18 @@ def lag_compensator(
 
     sys = _scaled_tf(num, den, k, None)
     target_phase = -180.0 + pm_target_deg + epsilon_deg
-    w = np.logspace(-2, 3, 4000)
-    fr = control.frequency_response(sys, w)
-    h = np.asarray(fr[0]).ravel()
-    omega = np.asarray(fr[2]).ravel()
-    phase_deg = np.degrees(np.angle(h))
-    mag_lin = np.abs(h)
-    idx = int(np.argmin(np.abs(phase_deg - target_phase)))
-    wm = float(omega[idx])
-    beta = float(mag_lin[idx])
-    if beta <= 0:
-        raise ValueError("cannot place lag compensator at target phase")
+    w = np.logspace(-4, 6, 20000)
+    phase_deg = np.degrees(np.unwrap(np.angle(sys(1j * w))))
+    if phase_deg[0] > 91.0:  # a double integrator starts at -180 deg, which angle() may return as +180
+        phase_deg -= 360.0
+    falls = np.flatnonzero((phase_deg[:-1] >= target_phase) & (phase_deg[1:] < target_phase))
+    if not falls.size:
+        raise ValueError(f"phase never falls through {target_phase:g} deg: a lag compensator cannot give this margin")
+    i = int(falls[0])
+    wm = float(np.interp(-target_phase, -phase_deg[i : i + 2], w[i : i + 2]))
+    beta = float(abs(sys(1j * wm)))
+    if beta <= 1.0:
+        raise ValueError(f"loop gain is already {beta:.3g} at {wm:.3g} rad/s: no lag compensator is needed")
     t = 10.0 / wm
     lag = control.tf([t, 1.0], [beta * t, 1.0])
     sys_c = sys * lag
@@ -157,40 +158,68 @@ def second_order_specs(zeta: float, wn: float) -> dict:
     }
 
 
-def _routh_table(coeffs: list[float]) -> list[list[float]]:
-    """Build Routh table; coeffs highest power first."""
-    table: list[list[float]] = [list(coeffs)]
-    while len(table[-1]) > 2:
-        row = list(table[-1])
-        if abs(row[0]) < 1e-12:
-            row[0] = 1e-9
-        m = len(row)
-        nxt: list[float] = []
-        for j in range(m - 1):
-            if j + 2 < m:
-                nxt.append((row[0] * row[j + 2] - row[j + 1] * (row[j + 1] if j + 1 < m else 0)) / row[0])
-        if len(nxt) < 1:
-            break
-        if all(abs(x) < 1e-15 for x in nxt):
-            break
-        table.append(nxt)
-    return table
+def _routh_table(c: list[float], eps: float | None = None) -> tuple[list[list[float]], list[int]]:
+    """Routh table (highest power first) and the indices of the rows that came out all zero.
+
+    A zero row is replaced by the derivative of the auxiliary polynomial in the row above. A row
+    that only starts with zero gets the textbook ``eps`` there. With ``eps=None`` it gets its own
+    left shift added with alternating sign (Benidir and Picinbono, 1990): the sign changes are the
+    same and no tiny number spoils the zero tests further down.
+    """
+    n = len(c) - 1
+    table, zero_rows = [c[0::2]], []
+    for i in range(1, n + 1):
+        width = (n - i) // 2 + 1
+        if i == 1:
+            row = c[1::2]
+        else:
+            (a, *up2), (b, *up1) = table[-2], table[-1]
+            up1 += [0.0] * (width - len(up1))
+            terms = [(b * up2[j], a * up1[j]) for j in range(width)]
+            row = [0.0 if abs(x - y) <= 1e-10 * (abs(x) + abs(y)) else (x - y) / b for x, y in terms]
+        if not any(row):
+            zero_rows.append(i)
+            row = [x * (n - i + 1 - 2 * j) for j, x in enumerate(table[-1][:width])]
+        elif row[0] == 0.0:
+            if eps is not None:
+                row = [eps, *row[1:]]
+            else:
+                lead = next(j for j, x in enumerate(row) if x)
+                row = [x + (-1) ** lead * y for x, y in zip(row, row[lead:] + [0.0] * lead)]
+        table.append(row)
+    return table, zero_rows
 
 
 def routh_hurwitz(coeffs: list) -> dict:
-    c = [float(x) for x in coeffs]
-    table = _routh_table(c)
-    first_col = [row[0] for row in table if row]
-    sign_changes = sum(
-        1 for i in range(1, len(first_col)) if first_col[i] * first_col[i - 1] < 0
-    )
-    roots = np.roots(c)
-    rhp = sum(1 for r in roots if r.real > 1e-9)
+    """Routh-Hurwitz test. ``stable`` is strict: every root in the open left half-plane.
+
+    ``stability`` separates "marginal" (simple roots on the imaginary axis, the rest to its left)
+    from "unstable" (a root to the right, or a repeated root on the axis).
+    """
+    c = np.trim_zeros([float(x) for x in coeffs], "f")
+    if not c:
+        raise ValueError("coeffs needs a non-zero coefficient")
+    table, zero_rows = _routh_table(c)
+    first_col = [row[0] for row in table]
+
+    def changes(start: int = 0) -> int:
+        return sum(x * y < 0 for x, y in zip(first_col[start:], first_col[start + 1 :]))
+
+    # The auxiliary polynomial above a zero row has degree n - i + 1 and roots symmetric about the
+    # origin, so those not in mirrored pairs lie on the axis. A second zero row repeats a root.
+    on_axis = [len(c) - i - 2 * changes(i - 1) for i in zero_rows]
+    rhp = changes()
+    if rhp or any(on_axis[1:]):
+        stability = "unstable"
+    else:
+        stability = "marginal" if any(on_axis) else "stable"
     return {
         "rhp_roots": float(rhp),
-        "sign_changes": sign_changes,
-        "stable": rhp == 0,
-        "routh_table": table,
+        "axis_roots": float(on_axis[0]) if on_axis else 0.0,
+        "sign_changes": rhp,
+        "stable": stability == "stable",
+        "stability": stability,
+        "routh_table": _routh_table(c, eps=1e-9)[0],
     }
 
 

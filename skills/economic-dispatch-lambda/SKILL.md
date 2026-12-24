@@ -14,6 +14,8 @@ Load for **EEC-301 Exp 8** quadratic cost dispatch with limits.
 2. Solve λ on free set; clip to `[Pmin, Pmax]`.
 3. Fix limited units; **recompute λ on residual demand** — do not leave stale λ.
 4. KT check at max: need `IC_i ≤ λ` when at `Pmax` (Unit 2 @ PD=500: IC2=7.30 < λ).
+5. KT check at min: need `IC_i ≥ λ` when at `Pmin`. If λ rose past it after another unit hit
+   `Pmax`, **free the unit again**. Demand outside `[ΣPmin, ΣPmax]` has no answer.
 
 ## Forbidden (trap T9)
 

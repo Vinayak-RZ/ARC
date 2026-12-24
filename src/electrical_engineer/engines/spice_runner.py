@@ -10,6 +10,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from electrical_engineer.engines.ltspice_runner import ltspice_executable, run_ltspice_netlist
+
 
 def _pyspice_installed() -> bool:
     try:
@@ -33,7 +35,7 @@ def _ngspice_executable() -> str | None:
 
 
 def spice_available() -> bool:
-    return _ngspice_executable() is not None
+    return _ngspice_executable() is not None or ltspice_executable() is not None
 
 
 def simulator_status() -> dict[str, Any]:
@@ -46,6 +48,8 @@ def simulator_status() -> dict[str, Any]:
             "reason": None,
             "pyspice": py,
         }
+    if ltspice_executable():
+        return {"available": True, "backend": "ltspice", "reason": None, "pyspice": py}
     if py:
         return {"available": False, "backend": None, "reason": "ngspice binary not on PATH"}
     return {"available": False, "backend": None, "reason": "ngspice not on PATH"}
@@ -580,6 +584,9 @@ def run_spice_netlist(
         st = simulator_status()
         return failed(st.get("reason") or "ngspice/PySpice not available", simulator_skip=True)
     (run_dir / "spice_run.cir").write_text(body, encoding="utf-8")
+
+    if _ngspice_executable() is None:
+        return run_ltspice_netlist(body, run_dir, problem, probe=probe, analysis=analysis)
 
     def missing(output: str) -> dict[str, Any]:
         if ".control" in cir_body.lower():

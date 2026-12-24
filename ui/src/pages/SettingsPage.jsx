@@ -216,7 +216,7 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
 
           {active === "shortcuts" ? (
             <div className="rv-card">
-              <SettingRow title="Command palette" desc="Jump to any page, problem or studio.">
+              <SettingRow title="Search" desc="Find any lesson, formula, problem or page.">
                 <span className="rv-keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
               </SettingRow>
               <SettingRow title="Toggle sidebar" desc="Collapse the sidebar to icons.">

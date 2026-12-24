@@ -20,6 +20,24 @@ def test_studio_api_smoke(tmp_path) -> None:
     assert val.json().get("ok") is True
 
 
+def test_run_summary_says_when_a_result_is_unchecked(tmp_path) -> None:
+    """The run list showed every Control Studio result as checked, even one a linear model cannot answer."""
+    import json
+
+    client = TestClient(create_app(root=tmp_path))
+    for middle, unchecked in (({"type": "gain", "params": {"k": 2}}, False), ({"type": "saturation", "params": {}}, True)):
+        sid = client.post("/api/control-studio/sessions", json={"title": "t", "seed_golden": False}).json()["session_id"]
+        diagram = GOLDENS["unity_first_order"]()
+        wire = next(w for w in diagram["wires"] if w["to"].startswith("y") or w["to"].startswith("scope"))
+        diagram["blocks"].append({"id": "mid", "x": 0, "y": 0, **middle})
+        diagram["wires"].append({"id": "extra", "from": "mid:out", "to": wire["to"]})
+        wire["to"] = "mid:in"
+        client.put(f"/api/control-studio/sessions/{sid}/diagram", json={"diagram": diagram, "author": "human"})
+        out = client.post(f"/api/control-studio/sessions/{sid}/simulate", json={}).json()
+        summary = json.loads((tmp_path / "runs" / sid / "summary.json").read_text(encoding="utf-8"))
+        assert (out.get("unchecked"), summary["unchecked"]) == (unchecked, unchecked), out.get("error")
+
+
 def test_simulate_analyses_once_and_leaves_the_server_free(tmp_path, monkeypatch) -> None:
     """Simulating used to analyse twice on the event loop, so every other request waited for it."""
     import asyncio

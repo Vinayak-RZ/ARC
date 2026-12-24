@@ -148,6 +148,7 @@ def rectifier_3ph_study(problem: dict[str, Any]) -> dict[str, Any]:
         float(problem.get("io_a") or 0),
         float(problem.get("ls_h") or 0),
         float(problem.get("f_hz") or 50),
+        load=str(problem.get("load") or "R"),
     )["Vo_V"]
     alpha = float(problem.get("alpha_deg") or 0)
     return _wrap(
@@ -503,7 +504,7 @@ def critical_clearing_study(problem: dict[str, Any]) -> dict[str, Any]:
     pm = float(problem.get("pm_pu") or 0.5)
     p_pre = float(problem.get("pmax_pre_pu") or 1.0)
     p_post = float(problem.get("pmax_post_pu") or 0.6)
-    ea = equal_area_critical(pm, p_pre, p_post, float(problem.get("h_s") or 3))
+    ea = equal_area_critical(pm, p_pre, p_post, float(problem.get("h_s") or 3), pmax_fault_pu=float(problem.get("pmax_fault_pu") or 0))
     pts: list[list[float]] = []
     for i in range(181):
         d = _PI * i / 180

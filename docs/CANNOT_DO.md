@@ -9,6 +9,7 @@ Honest holes. Prefer a row here over fake gold. Expanded by B_NODES and later pa
 | CD-PG | Graduate-only optimal control as a public promise | UG bound | Later unpublished `--profile` |
 | CD-PG-TIER | Full postgraduate EE tier (research EM, optimal control cores, analog IC flows) | Deferred; Learn/curriculum stays UG-first | Keep PG rows out of public Learn semesters |
 | CD-LAPLACE-IMPROPER | Laplace inverse for non-proper F(s) | Solver assumes proper rational F(s) | Reduce improper part by hand; else unchecked |
+| CD-STUDIO-NONLINEAR | Control Studio answers for saturation, ZOH, discrete or AGC-area blocks | The studio reduces a diagram to one continuous transfer function | Saturation runs as gain 1 and is marked unchecked; the others give an error, not a number |
 | CD-SPWM-OVERMOD | SPWM overmodulation (ma > 1) closed-form RMS | Linear modulation formulas only | Cap ma ≤ 1 or label unchecked |
 | CD-KMAP-GT6 | Karnaugh maps above 6 variables | Combinatorial explosion / UI bound | Quine–McCluskey offline or unchecked |
 | CD-H4 | Electric Pi / Cordis / DSH as runtime | H4/H5 falsifier | H3 CLI + hosts |
@@ -18,6 +19,7 @@ Honest holes. Prefer a row here over fake gold. Expanded by B_NODES and later pa
 | CD-BYOK | Hosted API keys in-product | Later graph | Host subscription or local OpenAI-compat |
 | CD-CRASH | Resume a dead run from `out.json` | No crash-resume | Start a new run |
 | CD-KICAD | Full schematic editor | UI is a slot viewer | Library SVG/PNG + JSON graph |
+| CD-SPICE-IMPORT | Draw every imported SPICE or LTspice part; read `.include`/`.lib` files; run `.control`/`.shell` | The drawing holds R, L, C, steady V/I, a plain diode and ground; imported files are untrusted | Unsupported parts are listed by line; the cleaned original netlist runs on ngspice or LTspice when it needs no other file |
 | CD-IMG-GEN | Image generation of circuits | Forbidden default | schemdraw / matplotlib |
 | CD-SIMULINK-PLANT | MATLAB-only Simulink plant models | Optional MATLAB; CI has none | OSS python-control / cannot-do |
 | CD-TAPEOUT | Analog tape-out / PDK flows | Not UG coursework promise | None |

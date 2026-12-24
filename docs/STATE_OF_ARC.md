@@ -74,6 +74,7 @@ Control Studio: MCP/CLI/UI → session JSON under .electrical-engineer/control_s
 | `lab_meta.json` + op_log on runs | `collab/lab_meta.py`, `circuit/run_session.py` |
 | Verify-after-derive (flag mismatch only when sim runs) | `collab/workflow.py`, node `seed-circuit-lab`, `derive-circuit.yaml` |
 | Circuit MCP lab tools | `circuit_studio_*` in `circuit/mcp_lab.py` |
+| Import from LTspice / SPICE | `circuit_studio_import`, `electrical-engineer circuit import FILE`, Circuit Studio menu; LTspice runs untested against the real program |
 | Control finish on run | MCP `lab_collab_finish_control` |
 | CLI | `electrical-engineer lab get|finish|simulate|open` |
 | API | `GET /api/runs/{id}/lab`, `GET /api/runs/{id}/events` (SSE), enriched run detail `lab` |

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from electrical_engineer.engines.agc_two_area import TwoAreaAgcCase, simulate_two_area
 from electrical_engineer.engines.eec301_goldens import load_exp07_golden
+from electrical_engineer.nodes.sim import run_agc_two_area
 
 
 def test_primary_steady_matches_exp07() -> None:
@@ -45,3 +48,36 @@ def test_gain_one_diverges() -> None:
     out = simulate_two_area(case.with_k(1.0), run="agc", t_end_s=60.0)
     assert row["diverged"] is True
     assert out["diverged"] is True
+
+
+def _node(tmp_path, problem: dict) -> dict:
+    return run_agc_two_area({"run_dir": str(tmp_path), "problem": problem}, {})
+
+
+def test_node_uses_every_given(tmp_path) -> None:
+    # Droop: df = -dP/(beta1 + beta2), beta = D + 1/R.
+    out = _node(tmp_path, {"dpl_mw": 300, "f0_hz": 50, "base_mva": 2000})
+    assert out["unchecked"] is False
+    assert out["psa"]["primary_steady"]["df1_hz"] == pytest.approx(-0.15 / (20.6 + 16.9) * 50, rel=5e-3)
+
+    area = {"tg": 0.2, "tt": 0.5, "m": 10.0, "d": 1.0, "r": 0.1, "b": 11.0}
+    out = _node(tmp_path, {"K": 0.3, "area1": area, "area2": area, "dpl2_pu": 0.05, "f0_hz": 50})
+    st = out["psa"]["primary_steady"]
+    assert st["df1_hz"] == pytest.approx(-0.05 / (11 + 11) * 50, rel=5e-3)
+    assert st["P12_pu"] == pytest.approx(0.025, rel=5e-3)  # area 1 exports half of area 2's step
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        {"K": 0.3, "R1": 0.1, "D1": 2},  # not inputs of this model
+        {"K": 0},  # that is the primary run, not AGC
+        {"K": 1.0},  # diverges (Exp 7 gain sweep)
+        {"K": 0.05},  # still drifting at 60 s
+        {"K": 0.3, "area1": {"tg": 0.2}},
+    ],
+)
+def test_node_rejects_what_it_cannot_answer(tmp_path, problem: dict) -> None:
+    out = _node(tmp_path, problem)
+    assert out["ok"] is False and out["unchecked"] is True
+    assert "value" not in out and out["error"]

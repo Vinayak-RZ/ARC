@@ -1,0 +1,5 @@
+.cx-flow { fill: none; stroke: var(--ee-color-primary); stroke-linejoin: round; opacity: 0.75; }
+.cx-flow.is-second { stroke: var(--ee-color-copper, #a8562a); }
+.cx-chart .cx-over { fill: var(--ee-semantic-down); }
+.cx-chart .cx-reading { font-size: 18px; }
+.cx-wire.is-lead { stroke: var(--ee-color-primary); }

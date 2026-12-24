@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from electrical_engineer.reference.catalog import clear_catalog_cache
+from electrical_engineer.reference.catalog import clear_catalog_cache, get_record
 from electrical_engineer.reference.engines.idmt import idmt_operating_time_s
 from electrical_engineer.reference.engines.iec60909 import initial_symmetrical_ka
 from electrical_engineer.reference.engines.ieee80 import tolerable_voltages
@@ -71,8 +71,12 @@ def test_mcb_type_c_band() -> None:
 
 
 def test_dyn11_negative_shift_trap() -> None:
+    # Clock hands turn clockwise (lagging): 11 h is 330 deg of lag, which is 30 deg of lead.
     out = phase_shift_deg(group_id="VECTOR_DYN11")
     assert out["phase_shift_hv_to_lv_deg"] == -30.0
+    assert out["lv_leads_hv_deg"] == (-11 * 30) % 360 == 30.0
+    assert phase_shift_deg(group_id="VECTOR_YD1")["lv_leads_hv_deg"] == -30.0
+    assert "LV leads HV" in get_record("VECTOR_DYN11")["value_conditions"]["phase_shift_hv_to_lv_deg"]
 
 
 def test_load_flow_case14() -> None:
@@ -82,3 +86,31 @@ def test_load_flow_case14() -> None:
     assert out["converged"] is True
     assert out["bus_count"] == 14
     assert "network_loss_mw" in out
+
+
+def test_line_capacitance_by_hand() -> None:
+    # Zebra r = 14.31 mm: 2 pi eps0/ln(8/0.01431) = 55.63/6.3263 = 8.794 nF/km
+    out = line_sequence_per_km("ACSR_ZEBRA", length_km=1.0, spacing_m=8.0)
+    assert out["c_nf_per_km"] == pytest.approx(8.794, abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    ("n", "gmr_b", "r_b"),
+    [
+        (2, math.sqrt(0.01144 * 0.45), math.sqrt(0.01431 * 0.45)),
+        (3, (0.01144 * 0.45**2) ** (1 / 3), (0.01431 * 0.45**2) ** (1 / 3)),
+        # square: neighbours at d, d and sqrt2 d
+        (4, (0.01144 * 0.45**3 * math.sqrt(2)) ** 0.25, (0.01431 * 0.45**3 * math.sqrt(2)) ** 0.25),
+    ],
+)
+def test_line_bundle_uses_its_own_spacing(n: int, gmr_b: float, r_b: float) -> None:
+    out = line_sequence_per_km("ACSR_ZEBRA", length_km=1.0, spacing_m=12.0, n_bundled=n, bundle_spacing_m=0.45)
+    assert out["gmr_bundled_m"] == pytest.approx(gmr_b)
+    assert out["x_ohm_per_km"] == pytest.approx(2 * math.pi * 50 * 2e-4 * math.log(12 / gmr_b))
+    assert out["c_nf_per_km"] == pytest.approx(2 * math.pi * 8.8541878e-12 / math.log(12 / r_b) * 1e12)
+    assert out["r_ohm_per_km"] == pytest.approx(0.0856 / n, rel=1e-3)
+
+
+def test_line_bundle_needs_bundle_spacing() -> None:
+    with pytest.raises(ValueError, match="bundle_spacing_m"):
+        line_sequence_per_km("ACSR_ZEBRA", length_km=1.0, spacing_m=12.0, n_bundled=2)

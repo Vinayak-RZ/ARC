@@ -69,7 +69,7 @@
     url: https://github.com/MATPOWER/matpower/blob/master/data/case9.m
   url: https://github.com/MATPOWER/matpower/blob/master/data/case9.m
   license: BSD-3-Clause
-  verification: ED lambda=33.06 MW/MW yields P1=127.56 P2=187.44 with gen3 OOS
+  verification: ED lambda=33.06 cost/MWh yields P1=127.56 P2=187.44 with gen3 OOS
 
 - id: IEEE_CASE_14
   domain: standard_test_systems

@@ -58,7 +58,7 @@ export function VerificationStrip({
       <div className="verification-strip verification-stale" role="status">
         <AlertTriangle size={16} strokeWidth={1.5} className="verification-icon" aria-hidden="true" />
         <span className="verification-body">
-          Out of date. Values changed after the last check. Run again to re-check.
+          This answer is for the old values. Run with your new ones to see the change.
         </span>
       </div>
     );

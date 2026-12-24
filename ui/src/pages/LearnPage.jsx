@@ -165,16 +165,11 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
     [data, sem],
   );
 
-  if (loading) {
+  // Only the semesters need the course list. Explore and the map load by themselves.
+  if (loading && tab === "semesters") {
     return <LearnSkeleton />;
   }
-  if (error || !data) {
-    return (
-      <div className="page-column learn-page">
-        <MascotState kind="error" title="Could not load curriculum" actionLabel="Retry" onAction={reload} />
-      </div>
-    );
-  }
+  const failed = Boolean(error || !data);
 
   const hasMaterial = (subj) => (subj.notes || []).some((n) => n.available);
   const withMaterial = (semester?.subjects || []).filter(hasMaterial);
@@ -210,7 +205,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
           </div>
         ) : null}
 
-      {tab === "semesters" ? (
+      {tab === "semesters" && !failed ? (
       <div
         className="learn-semester-rail"
         role="tablist"
@@ -253,6 +248,8 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
         <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
           <RevisionMap onNavigate={onNavigate} focus={focus} viewMode={viewMode} />
         </Suspense>
+      ) : failed ? (
+        <MascotState kind="error" title="Your courses did not load" actionLabel="Try again" onAction={reload} />
       ) : !semester?.subjects?.length ? (
         <p className="hint">No subjects listed for this semester.</p>
       ) : (

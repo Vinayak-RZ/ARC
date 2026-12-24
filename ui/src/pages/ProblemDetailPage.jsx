@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLayout } from "../store.js";
 import { renderSlot } from "../slots/registry.js";
 import { EngineArtifacts } from "../slots/engine/EngineArtifacts.jsx";
@@ -16,8 +16,15 @@ const TABS = [
   { id: "activity", label: "Activity" },
 ];
 
-export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate }) {
+export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate, onRunsChange }) {
   const [data, setData] = useState(initialData);
+  const [busy, setBusy] = useState(false);
+  const [runError, setRunError] = useState("");
+  const shown = useRef(id);
+  useEffect(() => {
+    shown.current = id;
+    setRunError("");
+  }, [id]);
   useEffect(() => {
     setData(initialData);
   }, [initialData, id]);
@@ -26,7 +33,8 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate }
     if (!id) return;
     try {
       const r = await fetch(`/api/runs/${id}`);
-      if (r.ok) setData(await r.json());
+      const next = r.ok ? await r.json() : null;
+      if (next && shown.current === id) setData(next);
     } catch {
       /* keep prior */
     }
@@ -44,8 +52,30 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate }
   const tab = useLayout((s) => s.problemTab);
   const setTab = useLayout((s) => s.setProblemTab);
   const drawer = useLayout((s) => s.parametersOpen);
-  const stale = useLayout((s) => s.parametersStale);
   const setStale = useLayout((s) => s.setParametersStale);
+  const runAgain = useCallback(
+    async (changes = {}) => {
+      setBusy(true);
+      setRunError("");
+      try {
+        const r = await fetch(`/api/runs/${id}/run-again`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ changes }) });
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok || !body.run_id) throw new Error(body.error || "The run failed. Try again.");
+        onRunsChange?.();
+        if (shown.current !== id) return;
+        setStale(false);
+        const open = useLayout.getState().parametersOpen;
+        onNavigate?.({ view: "problems", runId: body.run_id });
+        // Opening another problem closes the drawer. Here the next value is usually wanted straight away.
+        useLayout.getState().setParametersOpen(open);
+      } catch (err) {
+        setRunError(err instanceof TypeError ? "Arc is not answering. Check that it is still running." : err.message);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [id, onNavigate, onRunsChange, setStale],
+  );
   let recipeId = "";
   try {
     const evid = JSON.parse(data?.summary || "{}");
@@ -60,12 +90,10 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate }
         runMeta={runMeta}
         data={data}
         onNavigate={onNavigate}
-        onRunAgain={() => {
-          setStale(false);
-          refreshRun();
-        }}
-        runAgainPrimary={stale}
+        onRunAgain={data?.rerun?.recipe_id ? () => runAgain() : null}
+        busy={busy}
       />
+      {runError ? <p className="form-error" role="alert">{runError}</p> : null}
       {renderSlot("run.result", { id, runMeta })}
       <LabVerifyPanel
         runId={id}
@@ -112,9 +140,11 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate }
             <h2>Parameters</h2>
             <ParametersPanel
               problem={data?.problem}
-              stale={stale}
-              onChange={() => setStale(true)}
-              onRunAgain={() => setStale(false)}
+              rerun={data?.rerun}
+              busy={busy}
+              onChange={setStale}
+              onRun={runAgain}
+              onOpenCircuit={() => onNavigate?.({ view: "studio", tab: "circuits", run: id })}
             />
           </aside>
         ) : null}

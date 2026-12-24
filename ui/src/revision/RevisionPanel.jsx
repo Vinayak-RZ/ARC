@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Route, X, MessageSquarePlus } from "lucide-react"
 import { rescuePath } from "./graph.js";
 import { sendFeedback } from "./useRevision.js";
 import { FormulaList } from "./Formulas.jsx";
+import { lessonsForTopic } from "../explore/registry.js";
 
 const STUDIO_LINKS = {
   laplace: { label: "Open Signals Studio", nav: { view: "studio", tab: "signals" } },
@@ -209,6 +210,11 @@ export function ConceptPanel({
         >
           <BookOpen size={14} aria-hidden /> Open {subj?.code} notes
         </button>
+        {lessonsForTopic(id).map((l) => (
+          <button key={l.id} type="button" className="rm-btn" onClick={() => onNavigate({ view: "learn", tab: "explore", focus: l.id })}>
+            Try it: {l.title} <ArrowRight size={14} aria-hidden />
+          </button>
+        ))}
         {studio ? (
           <button type="button" className="rm-btn" onClick={() => onNavigate(studio.nav)}>
             {studio.label} <ArrowRight size={14} aria-hidden />

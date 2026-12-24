@@ -224,7 +224,7 @@ def dispatch_ed(problem: dict[str, Any]) -> dict[str, Any]:
                 "kind": "waveform",
                 "title": "λ vs P",
                 "x": {"label": "P", "unit": "MW", "scale": "linear"},
-                "y": {"label": "λ", "unit": "MW/MW", "scale": "linear"},
+                "y": {"label": "λ", "unit": "cost/MWh", "scale": "linear"},
                 "series": [{"id": "lam", "label": "λ", "points": pts, "style": "primary"}],
                 "markers": [{"x": pd, "label": "PD"}],
             }
