@@ -34,7 +34,8 @@ def test_agent_series_rlc_graph_is_intended_topology() -> None:
     assert graph_port_errors(parsed) == []
     cir = compile_netlist(parsed)
     sig = series_rlc_netlist_signature(cir)
-    assert "V1:" in "".join(sig)
+    # Named after the part ids (vin, r1, l1, c1), not the labels.
+    assert "Vin:" in "".join(sig)
     assert "R1:" in "".join(sig)
     assert "L1:" in "".join(sig)
     assert "C1:" in "".join(sig)

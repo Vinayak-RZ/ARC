@@ -15,7 +15,7 @@ def test_series_rlc_agent_graph_ports_and_netlist() -> None:
     cir = compile_netlist(parsed)
     sig = series_rlc_netlist_signature(cir)
     assert len(sig) == 4
-    assert any(s.startswith("V1:") for s in sig)
+    assert any(s.startswith("Vin:") for s in sig)
     assert any(s.startswith("R1:") for s in sig)
 
 

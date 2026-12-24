@@ -141,59 +141,16 @@ def graphs_electrically_equal(a: dict[str, Any], b: dict[str, Any]) -> bool:
 
 
 def probe_for_capacitor(graph: dict[str, Any]) -> str | None:
-    """SPICE probe expression for the first capacitor in the graph."""
+    """SPICE probe for the voltage across the first capacitor, from its grounded end if it has one."""
+    from electrical_engineer.circuit.netlist import port_nodes
+
     parsed = parse_graph(graph)
-    caps = [n for n in parsed["nodes"] if n["type"] == "capacitor"]
-    if not caps:
+    cap = next((n["id"] for n in parsed["nodes"] if n["type"] == "capacitor"), None)
+    if cap is None:
         return None
-    cid = caps[0]["id"]
-    parent: dict[str, str] = {}
-
-    def find(x: str) -> str:
-        parent.setdefault(x, x)
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    def union(a: str, b: str) -> None:
-        parent[find(a)] = find(b)
-
-    for edge in parsed["edges"]:
-        union(str(edge["from"]), str(edge["to"]))
-    for node in parsed["nodes"]:
-        if node["type"] == "junction":
-            jid = str(node["id"])
-            ports = [f"{jid}.{p}" for p in ("n", "e", "s", "w")]
-            for other in ports[1:]:
-                union(ports[0], other)
-    spice_of: dict[str, int] = {}
-    next_id = 1
-    ground_roots: set[str] = set()
-    for node in parsed["nodes"]:
-        if node["type"] == "ground":
-            ground_roots.add(find(f"{node['id']}.n1"))
-
-    def spice(port: str) -> int:
-        nonlocal next_id
-        root = find(port)
-        if root in ground_roots:
-            return 0
-        if root not in spice_of:
-            spice_of[root] = next_id
-            next_id += 1
-        return spice_of[root]
-
-    for node in parsed["nodes"]:
-        if node["type"] != "junction":
-            spice(f"{node['id']}.n1")
-            if node["type"] != "ground":
-                spice(f"{node['id']}.n2")
-        else:
-            for p in "nesw":
-                spice(f"{node['id']}.{p}")
-    n = spice(f"{cid}.n1")
-    return f"v({n})"
+    at = port_nodes(parsed)
+    a, b = at[f"{cap}.n1"], at[f"{cap}.n2"]
+    return f"v({a},{b})" if a and b else f"v({a or b})"
 
 
 def series_rlc_netlist_signature(cir: str) -> tuple[str, ...]:

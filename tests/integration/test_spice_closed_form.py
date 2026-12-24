@@ -125,3 +125,26 @@ def test_rlc_example_through_the_recipe(tmp_path) -> None:
     assert want == pytest.approx(11.630, abs=1e-3)
     assert out["summary"]["unchecked"] is False
     assert out["summary"]["value"] == pytest.approx(want, abs=5e-3)
+
+
+def test_renamed_and_retyped_parts(tmp_path) -> None:
+    from electrical_engineer.circuit.graph import divider_graph
+    from electrical_engineer.circuit.simulate_graph import simulate_graph
+
+    graph = divider_graph(10, 1000, 3000)
+    graph["nodes"][2]["refdes"] = "Load"
+    assert simulate_graph(graph, {}, run_dir=tmp_path)["simulated"] == pytest.approx(7.5)
+    # With R1 a 1 uF capacitor the circuit is a high-pass: 10 exp(-t / RC), RC = 3 ms.
+    graph["nodes"][1] |= {"type": "capacitor", "value": 1e-6}
+    ask = {"analysis": "tran", "t_s": 3e-3, "probe": "v(2)"}
+    out = simulate_graph(graph, ask, run_dir=tmp_path)
+    assert out["simulated"] == pytest.approx(10 / math.e, abs=5e-3)
+
+
+def test_source_stays_on_in_a_long_run(tmp_path) -> None:
+    from electrical_engineer.circuit.graph import rc_lowpass_graph
+    from electrical_engineer.circuit.simulate_graph import simulate_graph
+
+    slow = rc_lowpass_graph(5, 1e6, 1e-6)
+    out = simulate_graph(slow, {"analysis": "tran", "t_s": 3.0}, run_dir=tmp_path)
+    assert out["simulated"] == pytest.approx(5 * (1 - math.exp(-3)), abs=5e-3)
