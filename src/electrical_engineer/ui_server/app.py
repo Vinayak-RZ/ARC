@@ -10,8 +10,12 @@ import threading
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+
+from electrical_engineer.ui_server.run_again import register as register_run_again
+from electrical_engineer.ui_server.run_again import rerun_info
 
 _LOG = logging.getLogger(__name__)
 
@@ -239,7 +243,7 @@ def seed_sample_runs(cwd: Path, runs_dir: Path) -> int:
     engine_examples = [ex for ex in _UI_EXAMPLES if not str(ex.get("recipe_id", "")).startswith("solve-")]
     for ex in engine_examples[:4]:
         try:
-            out = execute(str(ex["recipe_id"]), cwd=cwd, problem=dict(ex["problem"]))
+            out = execute(str(ex["recipe_id"]), cwd=cwd, run_root=runs_dir.parent, problem=dict(ex["problem"]))
             rid = out.get("run_id")
             if not rid:
                 continue
@@ -801,7 +805,8 @@ def create_app(root: Path | None = None) -> FastAPI:
         subject = str(body.get("subject") or "circuits")
         recipe_id, problem = _recipe_from_prompt(prompt, subject)
         try:
-            out = execute(str(recipe_id), cwd=cwd, problem=problem)
+            # Off the event loop: a slow solve must not freeze every other page.
+            out = await run_in_threadpool(execute, str(recipe_id), cwd=cwd, run_root=runs.parent, problem=problem)
         except Exception as exc:  # noqa: BLE001
             return JSONResponse({"error": "run failed", "detail": str(exc)}, status_code=500)
         return {
@@ -818,13 +823,17 @@ def create_app(root: Path | None = None) -> FastAPI:
         if match is None:
             return JSONResponse({"error": "unknown example"}, status_code=404)
         try:
-            out = execute(str(match["recipe_id"]), cwd=cwd, problem=dict(match["problem"]))
+            out = execute(str(match["recipe_id"]), cwd=cwd, run_root=runs.parent, problem=dict(match["problem"]))
         except Exception as exc:  # noqa: BLE001
             return JSONResponse({"error": "run failed", "detail": str(exc)}, status_code=500)
         return {"run_id": out.get("run_id"), "unchecked": bool((out.get("summary") or {}).get("unchecked"))}
 
+    register_run_again(app, cwd, runs)
+
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str) -> dict:
+        from electrical_engineer.catalog import list_workflow_ids
+
         d = runs / run_id
         summary = d / "evidentiary.json"
         if not summary.is_file():
@@ -931,6 +940,7 @@ def create_app(root: Path | None = None) -> FastAPI:
             "id": run_id,
             "title": _human_run_title(d, evid_obj),
             "problem": problem,
+            "rerun": rerun_info(d, set(list_workflow_ids(cwd))),
             "modified_at": modified_at,
             "summary": evid_text,
             "evidentiary": evid_text,
