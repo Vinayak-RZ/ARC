@@ -51,14 +51,14 @@ export function HelpDialog({ title, onClose, children, testId = "help-dialog" })
   return createPortal(
     <div className="hd-backdrop" data-testid={`${testId}-backdrop`} onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={onKeyDown}>
       <div ref={panelRef} className="hd-panel" role="dialog" aria-modal="true" aria-labelledby={titleId} data-testid={testId}>
-        <header className="hd-head">
+        <div className="hd-head">
           <h2 id={titleId} className="hd-title">
             {title}
           </h2>
           <button ref={closeRef} type="button" className="hd-close" aria-label="Close" onClick={onClose}>
             <X size={18} strokeWidth={1.75} aria-hidden />
           </button>
-        </header>
+        </div>
         <div className="hd-body">{children}</div>
       </div>
     </div>,

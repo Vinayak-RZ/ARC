@@ -689,6 +689,10 @@ def create_app(root: Path | None = None) -> FastAPI:
         from importlib import import_module
 
         from electrical_engineer import __version__
+        from electrical_engineer.engines.spice_runner import simulator_status
+
+        # Circuits run through the ngspice program; having PySpice alone simulates nothing.
+        spice = simulator_status()
 
         def probe(label: str, module: str | None = None, *, detail: str = "") -> dict:
             if module is None:
@@ -701,11 +705,15 @@ def create_app(root: Path | None = None) -> FastAPI:
 
         rows = [
             {"name": "Numeric (algebraic checks)", "available": True, "detail": ""},
-            probe("SPICE (ngspice / PySpice)", "PySpice"),
+            {
+                "name": "SPICE (ngspice)",
+                "available": spice["available"],
+                "detail": spice["reason"] or "",
+            },
             probe("python-control", "control"),
             probe("pandapower", "pandapower"),
-            probe("MATLAB engine", detail="via Arc, not installed"),
-            probe("Simulink engine", detail="via Arc, not installed"),
+            {**probe("MATLAB engine", detail="via Arc, not installed"), "optional": True},
+            {**probe("Simulink engine", detail="via Arc, not installed"), "optional": True},
         ]
         return {"engines": rows, "version": __version__}
 
