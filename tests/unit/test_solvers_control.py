@@ -102,3 +102,21 @@ def test_routh_matches_known_roots() -> None:
         out = _solve("routh_hurwitz", coeffs=[int(c) for c in poly])["result"]
         assert (out["rhp_roots"], out["axis_roots"], out["stability"]) == (rhp, len(axis), want), list(poly)
 
+
+def test_lag_beta_is_the_loop_gain_at_the_new_crossover() -> None:
+    # 5/(s(s+1)(0.5s+1)), PM 40 + 5: atan(w) + atan(w/2) = 45 deg, so 0.5w^2 + 1.5w - 1 = 0.
+    w = -1.5 + math.sqrt(1.5**2 + 2.0)
+    beta = 5.0 / (w * math.hypot(1.0, w) * math.hypot(1.0, w / 2.0))
+    out = _solve("lag_compensator", num=[5], den=[0.5, 1.5, 1, 0], pm_target_deg=40)
+    assert beta == pytest.approx(7.474, abs=1e-3)
+    assert out["value"] == pytest.approx(beta, rel=1e-5)
+    assert out["result"]["wm_rad_s"] == pytest.approx(w, rel=1e-5)
+    assert out["result"]["pm_comp_deg"] == pytest.approx(40.0, abs=1.0)
+
+
+def test_lag_refuses_a_target_it_cannot_meet() -> None:
+    with pytest.raises(ValueError, match="no lag compensator is needed"):
+        _solve("lag_compensator", num=[0.1], den=[1, 1, 0], pm_target_deg=40)
+    with pytest.raises(ValueError, match="never falls through"):
+        _solve("lag_compensator", num=[1], den=[1, 1, 0, 0], pm_target_deg=40)  # 1/(s^2(s+1)) starts at -180
+

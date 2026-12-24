@@ -116,17 +116,18 @@ def lag_compensator(
 
     sys = _scaled_tf(num, den, k, None)
     target_phase = -180.0 + pm_target_deg + epsilon_deg
-    w = np.logspace(-2, 3, 4000)
-    fr = control.frequency_response(sys, w)
-    h = np.asarray(fr[0]).ravel()
-    omega = np.asarray(fr[2]).ravel()
-    phase_deg = np.degrees(np.angle(h))
-    mag_lin = np.abs(h)
-    idx = int(np.argmin(np.abs(phase_deg - target_phase)))
-    wm = float(omega[idx])
-    beta = float(mag_lin[idx])
-    if beta <= 0:
-        raise ValueError("cannot place lag compensator at target phase")
+    w = np.logspace(-4, 6, 20000)
+    phase_deg = np.degrees(np.unwrap(np.angle(sys(1j * w))))
+    if phase_deg[0] > 91.0:  # a double integrator starts at -180 deg, which angle() may return as +180
+        phase_deg -= 360.0
+    falls = np.flatnonzero((phase_deg[:-1] >= target_phase) & (phase_deg[1:] < target_phase))
+    if not falls.size:
+        raise ValueError(f"phase never falls through {target_phase:g} deg: a lag compensator cannot give this margin")
+    i = int(falls[0])
+    wm = float(np.interp(-target_phase, -phase_deg[i : i + 2], w[i : i + 2]))
+    beta = float(abs(sys(1j * wm)))
+    if beta <= 1.0:
+        raise ValueError(f"loop gain is already {beta:.3g} at {wm:.3g} rad/s: no lag compensator is needed")
     t = 10.0 / wm
     lag = control.tf([t, 1.0], [beta * t, 1.0])
     sys_c = sys * lag
