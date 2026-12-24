@@ -1,0 +1,4 @@
+.cx-wheel { fill: var(--ee-color-surface-soft); stroke: var(--ee-color-ink); stroke-width: 2; }
+.cx-spoke { stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 1.5; }
+.cx-spoke.is-marked { stroke: var(--ee-color-primary); stroke-width: 4; }
+.cx-spoke-end { fill: var(--ee-color-primary); }
