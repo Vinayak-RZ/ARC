@@ -1,0 +1,4 @@
+.cx-dial { fill: var(--ee-color-surface-soft); stroke: var(--ee-color-ink); stroke-width: 1.5; }
+.cx-hand { stroke: var(--ee-color-copper, #a8562a); stroke-width: 5; stroke-linecap: round; }
+.cx-hand.is-ours { stroke: var(--ee-color-primary); }
+.cx-hand.is-ghost { stroke: var(--ee-color-copper, #a8562a); stroke-width: 2; stroke-dasharray: 3 6; }

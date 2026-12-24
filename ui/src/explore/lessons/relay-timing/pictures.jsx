@@ -81,8 +81,8 @@ export function Feeder({ x, amps, onMove = null, a, b = null, lit }) {
       <g className={onMove ? "cx-dot is-grab" : ""} transform={`translate(${fx} ${Y})`} {...grab}>
         {onMove ? <circle className="cx-halo" r="21" /> : null}
         <path className="rt-bolt" d="M4 -17L-9 3H-1L-5 17L9 -4H1Z" />
-        <text className="cx-note is-strong" x={side === "end" ? 24 : 0} y={-30} textAnchor={side}>{`fault: ${Math.round(amps / 10) * 10} A`}</text>
       </g>
+      <text className="cx-note is-strong" x={fx + (side === "end" ? 24 : 0)} y={Y - 30} textAnchor={side}>{`fault: ${Math.round(amps / 10) * 10} A`}</text>
     </svg>
   );
 }

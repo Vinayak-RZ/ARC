@@ -77,8 +77,8 @@ export function LineView({ span, km, onMove, read = null, volts = null, amps = n
       >
         <circle className="cx-halo" r="21" />
         <path className="ds-bolt" d="M4 -17L-9 3H-1L-5 17L9 -4H1Z" />
-        <text className="cx-note is-strong" x={side === "end" ? 22 : side === "start" ? -14 : 0} y={-27} textAnchor={side}>{arc ? `${km} km, ${arc} Ω arc` : km < 0 ? `fault: ${-km} km behind` : `fault: ${km} km`}</text>
       </g>
+      <text className="cx-note is-strong" x={fx + (side === "end" ? 22 : side === "start" ? -14 : 0)} y={Y - 27} textAnchor={side}>{arc ? `${km} km, ${arc} Ω arc` : km < 0 ? `fault: ${-km} km behind` : `fault: ${km} km`}</text>
     </svg>
   );
 }
