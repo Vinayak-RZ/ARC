@@ -589,27 +589,24 @@ def run_agc_two_area(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
 
 
 def _ed_case_from_problem(problem: dict[str, Any]) -> tuple[Any, float]:
+    """Units and demand; the EEC-301 sheet fills in only when the problem gives no unit data."""
     from electrical_engineer.engines.ed_lambda import EdCase
 
-    pd = float(problem.get("PD", problem.get("pd_mw", 500.0)))
-    if "units" in problem and isinstance(problem["units"], list):
-        units = problem["units"]
-        a = [float(u.get("a", 0.0)) for u in units]
-        b = [float(u["b"]) for u in units]
-        c = [float(u["c"]) for u in units]
-        pmin = [float(u["pmin"]) for u in units]
-        pmax = [float(u["pmax"]) for u in units]
-        return EdCase.from_coeff_lists(a, b, c, pmin, pmax), pd
-    keys = ("b", "c", "pmin", "pmax")
-    if all(k in problem for k in keys):
-        b = [float(x) for x in problem["b"]]
-        n = len(b)
-        a = [float(x) for x in problem.get("a", [0.0] * n)]
-        c = [float(x) for x in problem["c"]]
-        pmin = [float(x) for x in problem["pmin"]]
-        pmax = [float(x) for x in problem["pmax"]]
-        return EdCase.from_coeff_lists(a, b, c, pmin, pmax), pd
-    return EdCase.eec301_default(), pd
+    pd = problem.get("PD", problem.get("pd_mw"))
+    units = problem.get("units")
+    if units in (None, "eec301") and not {"b", "c", "pmin", "pmax"} & set(problem):
+        return EdCase.eec301_default(), float(500.0 if pd is None else pd)
+    if pd is None:
+        raise ValueError("demand PD (MW) is required")
+    if isinstance(units, list):
+        rows = [[u.get("a", 0.0), u["b"], u["c"], u["pmin"], u["pmax"]] for u in units]
+    else:
+        b = problem["b"]
+        rows = zip(problem.get("a", [0.0] * len(b)), b, problem["c"], problem["pmin"], problem["pmax"], strict=True)
+    cols = [[float(x) for x in col] for col in zip(*rows, strict=True)]
+    if not cols:
+        raise ValueError("at least one unit required")
+    return EdCase.from_coeff_lists(*cols), float(pd)
 
 
 @register("run-ed-lambda")
@@ -620,8 +617,13 @@ def run_ed_lambda(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any
     if not run_dir_s:
         return _missing("ed_lambda", spec, inputs)
     problem = _problem(spec)
-    case, pd = _ed_case_from_problem(problem)
-    result = solve_lambda_ed(case, pd)
+    try:
+        case, pd = _ed_case_from_problem(problem)
+        result = solve_lambda_ed(case, pd)
+    except KeyError as exc:
+        return {"ok": False, "error": f"unit data is missing {exc.args[0]}", "unchecked": True, "tool": "ed_lambda"}
+    except (ValueError, TypeError) as exc:
+        return {"ok": False, "error": str(exc), "unchecked": True, "tool": "ed_lambda"}
     payload = {"engine": "ed_lambda", "PD": pd, **result}
     run_dir = Path(run_dir_s)
     _write_run_json(run_dir, "psa_ed.json", payload)

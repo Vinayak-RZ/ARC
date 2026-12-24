@@ -6,7 +6,7 @@ import cmath
 import math
 from typing import Any, Literal
 
-from electrical_engineer.engines.ed_lambda import EdCase, EdUnit, incremental_cost, solve_lambda_ed
+from electrical_engineer.engines.ed_lambda import EdUnit, dispatch_lambda, incremental_cost
 from electrical_engineer.engines.power_runner import pandapower_available
 
 
@@ -229,44 +229,6 @@ def _itl(p: list[float], b: list[list[float]]) -> list[float]:
     return out
 
 
-def _dispatch_penalty_lambda(
-    gens: list[EdUnit], penalty: list[float], pd_mw: float, *, max_iter: int = 50
-) -> tuple[list[float], float]:
-    n = len(gens)
-    status = ["free"] * n
-    p = [0.0] * n
-    lam = 0.0
-    for _ in range(max_iter):
-        free = [i for i in range(n) if status[i] == "free"]
-        fixed_sum = sum(p[i] for i in range(n) if status[i] != "free")
-        demand = pd_mw - fixed_sum
-        if not free:
-            break
-        denom = sum(1.0 / (2.0 * gens[i].c * penalty[i]) for i in free)
-        numer = demand + sum(gens[i].b / (2.0 * gens[i].c) for i in free)
-        lam = numer / denom
-        p_try = [0.0] * n
-        for i in free:
-            ic = lam / penalty[i]
-            p_try[i] = (ic - gens[i].b) / (2.0 * gens[i].c)
-        changed = False
-        for i in free:
-            u = gens[i]
-            if p_try[i] < u.pmin:
-                p[i] = u.pmin
-                status[i] = "at_min"
-                changed = True
-            elif p_try[i] > u.pmax:
-                p[i] = u.pmax
-                status[i] = "at_max"
-                changed = True
-            else:
-                p[i] = p_try[i]
-        if not changed:
-            break
-    return p, lam
-
-
 def ed_with_losses(units: Any, b_coeffs: list[list[float]], pd_mw: float, *, max_iter: int = 40) -> dict[str, Any]:
     """λ-iteration with B-loss penalty factors (not Pd + naive fixed loss)."""
     gens = _units_from_any(units)
@@ -277,18 +239,18 @@ def ed_with_losses(units: Any, b_coeffs: list[list[float]], pd_mw: float, *, max
     if len(b) != n or any(len(row) != n for row in b):
         raise ValueError("B matrix size must match unit count")
 
-    case = units if isinstance(units, EdCase) else EdCase(units=tuple(gens))
-    p = list(solve_lambda_ed(case, pd_mw)["P"])
-    lam = 0.0
+    p, lam = dispatch_lambda(gens, pd_mw)
     for _ in range(max_iter):
         itl = _itl(p, b)
         penalty = [1.0 / (1.0 - x) if abs(1.0 - x) > 1e-9 else 1e9 for x in itl]
         p_loss = _loss_mw(p, b)
-        p_new, lam = _dispatch_penalty_lambda(gens, penalty, pd_mw + p_loss)
+        p_new, lam = dispatch_lambda(gens, pd_mw + p_loss, penalty)
         if sum(abs(p_new[i] - p[i]) for i in range(n)) < 1e-3 and abs(sum(p_new) - p_loss - pd_mw) < 0.05:
             p = p_new
             break
         p = p_new
+    else:
+        raise ValueError("loss iteration did not converge")
     ic = [incremental_cost(p[i], gens[i]) for i in range(n)]
     pen = [1.0 / (1.0 - x) if abs(1.0 - x) > 1e-9 else 1e9 for x in _itl(p, b)]
     p_loss = _loss_mw(p, b)
