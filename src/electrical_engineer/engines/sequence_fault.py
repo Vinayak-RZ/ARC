@@ -54,9 +54,14 @@ def _norm_fault(ft: str) -> str:
 
 def _seq_to_phase(i0: complex, i1: complex, i2: complex) -> dict[str, complex]:
     ia = i0 + i1 + i2
-    ib = i0 + _A * i1 + _A2 * i2
-    ic = i0 + _A2 * i1 + _A * i2
+    ib = i0 + _A2 * i1 + _A * i2
+    ic = i0 + _A * i1 + _A2 * i2
     return {"a": ia, "b": ib, "c": ic}
+
+
+def _phase_to_seq(x: dict[str, complex]) -> tuple[complex, complex, complex]:
+    a, b, c = x["a"], x["b"], x["c"]
+    return (a + b + c) / 3.0, (a + _A * b + _A2 * c) / 3.0, (a + _A2 * b + _A * c) / 3.0
 
 
 def _canonical_sequence_currents(
@@ -67,22 +72,20 @@ def _canonical_sequence_currents(
     z0: complex,
     zf: complex,
 ) -> tuple[complex, complex, complex]:
+    """zf: per phase (3ph), line to ground (slg), line to line (ll), common ground path (llg)."""
     if kind == "3ph":
-        i1 = v_pre / z1
+        i1 = v_pre / (z1 + zf)
         return 0j, i1, 0j
     if kind == "slg":
         i1 = v_pre / (z1 + z2 + z0 + 3.0 * zf)
         return i1, i1, i1
     if kind == "ll":
-        i1 = v_pre / (z1 + z2)
+        i1 = v_pre / (z1 + z2 + zf)
         return 0j, i1, -i1
     if kind == "llg":
-        zpar = z2 * (z0 + 3.0 * zf) / (z2 + z0 + 3.0 * zf)
-        i1 = v_pre / (z1 + zpar)
-        k = (z0 + 3.0 * zf) / (z2 + z0 + 3.0 * zf)
-        i2 = -i1 * k
-        i0 = i2
-        return i0, i1, i2
+        zg = z0 + 3.0 * zf
+        i1 = v_pre / (z1 + z2 * zg / (z2 + zg))
+        return -i1 * z2 / (z2 + zg), i1, -i1 * zg / (z2 + zg)
     raise ValueError(kind)
 
 
@@ -124,13 +127,21 @@ def analyze_sequence_fault(
         raise ValueError("LLG requires exactly two faulted phases")
 
     kind = _CANON_KIND[ft]
-    anchor = phases[0] if ft != "3PH" else "a"
+    # Canonical LL/LLG networks fault b-c, so their reference phase is the healthy one.
+    if ft in ("LL", "LLG"):
+        anchor = next(p for p in ("a", "b", "c") if p not in phases)
+    else:
+        anchor = phases[0]
     rot = _PHASE_IDX[anchor]
 
     v_pre = v_prefault_pu * cmath.exp(1j * math.radians(v_angle_deg))
     v_rot = v_pre * (_A ** (-rot))
-    i0, i1, i2 = _canonical_sequence_currents(kind, v_rot, z1_pu, z2_pu, z0_pu, zf_pu)
-    phase_i = _unmap_rotated_phases(_seq_to_phase(i0, i1, i2), rot)
+    try:
+        i012 = _canonical_sequence_currents(kind, v_rot, z1_pu, z2_pu, z0_pu, zf_pu)
+    except ZeroDivisionError as exc:
+        raise ValueError("fault loop impedance is zero") from exc
+    phase_i = _unmap_rotated_phases(_seq_to_phase(*i012), rot)
+    i0, i1, i2 = _phase_to_seq(phase_i)
 
     ref = cmath.exp(1j * math.radians(v_angle_deg))
 
@@ -138,7 +149,8 @@ def analyze_sequence_fault(
         ang = math.degrees(cmath.phase(z / ref))
         return {"mag_pu": float(abs(z)), "angle_deg": float(ang)}
 
-    phase_domain = _phase_domain_verify(ft, phases, i0, i1, i2, phase_i)
+    v_phase = _seq_to_phase(-z0_pu * i0, v_pre - z1_pu * i1, -z2_pu * i2)
+    phase_domain = _phase_domain_verify(ft, phases, phase_i, v_phase, zf_pu)
     seq_phase = phase_i
 
     out = {
@@ -165,43 +177,29 @@ def analyze_sequence_fault(
 def _phase_domain_verify(
     ft: str,
     phases: tuple[str, ...],
-    i0: complex,
-    i1: complex,
-    i2: complex,
-    phase_i: dict[str, complex],
+    i: dict[str, complex],
+    v: dict[str, complex],
+    zf: complex,
     *,
-    tol: float = 1e-5,
+    tol: float = 1e-6,
 ) -> dict[str, Any]:
-    """Check bolted-fault constraints and consistency with sequence interconnect."""
-    try:
-        _check_fault_bc(ft, phases, phase_i, tol)
-    except ValueError as exc:
-        return {"ok": False, "error": str(exc)}
-    ok = bool(_check_fault_bc(ft, phases, phase_i, tol, raise_exc=False))
-    return {"ok": ok, "I_abc_check_pu": {p: float(abs(phase_i[p])) for p in phase_i}}
-
-
-def _check_fault_bc(
-    ft: str,
-    phases: tuple[str, ...],
-    phase_i: dict[str, complex],
-    tol: float,
-    *,
-    raise_exc: bool = True,
-) -> bool:
+    """Residuals of the fault boundary conditions on the phase currents and fault-point voltages."""
+    residuals = [i[p] for p in ("a", "b", "c") if p not in phases]
     if ft == "SLG":
-        p = phases[0]
-        ok = all(abs(phase_i[q]) <= tol for q in ("a", "b", "c") if q != p)
-        if not ok and raise_exc:
-            raise ValueError("SLG: non-fault phase currents should be ~0")
-        return ok
-    if ft == "LL":
-        other = next(x for x in ("a", "b", "c") if x not in phases)
-        if abs(phase_i[other]) > tol:
-            if raise_exc:
-                raise ValueError("LL: unfaulted phase current should be ~0")
-            return False
-    return True
+        residuals.append(v[phases[0]] - zf * i[phases[0]])
+    elif ft == "LL":
+        p, q = phases
+        residuals += [i[p] + i[q], v[p] - v[q] - zf * i[p]]
+    elif ft == "LLG":
+        residuals += [v[p] - zf * sum(i[q] for q in phases) for p in phases]
+    else:
+        residuals += [v[p] - zf * i[p] for p in phases]
+    scale = max(1.0, *(abs(x) for x in i.values()))
+    ok = all(abs(x) <= tol * scale for x in residuals)
+    out: dict[str, Any] = {"ok": ok, "I_abc_check_pu": {p: float(abs(i[p])) for p in i}}
+    if not ok:
+        out["error"] = f"{ft}: fault boundary conditions not met"
+    return out
 
 
 def legacy_scalar_current(
@@ -235,11 +233,6 @@ def legacy_scalar_current(
         z0_pu=z0,
         zf_pu=zf,
     )
-    if ft == "LL":
-        pick = max(phases, key=lambda p: r["I_phase_pu"][p]["mag_pu"])
-    elif ft == "SLG":
-        pick = phases[0]  # type: ignore[index]
-    else:
-        pick = "a"
+    pick = max(r["faulted_phases"], key=lambda p: r["I_phase_pu"][p]["mag_pu"])
     ph = r["I_phase_pu"][pick]
     return ph["mag_pu"] * cmath.exp(1j * math.radians(ph["angle_deg"]))

@@ -93,20 +93,33 @@ def _sequence_fault(
     )
 
 
+def _fault_impedances(problem: dict[str, Any], fault_type: str) -> tuple[complex, complex, complex]:
+    """Z1, Z2, Z0; raises for any the fault type uses that the problem does not give."""
+    from electrical_engineer.engines.sequence_fault import _norm_fault
+
+    needed = {"3PH": 1, "LL": 2}.get(_norm_fault(fault_type), 3)
+    keys = ("z1_pu", "z2_pu", "z0_pu")
+    missing = [k for k in keys[:needed] if problem.get(k) is None]
+    if missing:
+        raise ValueError(f"{fault_type} fault needs {', '.join(missing)}")
+    z1, z2, z0 = (_parse_complex(problem[k]) if problem.get(k) is not None else 0j for k in keys)
+    return z1, z2, z0
+
+
 def run_power_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
     run_dir.mkdir(parents=True, exist_ok=True)
-    fault_type = str(problem.get("fault_type") or "LG")
+    fault_type = str(problem.get("fault_type") or "")
+    if not fault_type:
+        return {"ok": False, "error": "fault_type is required", "unchecked": True, "tool": "sequence"}
     use_sequence = problem.get("sequence") is True or problem.get("mode") == "sequence"
 
     table: list[dict[str, Any]] = []
     vm_pu: float | None = None
 
-    if pandapower_available() and not use_sequence and problem.get("skip_pp") is not True:
+    if problem.get("network_json") and pandapower_available() and not use_sequence and problem.get("skip_pp") is not True:
         import pandapower as pp
 
-        net = _default_network()
-        if problem.get("network_json"):
-            net = pp.from_json(str(problem["network_json"]))
+        net = pp.from_json(str(problem["network_json"]))
         try:
             pp.runpp(net)
             bus_idx = int(problem.get("bus", 1))
@@ -120,7 +133,7 @@ def run_power_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
                         "va_degree": float(net.res_bus.va_degree.at[i]),
                     }
                 )
-        except (RuntimeError, ValueError, OSError) as exc:
+        except (pp.LoadflowNotConverged, RuntimeError, ValueError, KeyError, OSError) as exc:
             return {
                 "ok": False,
                 "error": f"pandapower runpp failed: {exc}",
@@ -128,16 +141,14 @@ def run_power_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
                 "tool": "pandapower",
             }
 
-    v_pre = _parse_complex(problem.get("v_prefault_pu", 1.0))
-    z1 = _parse_complex(problem.get("z1_pu", 0.1))
-    z2 = _parse_complex(problem.get("z2_pu", 0.1))
-    z0 = _parse_complex(problem.get("z0_pu", 0.3))
-    zf = _parse_complex(problem.get("zf_pu", 0.0))
     phases = problem.get("faulted_phases") or problem.get("phases")
     phase_tuple = tuple(phases) if isinstance(phases, (list, tuple)) else None
     try:
         from electrical_engineer.engines.sequence_fault import analyze_sequence_fault
 
+        z1, z2, z0 = _fault_impedances(problem, fault_type)
+        v_pre = _parse_complex(problem.get("v_prefault_pu", 1.0))
+        zf = _parse_complex(problem.get("zf_pu", 0.0))
         seq = analyze_sequence_fault(
             fault_type=fault_type,
             faulted_phases=phase_tuple,
@@ -181,12 +192,19 @@ def run_power_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
         encoding="utf-8",
     )
 
-    value = fault_row["i_fault_pu"] if fault_row else vm_pu
+    if not seq["verified"]:
+        return {
+            "ok": False,
+            "error": seq["phase_domain_verify"].get("error", "phase-domain verification failed"),
+            "unchecked": True,
+            "tool": "sequence",
+            "fault": fault_row,
+        }
     return {
         "ok": True,
-        "tool": "pandapower+sequence",
+        "tool": "sequence" if vm_pu is None else "pandapower+sequence",
         "unchecked": False,
-        "value": value,
+        "value": fault_row["i_fault_pu"],
         "vm_pu": vm_pu,
         "fault": fault_row,
         "paths": [str(out_path), str(svg)],
