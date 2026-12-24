@@ -6,6 +6,8 @@ import cmath
 import math
 from typing import Any, Literal
 
+import numpy as np
+
 from electrical_engineer.engines.ed_lambda import EdUnit, dispatch_lambda, incremental_cost
 from electrical_engineer.engines.power_runner import pandapower_available
 
@@ -62,10 +64,9 @@ def rlc_natural(r: float, l: float, c: float, vc0: float, i0: float, t: float) -
         dvc = a_coef * s1 * math.exp(s1 * t) + b_coef * s2 * math.exp(s2 * t)
         damping = "overdamped"
     else:
-        vc = (vc0 + (dv0 + alpha * vc0) * t) * math.exp(-alpha * t)
-        dvc = math.exp(-alpha * t) * (
-            dv0 + alpha * vc0 - alpha * (vc0 + (dv0 + alpha * vc0) * t) + (dv0 + alpha * vc0)
-        )
+        k = dv0 + alpha * vc0
+        vc = (vc0 + k * t) * math.exp(-alpha * t)
+        dvc = k * math.exp(-alpha * t) - alpha * vc
         damping = "critically_damped"
     i_l = _branch_currents(vc, dvc)
     return {
@@ -181,7 +182,8 @@ def ccm_buck(
     delta_i = (vin - vout) * d / (l * fs)
     ripple_actual_pct = 100.0 * delta_i / i_out
     l_for_ripple = (vin - vout) * d / (fs * (ripple_pct / 100.0) * i_out)
-    l_min_ccm = (vin - vout) * (1.0 - d) / (2.0 * fs * i_out)
+    # CCM boundary: half the ripple equals the load current.
+    l_min_ccm = (vin - vout) * d / (2.0 * fs * i_out)
     del c  # output cap not needed for duty/L sketch
     return {
         "D": d,
@@ -267,83 +269,92 @@ def ed_with_losses(units: Any, b_coeffs: list[list[float]], pd_mw: float, *, max
     }
 
 
+def _network(network: dict[str, Any]) -> tuple[float, dict[int, dict[str, Any]], int]:
+    """Base MVA, buses by id and the slack id; rejects what the slack + PQ model cannot represent."""
+    if not network.get("buses") or not network.get("lines"):
+        raise ValueError("network needs buses and lines")
+    if network.get("gens") or network.get("generators"):
+        raise ValueError("generator (PV) buses are not supported; only slack and PQ")
+    buses = {int(b["id"]): b for b in network["buses"]}
+    if len(buses) != len(network["buses"]):
+        raise ValueError("bus ids must be unique")
+    kinds = {i: str(b.get("type", "pq")).lower() for i, b in buses.items()}
+    if set(kinds.values()) - {"slack", "pq"} or list(kinds.values()).count("slack") != 1:
+        raise ValueError("network needs exactly one slack bus and otherwise pq buses")
+    slack = next(i for i, k in kinds.items() if k == "slack")
+    return float(network.get("base_mva") or 100.0), buses, slack
+
+
+def _line_ohm(line: dict[str, Any], buses: dict[int, dict[str, Any]], base_mva: float) -> tuple[float, float, float]:
+    """Total series R and X in ohm, and the base impedance of the from bus."""
+    vn = buses[int(line["from"])].get("vn_kv")
+    if vn is None and ("x_pu" not in line or line.get("r_ohm") or line.get("r_ohm_per_km")):
+        raise ValueError("line data in ohm needs vn_kv on the buses")
+    # An all-per-unit network gives the same per-unit answer on any voltage base.
+    z_base = float(vn or 11.0) ** 2 / base_mva
+
+    def total(q: str) -> float | None:
+        if f"{q}_pu" in line:
+            return float(line[f"{q}_pu"]) * z_base
+        if f"{q}_ohm_per_km" in line:
+            return float(line[f"{q}_ohm_per_km"]) * float(line.get("length_km", 1.0))
+        return float(line[f"{q}_ohm"]) if f"{q}_ohm" in line else None
+
+    x = total("x")
+    if not x:
+        raise ValueError("every line needs a nonzero x_pu, x_ohm or x_ohm_per_km")
+    return total("r") or 0.0, x, z_base
+
+
 def _dc_load_flow(network: dict[str, Any]) -> dict[str, Any]:
-    buses = network.get("buses") or [{"id": 0, "type": "slack"}, {"id": 1, "type": "pq"}]
-    lines = network.get("lines") or [{"from": 0, "to": 1, "x_pu": 0.1}]
-    loads = network.get("loads") or [{"bus": 1, "p_mw": 1.0}]
-    n = len(buses)
-    p_inj = [0.0] * n
-    for ld in loads:
-        p_inj[int(ld["bus"])] -= float(ld.get("p_mw", 0.0))
-    slack = next(i for i, b in enumerate(buses) if str(b.get("type", "")).lower() == "slack")
-    non_slack = [i for i in range(n) if i != slack]
-    b_prime = [[0.0] * len(non_slack) for _ in non_slack]
-    idx = {bus: k for k, bus in enumerate(non_slack)}
-    for ln in lines:
+    """Angles only: the DC model assumes 1 pu voltage everywhere, so it cannot report magnitudes."""
+    base_mva, buses, slack = _network(network)
+    idx = {bus: k for k, bus in enumerate(b for b in buses if b != slack)}
+    p_inj = np.zeros(len(idx))
+    for ld in network.get("loads", []):
+        if int(ld["bus"]) in idx:
+            p_inj[idx[int(ld["bus"])]] -= float(ld.get("p_mw", 0.0)) / base_mva
+    b_prime = np.zeros((len(idx), len(idx)))
+    for ln in network["lines"]:
         i, j = int(ln["from"]), int(ln["to"])
-        x = float(ln.get("x_pu") or ln.get("x_ohm") or 0.1)
-        if x == 0:
-            raise ValueError("zero line reactance in DC model")
-        y = 1.0 / x
+        _, x, z_base = _line_ohm(ln, buses, base_mva)
+        y = z_base / x
         for a in (i, j):
             if a in idx:
-                b_prime[idx[a]][idx[a]] += y
+                b_prime[idx[a], idx[a]] += y
         if i in idx and j in idx:
-            b_prime[idx[i]][idx[j]] -= y
-            b_prime[idx[j]][idx[i]] -= y
-    rhs = [p_inj[i] for i in non_slack]
-    if len(non_slack) == 1:
-        theta = [rhs[0] / b_prime[0][0]]
-    else:
-        # ponytail: 2–3 bus only; Gaussian elimination without numpy
-        m = [row[:] + [rhs[k]] for k, row in enumerate(b_prime)]
-        dim = len(m)
-        for col in range(dim):
-            piv = col
-            for r in range(col + 1, dim):
-                if abs(m[r][col]) > abs(m[piv][col]):
-                    piv = r
-            m[col], m[piv] = m[piv], m[col]
-            div = m[col][col]
-            if abs(div) < 1e-15:
-                continue
-            for r in range(col + 1, dim):
-                fac = m[r][col] / div
-                m[r] = [m[r][c] - fac * m[col][c] for c in range(dim + 1)]
-        theta = [0.0] * dim
-        for r in range(dim - 1, -1, -1):
-            s = m[r][dim]
-            for c in range(r + 1, dim):
-                s -= m[r][c] * theta[c]
-            theta[r] = s / m[r][r]
-    angles = [0.0] * n
-    for bus, k in idx.items():
-        angles[bus] = math.degrees(theta[k])
-    table = [{"bus": i, "vm_pu": 1.0, "va_degree": angles[i]} for i in range(n)]
-    return {"ok": True, "tool": "dc-approx", "buses": table, "angles_rad": [math.radians(a) for a in angles]}
+            b_prime[idx[i], idx[j]] -= y
+            b_prime[idx[j], idx[i]] -= y
+    try:
+        theta = np.linalg.solve(b_prime, p_inj)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError("a bus is not connected to the slack") from exc
+    rad = {bus: float(theta[idx[bus]]) if bus in idx else 0.0 for bus in buses}
+    return {
+        "ok": True,
+        "tool": "dc-approx",
+        "buses": [{"bus": b, "va_degree": math.degrees(t)} for b, t in rad.items()],
+        "angles_rad": list(rad.values()),
+    }
 
 
-def _pp_from_network_dict(network: dict[str, Any]):
+def _pp_from_network_dict(network: dict[str, Any]) -> tuple[Any, dict[int, int]]:
     import pandapower as pp
 
-    sn = float(network.get("base_mva") or 100.0)
-    net = pp.create_empty_network(sn_mva=sn)
-    bus_map: dict[int, int] = {}
-    for b in network.get("buses", []):
-        idx = int(b["id"])
-        bus_map[idx] = pp.create_bus(net, vn_kv=float(b.get("vn_kv", 11.0)), name=str(b.get("name", idx)))
-    for b in network.get("buses", []):
-        if str(b.get("type", "")).lower() == "slack":
-            pp.create_ext_grid(net, bus_map[int(b["id"])], vm_pu=float(b.get("vm_pu", 1.0)))
-    for ln in network.get("lines", []):
-        fb, tb = bus_map[int(ln["from"])], bus_map[int(ln["to"])]
-        r = float(ln.get("r_ohm_per_km") or ln.get("r_pu", 0.01))
-        x = float(ln.get("x_ohm_per_km") or ln.get("x_pu", 0.1))
+    base_mva, buses, slack = _network(network)
+    net = pp.create_empty_network(sn_mva=base_mva)
+    bus_map = {
+        i: pp.create_bus(net, vn_kv=float(b.get("vn_kv", 11.0)), name=str(b.get("name", i)))
+        for i, b in buses.items()
+    }
+    pp.create_ext_grid(net, bus_map[slack], vm_pu=float(buses[slack].get("vm_pu", 1.0)))
+    for ln in network["lines"]:
+        r, x, _ = _line_ohm(ln, buses, base_mva)
         pp.create_line_from_parameters(
             net,
-            from_bus=fb,
-            to_bus=tb,
-            length_km=float(ln.get("length_km", 1.0)),
+            from_bus=bus_map[int(ln["from"])],
+            to_bus=bus_map[int(ln["to"])],
+            length_km=1.0,
             r_ohm_per_km=r,
             x_ohm_per_km=x,
             c_nf_per_km=0.0,
@@ -356,91 +367,70 @@ def _pp_from_network_dict(network: dict[str, Any]):
             p_mw=float(ld.get("p_mw", 0.0)),
             q_mvar=float(ld.get("q_mvar", 0.0)),
         )
-    return net
+    return net, bus_map
 
 
 def load_flow_json(network: dict[str, Any]) -> dict[str, Any]:
     if pandapower_available() and network.get("force_dc") is not True:
         import pandapower as pp
 
-        net = _pp_from_network_dict(network)
+        net, bus_map = _pp_from_network_dict(network)
         try:
             pp.runpp(net)
-        except (RuntimeError, ValueError, OSError) as exc:
-            return {"ok": False, "tool": "pandapower", "error": str(exc)}
+        except pp.LoadflowNotConverged as exc:
+            raise ValueError(f"load flow did not converge: {exc}") from exc
         table = [
             {
-                "bus": int(i),
-                "vm_pu": float(net.res_bus.vm_pu.at[i]),
-                "va_degree": float(net.res_bus.va_degree.at[i]),
+                "bus": i,
+                "vm_pu": float(net.res_bus.vm_pu.at[k]),
+                "va_degree": float(net.res_bus.va_degree.at[k]),
             }
-            for i in range(len(net.bus))
+            for i, k in bus_map.items()
         ]
         return {"ok": True, "tool": "pandapower", "buses": table}
     return _dc_load_flow(network)
 
 
 def z_inverse(spec: dict[str, Any]) -> dict[str, Any]:
-    """Partial-fraction poles/residues and z^-1 rational form for a proper H(z)."""
+    """Partial fractions of H(z) in z^-1: sum r_k/(1 - p_k z^-1) + direct terms.
+
+    A repeated pole p has residues for 1/(1 - p z^-1) and then 1/(1 - p z^-1)^2.
+    """
+    from scipy.signal import residuez
+
     den = [float(x) for x in spec["den"]]
     num = [float(x) for x in spec.get("num", [1.0])]
-    if den[0] != 1.0:
-        num = [x / den[0] for x in num]
-        den = [x / den[0] for x in den]
     order = len(den) - 1
-    # Factor denominator 1 + a1 z^-1 + ... into (1 - p_k z^-1) for real/complex pairs
-    poles: list[complex] = []
-    if order == 1:
-        poles.append(complex(-den[1]))
-    elif order == 2:
-        a1, a2 = den[1], den[2]
-        disc = a1 * a1 - 4.0 * a2
-        if disc >= 0:
-            s = math.sqrt(disc)
-            poles.extend([complex((-a1 + s) / 2.0), complex((-a1 - s) / 2.0)])
-        else:
-            re = -a1 / 2.0
-            im = math.sqrt(-disc) / 2.0
-            poles.extend([complex(re, im), complex(re, -im)])
-    else:
+    if order not in (1, 2):
         raise ValueError("z_inverse supports order <= 2")
-
-    residues: list[complex] = []
-    for p in poles:
-        if order == 1:
-            residues.append(complex(num[0] if num else 1.0))
-        else:
-            # H(z) = num0 + num1 z^-1 over quadratic; residue via limit (z^-1 -> 1/p)
-            z_inv = 1.0 / p if abs(p) > 1e-15 else 0.0
-            num_z = num[0] + (num[1] * z_inv if len(num) > 1 else 0.0)
-            den_der = 1.0
-            for pk in poles:
-                if pk != p:
-                    den_der *= (1.0 / p - 1.0 / pk)
-            residues.append(num_z / den_der if abs(den_der) > 1e-15 else 0.0)
-
-    # Difference equation: y[n] + a1 y[n-1] + ... = b0 x[n] + ...
-    diff_num = num + [0.0] * max(0, order + 1 - len(num))
-    diff_den = den
+    if den[0] == 0 or den[-1] == 0:
+        raise ValueError("first and last denominator coefficients must be nonzero")
+    num = [x / den[0] for x in num]
+    den = [x / den[0] for x in den]
+    residues, poles, direct = residuez(num, den, tol=1e-6)
     return {
         "poles_z_inv": [{"re": float(p.real), "im": float(p.imag)} for p in poles],
         "residues": [{"re": float(r.real), "im": float(r.imag)} for r in residues],
-        "diff_eq_num": diff_num[: order + 1],
-        "diff_eq_den": diff_den,
+        "direct": [float(np.real(k)) for k in direct],
+        "diff_eq_num": num + [0.0] * (order + 1 - len(num)),
+        "diff_eq_den": den,
     }
 
 
 def breakaway_real_axis(*, poles: list[float], zeros: list[float] | None = None) -> list[float]:
-    """Real-axis breakaway/in points from dK/ds = 0 on K = -prod(s - p_i)/prod(s - z_i)."""
-    zeros = zeros or []
-    import numpy as np
-
-    k_poly = np.poly(poles).astype(float)
-    if zeros:
-        k_poly = np.polymul(k_poly, np.poly(zeros).astype(float))
-    dk = np.polyder(k_poly)
-    roots = [float(r.real) for r in np.roots(dk) if abs(r.imag) < 1e-9]
-    return sorted(roots)
+    """Real-axis breakaway/in points of 1 + K N/D = 0 for K >= 0, in the order K reaches them."""
+    d, n = np.atleast_1d(np.poly(poles)), np.atleast_1d(np.poly(zeros or []))
+    # K = -D/N, so dK/ds = 0 where D'N - DN' = 0.
+    roots = np.roots(np.polysub(np.polymul(np.polyder(d), n), np.polymul(d, np.polyder(n))))
+    points: dict[float, float] = {}
+    for s in (float(x.real) for x in roots if abs(x.imag) < 1e-6):
+        gain_den = float(np.polyval(n, s))
+        if abs(gain_den) < 1e-9:
+            continue
+        k = -float(np.polyval(d, s)) / gain_den
+        if k >= -1e-9 and not any(abs(s - q) < 1e-6 for q in points):
+            points[s] = k
+    return sorted(points, key=points.__getitem__)
 
 
 def steady_state_error_type(system_type: int, gain: float) -> dict[str, float]:
