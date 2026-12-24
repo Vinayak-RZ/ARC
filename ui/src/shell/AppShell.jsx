@@ -6,7 +6,7 @@ import { Sidebar } from "./Sidebar.jsx";
 import { AppTopBar } from "./AppTopBar.jsx";
 import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
-import { useLayout } from "../store.js";
+import { learnTabOf, useLayout } from "../store.js";
 import { applyTheme, getStoredTheme } from "./theme.js";
 import { LearnPage, LearnSkeleton } from "../pages/LearnPage.jsx";
 import { SubjectPage } from "../pages/SubjectPage.jsx";
@@ -91,15 +91,17 @@ export function AppShell() {
           url.searchParams.delete("subject");
         }
         if (v === "studio") {
-          const sessionParam = url.searchParams.get("session");
-          const nextTab = tab || (sessionParam ? "control" : "home");
+          const nextTab = tab || "home";
+          // A session, view or example in the address belongs to the studio being left.
+          if (nextTab !== url.searchParams.get("tab")) {
+            for (const key of ["session", "sv", "mode", "golden"]) url.searchParams.delete(key);
+          }
           const nextLab = lab || null;
           const linkedRun = url.searchParams.get("run");
           setStudio({ tab: nextTab, lab: nextLab, runId: linkedRun });
           setStudioRunId(linkedRun);
-          if (nextTab === "home" && !sessionParam) {
+          if (nextTab === "home") {
             url.searchParams.delete("tab");
-            url.searchParams.delete("session");
           } else {
             url.searchParams.set("tab", nextTab);
           }
@@ -116,9 +118,9 @@ export function AppShell() {
           url.searchParams.delete("tab");
           url.searchParams.delete("lab");
         }
-        if (v === "learn" && tab === "revision" && !subject) {
-          setLearnTab("revision", focus || null);
-          url.searchParams.set("tab", "revision");
+        if (learnTabOf(v, tab) !== "semesters" && !subject) {
+          setLearnTab(tab, focus || null);
+          url.searchParams.set("tab", tab);
           if (focus) url.searchParams.set("focus", focus);
           else url.searchParams.delete("focus");
         } else {
@@ -143,7 +145,7 @@ export function AppShell() {
     else if (v) {
       setView(v);
       if (v === "learn" && subject) setLearnSubject(subject);
-      if (v === "learn" && tab === "revision") setLearnTab("revision", focus || null);
+      if (learnTabOf(v, tab) !== "semesters") setLearnTab(tab, focus || null);
       if (v === "studio") {
         const session = new URLSearchParams(window.location.search).get("session");
         setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });
@@ -194,7 +196,7 @@ export function AppShell() {
         clearRun();
         setView(v || "home");
         setLearnSubject(v === "learn" ? subject || null : null);
-        setLearnTab(v === "learn" && tab === "revision" ? "revision" : "semesters", v === "learn" ? focus || null : null);
+        setLearnTab(learnTabOf(v, tab), v === "learn" ? focus || null : null);
         if (v === "studio") {
           const session = new URLSearchParams(window.location.search).get("session");
           setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });

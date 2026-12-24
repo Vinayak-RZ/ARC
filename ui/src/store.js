@@ -30,6 +30,9 @@ export function normalizeView(view) {
   return view;
 }
 
+/** Learn's sections; anything else in the address means the semester list. */
+export const learnTabOf = (view, tab) => (view === "learn" && ["revision", "explore"].includes(tab) ? tab : "semesters");
+
 function bootRouteFromUrl() {
   if (typeof window === "undefined") return {};
   const q = new URLSearchParams(window.location.search);
@@ -45,7 +48,7 @@ function bootRouteFromUrl() {
   return {
     view: normalizeView(view),
     learnSubjectId: view === "learn" ? q.get("subject") : null,
-    learnTab: view === "learn" && tab === "revision" ? "revision" : "semesters",
+    learnTab: learnTabOf(view, tab),
     revisionFocus: view === "learn" ? q.get("focus") : null,
     studioTab,
     studioRunId: view === "studio" ? q.get("run") : null,

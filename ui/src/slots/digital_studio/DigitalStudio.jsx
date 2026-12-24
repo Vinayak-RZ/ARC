@@ -336,9 +336,14 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     (async () => {
       try {
         if (sid) {
-          const p = await sessionApi.get(sid);
-          if (live) applySnapshot(sectionKeyOf(p.diagram), snapshotOf(p, params.get("golden") || ""));
-          return;
+          try {
+            const p = await sessionApi.get(sid);
+            if (live) applySnapshot(sectionKeyOf(p.diagram), snapshotOf(p, params.get("golden") || ""));
+            return;
+          } catch (e) {
+            // A link to a session that is gone opens a fresh one. Any other failure is shown.
+            if (!autoBoot || !/unknown session/i.test(String(e.message || e))) throw e;
+          }
         }
         if (!autoBoot) return;
         const golden = initialGolden || "sequence_detector_101";
