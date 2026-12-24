@@ -10,6 +10,9 @@
 .fs-row { break-inside: avoid; padding: 7px 0; border-top: 1px solid var(--ee-color-hairline); }
 .fs-row dt { font-size: 12.5px; line-height: 18px; color: var(--ee-color-muted); }
 .fs-row dd { margin: 2px 0 0; font-size: 15px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.fs-row dd:focus { outline: none; }
+.fs-hidden button { width: 100%; min-height: 34px; text-align: left; font: inherit; font-size: 13.5px; color: var(--ee-color-primary); padding: 0 12px; border: 1px dashed var(--ee-color-hairline-strong); border-radius: 8px; background: none; cursor: pointer; }
+.fs-hidden button:hover { border-color: var(--ee-color-primary); }
 .fs-watch { margin: 8px 0 0; font-size: 13.5px; line-height: 20px; color: var(--ee-color-body); }
 
 @page { margin: 11mm; }
@@ -24,5 +27,7 @@
   .fs-row { padding: 2.2pt 0; border-top-color: #ccc; }
   .fs-row dt { font-size: 6.8pt; line-height: 8.5pt; color: #444; }
   .fs-row dd { font-size: 7.6pt; margin: 0; padding: 1pt 0; overflow: visible; color: #000; }
+  .fs-hidden { height: 22pt; }
+  .fs-hidden button { display: none; }
   .fs-watch { font-size: 7pt; line-height: 9pt; margin-top: 2pt; color: #222; }
 }
