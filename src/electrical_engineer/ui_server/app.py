@@ -1006,6 +1006,7 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs/{run_id}/lab")
     def run_lab_meta(run_id: str) -> dict:
+        from electrical_engineer.circuit.graph import graph_electrical_signature
         from electrical_engineer.circuit.run_session import load_graph
         from electrical_engineer.collab.lab_meta import load_lab_meta
 
@@ -1017,7 +1018,10 @@ def create_app(root: Path | None = None) -> FastAPI:
         payload = {"run_id": run_id, "lab_meta": meta, "graph": graph}
         sim_path = d / "lab_simulate.json"
         if sim_path.is_file():
-            payload["lab_simulate"] = _read_json(sim_path)
+            sim = _read_json(sim_path)
+            payload["lab_simulate"] = sim
+            if isinstance(sim, dict) and sim.get("graph_signature") and graph:
+                sim["stale"] = sim["graph_signature"] != graph_electrical_signature(graph)
         verify_path = d / "lab_verify.json"
         if verify_path.is_file():
             lab_verify = _read_json(verify_path)
