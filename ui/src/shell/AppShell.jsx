@@ -175,7 +175,7 @@ export function AppShell() {
     const preference = window.matchMedia?.("(prefers-color-scheme: dark)");
     if (!preference) return undefined;
     const followSystem = () => {
-      if (useLayout.getState().themeMode === "automatic") applyTheme("automatic");
+      if (useLayout.getState().themeMode === "system") applyTheme("system");
     };
     preference.addEventListener?.("change", followSystem);
     if (!preference.addEventListener) preference.addListener?.(followSystem);

@@ -8,9 +8,10 @@ import "../components/SetupGuide.css";
 import { detectSystem, engineSummary, helpFor } from "../lib/engineHelp.js";
 import { useLayout } from "../store.js";
 import { applyTheme } from "../shell/theme.js";
+import { applyAppearance, DEFAULTS, FONTS, getAppearance, MOTION, TEXT_SIZES } from "../shell/appearance.js";
 
 const TABS = [
-  { id: "appearance", label: "Appearance", Icon: Palette, desc: "How Arc looks on this machine." },
+  { id: "appearance", label: "Appearance", Icon: Palette, desc: "Theme, font, text size and motion. Remembered on this machine." },
   { id: "shortcuts", label: "Shortcuts", Icon: Keyboard, desc: "Move around without the mouse." },
   { id: "agents", label: "Agents", Icon: Bot, desc: "Let Cursor, Claude Code, Codex or ChatGPT desktop run Arc's workflows over MCP." },
   { id: "engines", label: "Engines", Icon: Cpu, desc: "A result that needs a missing engine is marked Unchecked, never guessed." },
@@ -22,6 +23,35 @@ const GROUPS = [
   { label: "Connections", ids: ["agents", "engines"] },
   { label: "Product", ids: ["about"] },
 ];
+
+const THEMES = [
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+  { id: "system", label: "Same as system" },
+];
+
+function ThemeArt({ mode }) {
+  const parts = <><i className="a" /><i className="b" /><i className="c" /><i className="d" /></>;
+  if (mode !== "system") return <span className={`rv-theme-art is-${mode}`} aria-hidden="true">{parts}</span>;
+  return (
+    <span className="rv-theme-art is-light" aria-hidden="true">
+      {parts}
+      <span className="rv-theme-art half is-dark">{parts}</span>
+    </span>
+  );
+}
+
+function Choice({ label, options, value, onChange }) {
+  return (
+    <div className="rv-segmented" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function SettingRow({ title, desc, children, stack = false }) {
   return (
@@ -44,6 +74,9 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const themeMode = useLayout((s) => s.themeMode);
   const setThemeMode = useLayout((s) => s.setThemeMode);
+  const sidebarCollapsed = useLayout((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = useLayout((s) => s.setSidebarCollapsed);
+  const [look, setLook] = useState(getAppearance);
 
   useEffect(() => {
     if (initialTab) setTab(initialTab);
@@ -82,6 +115,18 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
   function pickTheme(mode) {
     setThemeMode(mode);
     applyTheme(mode);
+  }
+
+  function changeLook(patch) {
+    const next = { ...look, ...patch };
+    setLook(next);
+    applyAppearance(next);
+  }
+
+  function resetLook() {
+    changeLook(DEFAULTS);
+    pickTheme("light");
+    setSidebarCollapsed(false);
   }
 
   const { ready, total } = engineSummary(engines);
@@ -124,30 +169,47 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
 
           {active === "appearance" ? (
             <div className="rv-card">
-              <SettingRow stack title="Theme" desc="Choose how Arc looks. It is remembered on this machine.">
+              <SettingRow stack title="Theme" desc="Same as system follows your computer, and changes when it does.">
                 <div className="rv-themes" role="radiogroup" aria-label="Theme">
-                  {["light", "dark"].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      role="radio"
-                      aria-checked={themeMode === m}
-                      className="rv-theme"
-                      onClick={() => pickTheme(m)}
-                    >
-                      <span className={`rv-theme-art is-${m}`} aria-hidden="true">
-                        <i className="a" />
-                        <i className="b" />
-                        <i className="c" />
-                        <i className="d" />
-                      </span>
+                  {THEMES.map((t) => (
+                    <button key={t.id} type="button" role="radio" aria-checked={themeMode === t.id} className="rv-theme" onClick={() => pickTheme(t.id)}>
+                      <ThemeArt mode={t.id} />
                       <span className="rv-theme-label">
-                        {m === "light" ? "Light" : "Dark"}
-                        {themeMode === m ? <Check size={14} aria-hidden /> : null}
+                        {t.label}
+                        {themeMode === t.id ? <Check size={14} aria-hidden /> : null}
                       </span>
                     </button>
                   ))}
                 </div>
+              </SettingRow>
+              <SettingRow stack title="Font" desc="Used everywhere except formulas and code.">
+                <div className="rv-fonts" role="radiogroup" aria-label="Font">
+                  {FONTS.map((f) => (
+                    <button key={f.id} type="button" role="radio" aria-checked={look.font === f.id} className="rv-font" style={{ fontFamily: f.stack }} onClick={() => changeLook({ font: f.id })}>
+                      <strong>{f.label}</strong>
+                      <span>{f.note}</span>
+                    </button>
+                  ))}
+                </div>
+              </SettingRow>
+              <SettingRow title="Text size" desc="Pages, menus and dialogs. Studio canvases have their own zoom.">
+                <Choice label="Text size" options={TEXT_SIZES} value={look.text} onChange={(text) => changeLook({ text })} />
+              </SettingRow>
+              <SettingRow title="Motion" desc="Reduced turns off animations and transitions.">
+                <Choice label="Motion" options={MOTION} value={look.motion} onChange={(motion) => changeLook({ motion })} />
+              </SettingRow>
+              <SettingRow title="Sidebar" desc="Ctrl+B switches it from anywhere.">
+                <Choice
+                  label="Sidebar"
+                  options={[{ id: "names", label: "Names" }, { id: "icons", label: "Icons only" }]}
+                  value={sidebarCollapsed ? "icons" : "names"}
+                  onChange={(v) => setSidebarCollapsed(v === "icons")}
+                />
+              </SettingRow>
+              <SettingRow title="Start over" desc="Puts everything on this page back to how it came.">
+                <button type="button" className="button-secondary" onClick={resetLook}>
+                  Reset appearance
+                </button>
               </SettingRow>
             </div>
           ) : null}

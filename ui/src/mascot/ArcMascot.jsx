@@ -7,19 +7,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { NEUTRAL_FACE, STATE_INFO, blendFace, faceOf, render, sample } from "./engine";
 import { MascotBehaviour, seeded } from "./behaviour";
+import { useReducedMotion } from "../shell/appearance.js";
 import "./mascot.css";
-
-function useReducedMotion() {
-  const [r, setR] = useState(false);
-  useEffect(() => {
-    const m = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const f = () => setR(m.matches);
-    f();
-    m.addEventListener("change", f);
-    return () => m.removeEventListener("change", f);
-  }, []);
-  return r;
-}
 
 const RESTING = {
   ambient: "idle",

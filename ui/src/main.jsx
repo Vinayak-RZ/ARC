@@ -4,6 +4,7 @@ import App from "./App.jsx";
 import "./tokens.css";
 import "./polish.css";
 import "./revamp.css";
+import "./fonts.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

@@ -3,7 +3,7 @@ import { displayTitle } from "../runDisplay.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
 import { useLayout } from "../store.js";
-import { applyTheme, resolveTheme } from "./theme.js";
+import { applyTheme, useResolvedTheme } from "./theme.js";
 
 function Crumb({ children }) {
   return (
@@ -33,7 +33,7 @@ function CrumbSep() {
 function TopBarActions() {
   const themeMode = useLayout((s) => s.themeMode);
   const setThemeMode = useLayout((s) => s.setThemeMode);
-  const next = resolveTheme(themeMode) === "dark" ? "light" : "dark";
+  const next = useResolvedTheme(themeMode) === "dark" ? "light" : "dark";
   const label = `Switch to ${next}`;
   const Icon = next === "dark" ? Moon : Sun;
   return (

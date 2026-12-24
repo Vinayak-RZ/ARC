@@ -451,7 +451,16 @@
 .rv-keys { display: inline-flex; flex-direction: row; gap: 4px; width: auto; }
 
 /* Theme picker: two previews, not a toggle */
-.rv-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 12px; }
+.rv-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 12px; }
+.rv-theme-art .half { position: absolute; inset: 0; overflow: hidden; border-radius: 0; }
+.rv-theme-art .half.is-dark { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.rv-fonts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; width: 100%; }
+.rv-font { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; text-align: left; border: 1px solid var(--ee-color-hairline-strong); border-radius: var(--rv-radius-surface); background: var(--ee-color-surface-card); color: var(--ee-color-ink); cursor: pointer; }
+.rv-font strong { font-size: 16px; font-weight: 600; }
+.rv-font span { font-size: 13px; line-height: 18px; color: var(--ee-color-muted); }
+.rv-font:hover { border-color: var(--ee-color-primary); }
+.rv-font[aria-checked="true"] { border-color: var(--ee-color-primary); background: var(--ee-color-primary-tint); }
+.rv-font:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 2px; }
 .rv-theme { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; font: inherit; color: var(--ee-color-ink); cursor: pointer; text-align: left; }
 .rv-theme-art {
   position: relative;

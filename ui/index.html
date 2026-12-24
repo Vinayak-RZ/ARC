@@ -8,13 +8,14 @@
     <link rel="icon" href="/arc-icon.png" type="image/png" />
     <script>
       try {
-        const dark = localStorage.getItem("arc-theme") === "dark";
+        const mode = localStorage.getItem("arc-theme");
+        const dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
         document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#111821" : "#F4F6F8");
+        const look = JSON.parse(localStorage.getItem("arc-appearance") || "{}");
+        for (const k of ["font", "text", "motion"]) if (look?.[k]) document.documentElement.dataset[k] = look[k];
       } catch {}
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" media="print" onload="this.media='all'" />
   </head>
   <body>
     <div id="root"></div>

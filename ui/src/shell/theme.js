@@ -1,7 +1,10 @@
+import { useSyncExternalStore } from "react";
+
 const KEY = "arc-theme";
+const darkQuery = () => window.matchMedia?.("(prefers-color-scheme: dark)");
 
 export function normalizeThemeMode(mode) {
-  return mode === "dark" ? "dark" : "light";
+  return mode === "dark" || mode === "system" ? mode : "light";
 }
 
 export function getStoredTheme() {
@@ -12,8 +15,22 @@ export function getStoredTheme() {
   }
 }
 
+/** The theme to paint: "system" follows the computer. */
 export function resolveTheme(mode) {
-  return normalizeThemeMode(mode);
+  const m = normalizeThemeMode(mode);
+  return m === "system" ? (darkQuery()?.matches ? "dark" : "light") : m;
+}
+
+/** resolveTheme for components: re-renders when the computer changes its theme. */
+export function useResolvedTheme(mode) {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = darkQuery();
+      mq?.addEventListener("change", onChange);
+      return () => mq?.removeEventListener("change", onChange);
+    },
+    () => resolveTheme(mode),
+  );
 }
 
 export function applyTheme(mode) {
