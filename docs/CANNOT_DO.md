@@ -9,6 +9,7 @@ Honest holes. Prefer a row here over fake gold. Expanded by B_NODES and later pa
 | CD-PG | Graduate-only optimal control as a public promise | UG bound | Later unpublished `--profile` |
 | CD-PG-TIER | Full postgraduate EE tier (research EM, optimal control cores, analog IC flows) | Deferred; Learn/curriculum stays UG-first | Keep PG rows out of public Learn semesters |
 | CD-LAPLACE-IMPROPER | Laplace inverse for non-proper F(s) | Solver assumes proper rational F(s) | Reduce improper part by hand; else unchecked |
+| CD-STUDIO-NONLINEAR | Control Studio answers for saturation, ZOH, discrete or AGC-area blocks | The studio reduces a diagram to one continuous transfer function | Saturation runs as gain 1 and is marked unchecked; the others give an error, not a number |
 | CD-SPWM-OVERMOD | SPWM overmodulation (ma > 1) closed-form RMS | Linear modulation formulas only | Cap ma ≤ 1 or label unchecked |
 | CD-KMAP-GT6 | Karnaugh maps above 6 variables | Combinatorial explosion / UI bound | Quine–McCluskey offline or unchecked |
 | CD-H4 | Electric Pi / Cordis / DSH as runtime | H4/H5 falsifier | H3 CLI + hosts |
