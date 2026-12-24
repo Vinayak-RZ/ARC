@@ -151,7 +151,11 @@ def _part_nodes(words: list[str]) -> list[str]:
 def _tran_plan(
     cir: str, *, t_s: float | None, t_stop: float | None, derive_metric: str | None
 ) -> dict[str, Any]:
-    """How long to run, and the longest time step to allow."""
+    """How long to run, the longest time step to allow, and whether the circuit starts from rest.
+
+    A netlist whose sources are all plain DC would sit in its steady state for the whole run. Asking
+    for a transient of it means the sources switch on at t = 0, so those runs start from rest.
+    """
     own: list[float] = []
     m = re.search(r"(?im)^[ \t]*\.tran\b(.*)$", cir)
     if m:
@@ -187,12 +191,14 @@ def _tran_plan(
         freq = _spice_number(m[1])
         if freq:
             limits.append(1.0 / (40.0 * freq))
+    changing = re.compile(r"\b(pulse|pwl|sin|exp|sffm|am|trnoise|trrandom|time)\b")
+    varies = any(w[0][0] in "vib" and changing.search(" ".join(w[3:])) for w in parts)
     has_uic = re.search(r"(?im)^[ \t]*\.tran\b.*\buic\b", cir) is not None
     return {
         "stop": stop,
         "step": max(min(limits), stop / 20_000.0),
-        "uic": has_uic,
-        "from_rest": False,
+        "uic": has_uic or not varies,
+        "from_rest": not varies and not has_uic,
     }
 
 

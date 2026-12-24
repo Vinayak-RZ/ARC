@@ -165,3 +165,10 @@ def test_final_value_only_when_the_curve_has_settled() -> None:
     rise = [(t / 100, 1 - math.exp(-t / 100)) for t in range(1001)]
     assert sr._settled_value(rise) == pytest.approx(1, abs=1e-3)
     assert sr._settled_value(rise[:300]) is None
+
+
+def test_plain_dc_sources_switch_on_at_zero_but_waveforms_are_left_alone() -> None:
+    assert plan(RLC, t_s=5e-3)["uic"] is True
+    pulse = RLC.replace("DC 10", "PULSE(0 10 1m 1n 1n 1 2)")
+    assert plan(pulse, t_s=5e-3)["uic"] is False
+    assert plan(pulse + ".tran 1u 5m uic\n")["uic"] is True

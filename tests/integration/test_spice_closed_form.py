@@ -97,3 +97,31 @@ def test_unsettled_run_has_no_final_value(tmp_path) -> None:
     out = sr.run_spice_netlist(cir, tmp_path, {**ask, "t_stop": 0.02})
     assert out["ok"] is False and "still changing" in out["error"]
     assert run(cir, tmp_path, **ask, t_stop=9.0) == pytest.approx(10 * (1 - math.exp(-9)), rel=1e-3)
+
+
+@pytest.mark.parametrize("t", [0.5e-3, 1e-3, 5e-3])
+def test_rc_and_rl_from_rest(tmp_path, t) -> None:
+    rise = 1 - math.exp(-t / 1e-3)
+    rc = "* rc\nV1 1 0 DC 10\nR1 1 2 1k\nC1 2 0 1u\n.end\n"
+    assert run(rc, tmp_path, analysis="tran", t_s=t) == pytest.approx(10 * rise, abs=5e-3)
+    rl = "* rl\nV1 1 0 DC 10\nR1 1 2 10\nL1 2 0 10m\n.end\n"
+    assert run(rl, tmp_path, analysis="tran", t_s=t, probe="i(L1)") == pytest.approx(rise, abs=5e-4)
+    assert run(rl, tmp_path, analysis="tran", t_s=t, probe="v(2)") == pytest.approx(10 * (1 - rise), abs=5e-3)
+
+
+def test_initial_value_in_the_netlist_is_kept(tmp_path) -> None:
+    cir = "* rc\nV1 1 0 DC 10\nR1 1 2 1k\nC1 2 0 1u IC=4\n.end\n"
+    want = 10 - 6 * math.exp(-1)
+    assert run(cir, tmp_path, analysis="tran", t_s=1e-3) == pytest.approx(want, abs=5e-3)
+
+
+def test_rlc_example_through_the_recipe(tmp_path) -> None:
+    from electrical_engineer.runner.execute import execute
+    from electrical_engineer.ui_server.app import _UI_EXAMPLES
+
+    problem = next(e["problem"] for e in _UI_EXAMPLES if e["id"] == "rlc-step")
+    out = execute("simulate-circuit", run_root=tmp_path, problem=problem)
+    want = 10 * (1 + math.exp(-math.pi / math.sqrt(3)))  # damping 0.5
+    assert want == pytest.approx(11.630, abs=1e-3)
+    assert out["summary"]["unchecked"] is False
+    assert out["summary"]["value"] == pytest.approx(want, abs=5e-3)
