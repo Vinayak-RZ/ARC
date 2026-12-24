@@ -6,6 +6,15 @@ const DESKTOP = { width: 1440, height: 900 };
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(DESKTOP);
+  // The shipped curriculum has no topics, and without them the topics column never renders.
+  await page.route("**/api/learn/curriculum", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const sem of json.semesters) for (const sub of sem.subjects) {
+      if (sub.id === "eec-303") sub.topics = [1, 2, 3].map((i) => ({ id: `t${i}`, title: `Topic ${i}`, done: false }));
+    }
+    await route.fulfill({ response, json });
+  });
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("arc-test-cleared")) {
       for (const k of Object.keys(localStorage)) if (k.startsWith("arc.layout.")) localStorage.removeItem(k);
@@ -103,22 +112,31 @@ const SURFACES: Surface[] = [
   { name: "Circuit dock", url: async () => `${BASE}/?view=studio&tab=circuits`, ready: ".studio-circuit-results",
     prep: async (p) => { await p.getByRole("tab", { name: "Waveforms" }).click(); },
     sep: "Resize waveform dock", panel: ".studio-circuit-results", axis: "h", dx: 0, dy: -80, grows: true },
-  { name: "Digital palette", url: async (r) => {
-      const res = await r.post(`${BASE}/api/digital-studio/sessions`, { data: { title: "Seq", golden: "sequence_detector_101" } });
-      return `${BASE}/?view=studio&tab=digital&session=${(await res.json()).session_id}`; },
-    ready: ".ds-state-node", sep: "Resize palette", panel: ".ds-palette", axis: "w", dx: 60, dy: 0, grows: true },
-  { name: "Digital results", url: async (r) => {
-      const res = await r.post(`${BASE}/api/digital-studio/sessions`, { data: { title: "Seq", golden: "sequence_detector_101" } });
-      return `${BASE}/?view=studio&tab=digital&session=${(await res.json()).session_id}`; },
-    ready: ".ds-state-node", sep: "Resize results panel", panel: ".ds-dock", axis: "h", dx: 0, dy: -80, grows: true },
+  { name: "Circuit activity", url: async (r) => {
+      const res = await r.post(`${BASE}/api/examples/rlc-step/run`, { data: {} });
+      return `${BASE}/?view=studio&tab=circuits&run=${(await res.json()).run_id}`; },
+    ready: ".studio-lab-drawer", sep: "Resize activity panel", panel: ".studio-lab-drawer", axis: "w", dx: -80, dy: 0, grows: true },
+  // Every Digital section sets its own default grid, so each one needs its own check.
+  ...[
+    { section: "state machine", golden: "sequence_detector_101", ready: ".ds-state-node" },
+    { section: "logic", golden: "hazard_static1", ready: "[data-testid=logic-canvas]" },
+    { section: "sequential", golden: "setup_hold_window", ready: "[data-testid=seq-canvas]", side: "parameters panel" },
+  ].flatMap(({ section, golden, ready, side = "palette" }): Surface[] => {
+    const url = async (r: APIRequestContext) => {
+      const res = await r.post(`${BASE}/api/digital-studio/sessions`, { data: { title: golden, golden } });
+      return `${BASE}/?view=studio&tab=digital&session=${(await res.json()).session_id}`;
+    };
+    return [
+      { name: `Digital ${section} ${side}`, url, ready, sep: `Resize ${side}`, panel: ".studio-palette-pane", axis: "w", dx: 60, dy: 0, grows: true },
+      { name: `Digital ${section} results`, url, ready, sep: "Resize results panel", panel: ".ds-dock", axis: "h", dx: 0, dy: -80, grows: true },
+    ];
+  }),
   { name: "Signals parameters", url: async () => `${BASE}/?view=studio&tab=signals`, ready: ".ss-side",
     sep: "Resize parameters panel", panel: ".ss-side", axis: "w", dx: -80, dy: 0, grows: true },
   { name: "Revision outline", url: async () => `${BASE}/?view=learn&tab=revision`, ready: ".rm-root",
     prep: async (p) => { await p.getByRole("button", { name: "Outline" }).click(); await p.getByTestId("rm-outline").waitFor(); },
     sep: "Resize concept panel", panel: ".rm-panel", axis: "w", dx: -80, dy: 0, grows: true },
-  { name: "Learn subject nav", url: async () => `${BASE}/?view=learn`, ready: "text=Power Electronics",
-    prep: async (p) => { await p.getByRole("button", { name: /Power Electronics/i }).click(); const ok = await p.locator(".learn-outline").waitFor({ timeout: 8_000 }).then(() => true, () => false);
-      test.skip(!ok, "this server has no curriculum topics, so the topics column is not rendered"); },
+  { name: "Learn subject nav", url: async () => `${BASE}/?view=learn&subject=eec-303`, ready: ".learn-outline ol",
     sep: "Resize topics column", panel: ".learn-outline", axis: "w", dx: 60, dy: 0, grows: true },
   { name: "Problem parameters", url: async (r) => {
       const res = await r.post(`${BASE}/api/examples/divider/run`, { data: {} });
@@ -133,8 +151,8 @@ const SURFACES: Surface[] = [
 ];
 
 for (const s of SURFACES) {
-  test(`${s.name}: separator resizes at desktop width`, async ({ page, request }) => {
-    test.setTimeout(90_000);
+  test(`${s.name}: separator resizes at desktop width, and the size survives a reload`, async ({ page, request }) => {
+    test.setTimeout(120_000);
     await page.goto(await s.url(request), { waitUntil: "domcontentloaded" });
     await page.locator(s.ready).first().waitFor({ timeout: 60_000 });
     await s.prep?.(page);
@@ -144,6 +162,12 @@ for (const s of SURFACES) {
     await drag(page, s.sep, s.dx, s.dy);
     const after = await size(page, s.panel, s.axis);
     expect(after).toBeGreaterThanOrEqual(before + 40);
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator(s.ready).first().waitFor({ timeout: 60_000 });
+    if (!(await sep.isVisible())) await s.prep?.(page);
+    await expect(sep).toBeVisible({ timeout: 20_000 });
+    await expect.poll(async () => Math.abs((await size(page, s.panel, s.axis)) - after)).toBeLessThan(2);
   });
 }
 
