@@ -21,11 +21,11 @@ PARAMS: dict[str, dict[str, Any]] = {
 
 def idmt(body: dict[str, Any]) -> dict[str, Any]:
     curves = {"standard": (0.14, 0.02), "very": (13.5, 1.0), "extreme": (80.0, 2.0), "long": (120.0, 1.0)}
-    k, a = curves.get(str(body.get("curve") or "standard"), curves["standard"])
-    i_fault = float(body.get("i_fault_a") or 400)
-    ct = float(body.get("ct_primary_a") or 100)
-    plug = float(body.get("plug_setting") or 1)
-    tms = float(body.get("tms") or 0.2)
+    k, a = curves.get(str(body.get("curve", "standard")), curves["standard"])
+    i_fault = float(body.get("i_fault_a", 400))
+    ct = float(body.get("ct_primary_a", 100))
+    plug = float(body.get("plug_setting", 1))
+    tms = float(body.get("tms", 0.2))
     psm = i_fault / (ct * plug)
     if psm <= 1:
         raise ValueError("relay does not operate")

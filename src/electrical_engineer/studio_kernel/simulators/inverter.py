@@ -97,10 +97,12 @@ def _inverter_svg(body: dict[str, Any], kind: str, vdc: float, ma: float, mf: in
 
 
 def inverter(body: dict[str, Any]) -> dict[str, Any]:
-    kind = str(body.get("kind") or "six-step")
-    vdc = float(body.get("vdc") or 100)
-    ma = float(body.get("ma") or 0.8)
-    mf = int(body.get("mf") or 15)
+    kind = str(body.get("kind", "six-step"))
+    vdc = float(body.get("vdc", 100))
+    ma = float(body.get("ma", 0.8))
+    mf = int(body.get("mf", 15))
+    if mf < 1:
+        raise ValueError("mf must be at least 1")
     if ma > 1:
         return {
             "ok": False,
@@ -109,8 +111,8 @@ def inverter(body: dict[str, Any]) -> dict[str, Any]:
             "error": "ma > 1 is unchecked",
             "figures": [],
         }
-    r_ohm = float(body.get("r_ohm") or 10)
-    f_hz = float(body.get("f_hz") or 50)
+    r_ohm = float(body.get("r_ohm", 10))
+    f_hz = float(body.get("f_hz", 50))
     xs, vab, fund = _inverter_wave(kind, vdc, ma, mf, 2.0, 481)
     one = [v for x, v in zip(xs, vab) if x < 1.0]
     orders = [1, 3, 5, 7] if kind != "spwm" else [1, max(mf - 2, 1), mf, mf + 2]

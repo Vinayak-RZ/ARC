@@ -100,20 +100,20 @@ def _dcdc_svg(body: dict[str, Any], topo: str, vin: float, vo: float, d: float, 
 
 
 def dcdc(body: dict[str, Any]) -> dict[str, Any]:
-    topo = str(body.get("topology") or "buck")
-    vin = float(body.get("vin") or 12)
-    d = float(body.get("duty") or 0.4)
-    L = float(body.get("l_h") or 100e-6)
-    C = float(body.get("c_f") or 100e-6)
-    fs = float(body.get("fs_hz") or 50e3)
-    R = float(body.get("r_ohm") or 10)
+    topo = str(body.get("topology", "buck"))
+    vin = float(body.get("vin", 12))
+    d = float(body.get("duty", 0.4))
+    L = float(body.get("l_h", 100e-6))
+    C = float(body.get("c_f", 100e-6))
+    fs = float(body.get("fs_hz", 50e3))
+    R = float(body.get("r_ohm", 10))
     if not 0 < d < 1 or min(vin, L, C, fs, R) <= 0:
         raise ValueError("duty in (0,1) and positive L, C, f, R, Vin")
     if topo == "buck":
         vo = d * vin
         delta_il = ((vin - vo) * d) / (L * fs)
         delta_vo = delta_il / (8 * C * fs)
-        lcrit = ((vin - vo) * (1 - d)) / (2 * fs * (vo / R))
+        lcrit = ((1 - d) * R) / (2 * fs)
         on = f"(Vin - Vo)*D = {vin - vo:.4g}*{d:.4g}"
         off = f"Vo*(1-D) = {vo:.4g}*{1 - d:.4g}"
     elif topo == "boost":

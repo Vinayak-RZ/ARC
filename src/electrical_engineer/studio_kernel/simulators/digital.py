@@ -17,12 +17,12 @@ PARAMS: dict[str, dict[str, Any]] = {
 
 
 def digital_timing(body: dict[str, Any]) -> dict[str, Any]:
-    raw = body.get("gates") or ["AND", "NOT"]
+    raw = body.get("gates", ["AND", "NOT"])
     if isinstance(raw, str):
         gates = [part.strip() for part in raw.split(",") if part.strip()]
     else:
         gates = [str(g) for g in raw]
-    delay = float(body.get("delay_ns") or 2)
+    delay = float(body.get("delay_ns", 2))
     n = 240
     total = delay * max(len(gates), 1) * 2
     xs = [total * i / (n - 1) for i in range(n)]

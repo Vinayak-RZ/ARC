@@ -23,14 +23,14 @@ PARAMS: dict[str, dict[str, Any]] = {
 
 
 def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
-    kind = str(body.get("kind") or "thevenin")
+    kind = str(body.get("kind", "thevenin"))
     if kind == "thevenin":
-        vin = float(body.get("vin") or 10)
-        r1 = float(body.get("r1") or 1000)
-        r2 = float(body.get("r2") or 1000)
+        vin = float(body.get("vin", 10))
+        r1 = float(body.get("r1", 1000))
+        r2 = float(body.get("r2", 1000))
         vth = vin * r2 / (r1 + r2)
-        rth = 1 / (1 / r1 + 1 / r2)
-        isc = vth / rth if rth else 0.0
+        rth = r1 * r2 / (r1 + r2)
+        isc = vin / r1
         return {
             "ok": True,
             "tool": "lumped-circuit-sim",
@@ -50,8 +50,8 @@ def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
             ],
         }
     if kind == "load_line":
-        vin = float(body.get("vin") or 5)
-        r = float(body.get("r_ohm") or 1000)
+        vin = float(body.get("vin", 5))
+        r = float(body.get("r_ohm", 1000))
         xs = [i * vin / 20 for i in range(21)]
         line = [(vin - v) / r for v in xs]
         return {
@@ -60,12 +60,14 @@ def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
             "figures": [_wave(xs, line, title="Diode load line")],
         }
     if kind == "ac":
-        v = float(body.get("v_rms") or 10)
-        r = float(body.get("r_ohm") or 10)
-        x = float(body.get("x_ohm") or 10)
+        v = float(body.get("v_rms", 10))
+        r = float(body.get("r_ohm", 10))
+        x = float(body.get("x_ohm", 10))
         z = math.hypot(r, x)
-        i = v / z if z else 0.0
-        pf = r / z if z else 1.0
+        if z == 0:
+            raise ValueError("r_ohm and x_ohm cannot both be 0")
+        i = v / z
+        pf = r / z
         return {
             "ok": True,
             "tool": "lumped-circuit-sim",

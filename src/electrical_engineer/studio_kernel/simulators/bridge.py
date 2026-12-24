@@ -17,27 +17,29 @@ PARAMS: dict[str, dict[str, Any]] = {
 }
 
 
+_DEFAULTS = {
+    "wheatstone": {"r2": 100, "r3": 100, "r4": 100},
+    "kelvin": {"r2": 100, "r3": 1000, "r4": 1000},
+    "maxwell": {"r2": 100, "r3": 1000, "c3": 1e-6},
+    "hay": {"r2": 100, "r3": 1000, "c3": 1e-6},
+    "schering": {"r2": 1000, "r4": 100, "c3": 1e-7},
+}
+
+
 def bridge(body: dict[str, Any]) -> dict[str, Any]:
-    kind = str(body.get("kind") or "wheatstone")
-    p = {k: float(body.get(k) or 0) for k in ("r1", "r2", "r3", "l3", "c3", "r4")}
-    if kind == "wheatstone":
-        r2, r3, r4 = p["r2"] or 100, p["r3"] or 100, p["r4"] or 100
-        unknown = r2 * r3 / r4
-        name = "Rx"
-    elif kind == "kelvin":
-        r2, r3, r4 = p["r2"] or 100, p["r3"] or 1000, p["r4"] or 1000
-        unknown = r2 * r3 / r4
+    kind = str(body.get("kind", "wheatstone"))
+    if kind not in _DEFAULTS:
+        raise ValueError("unknown bridge")
+    p = {k: float(body.get(k, default)) for k, default in _DEFAULTS[kind].items()}
+    if kind in {"wheatstone", "kelvin"}:
+        unknown = p["r2"] * p["r3"] / p["r4"]
         name = "Rx"
     elif kind in {"maxwell", "hay"}:
-        r2, r3, c3 = p["r2"] or 100, p["r3"] or 1000, p["c3"] or 1e-6
-        unknown = r2 * r3 * c3
+        unknown = p["r2"] * p["r3"] * p["c3"]
         name = "Lx"
-    elif kind == "schering":
-        c3 = p["c3"] or 1e-7
-        unknown = c3 * (p["r2"] or 1000) / (p["r4"] or 100)
-        name = "Cx"
     else:
-        raise ValueError("unknown bridge")
+        unknown = p["c3"] * p["r2"] / p["r4"]
+        name = "Cx"
     return {
         "ok": True,
         "tool": "measurement-model",
@@ -51,9 +53,9 @@ def bridge(body: dict[str, Any]) -> dict[str, Any]:
                 "unknown": unknown,
                 "arms": [
                     ["Z1", unknown],
-                    ["Z2", p["r2"] or 100],
-                    ["Z3", p["r3"] or p["c3"] or 100],
-                    ["Z4", p["r4"] or 100],
+                    ["Z2", p["r2"]],
+                    ["Z3", p.get("r3", p.get("c3"))],
+                    ["Z4", p.get("r4", float(body.get("r4", 100)))],
                 ],
             }
         ],

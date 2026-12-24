@@ -16,16 +16,18 @@ PARAMS: dict[str, dict[str, Any]] = {"v_kv": {"type": "number"}, "r_ohm": {"type
 
 def power_study(body: dict[str, Any]) -> dict[str, Any]:
     """Two-bus short line. pandapower when it runs; otherwise V_r = V_s − I Z with I = S*/V_s."""
-    vsend = float(body.get("v_kv") or 11)
-    r = float(body.get("r_ohm") or 1)
-    x = float(body.get("x_ohm") or 2)
-    p_mw = float(body.get("p_mw") or 1)
-    q_mvar = float(body.get("q_mvar") or 0.2)
+    vsend = float(body.get("v_kv", 11))
+    r = float(body.get("r_ohm", 1))
+    x = float(body.get("x_ohm", 2))
+    p_mw = float(body.get("p_mw", 1))
+    q_mvar = float(body.get("q_mvar", 0.2))
+    if vsend <= 0:
+        raise ValueError("v_kv must be positive")
     v_s = vsend * 1e3
     s_va = complex(p_mw, q_mvar) * 1e6
-    i_line = s_va.conjugate() / v_s if v_s else 0j
+    i_line = s_va.conjugate() / v_s
     v_r = v_s - i_line * complex(r, x)
-    vm_pu = abs(v_r) / v_s if v_s else 0.0
+    vm_pu = abs(v_r) / v_s
     vr_kv = abs(v_r) / 1e3
     angle = math.degrees(math.atan2(v_r.imag, v_r.real)) if v_r else 0.0
     tool = "short-line"

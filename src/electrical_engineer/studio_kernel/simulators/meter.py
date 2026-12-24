@@ -12,13 +12,13 @@ PARAMS: dict[str, dict[str, Any]] = {"kind": {"type": "string"}, "rm": {"type": 
 def meter(body: dict[str, Any]) -> dict[str, Any]:
     from electrical_engineer.engines.solvers.measurements import meter_range_extension
 
-    kind = str(body.get("kind") or "ammeter_shunt")
+    kind = str(body.get("kind", "ammeter_shunt"))
     row = meter_range_extension(
         kind,
-        float(body.get("rm") or 100),
-        float(body.get("im_fs") or 0.001),
-        float(body.get("i_range") or 0.1),
-        float(body.get("v_range") or 10),
+        float(body.get("rm", 100)),
+        float(body.get("im_fs", 0.001)),
+        float(body.get("i_range", 0.1)),
+        float(body.get("v_range", 10)),
     )
     return {
         "ok": True,
