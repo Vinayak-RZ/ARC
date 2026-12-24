@@ -262,7 +262,8 @@ def _main(argv: list[str] | None = None) -> int:
             if not args.path:
                 print("rag tag <path>", file=sys.stderr)
                 return 2
-            tag_doc(args.path, tags)
+            if tag_doc(args.path, tags) is None:
+                raise ValueError(f"{args.path} is not in the library; see: electrical-engineer rag list")
             return 0
         if args.action == "query":
             filters = {k: v for k, v in tags.items() if v}
@@ -270,8 +271,8 @@ def _main(argv: list[str] | None = None) -> int:
             out = retrieve(filters, query=q, hops=args.hops)
             print(json.dumps(out, indent=2))
             return 0 if not out.get("empty") else 1
-        print(args.action)
-        return 0
+        print("rag list|add|tag|query", file=sys.stderr)
+        return 2
     if args.cmd == "studio":
         return _studio_command(args)
     if args.cmd == "syllabus":

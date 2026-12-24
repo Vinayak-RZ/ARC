@@ -14,3 +14,14 @@ def test_rag_list_cli(capsys, tmp_path, monkeypatch) -> None:
     assert items[0]["book_id"] == "own-01"
     assert items[0]["licence_tag"] == "CC-BY"
     assert items[0]["untrusted"] is True
+
+
+def test_rag_reports_a_missing_document(capsys, tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".electrical-engineer").mkdir()
+    for argv in (["add", "missing.pdf"], ["tag", "missing.pdf", "--book-id", "b"], ["ad", "x"]):
+        assert main(["rag", *argv]) != 0
+        out = capsys.readouterr()
+        assert out.out == ""
+        assert len(out.err.strip().splitlines()) == 1
+    assert load_inventory(tmp_path) == []
