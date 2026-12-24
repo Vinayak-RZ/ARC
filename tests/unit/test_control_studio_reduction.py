@@ -229,6 +229,12 @@ def test_second_source_is_reported(tmp_path: Path) -> None:
     assert out["unchecked"] is True and "not d" in out["unchecked_reasons"][0]
 
 
+def test_analyze_keeps_the_imaginary_parts(tmp_path: Path) -> None:
+    out = analyze(_loop(_tf("4/(s*(s+2))")), run_dir=tmp_path)  # s^2 + 2s + 4: -1 +- j*sqrt(3)
+    assert sorted(p["im"] for p in out["poles"]) == pytest.approx([-math.sqrt(3), math.sqrt(3)])
+    assert [p["re"] for p in out["poles"]] == pytest.approx([-1.0, -1.0])
+
+
 def test_zero_gain_gives_zero_output(tmp_path: Path) -> None:
     out = simulate(_loop(_tf("4/(s+1)"), forward=[("k", "gain", {"k": 0})]), run_dir=tmp_path)
     assert out["y_ss"] == 0.0 and max(map(abs, out["step_series"]["y"])) == 0.0

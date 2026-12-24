@@ -36,8 +36,8 @@ def analyze(diagram: dict[str, Any], *, run_dir: Path | None = None) -> dict[str
     run_dir.mkdir(parents=True, exist_ok=True)
     num = [float(x) for x in closed.num[0][0].tolist()]
     den = [float(x) for x in closed.den[0][0].tolist()]
-    poles = np.roots(den).tolist()
-    zeros = np.roots(num).tolist() if len(num) > 1 else []
+    poles = [{"re": float(p.real), "im": float(p.imag)} for p in np.roots(den)]
+    zeros = [{"re": float(z.real), "im": float(z.imag)} for z in np.roots(num)]
 
     try:
         ol, ol_meta = open_loop_with_controller(diagram)
@@ -62,8 +62,8 @@ def analyze(diagram: dict[str, Any], *, run_dir: Path | None = None) -> dict[str
         "unchecked_reasons": meta["unchecked_reasons"],
         "num": num,
         "den": den,
-        "poles": [complex(p).real for p in poles] if poles else [],
-        "zeros": [complex(z).real for z in zeros] if zeros else [],
+        "poles": poles,
+        "zeros": zeros,
         **margins,
         "compose": {**meta, "open_loop": ol_meta},
         "paths": {
