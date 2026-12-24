@@ -62,6 +62,18 @@ def test_sampling_alias() -> None:
     assert out["result"]["nyquist_ok"] is False
 
 
+def test_laplace_inverse_refuses_improper() -> None:
+    with pytest.raises(ValueError, match="CD-LAPLACE-IMPROPER"):
+        _solve("laplace_inverse_pf", num=[1, 0, 0], den=[1, 1], t_eval=1.0)
+
+
+def test_laplace_inverse_impulse_is_not_added_to_f_t() -> None:
+    # s/(s+1) = 1 - 1/(s+1): f(t) = delta(t) - exp(-t)
+    out = _solve("laplace_inverse_pf", num=[1, 0], den=[1, 1], t_eval=1.0)
+    assert out["value"] == pytest.approx(-math.exp(-1.0))
+    assert out["result"]["direct_terms"] == pytest.approx([1.0])
+
+
 def test_laplace_inverse_pf() -> None:
     out = _solve("laplace_inverse_pf", num=[1], den=[1, 3, 2], t_eval=1.0)
     expected = math.exp(-1) - math.exp(-2)
