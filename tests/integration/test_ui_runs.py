@@ -1,6 +1,5 @@
 from pathlib import Path
 
-
 from fastapi.testclient import TestClient
 
 from electrical_engineer.ui_server.app import create_app

@@ -656,6 +656,9 @@ def create_app(root: Path | None = None) -> FastAPI:
     # Seeding renders figures on a background thread while requests render plots.
     install_matplotlib_lock()
     app = FastAPI()
+    from electrical_engineer.ui_server.json_body import JsonBodyRoute
+
+    app.router.route_class = JsonBodyRoute
     from electrical_engineer.runner.runs import project_root
 
     cwd = project_root(root)  # where execute() writes, also when started from a subfolder
@@ -1011,7 +1014,9 @@ def create_app(root: Path | None = None) -> FastAPI:
         lab_meta_mod.ensure_lab_meta(d, kind="circuit")
         try:
             body = await request.json()
-            out = apply_graph(d, body if isinstance(body, dict) else {}, author="human", op="ui_save")
+            if not isinstance(body, dict):  # must not replace the saved circuit with an empty one
+                raise GraphError("the circuit must be a JSON object")
+            out = apply_graph(d, body, author="human", op="ui_save")
         except GraphError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         return {"id": run_id, **out}
@@ -1218,7 +1223,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         hops = payload.get("hops", 1)
         try:
             hops_n = int(hops)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             hops_n = 1
         filters = {}
         for key in ("book_id", "chapter_id", "folder_tag", "domain_tag"):

@@ -20,6 +20,8 @@ def digital_timing(body: dict[str, Any]) -> dict[str, Any]:
     raw = body.get("gates") or ["AND", "NOT"]
     if isinstance(raw, str):
         gates = [part.strip() for part in raw.split(",") if part.strip()]
+    elif not isinstance(raw, (list, tuple)):
+        raise ValueError("gates must be a list or a comma-separated string")  # noqa: TRY004
     else:
         gates = [str(g) for g in raw]
     delay = float(body.get("delay_ns") or 2)

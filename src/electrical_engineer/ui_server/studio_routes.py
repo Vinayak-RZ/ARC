@@ -285,7 +285,10 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             analysis = str((body.get("analysis") if isinstance(body, dict) else None) or "tran").lower()
             if body.get("probe"):
                 probe = probe_label = str(body["probe"])
-            t_stop = float((body.get("t_stop") if isinstance(body, dict) else None) or 0.02)
+            try:
+                t_stop = float((body.get("t_stop") if isinstance(body, dict) else None) or 0.02)
+            except (TypeError, ValueError):
+                return JSONResponse({"ok": False, "error": "t_stop must be a number"}, status_code=400)
             gen_problem = {
                 "analysis": analysis,
                 "probe": probe,
