@@ -289,3 +289,16 @@ def test_uninstall_does_not_follow_a_link_out_of_the_folder(tmp_path: Path) -> N
     assert removed == []
     assert left and all("outside this folder" in note for note in left)
     assert _files(other) == before
+
+
+def test_smoke_never_deletes_what_it_did_not_create(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    into = _student_folder(tmp_path)
+    (into / "essay.txt").write_text("keep", encoding="utf-8")
+    old_default = tmp_path / ".vertical-pack-smoke"
+    old_default.mkdir()
+    (old_default / "essay.txt").write_text("keep", encoding="utf-8")
+    before = _files(tmp_path)
+    assert vertical_pack.smoke_contract(into)["pack_install_smoke"] is True
+    assert vertical_pack.smoke_contract()["pack_install_smoke"] is True
+    assert _files(tmp_path) == before

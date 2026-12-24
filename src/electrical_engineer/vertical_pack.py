@@ -399,29 +399,24 @@ def _probe_mcp_tools() -> dict[str, Any]:
 
 
 def smoke_contract(into: Path | None = None) -> dict[str, bool]:
-    target = into or Path.cwd() / ".vertical-pack-smoke"
-    target = Path(target)
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
-    try:
-        paths = install_pack(target, host="all")
-        pack_install_smoke = len(paths) > 0
-        mcp_paths = {
-            "cursor": target / ".cursor" / "mcp.json",
-            "claude": target / ".mcp.json",
-            "codex": target / ".codex" / "config.toml",
-        }
-        for host, mcp_path in mcp_paths.items():
-            assert mcp_path.is_file(), host
-        assert (target / ".cursor/skills/arc-ee/SKILL.md").is_file()
-        assert (target / ".cursor/skills/arc-ee-web-verify/SKILL.md").is_file()
-        assert (target / ".cursor/agents/ee-circuits.md").is_file()
-        removed, _left = uninstall_pack(target)
-        assert removed, "uninstall removed nothing"
-        assert not state_path(target).exists()
-    except (AssertionError, OSError, ValueError, FileNotFoundError):
-        pack_install_smoke = False
+    """Install and uninstall in a fresh folder (inside ``into`` when given); touch nothing else."""
+    if into is not None:
+        Path(into).mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="arc-smoke-", dir=into) as tmp:
+        target = Path(tmp)
+        try:
+            pack_install_smoke = len(install_pack(target, host="all")) > 0
+            for host, rel in MCP_FILES.items():
+                assert (target / rel).is_file(), host
+            assert (target / ".cursor/skills/arc-ee/SKILL.md").is_file()
+            assert (target / ".cursor/skills/arc-ee-web-verify/SKILL.md").is_file()
+            assert (target / ".cursor/agents/ee-circuits.md").is_file()
+            removed, left = uninstall_pack(target)
+            assert removed, "uninstall removed nothing"
+            assert not left, left
+            assert not state_path(target).exists()
+        except (AssertionError, OSError, ValueError, FileNotFoundError):
+            pack_install_smoke = False
     mat = matlab_status()
     matlab_optional = bool(mat.get("degrades_cleanly"))
     return {"pack_install_smoke": pack_install_smoke, "matlab_optional": matlab_optional}

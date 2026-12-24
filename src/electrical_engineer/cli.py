@@ -78,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     hsub.add_parser("doctor", help="Report engines and optional backends")
     smoke = hsub.add_parser("smoke", help="Install smoke + contract JSON for CI")
-    smoke.add_argument("--into", default=None, help="Temp homework dir (default: .vertical-pack-smoke)")
+    smoke.add_argument("--into", default=None, help="Parent for the fresh test folder (default: the system temp folder)")
     cs = sub.add_parser("control-studio", help="Control Studio CLI (same model as UI/MCP)")
     cs.add_argument("action", nargs="?", default="create", choices=("create", "validate", "simulate", "analyze", "export"))
     cs.add_argument("--session", dest="session_id")
