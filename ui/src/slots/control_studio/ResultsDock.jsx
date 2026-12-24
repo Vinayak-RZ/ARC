@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Expand, X } from "lucide-react";
 import { marginLine } from "../../control-studio/marginFormat.js";
+import { marginNote } from "./marginNote.js";
 import { StepChart } from "./StepChart.jsx";
 import { StatusChip } from "./StudioToolbar.jsx";
 import { HelpButton } from "../../components/HelpButton.jsx";
@@ -91,11 +92,8 @@ function MarginsStrip({ margins, stale }) {
   );
 }
 
-function marginNote(margins) {
-  if (!margins?.error_constants) return "";
-  return `Step error ${Number(margins.error_constants.ess_step).toPrecision(3)}${
-    margins.routh ? `, Routh ${margins.routh.stable ? "stable" : "unstable"}` : ""
-  }`;
+function responseTitle(data) {
+  return data?.input && data.input !== "step" ? `${data.input[0].toUpperCase()}${data.input.slice(1)} response` : "Step response";
 }
 
 function useUiTheme() {
@@ -197,6 +195,7 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
                 {stepData ? (
                   <StepChart
                     data={stepData}
+                    title={responseTitle(stepData)}
                     margins={margins}
                     windowS={windowS}
                     onWindowChange={pickWindow}

@@ -14,7 +14,7 @@ class TfParseError(ValueError):
 
 def _trim(poly: list[float]) -> list[float]:
     out = list(poly)
-    while len(out) > 1 and abs(out[-1]) < 1e-12:
+    while len(out) > 1 and out[-1] == 0:
         out.pop()
     return out
 
@@ -25,7 +25,8 @@ def _add(a: list[float], b: list[float]) -> list[float]:
     for i, c in enumerate(a):
         out[i] += c
     for i, c in enumerate(b):
-        out[i] += c
+        # What is left after two equal terms cancel is rounding, not a coefficient.
+        out[i] = 0.0 if abs(out[i] + c) <= 1e-15 * (abs(out[i]) + abs(c)) else out[i] + c
     return _trim(out)
 
 
@@ -71,7 +72,7 @@ def _tokenize(raw: str) -> list[_Tok]:
         if c.isspace():
             i += 1
             continue
-        if c in "()+*/":
+        if c in "()+-*/":
             if c == "*" and i + 1 < len(s) and s[i + 1] == "*":
                 tokens.append(_Tok("op", "**"))
                 i += 2

@@ -102,7 +102,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
 
-    def _write_studio_run_summary(run_dir: Path, diagram: dict, updated_at_ms: int | None) -> None:
+    def _write_studio_run_summary(run_dir: Path, diagram: dict, updated_at_ms: int | None, unchecked: bool) -> None:
         import json
         import time
 
@@ -113,7 +113,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
                 {
                     "title": title,
                     "recipe_id": "control-studio",
-                    "unchecked": False,
+                    "unchecked": unchecked,
                     "updated_at_ms": updated_at_ms or int(time.time() * 1000),
                 },
                 indent=2,
@@ -132,7 +132,6 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         def work() -> dict:
             payload = session_mod.load_session(session_id, root)
             run_dir = root / "runs" / session_id
-            _write_studio_run_summary(run_dir, payload.get("diagram") or {}, payload.get("updated_at_ms"))
             # One analysis serves both the simulated time span and the reported margins.
             an = analyze_mod.analyze(payload["diagram"], run_dir=run_dir)
             sim = simulate_mod.simulate(
@@ -141,6 +140,8 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
                 t_final=t_final,
                 margins=an if an.get("ok") and t_final == "auto" else None,
             )
+            unchecked = not (sim.get("ok") and sim.get("unchecked") is False)
+            _write_studio_run_summary(run_dir, payload.get("diagram") or {}, payload.get("updated_at_ms"), unchecked)
             if not sim.get("ok"):
                 return sim
             out = {**sim, "analyze": an}

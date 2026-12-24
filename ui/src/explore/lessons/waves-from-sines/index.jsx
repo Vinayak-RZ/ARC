@@ -62,7 +62,7 @@ function useFilter() {
   const kept = lowpass(1, fc);
   return {
     say: d < 0.08
-      ? { tone: "good", text: `Nearly a clean sine. The fast sines are almost gone, but so is ${Math.round((1 - kept) * 100)}% of the one you wanted.` }
+      ? { tone: "good", text: `Close to a sine now. The fast sines are almost gone, but so is ${Math.round((1 - kept) * 100)}% of the one you wanted.` }
       : { tone: "warn", text: `The fast sines are ${d > 0.25 ? "mostly still there" : "getting weaker"}, so the corners are ${d > 0.25 ? "only slightly rounded" : "melting away"}.` },
     left: { title: "A square wave after two low-pass filters in a row", chart: <LineChart label={`Filter output, distortion ${Math.round(d * 100)} percent`} x={[0, 2]} y={[-1.5, 1.5]} yTicks={[-1, 0, 1]} xLabel="cycles" lines={[target("square"), { points: out }]} /> },
     right: { title: "What is left of each sine", chart: (
