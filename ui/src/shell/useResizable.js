@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 const PREFIX = "arc.layout.";
 
@@ -95,9 +95,12 @@ export function useResizable({
     setMaxNow(Math.round(maxEff()));
   }, [apply, key, defaultPx, maxEff]);
 
-  // The container can mount after the first render (loading states). Reading
-  // .current during render makes the effect below re-run once it appears.
-  const mounted = containerRef?.current ?? null;
+  // The container can mount after the first render, or be replaced (loading states), without
+  // another render following. Check after every commit so the effect below always sees it.
+  const [mounted, setMounted] = useState(null);
+  useLayoutEffect(() => {
+    setMounted(containerRef?.current ?? null);
+  });
 
   // Restore saved size, and keep it inside bounds when the container changes.
   useEffect(() => {
