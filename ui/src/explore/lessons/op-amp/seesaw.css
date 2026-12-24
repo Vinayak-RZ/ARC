@@ -1,0 +1,5 @@
+.cx-pivot { fill: var(--ee-color-hairline-strong, #b7c0cc); }
+.cx-beam { stroke: var(--ee-color-primary); stroke-width: 6; stroke-linecap: round; }
+.cx-beam.is-second { stroke: var(--ee-color-copper, #a8562a); }
+.cx-hub { fill: var(--ee-color-ink); } .cx-hub.is-bad { fill: var(--ee-semantic-down); }
+.cx-end { fill: var(--ee-color-primary); } .cx-end.is-second { fill: var(--ee-color-copper, #a8562a); }

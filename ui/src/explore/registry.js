@@ -4,7 +4,7 @@ import { lazy } from "react";
 const metas = import.meta.glob("./lessons/*/meta.js", { eager: true, import: "default" });
 const pages = import.meta.glob("./lessons/*/index.jsx");
 
-const AREAS = ["Circuits", "Signals", "Control", "Machines", "Power electronics", "Power systems", "Communication", "Measurements", "Machine learning"];
+const AREAS = ["Circuits", "Electronics", "Signals", "Control", "Machines", "Power electronics", "Power systems", "Communication", "Measurements", "Machine learning"];
 const rank = (area) => (AREAS.indexOf(area) + 1 || AREAS.length + 1);
 
 /** Every Explore lesson, by area and then by its `order`. */
