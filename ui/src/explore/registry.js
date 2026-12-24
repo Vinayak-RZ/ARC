@@ -1,0 +1,20 @@
+import { lazy } from "react";
+
+// Each folder in ./lessons is one lesson: meta.js says what it is, index.jsx is the lesson itself.
+const metas = import.meta.glob("./lessons/*/meta.js", { eager: true, import: "default" });
+const pages = import.meta.glob("./lessons/*/index.jsx");
+
+const AREAS = ["Circuits", "Signals", "Control", "Machines", "Power electronics", "Power systems", "Communication", "Measurements", "Machine learning"];
+const rank = (area) => (AREAS.indexOf(area) + 1 || AREAS.length + 1);
+
+/** Every Explore lesson, by area and then by its `order`. */
+export const LESSONS = Object.entries(metas)
+  .map(([path, meta]) => {
+    const id = path.split("/")[2];
+    return { ...meta, id, Component: lazy(pages[`./lessons/${id}/index.jsx`]) };
+  })
+  .sort((a, b) => rank(a.area) - rank(b.area) || a.order - b.order);
+
+export const lessonById = (id) => LESSONS.find((l) => l.id === id) || null;
+export const lessonsForCourse = (code) => LESSONS.filter((l) => l.courses.includes(code));
+export const lessonAreas = () => [...new Set(LESSONS.map((l) => l.area))].map((area) => ({ area, lessons: LESSONS.filter((l) => l.area === area) }));

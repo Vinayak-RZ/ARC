@@ -1,0 +1,49 @@
+import { test, expect } from "@playwright/test";
+
+const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
+
+test("lessons open from Learn and from a course page, and Back returns to the list", async ({ page }) => {
+  await page.goto(`${BASE}/?view=learn`);
+  await page.getByRole("tab", { name: "Explore" }).click();
+  await page.getByRole("button", { name: /The feedback loop/ }).click();
+  await expect(page).toHaveURL(/tab=explore&focus=feedback-loop/);
+  await expect(page.getByRole("heading", { name: "What does a pole do?" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Control", exact: true })).toBeVisible();
+  await page.goto(`${BASE}/?view=learn&subject=eec-204`);
+  await page.getByRole("button", { name: /The feedback loop/ }).click();
+  await expect(page.getByRole("heading", { name: "What does a pole do?" })).toBeVisible();
+});
+
+test("Control Studio switches between Explore and Build", async ({ page }) => {
+  await page.goto(`${BASE}/?view=studio&tab=control&mode=explore`);
+  await expect(page.getByRole("heading", { name: "What does a pole do?" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Build", exact: true }).click();
+  await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
+});
+
+test("The feedback loop: dragging the pole changes the answer, and every step reaches its goal", async ({ page }) => {
+  await page.goto(`${BASE}/?view=learn&tab=explore&focus=feedback-loop`);
+  const say = page.getByTestId("cx-say");
+  const goal = page.getByTestId("cx-goal");
+  await expect(say).toContainText("overshoots by 35%");
+  const pole = page.getByRole("button", { name: /Pole at/ });
+  const b = (await pole.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 - 170, b.y + b.height / 2 + 30, { steps: 5 });
+  await page.mouse.up();
+  await expect(goal).toContainText("Done");
+  for (let i = 0; i < 60; i += 1) await pole.press("ArrowRight");
+  await expect(say).toContainText("Unstable");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByLabel(/Gain K/).fill("6");
+  await expect(say).toContainText("rings forever");
+  await expect(goal).toContainText("Done");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByLabel(/Delay/).fill("1.2");
+  await expect(goal).toContainText("Done");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByLabel(/Phase added/).fill("50");
+  await expect(goal).toContainText("Done");
+});

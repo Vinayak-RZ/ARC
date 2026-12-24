@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useCurriculum, useAchievements, postProgress, tryRecipe } from "../hooks/useLearn.js";
 import { MascotState } from "../components/MascotState.jsx";
+import { LessonLink } from "../explore/ExplorePage.jsx";
+import { lessonsForCourse } from "../explore/registry.js";
 
 const CONTENT_TABS = [
   { id: "notes", label: "Notes" },
@@ -165,6 +167,15 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
             : "Not started"}
         </p>
       </header>
+
+      {lessonsForCourse(subject.code).length ? (
+        <section aria-label="Interactive lessons">
+          <h2 className="learn-group-label">Learn by dragging</h2>
+          <div className="cx-course-lessons">
+            {lessonsForCourse(subject.code).map((l) => <LessonLink key={l.id} lesson={l} onNavigate={onNavigate} />)}
+          </div>
+        </section>
+      ) : null}
 
       <div className={subject.topics?.length ? "learn-subject-layout" : "learn-subject-layout is-single"}>
         {subject.topics?.length ? (

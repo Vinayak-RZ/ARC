@@ -5,6 +5,7 @@ import { PageHeader } from "../components/PageHeader.jsx";
 import { packLabel } from "../lib/packLabels.js";
 import { useCurriculum } from "../hooks/useLearn.js";
 import { useLayout } from "../store.js";
+import { ExplorePage } from "../explore/ExplorePage.jsx";
 
 const RevisionMap = lazy(() => import("../revision/RevisionMap.jsx").then((m) => ({ default: m.RevisionMap })));
 
@@ -189,8 +190,11 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
 
       <div className="learn-toolbar">
         <div className="rv-segmented" role="tablist" aria-label="Learn sections">
-          <button type="button" role="tab" aria-selected={tab !== "revision"} aria-pressed={tab !== "revision"} onClick={() => onNavigate?.({ view: "learn" })}>
+          <button type="button" role="tab" aria-selected={tab === "semesters"} aria-pressed={tab === "semesters"} onClick={() => onNavigate?.({ view: "learn" })}>
             Semesters
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "explore"} aria-pressed={tab === "explore"} onClick={() => onNavigate?.({ view: "learn", tab: "explore" })}>
+            Explore
           </button>
           <button type="button" role="tab" aria-selected={tab === "revision"} aria-pressed={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
             Revision map
@@ -206,7 +210,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
           </div>
         ) : null}
 
-      {tab !== "revision" ? (
+      {tab === "semesters" ? (
       <div
         className="learn-semester-rail"
         role="tablist"
@@ -243,7 +247,9 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
       </div>
       </div>
 
-      {tab === "revision" ? (
+      {tab === "explore" ? (
+        <ExplorePage lessonId={focus} onNavigate={onNavigate} />
+      ) : tab === "revision" ? (
         <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
           <RevisionMap onNavigate={onNavigate} focus={focus} viewMode={viewMode} />
         </Suspense>
@@ -271,7 +277,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
         </>
       )}
 
-      {tab !== "revision" ? (
+      {tab === "semesters" ? (
       <p className="learn-footer">
         <button type="button" className="rv-link" onClick={onOpenAchievements}>
           Achievements

@@ -1,0 +1,47 @@
+import { Suspense } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { lessonAreas, lessonById } from "./registry.js";
+import "./kit/explore.css";
+
+export function LessonLink({ lesson, onNavigate }) {
+  return (
+    <button type="button" className="cx-lesson" onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: lesson.id })}>
+      <span>
+        <strong>{lesson.title}</strong>
+        <span className="cx-lesson-q">{lesson.question}</span>
+        <span className="cx-lesson-meta">{lesson.courses.join(", ")} · about {lesson.minutes} min</span>
+      </span>
+      <ArrowRight size={16} aria-hidden />
+    </button>
+  );
+}
+
+/** Learn, Explore: the list of lessons, or one open lesson. */
+export function ExplorePage({ lessonId, onNavigate }) {
+  const lesson = lessonById(lessonId);
+  const toList = () => onNavigate?.({ view: "learn", tab: "explore" });
+  if (lesson) {
+    return (
+      <div className="cx-page">
+        <p className="cx-back">
+          <button type="button" className="rv-link" onClick={toList}><ArrowLeft size={14} aria-hidden /> All lessons</button>
+          <span>{lesson.title}</span>
+        </p>
+        <Suspense fallback={<div className="cx-inner" aria-busy="true" style={{ minHeight: 640 }} />}>
+          <lesson.Component onDone={toList} />
+        </Suspense>
+      </div>
+    );
+  }
+  return (
+    <div className="cx-page">
+      <p className="cx-lede">Short lessons you learn by dragging things. Each one asks a few questions and takes a few minutes.</p>
+      {lessonAreas().map(({ area, lessons }) => (
+        <section key={area} className="cx-area-list" aria-label={area}>
+          <h2>{area}</h2>
+          <div>{lessons.map((l) => <LessonLink key={l.id} lesson={l} onNavigate={onNavigate} />)}</div>
+        </section>
+      ))}
+    </div>
+  );
+}

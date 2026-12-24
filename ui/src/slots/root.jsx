@@ -7,7 +7,7 @@ const Canvas = lazy(() => import("./canvas/Canvas.jsx").then((m) => ({ default: 
 const Library = lazy(() => import("./library.jsx").then((m) => ({ default: m.Library })));
 const VisualGallery = lazy(() => import("./gallery.jsx").then((m) => ({ default: m.VisualGallery })));
 const ControlStudio = lazy(() =>
-  import("./control_studio/ControlStudio.jsx").then((m) => ({ default: m.ControlStudio })),
+  import("./control_studio/ControlStudioHome.jsx").then((m) => ({ default: m.ControlStudioHome })),
 );
 const DigitalStudio = lazy(() =>
   import("./digital_studio/DigitalStudio.jsx").then((m) => ({ default: m.DigitalStudio })),
