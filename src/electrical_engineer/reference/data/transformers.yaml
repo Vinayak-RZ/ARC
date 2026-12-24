@@ -5,7 +5,7 @@
   values:
     phase_shift_hv_to_lv_deg: -30.0
   value_conditions:
-    phase_shift_hv_to_lv_deg: clock 11 => -30 deg HV leads; LV lags HV 30 deg
+    phase_shift_hv_to_lv_deg: angle by which LV lags HV; clock 11 => 330 = -30 deg, so LV leads HV by 30 deg
   confidence: verified_dual
   source:
     title: IEC 60076-1
@@ -18,7 +18,7 @@
     url: https://webstore.iec.ch/en/publication/28
   url: https://webstore.iec.ch/en/publication/28
   license: Factual phase relationship
-  verification: Dyn11 trap -30 not +30
+  verification: LV vector at 11 o'clock with HV at 12, 30 deg ahead; -30 is a lag, not a lead
 
 - id: VECTOR_YD1
   domain: transformers
@@ -27,7 +27,7 @@
   values:
     phase_shift_hv_to_lv_deg: 30.0
   value_conditions:
-    phase_shift_hv_to_lv_deg: clock 1 => +30 deg
+    phase_shift_hv_to_lv_deg: angle by which LV lags HV; clock 1 => +30 deg, so LV lags HV by 30 deg
   confidence: verified_dual
   source:
     title: IEC 60076-1

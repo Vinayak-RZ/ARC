@@ -52,6 +52,7 @@ def cmd_engine(name: str, payload: dict[str, Any]) -> int:
                 length_km=float(payload["length_km"]),
                 spacing_m=float(payload["spacing_m"]) if payload.get("spacing_m") is not None else None,
                 n_bundled=int(payload.get("n_bundled", 1)),
+                bundle_spacing_m=float(payload["bundle_spacing_m"]) if payload.get("bundle_spacing_m") is not None else None,
                 freq_hz=float(payload.get("freq_hz", 50.0)),
                 temp_c=float(payload["temp_c"]) if payload.get("temp_c") is not None else None,
             )

@@ -38,6 +38,6 @@ electrical-engineer reference engine idmt '{"curve_id":"IEC_SI","tms":0.1,"i_rat
 2. **c factor omitted:** Ik'' without c is wrong for IEC 60909 wording.
 3. **GMR vs radius:** line reactance uses GMR (bundled formula in engine).
 4. **75 °C vs 20 °C R:** conductor record keys differ; state which you used.
-5. **Dyn11:** HV-to-LV shift is **-30°**, not +30°.
+5. **Dyn11:** LV **leads** HV by 30°. `phase_shift_hv_to_lv_deg` is the LV *lag*, hence **-30°**; read `lv_leads_hv_deg` (+30) if unsure.
 
 Cite `source.title`, `edition`, `clause`, and `verification` in student-facing answers.
