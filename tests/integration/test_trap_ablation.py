@@ -53,6 +53,9 @@ def test_ablation_im_torque_needs_three_phase_factor() -> None:
 
     r = solve_induction_motor(
         {
+            "f_hz": 50,
+            "poles": 4,
+            "v_line_v": 415,
             "r1_ohm": 0.5,
             "x1_ohm": 1.2,
             "r2p_ohm": 0.4,
