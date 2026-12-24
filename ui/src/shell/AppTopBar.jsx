@@ -34,6 +34,8 @@ export function AppTopBar({ onNavigate, runMeta }) {
   const studioTab = useLayout((s) => s.studioTab) || "home";
   const studioLab = useLayout((s) => s.studioLab);
   const currentRunId = useLayout((s) => s.currentRunId);
+  const openWorkspace = useLayout((s) => s.openWorkspace);
+  const setOpenWorkspace = useLayout((s) => s.setOpenWorkspace);
 
   let crumb = null;
   if (view === "home") {
@@ -54,6 +56,14 @@ export function AppTopBar({ onNavigate, runMeta }) {
     crumb = (
       <Crumb>
         <span className="breadcrumb-current">Learn</span>
+      </Crumb>
+    );
+  } else if (view === "workspaces" && openWorkspace) {
+    crumb = (
+      <Crumb>
+        <CrumbLink onClick={() => setOpenWorkspace(null)}>Workspaces</CrumbLink>
+        <CrumbSep />
+        <span className="breadcrumb-current">{openWorkspace.name}</span>
       </Crumb>
     );
   } else if (view === "workspaces") {

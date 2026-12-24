@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { isDesktop } from "./workspaces/desktop.js";
 
 const SIDEBAR_KEY = "arc-sidebar-collapsed";
 
@@ -27,6 +28,7 @@ function writeSidebarCollapsed(collapsed) {
 export function normalizeView(view) {
   if (view === "runs") return "problems";
   if (view === "control-studio") return "studio";
+  if (view === "workspaces" && !isDesktop) return "home";
   return view;
 }
 
@@ -69,6 +71,8 @@ export const useLayout = create((set) => ({
   agentEditing: false,
   themeMode: "light",
   commandOpen: false,
+  openWorkspace: null, // {id, name, path_on_disk, path?, page?}
+  studioPrefill: null, // {kind, values}: used once by the syllabus studio it names
   parametersOpen: false,
   parametersStale: false,
   problemTab: "work",
@@ -124,6 +128,8 @@ export const useLayout = create((set) => ({
     set({ sidebarCollapsed });
   },
   setThemeMode: (themeMode) => set({ themeMode }),
+  setOpenWorkspace: (openWorkspace) => set({ openWorkspace }),
+  setStudioPrefill: (studioPrefill) => set({ studioPrefill }),
   setCommandOpen: (commandOpen) => set({ commandOpen }),
   setParametersOpen: (parametersOpen) => set({ parametersOpen }),
   setProblemTab: (problemTab) => set({ problemTab }),

@@ -11,6 +11,7 @@ import {
   formatReadout,
 } from "./syllabusFields.js";
 import { StudyFigures } from "./studyFigures.jsx";
+import { useLayout } from "../store.js";
 
 const READOUT_FIRST = [
   "eta_percent",
@@ -43,7 +44,13 @@ const READOUT_FIRST = [
 
 export function SyllabusStudio({ kind }) {
   const spec = FIELDS[kind] || [];
-  const [values, setValues] = useState(() => defaultsFor(kind));
+  const [values, setValues] = useState(() => {
+    const { studioPrefill } = useLayout.getState();
+    const sent = studioPrefill?.kind === kind ? studioPrefill.values : {};
+    return { ...defaultsFor(kind), ...Object.fromEntries(Object.entries(sent).map(([k, v]) => [k, String(v)])) };
+  });
+  // Used once: opening the studio again later starts from its own defaults.
+  useEffect(() => useLayout.getState().setStudioPrefill(null), []);
   const [out, setOut] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);

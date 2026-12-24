@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Bot,
+  FolderOpen,
   GraduationCap,
   Home,
   ListChecks,
@@ -12,12 +13,14 @@ import {
 import { useLayout } from "../store.js";
 import { applyTheme, resolveTheme } from "./theme.js";
 import { ArcMascot } from "../mascot/index.js";
+import { isDesktop } from "../workspaces/desktop.js";
 
 const PRIMARY = [
   { id: "home", label: "Home", icon: Home },
   { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "problems", label: "Problems", icon: ListChecks },
   { id: "studio", label: "Studios", icon: Workflow },
+  ...(isDesktop ? [{ id: "workspaces", label: "Workspaces", icon: FolderOpen }] : []),
   { id: "agents", label: "Agents", icon: Bot },
   { id: "library", label: "Library", icon: BookOpen },
 ];

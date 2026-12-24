@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:unit": "node --test \"src/revision/*.test.js\" \"src/studio-engine/**/*.test.js\" \"src/studio-engine/circuit/**/*.test.js\" \"src/formatAnswer.test.js\"",
+    "test:unit": "node --test \"src/revision/*.test.js\" \"src/workspaces/*.test.js\" \"src/studio-engine/**/*.test.js\" \"src/studio-engine/circuit/**/*.test.js\" \"src/formatAnswer.test.js\"",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "test:e2e:wire": "playwright test -c e2e/playwright.config.ts studio-wire-selection.spec.ts"
   },
@@ -14,6 +14,7 @@
     "cmdk": "^1.1.1",
     "katex": "^0.19.1",
     "lucide-react": "^1.72.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zustand": "^5.0.0"
