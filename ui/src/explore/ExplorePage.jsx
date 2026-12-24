@@ -1,17 +1,28 @@
 import { Suspense } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { lessonAreas, lessonById } from "./registry.js";
 import "./kit/explore.css";
+
+/** The small line drawing on a lesson's card. */
+export function LessonArt({ art }) {
+  if (!art) return null;
+  return (
+    <svg className="cx-art" viewBox="0 0 64 44" aria-hidden="true">
+      <path d={art[0]} />
+      <path className="is-accent" d={art[1]} />
+    </svg>
+  );
+}
 
 export function LessonLink({ lesson, onNavigate }) {
   return (
     <button type="button" className="cx-lesson" onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: lesson.id })}>
+      <LessonArt art={lesson.art} />
       <span>
         <strong>{lesson.title}</strong>
         <span className="cx-lesson-q">{lesson.question}</span>
         <span className="cx-lesson-meta">{lesson.courses.join(", ")} · about {lesson.minutes} min</span>
       </span>
-      <ArrowRight size={16} aria-hidden />
     </button>
   );
 }

@@ -19,3 +19,10 @@ export const lessonById = (id) => LESSONS.find((l) => l.id === id) || null;
 export const lessonsForCourse = (code) => LESSONS.filter((l) => l.courses.includes(code));
 export const lessonsForTopic = (id) => LESSONS.filter((l) => l.topics?.includes(id));
 export const lessonAreas = () => [...new Set(LESSONS.map((l) => l.area))].map((area) => ({ area, lessons: LESSONS.filter((l) => l.area === area) }));
+
+/** Two lessons to show on Home. They change each day, and come from different areas. */
+export function todaysLessons(day = Math.floor(Date.now() / 86_400_000)) {
+  const first = LESSONS[(day * 7) % LESSONS.length];
+  const others = LESSONS.filter((l) => l.area !== first.area);
+  return [first, others[(day * 5) % others.length]];
+}

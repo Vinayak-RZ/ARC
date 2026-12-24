@@ -17,6 +17,8 @@ import { SetupGuide } from "../components/SetupGuide.jsx";
 import { engineSummary } from "../lib/engineHelp.js";
 import { useResizable } from "../shell/useResizable.js";
 import { Splitter } from "../shell/Splitter.jsx";
+import { LessonArt } from "../explore/ExplorePage.jsx";
+import { todaysLessons } from "../explore/registry.js";
 import { relativeTime } from "../units/format.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 
@@ -267,6 +269,27 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
             </ul>
           </section>
 
+          <section className="rv-panel" aria-labelledby="lessons-heading">
+            <div className="rv-panel-head">
+              <h2 id="lessons-heading">Learn by dragging</h2>
+              <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "explore" })}>
+                All lessons
+              </button>
+            </div>
+            <ul className="rv-rows is-tight">
+              {todaysLessons().map((l) => (
+                <li key={l.id}>
+                  <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: l.id })}>
+                    <LessonArt art={l.art} />
+                    <span className="rv-row-main">
+                      <span className="rv-row-title">{l.title}</span>
+                      <span className="rv-row-meta">{l.area}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         </aside>
         <Splitter
           resizable={railSplit}
