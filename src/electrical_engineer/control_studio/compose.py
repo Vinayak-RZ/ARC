@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from electrical_engineer.control_studio.library import dc_motor_tf, first_order_tf, pid_tf
+from electrical_engineer.control_studio.library import dc_motor_tf, first_order_tf, num_param, pid_tf
 from electrical_engineer.control_studio.schema import StudioError, parse_diagram
 from electrical_engineer.engines.block_diagram import _parse_tf, compose_plant, plant_problem_dict
 
@@ -29,7 +29,7 @@ def _block_tf(block: dict[str, Any]):
     if btype in ("step", "ramp", "sine", "scope"):
         return control.tf([1.0], [1.0])
     if btype == "gain":
-        k = float(p.get("k") or p.get("gain") or 1.0)
+        k = num_param(p, "k", "gain", default=1.0)
         return control.tf([k], [1.0])
     if btype == "transfer_function":
         return _parse_tf({"tf": p.get("tf"), "num": p.get("num"), "den": p.get("den")})
@@ -40,18 +40,18 @@ def _block_tf(block: dict[str, Any]):
     if btype == "pid":
         return pid_tf(p)
     if btype == "lead":
-        alpha = float(p.get("alpha") or 2.0)
-        tau = float(p.get("tau") or 0.1)
+        alpha = num_param(p, "alpha", default=2.0)
+        tau = num_param(p, "tau", default=0.1)
         return control.tf([alpha * tau, 1.0], [tau, 1.0])
     if btype == "lag":
-        beta = float(p.get("beta") or 5.0)
-        tau = float(p.get("tau") or 1.0)
+        beta = num_param(p, "beta", default=5.0)
+        tau = num_param(p, "tau", default=1.0)
         return control.tf([tau, 1.0], [beta * tau, 1.0])
     if btype == "lead_lag":
-        alpha = float(p.get("alpha") or 2.0)
-        beta = float(p.get("beta") or 5.0)
-        tau_lead = float(p.get("tau") or 0.1)
-        tau_lag = float(p.get("tau_lag") or 1.0)
+        alpha = num_param(p, "alpha", default=2.0)
+        beta = num_param(p, "beta", default=5.0)
+        tau_lead = num_param(p, "tau", default=0.1)
+        tau_lag = num_param(p, "tau_lag", default=1.0)
         lead = control.tf([alpha * tau_lead, 1.0], [tau_lead, 1.0])
         lag = control.tf([tau_lag, 1.0], [beta * tau_lag, 1.0])
         return control.series(lead, lag)
@@ -60,7 +60,7 @@ def _block_tf(block: dict[str, Any]):
     if btype == "derivative":
         return control.tf([1.0, 0.0], [1.0])
     if btype == "delay":
-        tau = float(p.get("tau_s") or p.get("tau") or 0.1)
+        tau = num_param(p, "tau_s", "tau", default=0.1)
         order = max(1, int(p.get("order") or 1))
         num, den = control.pade(tau, order)
         return control.tf(num, den)
