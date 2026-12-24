@@ -28,7 +28,11 @@ test.afterAll(async () => {
   const gone = new Promise((done) => server.once("exit", done));
   server.kill();
   await gone;
-  rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  try {
+    rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch {
+    // Windows can hold a stopped server's folder for a while. It is in the temp folder.
+  }
 });
 
 test("add notes with symbols, search inside them, and refuse what cannot be added", async ({ page }) => {
