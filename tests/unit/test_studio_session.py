@@ -1,5 +1,10 @@
 """Shared studio session store: op log, undo/redo, merges, listing."""
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from electrical_engineer.studio_kernel import session as kernel
@@ -89,3 +94,57 @@ def test_stable_session_id_and_extra_fields(tmp_path):
                        presence_author="agent", root=tmp_path)
     assert out["session_id"] == "dm-run-1" and out["run_binding"] == {"k": 2}
     assert store.load("dm-run-1", root=tmp_path)["presence"]["last_author"] == "agent"
+
+
+_WRITER = """
+import sys
+from pathlib import Path
+from electrical_engineer.signals_studio import state
+for i in range(80):
+    state.apply_change(author="agent", view="sampling", params={"f": i + 1}, root=Path(sys.argv[1]))
+"""
+
+
+def test_one_process_writes_while_another_reads(tmp_path):
+    """No half-written file is ever read, and no write is lost to a reader holding the file (Windows)."""
+    from electrical_engineer.signals_studio import state
+
+    state.load_state(tmp_path)
+    src = str(Path(kernel.__file__).resolve().parents[2])
+    writer = subprocess.Popen(
+        [sys.executable, "-c", _WRITER, str(tmp_path)], stderr=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": src}
+    )
+    seen = [1.0]
+    while writer.poll() is None:
+        seen.append(state.load_state(tmp_path)["views"]["sampling"]["f"])
+    assert writer.returncode == 0, writer.stderr.read()
+    assert len(seen) > 20
+    assert state.load_state(tmp_path)["views"]["sampling"]["f"] == 80
+    folder = tmp_path / ".electrical-engineer" / "signals_studio"
+    assert not [p.name for p in folder.iterdir() if "damaged" in p.name or p.name.endswith(".tmp")]
+
+
+def test_a_failed_save_leaves_the_old_file_and_no_litter(tmp_path, monkeypatch):
+    path = tmp_path / "a.json"
+    kernel.write_file(path, "1")
+    tries = []
+
+    def locked(*_):
+        tries.append(1)
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(kernel.os, "replace", locked)
+    monkeypatch.setattr(kernel.time, "sleep", lambda _: None)
+    with pytest.raises(PermissionError):
+        kernel.write_file(path, "2")
+    assert len(tries) > 5 and path.read_text() == "1" and [p.name for p in tmp_path.iterdir()] == ["a.json"]
+
+
+def test_a_damaged_session_is_an_error_not_a_crash_and_stays_on_disk(tmp_path):
+    store = SessionStore("t", "t-", root=lambda: tmp_path)
+    sid = store.create({"title": "A"}, author="human", target="x")["session_id"]
+    store.path(sid).write_text('{"diagram": ', encoding="utf-8")
+    with pytest.raises(SessionError, match="corrupt"):
+        store.load(sid)
+    assert store.path(sid).read_text(encoding="utf-8") == '{"diagram": '
+    assert store.list() == []

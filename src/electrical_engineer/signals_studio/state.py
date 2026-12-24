@@ -5,6 +5,9 @@ whether it animates (navigation: logged, not undo steps), notes, and an optional
 ``default`` is the one shared workspace the studio opens with, so a student and an agent who
 name no workspace share it as before. A run gets its own (``run-<run_id>``).
 
+A damaged file opens with defaults for whatever no longer reads, and is kept beside the new one as
+``sg-<workspace>.json.damaged-<time>``.
+
 Files under ``<project>/.electrical-engineer/signals_studio/``: ``sg-<workspace>.json`` per
 workspace, and ``results/<workspace>.json`` for the readouts the open browser last reported. An
 older single ``state.json`` is copied into the default workspace the first time it is opened.
@@ -17,7 +20,6 @@ older single ``state.json`` is copied into the default workspace the first time 
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 from pathlib import Path
@@ -30,7 +32,12 @@ from electrical_engineer.signals_studio.schema import (
     defaults,
     validate_patch,
 )
-from electrical_engineer.studio_kernel.session import SessionStore, studio_dir
+from electrical_engineer.studio_kernel.session import (
+    SessionStore,
+    read_json,
+    studio_dir,
+    write_file,
+)
 
 DEFAULT = "default"
 PREFIX = "sg-"
@@ -65,36 +72,107 @@ def _short(sid: str) -> str:
     return sid.removeprefix(PREFIX)
 
 
+def _same_kind(default: Any, saved: Any) -> bool:
+    """Is the saved value the kind of thing this field holds (number, text, yes/no, list, object)?"""
+    if isinstance(default, bool) or isinstance(saved, bool):
+        return isinstance(default, bool) and isinstance(saved, bool)
+    if isinstance(default, (int, float)):
+        return isinstance(saved, (int, float))
+    return isinstance(saved, type(default))
+
+
+def _view(base: dict[str, Any], saved: Any) -> dict[str, Any]:
+    """A view's values over its defaults; a value of the wrong kind falls back to the default."""
+    if not isinstance(saved, dict):
+        return dict(base)
+    return {**base, **{k: v for k, v in saved.items() if k not in base or _same_kind(base[k], v)}}
+
+
 def _complete(views: Any) -> dict[str, Any]:
     base = defaults()
     views = views if isinstance(views, dict) else {}
-    return {v: {**base[v], **(views.get(v) or {})} for v in VIEWS}
+    return {v: _view(base[v], views.get(v, {})) for v in VIEWS}
+
+
+def _damaged(payload: dict[str, Any]) -> bool:
+    """Is some part of the file not what this studio writes (a view stored as text, a log that is no list)?"""
+    diagram = payload.get("diagram")
+    views = diagram.get("views") if isinstance(diagram, dict) else None
+    if not isinstance(views, dict):
+        return True
+    base = defaults()
+    if any(not isinstance(views[v], dict) or any(k in base[v] and not _same_kind(base[v][k], x) for k, x in views[v].items()) for v in VIEWS if v in views):
+        return True
+    lists = [payload.get(k) or [] for k in ("op_log", "undo_stack", "redo_stack", "notes")]
+    if any(not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows) for rows in lists):
+        return True
+    return not isinstance(payload.get("revision") or 0, int) or not isinstance(payload.get("presence") or {}, dict)
 
 
 def _legacy(root: Path) -> dict[str, Any] | None:
     path = studio_dir("signals_studio", root) / "state.json"
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = read_json(path)
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
 
 
-def _ensure(sid: str, root: Path | None, *, title: str | None = None, run_id: str | None = None) -> dict[str, Any]:
-    try:
-        return STORE.load(sid, root)
-    except SignalsStudioError:
-        pass
-    old = _legacy(_root(root)) if sid == PREFIX + DEFAULT else None
+def _salvage(payload: dict[str, Any], sid: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(what the diagram held, the fields beside it) of a damaged file, keeping only what still reads."""
+    diagram = payload.get("diagram") if isinstance(payload.get("diagram"), dict) else {}
+    binding = payload.get("run_binding")
+    notes = payload.get("notes")
     extra: dict[str, Any] = {
-        "view": (old or {}).get("view") if (old or {}).get("view") in VIEWS else VIEWS[0],
-        "running": bool((old or {}).get("running")),
+        "notes": [
+            *([n for n in notes if isinstance(n, dict)] if isinstance(notes, list) else []),
+            {"at_ms": _now_ms(), "author": "agent", "view": None,
+             "text": f"This workspace's file was damaged. What could be read was kept; the rest is back to its defaults. The damaged file is kept beside it, as {sid}.json.damaged-(time)."},
+        ]
+    }
+    if isinstance(binding, dict) and _WS.match(str(binding.get("run_id"))):
+        extra["run_binding"] = {"run_id": binding["run_id"]}
+    title = diagram.get("title") if isinstance(diagram.get("title"), str) else None
+    return {**payload, "title": title, "views": diagram.get("views")}, extra
+
+
+def _ensure(
+    sid: str, root: Path | None, *, title: str | None = None, run_id: str | None = None, write: bool = True
+) -> dict[str, Any]:
+    """The stored workspace, or a new one: saved, unless ``write`` is off (reading must not create files).
+
+    A damaged file is not an error: the workspace opens with what in it still reads and defaults for
+    the rest, and the file is kept under another name before anything is saved in its place.
+    """
+    old: dict[str, Any] = {}
+    kept_fields: dict[str, Any] = {}
+    detail: dict[str, Any] | None = None
+    damaged = STORE.path(sid, root).is_file()
+    if damaged:
+        try:
+            payload = STORE.load(sid, root)
+        except SignalsStudioError:
+            payload = {}
+        if payload and not _damaged(payload):
+            return payload
+        old, kept_fields = _salvage(payload, sid)
+    elif sid == PREFIX + DEFAULT:
+        old = _legacy(_root(root)) or {}
+        detail = {"migrated": "state.json"} if old else None
+    extra: dict[str, Any] = {
+        "view": old.get("view") if old.get("view") in VIEWS else VIEWS[0],
+        "running": old.get("running") is True,
         "notes": [],
     }
     if run_id:
         extra["run_binding"] = {"run_id": run_id}
-    diagram = {"title": title or ("Default workspace" if sid == PREFIX + DEFAULT else _short(sid)), "views": _complete((old or {}).get("views"))}
-    detail = {"migrated": "state.json"} if old else None
+    extra.update(kept_fields)
+    name = title or (old.get("title") if damaged else None) or ("Default workspace" if sid == PREFIX + DEFAULT else _short(sid))
+    diagram = {"title": name, "views": _complete(old.get("views"))}
+    if not write:  # what create() would store, so the first edit continues from the same revision
+        return {"diagram": diagram, "revision": 1, "updated_at_ms": _now_ms(), **extra}
+    if damaged:
+        detail = {"recovered": STORE.set_aside(sid, root)}
     return STORE.create(diagram, author="human", target="workspace", detail=detail, session_id=sid, extra=extra, root=root)
 
 
@@ -283,14 +361,12 @@ def save_results(view: str, revision: int, readouts: list[dict[str, Any]], root:
     path = _results_path(workspace_id(workspace), root)
     data = load_results(root, workspace=workspace)
     data[view] = {"revision": int(revision), "at_ms": _now_ms(), "readouts": clean}
-    tmp = path.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    write_file(path, json.dumps(data, indent=2))
 
 
 def load_results(root: Path | None = None, *, workspace: str | None = None) -> dict[str, Any]:
     try:
-        data = json.loads(_results_path(workspace_id(workspace), root).read_text(encoding="utf-8"))
+        data = read_json(_results_path(workspace_id(workspace), root))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}

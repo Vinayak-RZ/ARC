@@ -132,3 +132,47 @@ def test_syllabus_signals_forwards_to_the_studio():
     assert next(r for r in studio["readouts"] if r["id"] == "alias")["status"] == "verified"
     conv = run("signals", {"kind": "convolution", "x": [1, 2], "h": [1, 1]})
     assert conv["y"] == [1, 3, 2] and conv["signals_studio"]["params"]["x_values"] == [1, 2]
+
+
+SOUND = {"title": "Homework", "views": {"series": {"N": 21}, "sampling": {"f": 9.0}}}
+
+
+@pytest.mark.parametrize(
+    ("content", "series_n", "sampling_f", "title"),
+    [
+        ('{"diagram": {"views": {"ser', 5, 3.0, "Default workspace"),
+        ("", 5, 3.0, "Default workspace"),
+        ("[1, 2]", 5, 3.0, "Default workspace"),
+        (json.dumps({"revision": 3}), 5, 3.0, "Default workspace"),
+        (json.dumps({"revision": 3, "diagram": {**SOUND, "views": {**SOUND["views"], "series": "abc"}}}), 5, 9.0, "Homework"),
+        (json.dumps({"revision": 3, "diagram": {**SOUND, "views": {**SOUND["views"], "series": [1]}}}), 5, 9.0, "Homework"),
+        (json.dumps({"revision": 3, "diagram": {**SOUND, "views": {"series": {"N": "abc"}, "sampling": {"f": 9.0}}}}), 5, 9.0, "Homework"),
+        (json.dumps({"revision": 3, "diagram": SOUND, "op_log": "text"}), 21, 9.0, "Homework"),
+    ],
+)
+def test_a_damaged_workspace_opens_and_the_damaged_file_is_kept(tmp_path, content, series_n, sampling_f, title):
+    folder = tmp_path / ".electrical-engineer" / "signals_studio"
+    folder.mkdir(parents=True)
+    (folder / "sg-default.json").write_text(content, encoding="utf-8")
+    client = TestClient(create_app(tmp_path))
+    for _ in range(2):
+        st = client.get("/api/signals/state")
+        assert st.status_code == 200, st.text
+        body = st.json()
+        assert (body["views"]["series"]["N"], body["views"]["sampling"]["f"], body["title"]) == (series_n, sampling_f, title)
+        assert "damaged" in body["notes"][-1]["text"] and len(body["notes"]) == 1
+    assert client.put("/api/signals/state", json={"view": "sampling", "params": {"fs": 50}}).status_code == 200
+    kept = [p for p in folder.iterdir() if ".damaged-" in p.name]
+    assert len(kept) == 1 and kept[0].read_text(encoding="utf-8") == content
+    assert [w["workspace"] for w in client.get("/api/signals/workspaces").json()["workspaces"]] == ["default"]
+
+
+@pytest.mark.parametrize("bad", ['{"views": {"ser', json.dumps({"views": {"series": "abc", "sampling": {"f": 9.0}}}), json.dumps({"views": {"series": [1]}})])
+def test_a_damaged_old_state_json_opens_and_is_left_alone(tmp_path, bad):
+    folder = tmp_path / ".electrical-engineer" / "signals_studio"
+    folder.mkdir(parents=True)
+    (folder / "state.json").write_text(bad, encoding="utf-8")
+    st = state_mod.load_state(tmp_path)
+    assert st["views"]["series"]["N"] == DEFAULTS["series"]["N"]
+    assert st["views"]["sampling"]["f"] == (9.0 if "9.0" in bad else DEFAULTS["sampling"]["f"])
+    assert (folder / "state.json").read_text(encoding="utf-8") == bad
