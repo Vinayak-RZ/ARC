@@ -1,0 +1,6 @@
+.rg-line path { fill: none; stroke: var(--ee-color-primary); stroke-linecap: round; }
+.rg-line .rg-arrow { fill: var(--ee-color-surface-card); stroke-width: 2; stroke-linejoin: round; }
+.rg-line text { font-size: 15px; font-weight: 600; fill: var(--ee-color-ink); }
+.rg-line.is-over path { stroke: var(--ee-color-error, #d0312d); }
+.rg-line.is-over text { fill: var(--ee-color-error, #d0312d); }
+.rg-bus { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 3; }
