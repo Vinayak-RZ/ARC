@@ -13,6 +13,7 @@ and clears ``redo_stack``; undo moves the top to ``redo_stack``; redo moves it b
 from __future__ import annotations
 
 import json
+import os
 import time
 import uuid
 from collections.abc import Callable
@@ -34,6 +35,36 @@ def _now_ms() -> int:
 
 def _copy(value: Any) -> Any:
     return json.loads(json.dumps(value))
+
+
+def _patiently(action: Callable[[], Any], errors: tuple[type[Exception], ...], tries: int) -> Any:
+    """Run ``action``, trying again for a moment: on Windows a file another process has open can't be replaced or read."""
+    for i in range(tries):
+        try:
+            return action()
+        except errors:
+            if i == tries - 1:
+                raise
+            time.sleep(min(0.1, 0.005 * 2**i))
+
+
+def write_file(path: Path, text: str) -> None:
+    """Write next to ``path``, then swap it in, so no reader (and no crash) ever sees half a file."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        _patiently(lambda: os.replace(tmp, path), (PermissionError,), 25)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def read_json(path: Path) -> Any:
+    """The file's JSON. Raises ValueError when it is damaged."""
+    # A file that does not parse gets a second look: an older Arc still running may be writing it in place.
+    return _patiently(
+        lambda: json.loads(_patiently(lambda: path.read_text(encoding="utf-8"), (PermissionError,), 25)), (ValueError,), 4
+    )
 
 
 def append_op(
@@ -138,13 +169,23 @@ class SessionStore:
         path = self.path(session_id, root)
         if not path.is_file():
             raise self.error(f"unknown session {session_id}")
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = read_json(path)
+        except ValueError:
+            data = None
         if not isinstance(data, dict):
             raise self.error("corrupt session file")
         return data
 
+    def set_aside(self, session_id: str, root: Path | None = None) -> str:
+        """Keep a damaged session file under another name (which ``list`` ignores); returns that name."""
+        path = self.path(session_id, root)
+        kept = path.with_name(f"{path.name}.damaged-{_now_ms()}")
+        _patiently(lambda: os.replace(path, kept), (PermissionError,), 25)
+        return kept.name
+
     def save(self, session_id: str, payload: dict[str, Any], root: Path | None = None) -> None:
-        self.path(session_id, root).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        write_file(self.path(session_id, root), json.dumps(payload, indent=2))
         try:
             from electrical_engineer.ui_server.studio_events import publish
         except ImportError:
