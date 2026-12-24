@@ -1,6 +1,6 @@
 {
   "schema": "arc.benchmark.answer_key.v0.1",
-  "key_sha256": "28c1f61b7a41d2b894806c322618ecdafe562b15cc9e2c9fd5afeb854bc69b5b",
+  "key_sha256": "18b0a66f29632b06903dd21dc179b2302ab98175b8bbed23609afbaae64d665c",
   "answers": {
     "power/agc-eec301-01-s118": {
       "reference": {
@@ -593,7 +593,7 @@
     },
     "power/pu-base-12-01-s137": {
       "reference": {
-        "value": 0.2
+        "value": 0.5
       },
       "grading": {
         "solver": "sym_fault_z1",
@@ -603,7 +603,7 @@
         "expect": {
           "recipe_id": "symmetrical-fault-study",
           "unchecked": false,
-          "value": 0.2
+          "value": 0.5
         },
         "public_givens": {
           "s_system_mva": 100,
@@ -843,7 +843,7 @@
     },
     "control/breakaway-3pole-01-s121": {
       "reference": {
-        "value": -4.732
+        "value": -1.268
       },
       "grading": {
         "solver": "breakaway_real_axis",
