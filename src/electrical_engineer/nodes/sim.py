@@ -512,18 +512,55 @@ def run_smib_swing(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, An
     }
 
 
+_AGC_CASE_KEYS = {"tie_sync_gain", "f0_hz", "base_mva"}
+_AGC_KEYS = _AGC_CASE_KEYS | {"K", "area1", "area2", "dpl1_pu", "dpl2_pu", "dpl_mw", "expected", "tol"}
+
+
+def _agc_inputs(problem: dict[str, Any]) -> tuple[Any, dict[str, float]]:
+    """AGC case and load steps from the problem; the EEC-301 sheet fills in only when no area is given."""
+    from dataclasses import replace
+
+    from electrical_engineer.benchmark_v01.engine_cases import agc_case_from_givens
+    from electrical_engineer.engines.agc_two_area import TwoAreaAgcCase
+
+    unused = sorted(k for k, v in problem.items() if k not in _AGC_KEYS and not isinstance(v, (str, bool)))
+    if unused:
+        raise ValueError(f"AGC study does not use {', '.join(unused)}; give area1/area2 with tg, tt, m, d, r, b")
+    if "area1" in problem or "area2" in problem:
+        try:
+            case = agc_case_from_givens(problem)
+        except KeyError as exc:
+            raise ValueError(f"two-area case is missing {exc.args[0]}") from exc
+    else:
+        given = {k: float(problem[k]) for k in _AGC_CASE_KEYS & set(problem)}
+        case = replace(TwoAreaAgcCase.eec301_default().with_k(0.3), **given)
+    if "K" in problem:
+        case = case.with_k(float(problem["K"]))
+    if case.area1.k <= 0 and case.area2.k <= 0:
+        raise ValueError("AGC gain K must be positive")
+    if "dpl_mw" in problem:
+        steps = {"dpl1_pu": float(problem["dpl_mw"]) / case.base_mva}
+    else:
+        steps = {k: float(problem[k]) for k in ("dpl1_pu", "dpl2_pu") if k in problem}
+        if steps:
+            steps.setdefault("dpl1_pu", 0.0)
+    return case, steps
+
+
 @register("run-agc-two-area")
 def run_agc_two_area(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
-    from electrical_engineer.engines.agc_two_area import TwoAreaAgcCase, simulate_two_area
+    from electrical_engineer.engines.agc_two_area import simulate_two_area
 
     run_dir_s = spec.get("run_dir")
     if not run_dir_s:
         return _missing("agc_two_area", spec, inputs)
     problem = _problem(spec)
-    k = float(problem.get("K", 0.3))
-    case = TwoAreaAgcCase.eec301_default().with_k(k)
-    primary = simulate_two_area(TwoAreaAgcCase.eec301_default(), run="primary", t_end_s=30.0)
-    agc = simulate_two_area(case, run="agc", t_end_s=60.0)
+    try:
+        case, steps = _agc_inputs(problem)
+    except (ValueError, TypeError, ZeroDivisionError) as exc:
+        return {"ok": False, "error": str(exc), "unchecked": True, "tool": "agc_two_area"}
+    primary = simulate_two_area(case, run="primary", t_end_s=30.0, **steps)
+    agc = simulate_two_area(case, run="agc", t_end_s=60.0, **steps)
     payload = {
         "engine": "agc_two_area",
         "primary_steady": primary["steady"],
@@ -532,6 +569,15 @@ def run_agc_two_area(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
     }
     run_dir = Path(run_dir_s)
     _write_run_json(run_dir, "psa_agc.json", payload)
+    if not agc["settled"]:
+        why = "diverged" if agc["diverged"] else "did not settle in 60 s"
+        return {
+            "ok": False,
+            "error": f"AGC response {why}; there is no steady state to report",
+            "unchecked": True,
+            "tool": "agc_two_area",
+            "psa": payload,
+        }
     return {
         "ok": True,
         "unchecked": False,
