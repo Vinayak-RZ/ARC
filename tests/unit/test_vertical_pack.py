@@ -1,6 +1,7 @@
 """Vertical EE pack install, doctor, smoke contract."""
 
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -92,3 +93,136 @@ def test_cli_hosts_smoke(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["hosts", "smoke"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload == vertical_pack.smoke_contract()
+
+
+JSON_BEFORE = {"mcpServers": {"mine": {"command": "x", "env": {"K": "é"}}}, "other": 1}
+TOML_BEFORE = """# my settings
+model = "o"
+
+[mcp_servers.mine]
+command = "x"
+args = [
+  "a", # why
+]
+
+[profiles.fast]
+model = "m"
+"""
+
+
+def _student_folder(root: Path) -> Path:
+    into = root / "my home work"
+    (into / ".cursor").mkdir(parents=True)
+    (into / ".codex").mkdir()
+    for rel in (".cursor/mcp.json", ".mcp.json"):
+        (into / rel).write_text(json.dumps(JSON_BEFORE), encoding="utf-8")
+    (into / ".codex/config.toml").write_bytes(TOML_BEFORE.replace("\n", "\r\n").encode())
+    return into
+
+
+def _files(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def _toml(path: Path) -> dict:
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def windows_exe(monkeypatch: pytest.MonkeyPatch) -> str:
+    exe = "C:\\Users\\A Student\\Scripts\\electrical-engineer.exe"
+    monkeypatch.setattr(vertical_pack.shutil, "which", lambda _name: exe)
+    return exe
+
+
+def test_install_merges_into_existing_settings(tmp_path: Path, windows_exe: str) -> None:
+    into = _student_folder(tmp_path)
+    before = _files(into)
+    vertical_pack.install_pack(into, host="all")
+    arc = {"command": windows_exe, "args": ["mcp"]}
+    for rel in (".cursor/mcp.json", ".mcp.json"):
+        data = json.loads((into / rel).read_text(encoding="utf-8"))
+        assert data["other"] == 1
+        assert data["mcpServers"] == {**JSON_BEFORE["mcpServers"], "electrical-engineer": arc}
+    text = (into / ".codex/config.toml").read_text(encoding="utf-8")
+    assert text.startswith(TOML_BEFORE)
+    got, old = tomllib.loads(text), tomllib.loads(TOML_BEFORE)
+    assert got["mcp_servers"].pop("electrical_engineer") == arc
+    assert got == old
+    for rel, data in before.items():
+        assert (into / f"{rel}.arc-backup").read_bytes() == data
+
+    after = _files(into)
+    vertical_pack.install_pack(into, host="all")
+    assert _files(into) == after
+
+
+def test_install_without_the_command_writes_valid_toml(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(vertical_pack.shutil, "which", lambda _name: None)
+    real = vertical_pack._mcp_command_block
+    spaced = Path("C:\\Users\\A B\\ARC")
+    monkeypatch.setattr(vertical_pack, "_mcp_command_block", lambda _root: real(spaced))
+    for path in vertical_pack.install_pack(tmp_path, host="codex"):
+        if path.suffix == ".toml":
+            _toml(path)
+    args = _toml(tmp_path / ".codex/config.toml")["mcp_servers"]["electrical_engineer"]["args"]
+    assert args == ["run", "--directory", "C:\\Users\\A B\\ARC", "electrical-engineer", "mcp"]
+
+
+def test_install_updates_an_older_arc_entry_and_keeps_its_extras(tmp_path: Path, windows_exe: str) -> None:
+    path = tmp_path / ".codex" / "config.toml"
+    path.parent.mkdir()
+    path.write_text(
+        '[ mcp_servers."electrical_engineer" ]\ncommand = "old"\nargs = [\n "a",\n "b"\n]\n'
+        "startup_timeout_sec = 9\n# next\n[mcp_servers.electrical_engineer.env]\nK = \"v\"\n[a]\nb = 1",
+        encoding="utf-8",
+    )
+    vertical_pack.install_pack(tmp_path, host="codex")
+    want = {"command": windows_exe, "args": ["mcp"], "startup_timeout_sec": 9, "env": {"K": "v"}}
+    assert _toml(path) == {"mcp_servers": {"electrical_engineer": want}, "a": {"b": 1}}
+    assert "# next" in path.read_text(encoding="utf-8")
+
+
+def test_install_repairs_the_broken_toml_arc_used_to_write(tmp_path: Path, windows_exe: str) -> None:
+    path = tmp_path / ".codex" / "config.toml"
+    path.parent.mkdir()
+    path.write_text(
+        '[mcp_servers.electrical_engineer]\ncommand = "uv"\n'
+        'args = "run --directory C:\\Users\\A electrical-engineer mcp"\n',
+        encoding="utf-8",
+    )
+    vertical_pack.install_pack(tmp_path, host="codex")
+    assert _toml(path)["mcp_servers"]["electrical_engineer"]["command"] == windows_exe
+
+
+@pytest.mark.parametrize(
+    ("rel", "content"),
+    [
+        (".cursor/mcp.json", b'{"mcpServers": {'),
+        (".mcp.json", b"[1]"),
+        (".mcp.json", b'{"mcpServers": []}'),
+        (".mcp.json", '{"a": 1}'.encode("utf-16")),
+        (".codex/config.toml", b"model = "),
+        (".codex/config.toml", b'mcp_servers = { mine = { command = "x" } }\n'),
+    ],
+)
+def test_install_refuses_settings_it_cannot_merge(tmp_path: Path, rel: str, content: bytes) -> None:
+    path = tmp_path / rel
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(content)
+    before = _files(tmp_path)
+    with pytest.raises(ValueError, match="nothing was changed") as exc:
+        vertical_pack.install_pack(tmp_path)
+    assert path.name in str(exc.value)
+    assert _files(tmp_path) == before
+
+
+def test_install_backs_up_an_edited_skill_or_agent(tmp_path: Path) -> None:
+    for rel in (".claude/agents/ee-circuits.md", ".claude/skills/arc-ee/SKILL.md"):
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True)
+        path.write_text("mine", encoding="utf-8")
+    vertical_pack.install_pack(tmp_path, host="claude")
+    for rel in (".claude/agents/ee-circuits.md", ".claude/skills/arc-ee/SKILL.md"):
+        assert (tmp_path / rel).read_text(encoding="utf-8") != "mine"
+        assert (tmp_path / f"{rel}.arc-backup").read_text(encoding="utf-8") == "mine"
