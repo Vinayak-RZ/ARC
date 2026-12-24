@@ -22,6 +22,7 @@ Honest holes. Prefer a row here over fake gold. Expanded by B_NODES and later pa
 | CD-SIMULINK-PLANT | MATLAB-only Simulink plant models | Optional MATLAB; CI has none | OSS python-control / cannot-do |
 | CD-TAPEOUT | Analog tape-out / PDK flows | Not UG coursework promise | None |
 | CD-HANDWRITING | Full-page handwritten OCR | Later graph | Photo stub flags low confidence |
+| CD-MNA | Transistors, F/H sources, SIN/PULSE sources, subcircuits, or diodes outside DC in the built-in solver | It models R, L, C, V, I, E, G, and diodes in DC; anything else is an error | ngspice, else unchecked |
 | CD-LCAPY | Symbolic circuit via lcapy | Later graph | sympy check-numeric |
 | CD-WIN-CI | Windows/macOS CI | This graph Ubuntu only | Documented hosts |
 | CD-PYPI | Publish to PyPI | This graph | uv/pip from git |
