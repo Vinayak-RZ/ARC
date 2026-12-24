@@ -161,6 +161,7 @@ export function CircuitToolbar({
           disabled={disabled}
           onChange={(e) => onPreset(e.target.value)}
         >
+          {presetId ? null : <option value="">None</option>}
           {(presets || []).map(([id, label]) => (
             <option key={id} value={id}>
               {label}

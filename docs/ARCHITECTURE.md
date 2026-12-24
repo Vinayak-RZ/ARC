@@ -230,6 +230,7 @@ Studios (Control, Digital, Signals, Circuit, syllabus simulators, lab collab) ar
 - **Names:** every studio tool starts with its studio's prefix (`<id>_studio_`, `syllabus_`, `lab_collab_`). Renamed tools keep their old name as a routed, unlisted alias for one release, and the result says `renamed`. The stdio loop answers a bad line or a failing call with a JSON-RPC error and keeps serving.
 - **Syllabus simulators:** one module per kind in `studio_kernel/simulators/` (`KIND`, `PARAMS`, `run`), with a JSON Schema per kind served at `GET /api/syllabus`; `studio_kernel/syllabus.py` only re-exports them. Overlap decisions are in [`studios/ADDING_A_STUDIO.md`](studios/ADDING_A_STUDIO.md).
 - **Verbs are the studio's own.** Shared names (`create`, `get_state`, `validate`, `simulate`, `analyze`, `export`, `show`) are conventions used when a studio has that concept, not a required set.
+- **Circuit import:** `circuit_studio_import`, `electrical-engineer circuit import FILE` and Circuit Studio's Import item share `circuit/spice_import.py`. They bring a `.cir`, `.net`, `.sp` or `.asc` file into `arc.circuit.v1` and may run the file's own cleaned netlist through `lumped-circuit-sim`'s providers. The caller never picks the program (`CD-SPICE-IMPORT`).
 - Studio tools edit a studio's own state. They are not provider wrappers: the rule above against `run_ngspice`-style tools still holds.
 
 How to add one: [`docs/studios/ADDING_A_STUDIO.md`](studios/ADDING_A_STUDIO.md).

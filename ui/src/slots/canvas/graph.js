@@ -33,7 +33,7 @@ export function toFlow(graph) {
     data: {
         kind: n.type,
         refdes: n.refdes || n.id,
-        value: n.value,
+        value: n.value ?? undefined, // null is "no value yet", not zero
         unit: n.unit || "",
         rot: normRot(n.rot),
       },

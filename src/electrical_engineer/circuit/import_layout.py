@@ -82,7 +82,7 @@ class UnionFind:
         return ra != rb
 
 
-def _node(part: Part) -> dict[str, Any]:
+def _node(part: Part, level_ground: bool) -> dict[str, Any]:
     (x1, y1), (x2, y2) = part.pins  # type: ignore[misc]
     if abs(x2 - x1) >= abs(y2 - y1):
         rot = 0 if x2 >= x1 else 180
@@ -91,13 +91,16 @@ def _node(part: Part) -> dict[str, Any]:
     w, h = _BOX.get(part.kind, _SOURCE_BOX)
     if rot in (90, 270):
         w, h = h, w
+    top = (y1 + y2) / 2 * SCALE - h / 2
+    if level_ground and rot in (90, 270) and "0" in part.nodes:
+        top = max(y1, y2) * SCALE - 20 - h  # parts differ in height; equal feet give one ground line
     node: dict[str, Any] = {
         "id": part.id,
         "type": part.kind,
         "refdes": part.name,
         "unit": part.unit,
         "x": (x1 + x2) / 2 * SCALE - w / 2,
-        "y": (y1 + y2) / 2 * SCALE - h / 2,
+        "y": top,
         "rot": rot,
     }
     # No value rather than a made-up one: compile_netlist() then refuses with "missing value for ...".
@@ -145,7 +148,7 @@ def build_graph(
             near[a].append(b)
             near[b].append(a)
 
-    nodes = [_node(p) for p in parts]
+    nodes = [_node(p, star_ground is not None) for p in parts]
     used = {nets.find(p) for p in terminals}
     ground_at: list[tuple[str, Point]] = []
     for p in dict.fromkeys(grounds):

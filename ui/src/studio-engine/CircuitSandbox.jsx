@@ -45,6 +45,7 @@ import { CircuitToolbar } from "./circuit/CircuitToolbar.jsx";
 import { CircuitInspector } from "./circuit/CircuitInspector.jsx";
 import { CircuitDock } from "./circuit/CircuitDock.jsx";
 import { CircuitHeaderControls, defaultTitleForPreset } from "./circuit/CircuitHeaderControls.jsx";
+import { CircuitImport } from "./circuit/CircuitImport.jsx";
 import { electricalSignature, engineOf, simulateFailure } from "./circuit/dockState.js";
 import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
@@ -225,6 +226,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [saveState, setSaveState] = useState("saved");
   const titleTouched = useRef(Boolean(readStoredMeta(storageKey).docTitle));
   const wrapRef = useRef(null);
+  const importRef = useRef(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const peMode = Boolean(studyKind);
 
@@ -833,6 +835,22 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setFitKey((k) => k + 1);
   }
 
+  function openImported({ graph, name, complete, notes }) {
+    snapshot();
+    userTouched.current = true;
+    const { nodes: n, edges: e } = toFlow(graph);
+    persistDisplayMeta({}); // labels belong to the old circuit's parts
+    setNodes(decorateCircuitNodes(n, "", {}, e));
+    setEdges(e);
+    setPresetId("");
+    setSim(null);
+    setSimError(null);
+    persistDocTitle(`${name.replace(/\.\w+$/, "")}${complete ? "" : " (incomplete drawing)"}`);
+    const aside = notes.map((x) => `${x.name} (line ${x.line})`).join(", ");
+    setMsg(`Opened ${name}.${aside ? ` Not used: ${aside}.` : ""}`);
+    setFitKey((k) => k + 1);
+  }
+
   function copyNetlist() {
     const text = stale ? "" : sim?.cir || "";
     if (!text) {
@@ -1307,11 +1325,13 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         saveState={saveState}
         simBusy={simBusy}
         onRun={() => runSimulate(null, { silent: false })}
+        onImport={() => importRef.current?.pick()}
         onCopyNetlist={copyNetlist}
         onDownloadCir={downloadCir}
         onResetPreset={() => loadExample(presetId || "rlc")}
         onClearCanvas={clearCanvas}
       />
+      <CircuitImport ref={importRef} onOpen={openImported} />
       <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
         <div
           className={`cs-studio-v2 studio-circuit-app${dockCollapsed ? " is-dock-collapsed" : ""}${
