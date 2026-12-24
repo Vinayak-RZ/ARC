@@ -7,12 +7,14 @@ from math import pi
 from pathlib import Path
 from typing import Any
 
+from electrical_engineer.engines.induction_motor import given, solve_induction_motor
+
 
 def _dc_drive(problem: dict[str, Any]) -> dict[str, float]:
-    ra = float(problem.get("ra_ohm") or problem.get("armature_r") or 1.0)
-    k = float(problem.get("k_torque") or problem.get("ke") or 0.5)
-    v = float(problem.get("v_dc") or problem.get("voltage") or 120.0)
-    t_load = float(problem.get("t_load_nm") or problem.get("load_torque") or 5.0)
+    ra = given(problem, "ra_ohm", "armature_r")
+    k = given(problem, "k_torque", "ke")
+    v = given(problem, "v_dc", "voltage")
+    t_load = given(problem, "t_load_nm", "load_torque")
     if k <= 0:
         raise ValueError("k_torque must be positive")
     ia = t_load / k
@@ -26,14 +28,15 @@ def _dc_drive(problem: dict[str, Any]) -> dict[str, float]:
 
 
 def _im_slip_torque(problem: dict[str, Any]) -> dict[str, float]:
-    f_hz = float(problem.get("f_hz") or 50.0)
-    poles = int(problem.get("poles") or 4)
+    f_hz = given(problem, "f_hz")
+    poles = int(given(problem, "poles"))
+    t_rated = given(problem, "t_rated_nm")
+    slip_rated = given(problem, "slip_rated")
+    t_load = given(problem, "t_load_nm")
+    if poles <= 0 or t_rated <= 0 or slip_rated <= 0:
+        raise ValueError("poles, t_rated_nm and slip_rated must be positive")
     n_sync = 120.0 * f_hz / poles
-    t_rated = float(problem.get("t_rated_nm") or 20.0)
-    slip_rated = float(problem.get("slip_rated") or 0.04)
-    k = t_rated / slip_rated if slip_rated > 0 else 0.0
-    t_load = float(problem.get("t_load_nm") or t_rated)
-    slip = t_load / k if k > 0 else 0.0
+    slip = t_load * slip_rated / t_rated
     rpm = n_sync * (1.0 - slip)
     return {
         "n_sync_rpm": n_sync,
@@ -52,8 +55,6 @@ def run_drives_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
         elif kind in {"im", "induction", "im_slip"}:
             result = _im_slip_torque(problem)
         elif kind in {"im_ec", "im_exact", "induction_ec"}:
-            from electrical_engineer.engines.induction_motor import solve_induction_motor
-
             raw = solve_induction_motor(problem)
             result = {
                 "rpm": raw["rotor_speed_rpm"],
@@ -81,9 +82,7 @@ def run_drives_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
         ),
         encoding="utf-8",
     )
-    val = rpm if kind not in {"im_ec", "im_exact", "induction_ec"} else float(
-        result.get("developed_torque_Nm") or result.get("t_elect_nm") or rpm
-    )
+    val = result.get("developed_torque_Nm", rpm)
     return {
         "ok": True,
         "tool": "drives-study",
