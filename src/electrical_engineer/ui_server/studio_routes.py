@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
+from threading import Lock
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 from electrical_engineer.control_studio import analyze as analyze_mod
@@ -14,6 +17,14 @@ from electrical_engineer.control_studio.library import PALETTE, PALETTE_GROUPS
 from electrical_engineer.control_studio.schema import StudioError
 from electrical_engineer.control_studio.validate import validate
 from electrical_engineer.ui_server.studio_events import sse_stream
+
+# Control analysis draws with pyplot, which keeps global state, so only one may draw at a time.
+_DRAWING = Lock()
+
+
+def _one_at_a_time(work: Callable[[], dict]) -> dict:
+    with _DRAWING:
+        return work()
 
 
 def register_studio_routes(app: FastAPI, *, root: Path) -> None:
@@ -113,27 +124,25 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
     @app.post("/api/control-studio/sessions/{session_id}/simulate")
     async def studio_sim(session_id: str, request: Request) -> dict:
         try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
             body = {}
-            try:
-                body = await request.json()
-            except Exception:  # noqa: BLE001
-                body = {}
-            if not isinstance(body, dict):
-                body = {}
+        t_final = body.get("t_final", "auto") if isinstance(body, dict) else "auto"
+
+        def work() -> dict:
             payload = session_mod.load_session(session_id, root)
             run_dir = root / "runs" / session_id
             _write_studio_run_summary(run_dir, payload.get("diagram") or {}, payload.get("updated_at_ms"))
-            t_final = body.get("t_final", "auto")
-            an_pre = analyze_mod.analyze(payload["diagram"], run_dir=run_dir) if t_final == "auto" else {}
+            # One analysis serves both the simulated time span and the reported margins.
+            an = analyze_mod.analyze(payload["diagram"], run_dir=run_dir)
             sim = simulate_mod.simulate(
                 payload["diagram"],
                 run_dir=run_dir,
                 t_final=t_final,
-                margins=an_pre if an_pre.get("ok") else None,
+                margins=an if an.get("ok") and t_final == "auto" else None,
             )
             if not sim.get("ok"):
                 return sim
-            an = analyze_mod.analyze(payload["diagram"], run_dir=run_dir)
             out = {**sim, "analyze": an}
             if an.get("ok"):
                 for key in (
@@ -146,6 +155,9 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
                     if key in an:
                         out[key] = an[key]
             return out
+
+        try:
+            return await run_in_threadpool(_one_at_a_time, work)
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
 
@@ -154,7 +166,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         try:
             payload = session_mod.load_session(session_id, root)
             run_dir = root / "runs" / session_id
-            return analyze_mod.analyze(payload["diagram"], run_dir=run_dir)
+            return _one_at_a_time(lambda: analyze_mod.analyze(payload["diagram"], run_dir=run_dir))
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
 
