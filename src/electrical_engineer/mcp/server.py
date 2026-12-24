@@ -65,10 +65,22 @@ CORE_TOOLS = [
     },
     {
         "name": "simulate_attachment",
-        "description": "Run a short host-path attachment id. Never waits.",
+        "description": (
+            "Run a short host-path attachment id. Never waits. simulate-circuit needs the student's circuit as "
+            "netlist, and returns the value of the probe or the reason there is none."
+        ),
         "inputSchema": {
             "type": "object",
-            "properties": {"attachment_id": {"type": "string"}, "workflow_id": {"type": "string"}},
+            "properties": {
+                "attachment_id": {"type": "string"},
+                "workflow_id": {"type": "string"},
+                "netlist": {"type": "string", "description": "simulate-circuit: SPICE netlist, ground is node 0"},
+                "probe": {"type": "string", "description": "What to read, e.g. v(out), v(1,2) or i(V1)"},
+                "analysis": {"type": "string", "enum": ["dc", "ac", "tran"]},
+                "f_hz": {"type": "number", "description": "ac: the frequency"},
+                "t_s": {"type": "number", "description": "tran: read the probe at this time"},
+                "t_stop": {"type": "number", "description": "tran: how long to run"},
+            },
             "required": ["attachment_id"],
         },
     },
@@ -287,18 +299,31 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
                 )
             from electrical_engineer.runner.execute import execute
 
-            result = execute(wid)
-            return _ok(
-                {
-                    "run_id": result["run_id"],
-                    "paths": [
-                        str(Path(result["run_dir"]) / "evidentiary.json"),
-                        str(Path(result["run_dir"]) / "observation.json"),
-                    ],
-                    "waits": False,
-                    "status": "started",
-                }
-            )
+            problem = None
+            if wid == "simulate-circuit":
+                netlist = str(args.get("netlist") or "")
+                if not netlist.strip():
+                    return _ok(
+                        {"error": "simulate-circuit needs the circuit: send it as netlist.", "waits": False},
+                        error=True,
+                    )
+                given = ("probe", "analysis", "f_hz", "t_s", "t_stop")
+                problem = {"cir": netlist, **{k: args[k] for k in given if args.get(k) is not None}}
+            result = execute(wid, problem=problem)
+            run_dir = Path(result["run_dir"])
+            body = {
+                "run_id": result["run_id"],
+                "paths": [str(run_dir / "evidentiary.json"), str(run_dir / "observation.json")],
+                "waits": False,
+                "status": "started",
+            }
+            failed = False
+            if problem is not None:
+                spice = json.loads((run_dir / "nodes" / "spice" / "out.json").read_text(encoding="utf-8"))
+                shown = ("ok", "unchecked", "value", "unit", "probe", "at_s", "start", "error")
+                body |= {k: spice[k] for k in shown if spice.get(k) is not None}
+                failed = not spice.get("ok") and not spice.get("cannot_do")
+            return _ok(body, error=failed)
         if name == "propose_composition":
             apply = bool(args.get("apply"))
             graph = {
