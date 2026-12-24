@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import os
-import select
+import queue
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -71,27 +73,48 @@ def simulink_extension() -> str | None:
     )
     if not raw:
         return None
-    path = raw.split(":")[0].split(";")[0].strip()
-    if path and Path(path).is_file():
-        return path
+    # A list of files, separated the way this system separates paths (";" on Windows, where "C:" is a drive).
+    for path in (raw.strip(), raw.split(os.pathsep)[0].strip()):
+        if path and Path(path).is_file():
+            return path
     return None
 
 
-def _readline(proc: subprocess.Popen[str], timeout: float) -> dict[str, Any]:
-    assert proc.stdout is not None
-    ready, _, _ = select.select([proc.stdout], [], [], timeout)
-    if not ready:
-        raise MatlabMcpError("MATLAB MCP timeout")
-    line = proc.stdout.readline()
-    if not line:
-        raise MatlabMcpError("MATLAB MCP closed stdout")
-    try:
-        msg = json.loads(line)
-    except json.JSONDecodeError as exc:
-        raise MatlabMcpError(f"MATLAB MCP non-JSON: {line[:200]}") from exc
-    if msg.get("error"):
-        raise MatlabMcpError(str(msg["error"]))
-    return msg
+def _reader(proc: subprocess.Popen[str]) -> queue.Queue[str]:
+    """Read stdout on a thread. Windows cannot wait on a pipe with a time limit, a queue can everywhere."""
+    lines: queue.Queue[str] = queue.Queue()
+
+    def pump() -> None:
+        assert proc.stdout is not None
+        try:
+            for line in proc.stdout:
+                lines.put(line)
+        except ValueError:
+            pass  # closed while we were reading
+        lines.put("")
+
+    threading.Thread(target=pump, daemon=True).start()
+    return lines
+
+
+def _reply(lines: queue.Queue[str], request_id: int, timeout: float) -> dict[str, Any]:
+    """The answer to ``request_id``. Log messages the server sends in between are skipped."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            line = lines.get(timeout=max(0.0, deadline - time.monotonic()))
+        except queue.Empty:
+            raise MatlabMcpError("MATLAB MCP timeout") from None
+        if not line:
+            raise MatlabMcpError("MATLAB MCP closed stdout")
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise MatlabMcpError(f"MATLAB MCP non-JSON: {line[:200]}") from exc
+        if msg.get("error"):
+            raise MatlabMcpError(str(msg["error"]))
+        if msg.get("id") == request_id:
+            return msg
 
 
 def _send(proc: subprocess.Popen[str], payload: dict[str, Any]) -> None:
@@ -114,11 +137,13 @@ def call_tool(
             cmd,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,  # an unread pipe fills up and freezes the server
             text=True,
+            encoding="utf-8",
         )
     except OSError as exc:
         raise MatlabMissing(str(exc)) from exc
+    lines = _reader(proc)
     try:
         _send(
             proc,
@@ -133,7 +158,7 @@ def call_tool(
                 },
             },
         )
-        init = _readline(proc, limit)
+        init = _reply(lines, 1, limit)
         if "result" not in init:
             raise MatlabMcpError("initialize failed")
         _send(
@@ -149,7 +174,7 @@ def call_tool(
                 "params": {"name": name, "arguments": arguments},
             },
         )
-        reply = _readline(proc, limit)
+        reply = _reply(lines, 2, limit)
         result = reply.get("result")
         if not isinstance(result, dict):
             raise MatlabMcpError("tools/call missing result")
