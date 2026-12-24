@@ -183,6 +183,11 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
           <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: `subject:${subject.id}` })}>
             What this builds on
           </button>
+          {mapTopics.some((t) => t.formulas?.length) ? (
+            <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "formulas", focus: subject.id })}>
+              Formula sheet
+            </button>
+          ) : null}
           {studyPortalUrl(subject.code) ? (
             <a className="rv-link" href={studyPortalUrl(subject.code)} target="_blank" rel="noreferrer">
               Past papers and notes on StudyPortal

@@ -1,0 +1,28 @@
+.fs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 20px; }
+.fs-bar .rv-link { display: inline-flex; align-items: center; gap: 6px; }
+.fs-print { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.fs-head h1 { margin: 0; font-size: 26px; line-height: 32px; }
+.fs-head p { margin: 2px 0 16px; font-size: 14px; color: var(--ee-color-muted); }
+.fs-columns { columns: 2 420px; column-gap: 16px; }
+.fs-topic { break-inside: avoid; margin: 0 0 16px; padding: 14px 18px; border: 1px solid var(--ee-color-hairline); border-radius: 12px; background: var(--ee-color-surface-card); }
+.fs-topic h2 { margin: 0 0 8px; font-size: 16px; line-height: 22px; }
+.fs-topic dl { margin: 0; }
+.fs-row { break-inside: avoid; padding: 7px 0; border-top: 1px solid var(--ee-color-hairline); }
+.fs-row dt { font-size: 12.5px; line-height: 18px; color: var(--ee-color-muted); }
+.fs-row dd { margin: 2px 0 0; font-size: 15px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.fs-watch { margin: 8px 0 0; font-size: 13.5px; line-height: 20px; color: var(--ee-color-body); }
+
+@page { margin: 11mm; }
+@media print {
+  html:has(.fs), html:has(.fs) body, html:has(.fs) #root, html:has(.fs) .product-shell, html:has(.fs) .product-layout, html:has(.fs) .product-main, html:has(.fs) .product-workspace { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-width: none !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #000; }
+  html:has(.fs) :is(.fs-bar, .learn-sticky, .app-topbar, .product-sidebar, .sidebar, .mobile-nav, .server-status-slot, .skip) { display: none !important; }
+  .fs-head h1 { font-size: 15pt; line-height: 18pt; }
+  .fs-head p { font-size: 9pt; margin-bottom: 6pt; }
+  .fs-columns { columns: 3; column-gap: 5mm; }
+  .fs-topic { break-inside: auto; border: 0; border-top: 1.2pt solid #000; border-radius: 0; padding: 3pt 0 0; margin-bottom: 7pt; background: none; color: #000; }
+  .fs-topic h2 { font-size: 9.5pt; line-height: 12pt; margin-bottom: 2pt; break-after: avoid; }
+  .fs-row { padding: 2.2pt 0; border-top-color: #ccc; }
+  .fs-row dt { font-size: 6.8pt; line-height: 8.5pt; color: #444; }
+  .fs-row dd { font-size: 7.6pt; margin: 0; padding: 1pt 0; overflow: visible; color: #000; }
+  .fs-watch { font-size: 7pt; line-height: 9pt; margin-top: 2pt; color: #222; }
+}

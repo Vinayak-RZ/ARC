@@ -7,6 +7,7 @@ import { useCurriculum } from "../hooks/useLearn.js";
 import { useLayout } from "../store.js";
 import { ExplorePage } from "../explore/ExplorePage.jsx";
 
+const FormulaSheet = lazy(() => import("../revision/FormulaSheet.jsx").then((m) => ({ default: m.FormulaSheet })));
 const RevisionMap = lazy(() => import("../revision/RevisionMap.jsx").then((m) => ({ default: m.RevisionMap })));
 
 /** Four ways to show the same revision data, while the team decides which to keep. The first is the default. */
@@ -244,6 +245,10 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
 
       {tab === "explore" ? (
         <ExplorePage lessonId={focus} onNavigate={onNavigate} />
+      ) : tab === "formulas" ? (
+        <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
+          <FormulaSheet subjectId={focus} onNavigate={onNavigate} />
+        </Suspense>
       ) : tab === "revision" ? (
         <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
           <RevisionMap onNavigate={onNavigate} focus={focus} viewMode={viewMode} />

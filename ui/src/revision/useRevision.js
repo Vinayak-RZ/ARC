@@ -27,16 +27,15 @@ export function useRevisionGraph() {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(!cache);
   const load = useCallback(() => {
-    setLoading(true);
+    setLoading(!cache);
     setError(false);
     fetchGraph()
       .then((d) => setData(d))
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, []);
-  useEffect(() => {
-    if (!cache) load();
-  }, [load]);
+  // Always ask: the data may have arrived after this was drawn, and then the answer is immediate.
+  useEffect(load, [load]);
   const index = useMemo(() => (data ? buildIndex(data) : null), [data]);
   return { data, index, error, loading, reload: load };
 }

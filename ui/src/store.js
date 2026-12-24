@@ -31,7 +31,7 @@ export function normalizeView(view) {
 }
 
 /** Learn's sections; anything else in the address means the semester list. */
-export const learnTabOf = (view, tab) => (view === "learn" && ["revision", "explore"].includes(tab) ? tab : "semesters");
+export const learnTabOf = (view, tab) => (view === "learn" && ["revision", "explore", "formulas"].includes(tab) ? tab : "semesters");
 
 function bootRouteFromUrl() {
   if (typeof window === "undefined") return {};
