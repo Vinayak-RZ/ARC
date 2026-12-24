@@ -180,7 +180,7 @@ def series_rlc_netlist_signature(cir: str) -> tuple[str, ...]:
 
 
 def graph_port_errors(graph: dict[str, Any]) -> list[str]:
-    """Dangling or duplicate-free port wiring checks for agent seeds."""
+    """Ports with nothing wired to them. Any number of wires may meet at one port."""
     parsed = parse_graph(graph)
     nodes = {n["id"]: n for n in parsed["nodes"]}
     port_use: dict[str, int] = {}
@@ -199,10 +199,7 @@ def graph_port_errors(graph: dict[str, Any]) -> list[str]:
             for port in ("n", "e", "s", "w"):
                 p = f"{nid}.{port}"
                 used = port_use.get(p, 0)
-                if used > 1:
-                    errors.append(f"junction {p} has {used} wires (expected 1)")
-                elif used == 1:
-                    hits += 1
+                hits += used
             if hits < 2:
                 errors.append(f"junction {nid} needs at least 2 connections")
             continue
@@ -211,8 +208,6 @@ def graph_port_errors(graph: dict[str, Any]) -> list[str]:
             used = port_use.get(p, 0)
             if used == 0:
                 errors.append(f"dangling port {p}")
-            elif used > 1:
-                errors.append(f"port {p} has {used} wires (expected 1)")
     return errors
 
 

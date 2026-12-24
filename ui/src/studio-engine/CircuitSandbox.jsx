@@ -249,9 +249,9 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   }, [fitKey, fitView]);
 
   function rlcResultHeadline(result, problem) {
-    const vStep = Number(problem?.v_step ?? problem?.vin ?? 10);
     const peakV = Number(result?.Vc_peak_V);
-    const noOvershoot = Number(result?.overshoot_pct ?? (peakV <= vStep * 1.005 ? 0 : 99)) < 0.5;
+    // Only a run that settled can say there was no overshoot.
+    const noOvershoot = Number(result?.overshoot_pct ?? 99) < 0.5;
     if (noOvershoot) {
       const tSetMs =
         1000 *
@@ -270,13 +270,15 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     const peakV = Number(labSimulate.simulated ?? trace?.Vc_peak_V ?? labVerify?.simulated);
     const tPeak = Number(trace?.t_Vc_peak_s ?? labSimulate.t_peak_s ?? 0);
     const vcMs = trace?.vc_trace_ms;
+    const finalV = trace?.final_V ?? null;
+    const overshoot = finalV ? Math.max(0, ((peakV - finalV) / finalV) * 100) : null;
     const result = {
       Vc_peak_V: peakV,
       t_Vc_peak_s: tPeak,
       vc_trace_ms: vcMs,
       zeta: trace?.zeta,
       omega_n_rad_s: trace?.omega_n_rad_s,
-      overshoot_pct: trace?.overshoot_pct,
+      overshoot_pct: overshoot,
       settling_2pct_entry_s: trace?.settling_2pct_entry_s ?? trace?.settling_time_2pct_s,
       settling_time_2pct_s: trace?.settling_time_2pct_s,
     };
@@ -308,8 +310,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       measurements: keep?.measurements || {
         vc_peak_v: peakV,
         t_peak_ms: tPeak * 1000,
-        final_v: Number(problem.v_step || 10),
-        overshoot_pct: Number(result.overshoot_pct || 0),
+        final_v: finalV,
+        overshoot_pct: overshoot,
         settling_2pct_ms: Number(result.settling_2pct_entry_s || result.settling_time_2pct_s || 0) * 1000,
         zeta: result.zeta,
         omega_n_rad_s: result.omega_n_rad_s,
@@ -944,13 +946,6 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         }
         setSim(null);
       } else {
-        const params = seriesRlcParamsFromFlow(nodes, edges);
-        if (params) {
-          body.problem = { ...(body.problem || {}), ...params };
-        }
-        if (!body.headline && body.result) {
-          body.headline = rlcResultHeadline(body.result, body.problem || params);
-        }
         body.graphSig = electricalSignature(graph);
         setSim(body);
         if (linkedRunId) {

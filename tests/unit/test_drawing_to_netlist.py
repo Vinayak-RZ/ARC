@@ -159,3 +159,12 @@ def test_two_separate_loops_are_not_one() -> None:
         {"id": "e", "from": "vin.n2", "to": "gnd.n1"},
     ]
     assert series_rlc_params_from_graph(graph) is None
+
+
+def test_several_wires_may_meet_at_one_port() -> None:
+    graph = divider_graph()
+    graph["nodes"].append({"id": "r3", "type": "resistor", "value": 1000})
+    graph["edges"] += [{"id": "a", "from": "r2.n1", "to": "r3.n1"}, {"id": "b", "from": "r3.n2", "to": "r2.n2"}]
+    assert graph_port_errors(graph) == []
+    del graph["edges"][-1]
+    assert graph_port_errors(graph) == ["dangling port r3.n2"]

@@ -5,6 +5,7 @@ const PAD = { l: 48, r: 48, t: 28, b: 36 };
 
 const TRACE_COLORS = {
   vc: "#285FC5",
+  probe: "#285FC5",
   v1: "#E07A3F",
   i_r1: "#1A6B45",
   i_l1: "#6366F1",
@@ -70,7 +71,7 @@ export function CircuitWaveformPlot({
     const vals = voltages.flatMap((tr) => (tr.points || []).map(([, v]) => v));
     if (vals.length) {
       vMin = Math.min(0, ...vals);
-      vMax = Math.max(...vals, peak?.v ?? 0, finalV ?? 0, 1);
+      vMax = Math.max(...vals, peak?.v ?? 0, Number.isFinite(finalV) ? finalV : 0, 1);
       const pad = (vMax - vMin) * 0.08 || 1;
       vMax += pad;
     }
@@ -107,7 +108,7 @@ export function CircuitWaveformPlot({
     peak &&
     Number.isFinite(peak.v) &&
     Number.isFinite(peak.tMs) &&
-    voltages.some((t) => t.id === "vc");
+    voltages.some((t) => t.id === "vc" || t.id === "probe");
 
   let pillX = 0;
   let pillY = 0;
@@ -232,7 +233,7 @@ export function CircuitWaveformPlot({
             </text>
           </>
         ) : null}
-        {!showPeakPill && Number.isFinite(finalV) && voltages.some((t) => t.id === "vc") ? (
+        {!showPeakPill && Number.isFinite(finalV) && voltages.some((t) => t.id === "vc" || t.id === "probe") ? (
           <text
             x={w - PAD.r}
             y={PAD.t + 12}

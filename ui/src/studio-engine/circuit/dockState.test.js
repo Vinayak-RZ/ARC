@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dockStatus, electricalSignature, engineOf, measurementBasis, simulateFailure } from "./dockState.js";
+import { dockStatus, electricalSignature, engineOf, measuredRows, measurementBasis, simulateFailure } from "./dockState.js";
 
 const graph = (r, x = 0) => ({
   nodes: [{ id: "r1", type: "resistor", refdes: "R1", value: r, x, rot: x ? 90 : 0 }],
@@ -42,4 +42,16 @@ test("an outdated result never reads as a finished one", () => {
   const status = dockStatus({ sim: { ok: true, engine: "ngspice" }, stale: true });
   assert.match(status.text, /^Out of date/);
   assert.equal(status.tone, "is-warn");
+});
+
+test("a circuit with no capacitor is not labelled V(c)", () => {
+  const rows = measuredRows({ measurements: { probe_label: "V(2)", vc_peak_v: 5, t_peak_ms: 0, final_v: 5 } });
+  assert.equal(rows[0].label, "V(2), peak");
+  assert.equal(rows[0].value, "5.000 V");
+});
+
+test("a curve that has not settled gives no final value", () => {
+  const rows = measuredRows({ problem: { v_step: 10 }, measurements: { vc_peak_v: 1.8, t_peak_ms: 20, final_v: null } });
+  assert.equal(rows.find((r) => r.key === "final").value, "not settled in this run");
+  assert.equal(rows.some((r) => r.key === "settle" || r.key === "os"), false);
 });

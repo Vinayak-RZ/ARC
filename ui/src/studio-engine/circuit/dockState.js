@@ -37,3 +37,21 @@ export function dockStatus({ busy, error, notice, sim, stale }) {
   if (stale) return { text: "Out of date. The circuit changed, so run it again.", tone: "is-warn" };
   return { text: sim.engine ? `Simulated with ${sim.engine}` : "Simulation complete", tone: "is-ok" };
 }
+
+const shown = (n, digits = 3) => (Number.isFinite(n) ? n.toFixed(digits) : "—");
+
+/** The measured rows of a run, named after the voltage that was actually read. */
+export function measuredRows(sim) {
+  const m = sim?.measurements || {};
+  const num = (v) => (v === null || v === undefined ? NaN : Number(v));
+  const finalV = num(m.final_v);
+  const settleMs = num(m.settling_2pct_ms);
+  const overshoot = num(m.overshoot_pct);
+  return [
+    { key: "vc_peak", label: `${m.probe_label || "V(c)"}, peak`, value: `${shown(num(m.vc_peak_v ?? sim?.result?.Vc_peak_V))} V`, testId: "measured-vc-peak" },
+    { key: "t_peak", label: "Time at peak", value: `${shown(num(m.t_peak_ms))} ms`, testId: "measured-t-peak" },
+    { key: "final", label: "Final value", value: Number.isFinite(finalV) ? `${shown(finalV)} V` : "not settled in this run" },
+    settleMs > 0 ? { key: "settle", label: "Settling time (2%)", value: `≈ ${shown(settleMs, 2)} ms` } : null,
+    Number.isFinite(overshoot) ? { key: "os", label: "Overshoot", value: `${shown(overshoot, 2)} %` } : null,
+  ].filter(Boolean);
+}
