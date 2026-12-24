@@ -34,10 +34,12 @@ def transformer_oc_sc(
     xeq = math.sqrt(max(zeq * zeq - req * req, 0.0))
     s_w = kva * 1000.0
     i_rated_hv = s_w / v_hv
-    pcu_fl = load_frac * load_frac * sc_p * (i_rated_hv / sc_i) ** 2
+    pcu_fl = sc_p * (i_rated_hv / sc_i) ** 2
+    pcu = load_frac * load_frac * pcu_fl
     p0 = oc_p
     p_out = load_frac * s_w * pf
-    eta = 100.0 * p_out / (p_out + p0 + pcu_fl) if p_out + p0 + pcu_fl > 0 else 0.0
+    eta = 100.0 * p_out / (p_out + p0 + pcu) if p_out + p0 + pcu > 0 else 0.0
+    # Iron loss equals copper loss at x^2 Pcu,fl = P0, whatever the present load.
     x_eta_max = math.sqrt(p0 / pcu_fl) if pcu_fl > 0 else float("inf")
     return {
         "eta_percent": eta,
@@ -45,6 +47,7 @@ def transformer_oc_sc(
         "x0_ohm": x0,
         "req_ohm": req,
         "xeq_ohm": xeq,
+        "pcu_w": pcu,
         "pcu_fl_w": pcu_fl,
         "p0_w": p0,
         "x_max_efficiency": x_eta_max,
