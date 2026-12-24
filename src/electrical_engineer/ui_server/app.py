@@ -103,7 +103,8 @@ def _human_run_title(folder: Path, evid: dict) -> str:
     if (folder / "lab_meta.json").is_file() or str(problem.get("kind") or "") == "series_rlc":
         label = run_title(recipe_id or "simulate-circuit", problem)
         return label or "Series RLC step"
-    headline = run_headline(recipe_id, problem, evid.get("value"), bool(evid.get("unchecked")))
+    saved = (evid.get("quantity"), evid.get("unit"))
+    headline = run_headline(recipe_id, problem, evid.get("value"), bool(evid.get("unchecked")), *saved)
     if headline:
         return headline
     title = str(evid.get("title") or "").strip()
@@ -120,7 +121,7 @@ def _human_run_title(folder: Path, evid: dict) -> str:
         return "PID on DC motor"
     val = evid.get("value")
     if recipe_id:
-        return title_with_value(recipe_id, problem, val, bool(evid.get("unchecked")))
+        return title_with_value(recipe_id, problem, val, bool(evid.get("unchecked")), *saved)
     return "Untitled run"
 
 

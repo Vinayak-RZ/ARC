@@ -1565,18 +1565,6 @@ a { color: var(--ee-color-primary); }
   color: var(--ee-semantic-up);
 }
 .verification-warn .verification-icon { color: var(--ee-semantic-warn); }
-.verification-link {
-  border: none;
-  background: transparent;
-  color: var(--ee-color-link, #1d47a3);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  text-decoration: none;
-  margin-left: auto;
-}
-.verification-link:hover { text-decoration: underline; }
 .answer-card.is-stale .answer-line,
 .answer-card.is-stale .answer-lines { opacity: 0.6; }
 .status-tag { font-size: 12px; font-weight: 500; }

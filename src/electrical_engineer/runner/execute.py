@@ -10,6 +10,7 @@ from typing import Any
 import electrical_engineer.nodes  # noqa: F401  register activities
 from electrical_engineer.capabilities import DEFAULT_BIND, rebind_recipe
 from electrical_engineer.catalog import load_recipe
+from electrical_engineer.circuit.answer_label import answer_label
 from electrical_engineer.circuit.title import run_title
 from electrical_engineer.nodes.registry import REGISTRY
 from electrical_engineer.runner.fsm import Recipe, run_fsm
@@ -133,6 +134,9 @@ def execute(
     payload["values"] = {
         "value": UNCHECKED if payload["unchecked"] else payload.get("value"),
     }
+    label = None if payload["unchecked"] else answer_label(completed, payload["value"])
+    if label:
+        payload["quantity"], payload["unit"] = label
     reason = _unchecked_reason(recipe.id, completed, payload)
     observation = {
         "run_id": run_id,

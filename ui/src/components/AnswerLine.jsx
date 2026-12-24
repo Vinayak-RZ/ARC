@@ -80,9 +80,6 @@ export function VerificationStrip({
       <span className="verification-body">
         {note || "Numeric check passed."} Checked {relativeTimeShort(modifiedAt)}.
       </span>
-      <button type="button" className="verification-link">
-        View engine output
-      </button>
     </div>
   );
 }
