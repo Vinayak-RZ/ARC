@@ -244,6 +244,7 @@ test("every view has a ? that explains its parameters; Esc closes it and focus r
     ["sampling", "Sampling", "The copies crowd together"],
     ["filters", "Ideal vs practical filters", "causal"],
     ["discrete", "Discrete-time spectra", "N₀ coefficients"],
+    ["lti", "LTI system", "The output is the convolution"],
   ];
   for (const size of [{ width: 1536, height: 864 }, { width: 1024, height: 768 }]) {
     await page.setViewportSize(size);
@@ -270,5 +271,177 @@ test("every view has a ? that explains its parameters; Esc closes it and focus r
   await page.getByTestId("help-results").click();
   await expect(page.getByRole("dialog")).toContainText("an independent solver recomputed the number");
   await page.keyboard.press("Escape");
+  expect(errors).toEqual([]);
+});
+
+test("the Z-transform reads a typed H(z): poles, ROC and h[n] verified", async ({ page }) => {
+  const errors = await open(page, "discrete");
+  await page.getByRole("radio", { name: "Z-transform" }).click();
+  await expect(page.getByRole("img", { name: /z-plane\. poles at 0\.5/ })).toBeVisible();
+  const box = page.getByRole("textbox", { name: "H(z)" });
+  await box.fill("(z+1)/(z^2-0.5z+0.06)");
+  await box.press("Enter");
+  await expect(readout(page, "Poles").locator("dd")).toHaveText("0.2, 0.3");
+  await expect(readout(page, "ROC (causal)").locator("dd")).toHaveText("|z| > 0.3");
+  await expect(readout(page, /^h\[3\]/).locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  // A non-causal H(z) is explained, not applied.
+  await box.fill("z^2/(z-1)");
+  await expect(page.locator(".ss-field-error")).toContainText("2 zeros but 1 poles");
+  await box.press("Escape");
+  // Keyboard: the n cursor moves with the arrow keys and the reading follows.
+  await page.getByRole("slider", { name: "Sample n" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".ss-cursor-reading")).toContainText("At n = 4");
+  expect(errors).toEqual([]);
+});
+
+test("a difference equation gives H(z), and an unstable one is flagged", async ({ page }) => {
+  const errors = await open(page, "discrete");
+  await page.getByRole("radio", { name: "Z-transform" }).click();
+  await page.getByRole("radio", { name: "Difference equation" }).click();
+  const box = page.getByRole("textbox", { name: "Difference equation" });
+  await box.fill("y[n] = 1.1y[n-1] + x[n]");
+  await box.press("Enter");
+  await expect(readout(page, "Stable").locator("dd")).toContainText("no");
+  await expect(readout(page, "Stable").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test("the DFT pads with zeros and its bins sit on the DTFT", async ({ page }) => {
+  const errors = await open(page, "discrete");
+  await page.getByRole("radio", { name: "DFT / FFT" }).click();
+  await expect(readout(page, "DFT length N").locator("dd")).toHaveText("32");
+  await page.getByRole("button", { name: "N = L (no padding)" }).click();
+  await expect(readout(page, "DFT length N").locator("dd")).toHaveText("8");
+  await expect(readout(page, "Strongest non-DC bin").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  // The mode radios move with the arrow keys.
+  await page.getByRole("radio", { name: "DFT / FFT" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("radio", { name: "Z-transform" })).toHaveAttribute("aria-checked", "true");
+  expect(errors).toEqual([]);
+});
+
+test("the LTI view links convolution, Fourier and Laplace", async ({ page }) => {
+  const errors = await open(page, "lti");
+  await expect(page.getByRole("tab", { name: "LTI system" })).toHaveAttribute("aria-selected", "true");
+  await expect(readout(page, /^y\(1\)/).locator("dd")).toHaveText("0.6321");
+  await expect(readout(page, /^y\(1\)/).locator(".ss-chip")).toHaveText("Verified", { timeout: 20_000 });
+  await expect(readout(page, "|H(jω)|").locator("dd")).toHaveText("0.7071");
+  const hs = page.getByRole("textbox", { name: "H(s)" });
+  await hs.fill("4/(s^2+2s+4)");
+  await hs.press("Enter");
+  await expect(page.locator(".ss-formula")).toContainText("poles");
+  await page.getByRole("radio", { name: "Difference eq." }).click();
+  await expect(readout(page, /^y\[3\]/).locator("dd")).toHaveText("1.875");
+  await page.getByRole("slider", { name: "Sample n" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".ss-cursor-reading")).toContainText("At n = 4");
+  expect(errors).toEqual([]);
+});
+
+test("a typed input goes through a Butterworth filter; the readouts are checked and the cursor works from the keyboard", async ({ page }) => {
+  const errors = await open(page, "filters");
+  await page.getByLabel("Design").selectOption("butterworth");
+  const hc = readout(page, "|H| at the cutoff W");
+  await expect(hc.locator("dd")).toHaveText(/−?-3\.01/);
+  await expect(hc.locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await expect(readout(page, "Output peak").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await page.getByRole("slider", { name: "Order N", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("slider", { name: "Order N", exact: true })).toHaveValue("5");
+  await expect(readout(page, "Group delay at DC").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  const cursor = page.getByRole("slider", { name: /Cursor on x\(t\) and y\(t\)/ });
+  const before = await cursor.getAttribute("aria-valuenow");
+  await cursor.focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(cursor).not.toHaveAttribute("aria-valuenow", before ?? "");
+  await expect(cursor).toHaveAttribute("aria-valuetext", /y\(t\) = /);
+  await page.getByLabel("Design").selectOption("rc");
+  await page.getByRole("radio", { name: "R and C" }).click();
+  await expect(readout(page, "Cutoff f_c").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test("discrete convolution of formulas in n steps through the sum", async ({ page }) => {
+  const errors = await open(page, "convolution");
+  await page.getByRole("radio", { name: "Discrete" }).click();
+  await page.getByLabel("Course example").selectOption({ label: "Two 4-sample pulses: a triangle" });
+  const seq = readout(page, /^y\[0…/);
+  await expect(seq.locator("dd")).toHaveText("1, 2, 3, 4, 3, 2, 1");
+  await expect(seq.locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await expect(readout(page, /^y\[3\]/).locator("dd")).toHaveText("4");
+  await page.getByRole("button", { name: "Step forward one n" }).click();
+  await expect(readout(page, /^y\[4\]/).locator("dd")).toHaveText("3");
+  await expect(page.locator(".ss-running")).toContainText("k = 1: 1 → k = 2: 2 → k = 3: 3");
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(readout(page, /^y\[5\]/)).toBeVisible({ timeout: 5_000 });
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByLabel("x[n]", { exact: true }).fill("0.5^n*u(n)");
+  await page.getByLabel("x[n]", { exact: true }).press("Enter");
+  await expect(readout(page, /^y\[0…/).locator("dd")).toContainText("1, 1.5, 1.75");
+  await expect(readout(page, /^y\[0…/).locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+// #94: typed H(s), typed inputs and the keyboard on the s-plane; sampling a typed x(t) and a sum of tones.
+test("typed H(s) sets the roots, and moving a root by keyboard shows the new H(s)", async ({ page, request }) => {
+  const errors = await open(page, "laplace");
+  const box = page.getByLabel("Type H(s)");
+  await box.fill("5/((s+1)(s+3))");
+  await box.press("Enter");
+  await expect(readout(page, /Residues/).locator("dd")).toContainText("2.5/(s + 1) − 2.5/(s + 3)");
+  await expect(readout(page, /Residues/).locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await expect(readout(page, "H(0)").locator("dd")).toHaveText("1.667");
+  // The server holds the same system.
+  await expect
+    .poll(async () => (await (await request.get(`${BASE}/api/signals/state`)).json()).views.laplace.H, { timeout: 10_000 })
+    .toBe("5/((s+1)(s+3))");
+
+  // Keyboard: focus the pole at −1 and move it left; the typed H(s) clears and the box shows the moved system.
+  const pole = page.getByRole("button", { name: /^pole at -1\b/ });
+  await pole.focus();
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(box).not.toHaveValue("5/((s+1)(s+3))");
+  await expect(box).toHaveValue(/s\^2/);
+  await expect(page.getByRole("button", { name: /^pole at -1\.5\b/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^pole at -1\./ })).toBeFocused();
+
+  // A formula that isn't a ratio of polynomials is refused with a reason.
+  await box.fill("sin(s)/(s+1)");
+  await box.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("ratio of polynomials");
+  expect(errors).toEqual([]);
+});
+
+test("a typed input gets X(s) and an exact, verified response", async ({ page }) => {
+  const errors = await open(page, "laplace");
+  await page.getByRole("radio", { name: "Typed x(t)" }).click();
+  await expect(readout(page, "X(s)").locator("dd")).toHaveText("1/(s + 1)");
+  await expect(readout(page, /^y\(/).locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await expect(readout(page, /^X\(1\)/).locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  const x = page.getByLabel("Input x(t)", { exact: true });
+  await x.fill("rect(t-1)");
+  await x.press("Enter");
+  await expect(readout(page, "X(s)").locator("dd")).toHaveText("not in the library");
+  await expect(readout(page, /^y\(/).locator(".ss-chip")).toHaveText("Verified", { timeout: 20_000 });
+  expect(errors).toEqual([]);
+});
+
+test("sampling a typed signal warns when it isn't band-limited; tones fold one by one", async ({ page }) => {
+  const errors = await open(page, "sampling");
+  await page.getByRole("radio", { name: "Typed x(t)" }).click();
+  await expect(page.locator(".ss-warn")).toContainText("Not band-limited");
+  await expect(readout(page, "Band-limited").locator("dd")).toHaveText("no");
+  await page.getByRole("button", { name: "sinc(4t)" }).click();
+  await expect(page.locator(".ss-warn")).toHaveCount(0);
+  await expect(readout(page, "Band edge B").locator("dd")).toContainText("2");
+  await expect(readout(page, "Nyquist rate").locator("dd")).toContainText("4");
+  await expect(readout(page, "Meets Nyquist").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+
+  await page.getByRole("radio", { name: "Tones" }).click();
+  await expect(readout(page, "Each tone appears at").locator("dd")).toContainText("3 → 1");
+  await expect(readout(page, "Each tone appears at").locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await page.getByRole("button", { name: "+ Tone" }).click();
+  await expect(page.getByLabel("f3 value")).toBeVisible();
   expect(errors).toEqual([]);
 });
