@@ -47,3 +47,11 @@ def test_ac_magnitude_and_phase(tmp_path, f) -> None:
 def test_ac_reads_the_asked_frequency_not_the_end_of_the_sweep(tmp_path) -> None:
     cir = "* rc\nV1 1 0 AC 5\nR1 1 2 1k\nC1 2 0 1u\n.ac dec 10 1 1meg\n.end\n"
     assert run(cir, tmp_path, probe="v(2)", f_hz=159.15494) == pytest.approx(5 / math.sqrt(2), rel=1e-5)
+
+
+def test_named_nodes_through_the_recipe(tmp_path) -> None:
+    from electrical_engineer.runner.execute import execute
+
+    cir = "* divider\nV1 in 0 10\nR1 in out 1k\nR2 out 0 3k\n.end\n"
+    out = execute("simulate-circuit", run_root=tmp_path, problem={"cir": cir})
+    assert out["summary"]["value"] == pytest.approx(7.5)

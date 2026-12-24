@@ -106,3 +106,22 @@ def test_netlists_with_no_answer_are_refused_before_running(tmp_path, cir, probl
     out = sr.run_spice_netlist(cir, tmp_path, problem)
     assert out["ok"] is False and out["unchecked"] is True
     assert says in out["error"]
+
+
+@pytest.mark.parametrize(
+    ("cir", "probe"),
+    [
+        (DIVIDER, "v(out)"),
+        ("V1 a 0 10\nR1 a b 1k\nR2 b 0 3k\n", "v(b)"),
+        ("V1 1 0 10\nR1 1 2 1k\nR2 2 3 1k\nR3 3 out 1k\nR4 out 0 1k\n", "v(out)"),
+        ("V1 7 0 10\nR1 7 0 1k\n", "v(7)"),
+    ],
+)
+def test_probe_is_chosen_only_when_there_is_one_candidate(cir, probe) -> None:
+    assert sr._probe_node({}, cir) == probe
+
+
+def test_several_candidates_are_named_instead_of_guessed(tmp_path) -> None:
+    out = sr.run_spice_netlist("V1 1 0 10\nR1 1 2 1k\nR2 2 3 1k\nR3 3 0 1k\n", tmp_path, {})
+    assert out["ok"] is False
+    assert "Say which node" in out["error"] and "1, 2, 3" in out["error"]

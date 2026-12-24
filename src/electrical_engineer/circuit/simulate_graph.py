@@ -30,12 +30,8 @@ def simulate_graph(
     except CompileError as exc:
         return {"ok": False, "error": str(exc), "unchecked": True, "engine": "circuit_graph_sim"}
     analysis = str(problem.get("analysis") or "dc").lower()
-    probe = str(
-        problem.get("probe")
-        or problem.get("probe_expr")
-        or probe_for_capacitor(parsed)
-        or "v(2)"
-    )
+    # With no probe named and no capacitor, the runner picks the node only if there is just one it could be.
+    probe = problem.get("probe") or problem.get("probe_expr") or probe_for_capacitor(parsed)
     prob.update(
         {
             "analysis": analysis,

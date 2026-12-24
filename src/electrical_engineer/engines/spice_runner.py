@@ -180,12 +180,20 @@ def _tran_plan(
 
 
 def _probe_node(problem: dict[str, Any], cir: str) -> str:
+    """The probe the problem names, or the only node it could mean. Never a guess between several."""
     node = problem.get("probe_node") or problem.get("v_node")
     if node:
         return f"v({node})"
-    if re.search(r"\b2\b", cir):
-        return "v(2)"
-    return "v(1)"
+    parts = _elements(cir)
+    nodes = list(dict.fromkeys(n for w in parts for n in _part_nodes(w) if n != "0"))
+    named = [n for n in nodes if n in {"out", "vout", "vo", "output"}]
+    # A node with a source straight to ground is given, not asked for.
+    held = {n for w in parts if w[0][0] == "v" and "0" in _part_nodes(w) for n in _part_nodes(w)}
+    free = [n for n in nodes if n not in held]
+    for choice in (named, free, nodes):
+        if len(choice) == 1:
+            return f"v({choice[0]})"
+    raise ValueError(f"Say which node to read, for example probe v({(free or nodes)[-1]}). Nodes: {', '.join(nodes)}.")
 
 
 def _netlist_problem(cir: str, analysis: str) -> str | None:
