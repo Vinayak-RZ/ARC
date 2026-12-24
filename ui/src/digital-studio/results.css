@@ -3,7 +3,7 @@
 /* ---- one grid for both sections: same palette width, same dock height ---- */
 .ds-app.digital-studio.studio,
 .ds-app.digital-studio.studio.is-logic {
-  grid-template-rows: 44px minmax(260px, 1fr) clamp(250px, 38vh, 400px);
+  grid-template-rows: 44px minmax(260px, 1fr) var(--ds-dock-h, clamp(250px, 38vh, 400px));
 }
 .ds-app.digital-studio.studio {
   position: relative;

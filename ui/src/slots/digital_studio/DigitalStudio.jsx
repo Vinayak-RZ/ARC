@@ -37,6 +37,8 @@ import "../../digital-studio/studio.css";
 import "../../digital-studio/logic.css";
 import "../../digital-studio/results.css";
 import "../../digital-studio/seq.css";
+import { useResizable } from "../../shell/useResizable.js";
+import { Splitter } from "../../shell/Splitter.jsx";
 
 // Used only until the server's palette lists them; each carries view: "logic".
 const LOGIC_GOLDENS = [
@@ -88,6 +90,21 @@ function keyOfTemplate(t) {
 }
 
 export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "digital" }) {
+  const [activeView, setActiveView] = useState("fsm");
+  const layoutRef = useRef(null);
+  const paletteSplit = useResizable({
+    key: "digital.palette", cssVar: "--ds-palette-w", axis: "x", defaultPx: 168, minPx: 160, maxPx: 420,
+    side: "start", containerRef: layoutRef, minOtherPx: 360, enabled: activeView !== "seq",
+  });
+  // The Sequential section has sliders where the others have a palette: wider by default, own minimum.
+  const paramsSplit = useResizable({
+    key: "digital.parameters", cssVar: "--ds-params-w", axis: "x", defaultPx: 236, minPx: 210, maxPx: 420,
+    side: "start", containerRef: layoutRef, minOtherPx: 360, enabled: activeView === "seq",
+  });
+  const dockSplit = useResizable({
+    key: "digital.dock", cssVar: "--ds-dock-h", axis: "y", defaultPx: 260, minPx: 160, maxPx: 640,
+    side: "end", containerRef: layoutRef, minOtherPx: 44 + 280,
+  });
   const [templates, setTemplates] = useState([]);
   const [session, setSession] = useState(null);
   const [booting, setBooting] = useState(() => autoBoot || !!new URLSearchParams(window.location.search).get("session"));
@@ -108,7 +125,6 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   const [selectedEdgeId, setSelectedEdgeId] = useState(null);
   const [connecting, setConnecting] = useState(false);
   const [fsmReady, setFsmReady] = useState(false);
-  const [activeView, setActiveView] = useState("fsm");
   const [logic, setLogic] = useState(EMPTY_LOGIC);
   const [seq, setSeq] = useState(() => normSeq(null));
   const [goldenId, setGoldenId] = useState("");
@@ -932,6 +948,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
 
   return (
     <section
+      ref={layoutRef}
       className={`ds-app digital-studio studio cs-ctl${activeView === "logic" ? " is-logic" : ""}${activeView === "seq" ? " is-seq" : ""}${switching ? " is-switching" : ""}`}
       data-section={sectionRef.current}
       aria-busy={switching || undefined}
@@ -1154,6 +1171,9 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
             />
           </>
         )}
+        <Splitter resizable={paletteSplit} label="Resize palette" area="palette" media="(min-width: 600px)" />
+        <Splitter resizable={paramsSplit} label="Resize parameters panel" area="palette" media="(min-width: 600px)" />
+        <Splitter resizable={dockSplit} label="Resize results panel" area="dock" media="(min-width: 600px)" />
       </ReactFlowProvider>
     </section>
   );

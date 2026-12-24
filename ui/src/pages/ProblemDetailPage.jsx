@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useResizable } from "../shell/useResizable.js";
+import { Splitter } from "../shell/Splitter.jsx";
 import { useLayout } from "../store.js";
 import { renderSlot } from "../slots/registry.js";
 import { EngineArtifacts } from "../slots/engine/EngineArtifacts.jsx";
@@ -52,6 +54,11 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate, 
   const tab = useLayout((s) => s.problemTab);
   const setTab = useLayout((s) => s.setProblemTab);
   const drawer = useLayout((s) => s.parametersOpen);
+  const bodyRef = useRef(null);
+  const drawerSplit = useResizable({
+    key: "problem.parameters", cssVar: "--pd-drawer-w", axis: "x", defaultPx: 300, minPx: 240, maxPx: 560,
+    side: "end", containerRef: bodyRef, minOtherPx: 360, enabled: Boolean(drawer),
+  });
   const setStale = useLayout((s) => s.setParametersStale);
   const runAgain = useCallback(
     async (changes = {}) => {
@@ -118,7 +125,7 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate, 
           </button>
         ))}
       </div>
-      <div className={`problem-detail-body${drawer ? " is-drawer-open" : ""}`}>
+      <div ref={bodyRef} className={`problem-detail-body${drawer ? " is-drawer-open" : ""}`}>
         <div className="problem-tab-panel">
           {tab === "work" ? <StepTimeline data={data} /> : null}
           {tab === "figures" ? <EngineArtifacts id={id} recipeId={recipeId} /> : null}
@@ -148,6 +155,12 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate, 
             />
           </aside>
         ) : null}
+        <Splitter
+          resizable={drawerSplit}
+          label="Resize parameters drawer"
+          media="(min-width: 701px)"
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--pd-drawer-w, 300px)" }}
+        />
       </div>
     </div>
   );

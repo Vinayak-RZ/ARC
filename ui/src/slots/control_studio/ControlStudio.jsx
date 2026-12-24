@@ -34,6 +34,8 @@ import { MascotState } from "../../components/MascotState.jsx";
 import { LabProvenanceBar } from "../../components/LabProvenanceBar.jsx";
 import { LabVerifyPanel } from "../../components/LabVerifyPanel.jsx";
 import "../../control-studio/studio.css";
+import { useResizable } from "../../shell/useResizable.js";
+import { Splitter } from "../../shell/Splitter.jsx";
 
 function runIdFromSession(sessionId) {
   const sid = String(sessionId || "");
@@ -223,6 +225,23 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const selectedIdRef = useRef(null);
   selectedIdRef.current = selectedId;
   const fitRef = useRef(() => {});
+  const layoutRef = useRef(null);
+  // Wide layout: palette | canvas | results. The canvas always keeps at least 360px.
+  const paletteSplit = useResizable({
+    key: "control.palette", cssVar: "--ctl-palette-w", axis: "x", defaultPx: 168, minPx: 140, maxPx: 320,
+    side: "start", containerRef: layoutRef, minOtherPx: () => 360 + (resultsSplitRef.current?.sizeRef.current ?? 440),
+  });
+  const resultsSplit = useResizable({
+    key: "control.results", cssVar: "--ctl-results-w", axis: "x", defaultPx: 440, minPx: 360, maxPx: 1100,
+    side: "end", containerRef: layoutRef, minOtherPx: () => 360 + (paletteSplit.sizeRef.current ?? 168),
+  });
+  const resultsSplitRef = useRef(null);
+  resultsSplitRef.current = resultsSplit;
+  // Narrow layout (<1200px): results sit under the canvas; resize their height instead.
+  const resultsRowSplit = useResizable({
+    key: "control.results-h", cssVar: "--ctl-results-h", axis: "y", defaultPx: 400, minPx: 200, maxPx: 900,
+    side: "end", containerRef: layoutRef, minOtherPx: 44 + 240,
+  });
   const zoomApi = useRef({ in: () => {}, out: () => {} });
   const withSelection = useCallback(
     (list) => list.map((n) => ({ ...n, selected: n.id === selectedIdRef.current })),
@@ -799,6 +818,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         </div>
       ) : null}
     <section
+      ref={layoutRef}
       className={`cs-app control-studio cs-ctl studio${selected ? " has-selection" : ""}`}
     >
       <ReactFlowProvider>
@@ -906,6 +926,9 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
             setMsg("");
           }}
         />
+        <Splitter resizable={paletteSplit} label="Resize block palette" area="palette" media="(min-width: 1200px)" />
+        <Splitter resizable={resultsSplit} label="Resize results panel" area="results" media="(min-width: 1200px)" />
+        <Splitter resizable={resultsRowSplit} label="Resize results height" area="results" media="(min-width: 600px) and (max-width: 1199.98px)" />
         {msg ? <p className="studio-toast cs-status-msg">{msg}</p> : null}
       </ReactFlowProvider>
     </section>

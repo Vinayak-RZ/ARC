@@ -8,6 +8,8 @@ import { useSharedMeta } from "./shared.jsx";
 import { HelpButton } from "../../components/HelpButton.jsx";
 import { HELP } from "./help.js";
 import { fmt } from "./Plot.jsx";
+import { useResizable } from "../../shell/useResizable.js";
+import { Splitter } from "../../shell/Splitter.jsx";
 
 /** True while the studio's Start/Stop clock runs. */
 export const ClockContext = createContext(false);
@@ -230,8 +232,13 @@ export function Readouts({ readouts }) {
  */
 export function ViewLayout({ formula, children, inspector, readouts, note, help }) {
   const fonts = useFontsReady();
+  const bodyRef = useRef(null);
+  const sideSplit = useResizable({
+    key: "signals.inspector", cssVar: "--ss-inspector-w", axis: "x", defaultPx: 340, minPx: 260, maxPx: 640,
+    side: "end", containerRef: bodyRef, minOtherPx: 400,
+  });
   return (
-    <div className="ss-body">
+    <div className="ss-body" ref={bodyRef}>
       <section className="ss-stage" aria-label="Plots">
         {formula ? <div className={`ss-formula${fonts ? "" : " is-loading"}`}>{formula}</div> : null}
         {note ? <p className="ss-note">{note}</p> : null}
@@ -260,6 +267,12 @@ export function ViewLayout({ formula, children, inspector, readouts, note, help 
           {inspector}
         </div>
       </aside>
+      <Splitter
+        resizable={sideSplit}
+        label="Resize parameters panel"
+        media="(min-width: 901px)"
+        frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--ss-inspector-w)" }}
+      />
     </div>
   );
 }

@@ -17,12 +17,14 @@
   border: none;
   border-radius: 0;
   overflow: hidden;
+  position: relative;
 }
 .cs-studio-v2.is-dock-collapsed {
   grid-template-rows: minmax(0, 1fr) var(--cs-dock-collapsed-h);
 }
 
 .cs-studio-v2 .cs-upper {
+  position: relative;
   grid-row: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--cs-inspector-w);

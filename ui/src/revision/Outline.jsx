@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useResizable } from "../shell/useResizable.js";
+import { Splitter } from "../shell/Splitter.jsx";
 import { Search } from "lucide-react";
 import "./revision.css";
 import { rescuePath, searchConcepts } from "./graph.js";
@@ -7,6 +9,11 @@ import { PathTray } from "./PathTray.jsx";
 
 /** The same graph as a list. Phone layout, keyboard route, and the accessible alternative. */
 export function Outline({ index, data, onNavigate, focus }) {
+  const bodyRef = useRef(null);
+  const panelSplit = useResizable({
+    key: "revision.panel", cssVar: "--rv-panel-w", axis: "x", defaultPx: 348, minPx: 280, maxPx: 720,
+    side: "end", containerRef: bodyRef, minOtherPx: 360,
+  });
   const [sel, setSel] = useState(null);
   const [q, setQ] = useState("");
   const [pathTarget, setPathTarget] = useState(null);
@@ -47,7 +54,7 @@ export function Outline({ index, data, onNavigate, focus }) {
           />
         </div>
       </div>
-      <div className="rm-body">
+      <div className="rm-body" ref={bodyRef}>
         <div className="rm-outline-list">
           {groups.map((g) => (
             <section key={g.sem} aria-label={`Semester ${g.sem}`}>
@@ -113,6 +120,12 @@ export function Outline({ index, data, onNavigate, focus }) {
           )}
           </div>
         </aside>
+        <Splitter
+          resizable={panelSplit}
+          label="Resize concept panel"
+          media="(min-width: 861px)"
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--rv-panel-w)" }}
+        />
       </div>
     </div>
   );

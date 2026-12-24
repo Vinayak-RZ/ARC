@@ -2,7 +2,7 @@
 
 /* ---- grid: the parameter panel is a little wider than the palettes ---- */
 .ds-app.digital-studio.studio.is-seq {
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: var(--ds-params-w, 236px) minmax(0, 1fr);
 }
 .ds-seq-palette .studio-palette-sections {
   gap: 12px;
@@ -871,7 +871,7 @@
 
 /* the sequential section has more to show in its dock (two waveform stacks): a little taller */
 .ds-app.digital-studio.studio.is-seq {
-  grid-template-rows: 44px minmax(200px, 1fr) clamp(290px, 45vh, 420px);
+  grid-template-rows: 44px minmax(200px, 1fr) var(--ds-dock-h, clamp(290px, 45vh, 420px));
 }
 
 /* short or narrow windows: tighter stats, hint lives in the canvas caption row only */

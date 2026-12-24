@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useResizable } from "../shell/useResizable.js";
+import { Splitter } from "../shell/Splitter.jsx";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -227,6 +229,20 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const titleTouched = useRef(Boolean(readStoredMeta(storageKey).docTitle));
   const wrapRef = useRef(null);
   const importRef = useRef(null);
+  const studioRef = useRef(null);
+  const inspectorSplit = useResizable({
+    key: "circuit.inspector", cssVar: "--cs-inspector-w", axis: "x", defaultPx: 296, minPx: 240, maxPx: 560,
+    side: "end", containerRef: studioRef, minOtherPx: 360,
+  });
+  const shellRef = useRef(null);
+  const drawerSplit = useResizable({
+    key: "circuit.activity", cssVar: "--lab-drawer-w", axis: "x", defaultPx: 320, minPx: 300, maxPx: 560,
+    side: "end", containerRef: shellRef, minOtherPx: 480, enabled: Boolean(linkedRunId),
+  });
+  const dockSplit = useResizable({
+    key: "circuit.dock", cssVar: "--cs-dock-h", axis: "y", defaultPx: 420, minPx: 240, maxPx: 760,
+    side: "end", containerRef: studioRef, minOtherPx: 280, enabled: !dockCollapsed,
+  });
   const { screenToFlowPosition, fitView } = useReactFlow();
   const peMode = Boolean(studyKind);
 
@@ -1332,8 +1348,9 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         onClearCanvas={clearCanvas}
       />
       <CircuitImport ref={importRef} onOpen={openImported} />
-      <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
+      <div ref={shellRef} className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
         <div
+          ref={studioRef}
           className={`cs-studio-v2 studio-circuit-app${dockCollapsed ? " is-dock-collapsed" : ""}${
             toolMode === "wire" ? " is-wire-mode" : ""
           }`}
@@ -1394,6 +1411,12 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
               displayMeta={displayMeta}
               onDisplayMeta={onDisplayMeta}
             />
+            <Splitter
+              resizable={inspectorSplit}
+              label="Resize inspector"
+              media="(min-width: 901px)"
+              frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--cs-inspector-w)" }}
+            />
           </div>
           <CircuitDock
             collapsed={dockCollapsed}
@@ -1407,8 +1430,20 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             notice={msg}
             stale={stale}
           />
+          <Splitter
+            resizable={dockSplit}
+            label="Resize waveform dock"
+            media="(min-width: 901px)"
+            frameStyle={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "var(--cs-dock-h)" }}
+          />
         </div>
         {collabDrawer}
+        <Splitter
+          resizable={drawerSplit}
+          label="Resize activity panel"
+          media="(min-width: 901px)"
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--lab-drawer-w, 320px)" }}
+        />
       </div>
     </div>
   );
