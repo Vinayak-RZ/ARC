@@ -8,6 +8,25 @@ import { useLayout } from "../store.js";
 
 const RevisionMap = lazy(() => import("../revision/RevisionMap.jsx").then((m) => ({ default: m.RevisionMap })));
 
+/** Four ways to show the same revision data, while the team decides which to keep. The first is the default. */
+const REVISION_VIEWS = [
+  { id: "roadmap", label: "Roadmap" },
+  { id: "board", label: "Board" },
+  { id: "map", label: "Map" },
+  { id: "outline", label: "Outline" },
+];
+const REVISION_VIEW_KEY = "arc.revision.view";
+
+function readRevisionView() {
+  try {
+    const v = localStorage.getItem(REVISION_VIEW_KEY);
+    if (REVISION_VIEWS.some((x) => x.id === v)) return v;
+  } catch {
+    /* private mode: use the default */
+  }
+  return REVISION_VIEWS[0].id;
+}
+
 function useNarrow(px = 900) {
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(`(max-width: ${px}px)`).matches);
   useEffect(() => {
@@ -121,8 +140,20 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
   const tab = useLayout((s) => s.learnTab);
   const focus = useLayout((s) => s.revisionFocus);
   const narrow = useNarrow(900);
-  const [viewPref, setViewPref] = useState("map");
-  const viewMode = narrow ? "outline" : viewPref;
+  const [viewPref, setViewPref] = useState(readRevisionView);
+  const [picked, setPicked] = useState(false);
+  // Only the map can filter by course, so a "What this builds on" link opens there until another view is picked.
+  const courseLink = !picked && Boolean(focus?.startsWith("subject:"));
+  const viewMode = narrow ? "outline" : courseLink ? "map" : viewPref;
+  function pickView(id) {
+    setPicked(true);
+    setViewPref(id);
+    try {
+      localStorage.setItem(REVISION_VIEW_KEY, id);
+    } catch {
+      /* private mode: not remembered */
+    }
+  }
   const current = data?.current_semester ?? 5;
   const [sem, setSem] = useState(null);
   useEffect(() => {
@@ -167,8 +198,11 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
         </div>
         {tab === "revision" && !narrow ? (
           <div className="rv-segmented" role="group" aria-label="View">
-            <button type="button" aria-pressed={viewMode === "map"} onClick={() => setViewPref("map")}>Map</button>
-            <button type="button" aria-pressed={viewMode === "outline"} onClick={() => setViewPref("outline")}>Outline</button>
+            {REVISION_VIEWS.map((v) => (
+              <button key={v.id} type="button" aria-pressed={viewMode === v.id} onClick={() => pickView(v.id)}>
+                {v.label}
+              </button>
+            ))}
           </div>
         ) : null}
 

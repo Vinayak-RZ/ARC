@@ -10,6 +10,7 @@ import { ConceptPanel, EdgePanel } from "./RevisionPanel.jsx";
 import { PathTray } from "./PathTray.jsx";
 import { useRevisionGraph } from "./useRevision.js";
 import { Outline } from "./Outline.jsx";
+import { Roadmap } from "./Roadmap.jsx";
 
 const FAR_ZOOM = 0.42;
 const POP_W = 700;
@@ -536,11 +537,17 @@ function MapInner({ index, data, onNavigate, focus }) {
   );
 }
 
-export function RevisionMap({ onNavigate, focus, viewMode, onViewMode }) {
+export function RevisionMap({ onNavigate, focus: linkFocus, viewMode }) {
   const { data, index, error, loading, reload } = useRevisionGraph();
+  // Every view keeps the open topic in the URL, so it carries over when the view changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const focus = useMemo(() => new URLSearchParams(window.location.search).get("focus"), [viewMode, linkFocus]);
   if (loading) return <div className="rm-loading" aria-busy="true" aria-label="Loading revision map" />;
   if (error || !data || !index) {
     return <MascotState kind="error" title="Could not load the revision map" actionLabel="Retry" onAction={reload} />;
+  }
+  if (viewMode === "roadmap" || viewMode === "board") {
+    return <Roadmap key={viewMode} index={index} variant={viewMode} onNavigate={onNavigate} focus={focus} />;
   }
   return (
     <ReactFlowProvider>
