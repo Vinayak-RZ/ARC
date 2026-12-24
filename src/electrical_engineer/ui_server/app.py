@@ -656,8 +656,10 @@ def create_app(root: Path | None = None) -> FastAPI:
     # Seeding renders figures on a background thread while requests render plots.
     install_matplotlib_lock()
     app = FastAPI()
-    runs = (root or Path.cwd()) / "runs"
-    cwd = root or Path.cwd()
+    from electrical_engineer.runner.runs import project_root
+
+    cwd = project_root(root)  # where execute() writes, also when started from a subfolder
+    runs = cwd / "runs"
     seed_state = {"active": False}
 
     def _start_seed_if_needed() -> None:
