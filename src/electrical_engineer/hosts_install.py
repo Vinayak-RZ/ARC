@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 
 PACKS = (
@@ -20,6 +21,35 @@ PACKS = (
 )
 
 HOSTS = ("cursor", "codex", "claude")
+BACKUP_MARK = ".arc-backup"
+
+
+def write_keeping_backup(path: Path, text: str) -> list[Path]:
+    """Write ``text`` atomically. A file that would change is copied next to itself first.
+
+    Returns the paths written: the file, then the backup when one was made.
+    """
+    real = path.resolve()  # a linked settings file stays a link
+    data = text.encode("utf-8")
+    written = [path]
+    if real.exists():
+        if real.read_bytes().replace(b"\r\n", b"\n") == data.replace(b"\r\n", b"\n"):
+            return written
+        n = 1
+        while (backup := path.with_name(f"{path.name}{BACKUP_MARK}{n if n > 1 else ''}")).exists():
+            n += 1
+        shutil.copy2(real, backup)
+        written.append(backup)
+    real.parent.mkdir(parents=True, exist_ok=True)
+    tmp = real.with_name(f".{real.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_bytes(data)
+        if real.exists():
+            shutil.copymode(real, tmp)
+        os.replace(tmp, real)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return written
 
 
 def pack_slug(pack: str) -> str:
@@ -122,7 +152,5 @@ def install(into: Path, host: str = "all") -> list[Path]:
             else:
                 path = target / ".codex" / "agents" / f"{cursor.replace('-', '_')}.toml"
                 text = _codex_toml(meta, body)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-            written.append(path)
+            written.extend(write_keeping_backup(path, text))
     return written

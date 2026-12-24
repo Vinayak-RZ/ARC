@@ -62,10 +62,16 @@ def check_signal(item: dict) -> dict:
     """
     sid = item.get("solver")
     out = {"id": item.get("id"), "status": "unchecked"}
-    if sid not in _SIGNAL_SOLVERS:
+    if not isinstance(sid, str) or sid not in _SIGNAL_SOLVERS:
         return {**out, "reason": f"unknown signals solver {sid!r}"}
     params = item.get("params") if isinstance(item.get("params"), dict) else {}
     key = item.get("key")
+    if key and not isinstance(key, str):
+        return {**out, "reason": "key must be text"}
+    try:
+        rel_tol = float(item.get("rel_tol") or 1e-3)
+    except (TypeError, ValueError):
+        return {**out, "reason": "rel_tol must be a number"}
     try:
         solved = solve_ee_v2({**params, "solver": sid})
     except (ValueError, TypeError, KeyError, ZeroDivisionError) as exc:
@@ -76,7 +82,7 @@ def check_signal(item: dict) -> dict:
     out.update(solver=sid, key=key or solved["value_key"], value=value, unit=None if key else solved["unit"])
     if "value" not in item:
         return {**out, "reason": "no studio value to compare"}
-    if not _agrees(_jsonable(item["value"]), value, float(item.get("rel_tol") or 1e-3)):
+    if not _agrees(_jsonable(item["value"]), value, rel_tol):
         return {**out, "reason": "studio value differs from the solver"}
     return {**out, "status": "verified"}
 

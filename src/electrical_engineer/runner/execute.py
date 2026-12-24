@@ -12,6 +12,7 @@ from electrical_engineer.capabilities import DEFAULT_BIND, rebind_recipe
 from electrical_engineer.catalog import load_recipe
 from electrical_engineer.circuit.answer_label import answer_label
 from electrical_engineer.circuit.title import run_title
+from electrical_engineer.nodes.inputs import missing_inputs
 from electrical_engineer.nodes.registry import REGISTRY
 from electrical_engineer.runner.fsm import Recipe, run_fsm
 from electrical_engineer.runner.runs import create_run_dir, new_run_id, node_dir, project_root
@@ -21,6 +22,7 @@ from electrical_engineer.unchecked import UNCHECKED
 
 _UNCHECKED_REASONS = (
     "no-provider",
+    "missing-inputs",
     "sim-exhausted",
     "unmatched",
     "empty-retrieve",
@@ -54,7 +56,7 @@ def execute(
     tracer = TraceWriter(run_dir, run_id)
     run_span = tracer.run_start(recipe_id=recipe.id)
 
-    def wrap(fn):
+    def wrap(name, fn):
         def inner(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
             activity = str(spec.get("activity") or "")
             node_id = str(spec.get("id") or "")
@@ -71,8 +73,14 @@ def execute(
                 "recipe_id": recipe.id,
                 "problem": problem or {},
             }
+            missing = missing_inputs(name, problem or {}, inputs)
             try:
-                out = fn(payload, inputs)
+                if missing and problem:
+                    out = _not_solved(missing)
+                else:
+                    out = fn(payload, inputs)
+                    if missing and out.get("ok"):  # no problem at all: a demo on example values
+                        out = {**out, **_not_solved(missing)}
             except Exception:
                 tracer.node_end(
                     node_id=node_id,
@@ -99,7 +107,7 @@ def execute(
 
         return inner
 
-    completed = run_fsm(recipe, {name: wrap(fn) for name, fn in REGISTRY.items()})
+    completed = run_fsm(recipe, {name: wrap(name, fn) for name, fn in REGISTRY.items()})
     summary_node = completed.get("summary") or next(reversed(completed.values()))
     caps, provs, verifier = _ids(recipe, completed)
     web_block = _web_verification(summary_node, completed)
@@ -127,6 +135,14 @@ def execute(
         payload["token"] = UNCHECKED
     if web_block.get("evidence_paths"):
         payload["artifact_paths"] = [*payload["artifact_paths"], *web_block["evidence_paths"]]
+    if payload["unchecked"]:
+        names = [n for v in completed.values() for n in v.get("missing_inputs") or []]
+        if names:
+            payload["missing_inputs"] = names = list(dict.fromkeys(names))
+            payload["message"] = (
+                f"Not solved: the problem does not give {', '.join(names)}. "
+                "Arc does not read numbers out of the text; give them as named inputs."
+            )
     if not payload["unchecked"]:
         for v in completed.values():
             if isinstance(v, dict) and v.get("value") is not None:
@@ -156,8 +172,19 @@ def execute(
         unchecked_reason=reason,
         parent_span_id=run_span,
     )
-    seed_run_visuals(run_dir, recipe.id, problem)
+    if not (problem and payload.get("missing_inputs")):  # its figures would show example values
+        seed_run_visuals(run_dir, recipe.id, problem)
     return {"run_id": run_id, "run_dir": str(run_dir), "summary": payload, "observation": observation}
+
+
+def _not_solved(missing: list[str]) -> dict[str, Any]:
+    return {
+        "ok": False,
+        "unchecked": True,
+        "token": UNCHECKED,
+        "error": "missing inputs: " + ", ".join(missing),
+        "missing_inputs": missing,
+    }
 
 
 def _node_ok(out: Any) -> bool | None:
@@ -229,6 +256,8 @@ def _unchecked_reason(recipe_id: str, completed: dict[str, Any], payload: dict[s
     for v in completed.values():
         if isinstance(v, dict) and v.get("cannot_do") == "CD-NO-PROVIDER":
             return "no-provider"
+    if payload.get("missing_inputs"):
+        return "missing-inputs"
     for v in completed.values():
         if isinstance(v, dict) and v.get("exhausted"):
             return "sim-exhausted"

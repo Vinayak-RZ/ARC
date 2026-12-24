@@ -1,3 +1,4 @@
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -48,3 +49,15 @@ def test_capabilities_endpoint(tmp_path, monkeypatch) -> None:
     assert any(p["id"] == "circuits" for p in body["packs"])
     assert any(p["id"] == "power_electronics" for p in body["packs"])
     assert "recipe_total" in body
+
+
+def test_server_started_in_a_subfolder_uses_the_project_runs(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / ".electrical-engineer").mkdir()
+    week = tmp_path / "week1"
+    week.mkdir()
+    monkeypatch.chdir(week)
+    client = TestClient(create_app())
+    run_id = client.post("/api/examples/boost-ccm/run").json()["run_id"]
+    assert (tmp_path / "runs" / run_id).is_dir()
+    assert client.get(f"/api/runs/{run_id}").status_code == 200
+    assert [r["id"] for r in client.get("/api/runs").json()["runs"]] == [run_id]

@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import shutil
+import tempfile
+import tomllib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from electrical_engineer.hosts_install import BACKUP_MARK, write_keeping_backup
 
 MANIFEST_REL = Path("hosts/pack/manifest.json")
 STATE_NAME = "vertical-pack.json"
@@ -36,42 +43,141 @@ def _mcp_command_block(arc_root: Path) -> dict[str, Any]:
     }
 
 
-def _cursor_mcp(into: Path, arc_root: Path) -> Path:
-    path = into / ".cursor" / "mcp.json"
-    body = {
-        "mcpServers": {
-            "electrical-engineer": _mcp_command_block(arc_root),
-        }
-    }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
-    return path
+MCP_FILES = {
+    "cursor": Path(".cursor/mcp.json"),
+    "claude": Path(".mcp.json"),
+    "codex": Path(".codex/config.toml"),
+}
+_TOML_HEADER = r"\s*\[\s*(['\"]?)mcp_servers\1\s*\.\s*(['\"]?)electrical_engineer\2\s*"
+# What Arc itself used to write for Codex: args as one string, not valid TOML on Windows.
+_OLD_CODEX = re.compile(
+    r'\[mcp_servers\.electrical_engineer\]\s*\ncommand = "[^\n]*"\s*\nargs = "[^\n]*"\s*'
+)
 
 
-def _claude_mcp(into: Path, arc_root: Path) -> Path:
-    path = into / ".mcp.json"
-    body = {
-        "mcpServers": {
-            "electrical-engineer": _mcp_command_block(arc_root),
-        }
-    }
-    path.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
-    return path
+class SettingsError(ValueError):
+    """An assistant's settings file that Arc must leave as it is."""
 
 
-def _codex_mcp(into: Path, arc_root: Path) -> Path:
-    block = _mcp_command_block(arc_root)
-    path = into / ".codex" / "config.toml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    cmd = block["command"].replace('"', '\\"')
-    args = " ".join(block["args"])
-    text = (
-        f'[mcp_servers.electrical_engineer]\n'
-        f'command = "{cmd}"\n'
-        f'args = "{args}"\n'
-    )
-    path.write_text(text, encoding="utf-8")
-    return path
+def _parse_settings(path: Path, text: str, loads: Callable[[str], Any]) -> dict[str, Any]:
+    try:
+        data = loads(text)
+    except ValueError as exc:
+        raise SettingsError(
+            f"{path} could not be read as {path.suffix[1:].upper()} ({exc}); "
+            "nothing was changed. Fix or move that file, then run this again."
+        ) from None
+    if not isinstance(data, dict):
+        raise SettingsError(f"{path} is not a settings object; nothing was changed.")
+    return data
+
+
+def _json_settings(path: Path, text: str, block: dict[str, Any] | None) -> str:
+    """``text`` with Arc's server set to ``block`` (None removes it); all else is kept."""
+    data = _parse_settings(path, text, json.loads) if text.strip() else {}
+    servers = data.get("mcpServers", {})
+    if not isinstance(servers, dict):
+        raise SettingsError(f'"mcpServers" in {path} is not an object; nothing was changed.')
+    name = "electrical-engineer"
+    old = servers.get(name)
+    if block is None:
+        if name not in servers:
+            return text
+        servers = {k: v for k, v in servers.items() if k != name}
+        data = {**data, "mcpServers": servers}
+        if not servers and len(data) == 1:
+            return ""
+    else:
+        new = {**(old if isinstance(old, dict) else {}), **block}
+        if new == old:
+            return text
+        data = {**data, "mcpServers": {**servers, name: new}}
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def _toml_statements(lines: list[str]) -> list[str]:
+    """Group lines so a value that spans several lines is one entry. ``lines`` is valid TOML."""
+    out: list[str] = []
+    held = ""
+    for line in lines:
+        held += line
+        try:
+            tomllib.loads(held)
+        except tomllib.TOMLDecodeError:
+            continue
+        out.append(held)
+        held = ""
+    return [*out, held] if held else out
+
+
+def _toml_settings(path: Path, text: str, block: dict[str, Any] | None) -> str:
+    """Like ``_json_settings`` for Codex, editing text so comments and order survive."""
+    if _OLD_CODEX.fullmatch(text):
+        text = ""
+    data = _parse_settings(path, text.replace("\r\n", "\n"), tomllib.loads)
+    name = "electrical_engineer"
+    servers = data.get("mcp_servers", {})
+    if not isinstance(servers, dict):
+        raise SettingsError(f"mcp_servers in {path} is not a table; nothing was changed.")
+    old = servers.get(name)
+    if block is None and name not in servers:
+        return text
+    if block is not None and isinstance(old, dict) and {**old, **block} == old:
+        return text
+    # json.dumps output (quotes, backslashes, arrays of strings) is also valid TOML.
+    ours = [f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in (block or {}).items()]
+    out: list[str] = []
+    section = ""  # "arc": our table, "sub": a table under it
+    placed = False
+    for part in _toml_statements(text.replace("\r\n", "\n").splitlines(keepends=True)):
+        if part.lstrip().startswith("["):
+            section = ""
+            if re.match(_TOML_HEADER + r"\]", part):
+                section, placed = "arc", True
+                if block is not None:
+                    out += [part if part.endswith("\n") else part + "\n", *ours]
+                    continue
+            elif re.match(_TOML_HEADER + r"\.", part):
+                section = "sub"
+        if section and block is None and part.strip() and not part.lstrip().startswith("#"):
+            continue
+        if section == "arc" and re.match(r"\s*(['\"]?)(command|args)\1\s*=", part):
+            continue
+        out.append(part)
+    if block is not None and not placed:
+        if out:
+            out[-1] = out[-1].rstrip("\n") + "\n\n"
+        out += [f"[mcp_servers.{name}]\n", *ours]
+    new = "".join(out)
+    others = {k: v for k, v in servers.items() if k != name}
+    if block is not None:
+        others[name] = {**(old if isinstance(old, dict) else {}), **block}
+    try:
+        got = tomllib.loads(new)
+    except tomllib.TOMLDecodeError:
+        got = None
+    if got is None or {**got, "mcp_servers": got.get("mcp_servers", {})} != {
+        **data,
+        "mcp_servers": others,
+    }:
+        raise SettingsError(
+            f"{path} sets up MCP servers in a form Arc cannot edit safely; nothing was changed. "
+            f"Edit [mcp_servers.{name}] in that file by hand."
+        )
+    return new.replace("\n", "\r\n") if "\r\n" in text else new
+
+
+def _merged_mcp(into: Path, host: str, block: dict[str, Any] | None) -> tuple[Path, str]:
+    """The settings file of ``host`` and the text it should have. Writes nothing."""
+    path = into / MCP_FILES[host]
+    text = ""
+    if path.exists():
+        try:
+            text = path.read_bytes().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise SettingsError(f"{path} is not UTF-8 text; nothing was changed.") from None
+    edit = _toml_settings if host == "codex" else _json_settings
+    return path, edit(path, text, block)
 
 
 def skill_dest(host: str, into: Path, host_name: str) -> Path:
@@ -92,9 +198,7 @@ def install_skills(
         if not src.is_file():
             raise FileNotFoundError(f"pack skill missing: {src}")
         dest = skill_dest(host, into, entry["host_name"])
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
-        written.append(dest)
+        written.extend(write_keeping_backup(dest, src.read_text(encoding="utf-8")))
     bench_src = arc_root / "hosts" / "pack" / "BENCHMARKS.md"
     if bench_src.is_file():
         if host == "cursor":
@@ -103,18 +207,8 @@ def install_skills(
             bench_dest = into / ".claude" / "skills" / "arc-ee-benchmarks" / "SKILL.md"
         else:
             bench_dest = into / ".codex" / "skills" / "arc-ee-benchmarks" / "SKILL.md"
-        bench_dest.parent.mkdir(parents=True, exist_ok=True)
-        bench_dest.write_text(bench_src.read_text(encoding="utf-8"), encoding="utf-8")
-        written.append(bench_dest)
+        written.extend(write_keeping_backup(bench_dest, bench_src.read_text(encoding="utf-8")))
     return written
-
-
-def install_mcp(into: Path, host: str, arc_root: Path) -> list[Path]:
-    if host == "cursor":
-        return [_cursor_mcp(into, arc_root)]
-    if host == "claude":
-        return [_claude_mcp(into, arc_root)]
-    return [_codex_mcp(into, arc_root)]
 
 
 def state_path(into: Path) -> Path:
@@ -135,6 +229,7 @@ def write_state(
         "arc_repo": str(arc_root),
         "hosts": list(hosts),
         "installed_paths": paths,
+        "sha256": {rel: _digest(into / rel) for rel in paths if Path(rel) not in MCP_FILES.values()},
     }
     path.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
     return path
@@ -153,38 +248,96 @@ def install_pack(into: Path, host: str = "all") -> list[Path]:
             raise ValueError(f"unknown host {name!r}")
     arc_root = repo_root()
     manifest = load_manifest()
+    # Every settings file is merged before the first write, so a refusal leaves the folder alone.
+    settings = [_merged_mcp(target, name, _mcp_command_block(arc_root)) for name in chosen]
     written: list[Path] = []
     written.extend(install_agents(target, host=host))
     for name in chosen:
         written.extend(install_skills(target, name, arc_root, manifest))
-        written.extend(install_mcp(target, name, arc_root))
-    rel_paths = [str(p.relative_to(target)) for p in written]
+    for path, text in settings:
+        written.extend(write_keeping_backup(path, text))
+    rel_paths = [str(p.relative_to(target)) for p in written if BACKUP_MARK not in p.name]
     written.append(write_state(target, arc_root, chosen, rel_paths))
     return written
 
 
-def uninstall_pack(into: Path) -> list[Path]:
+# The only files install creates, besides the settings files it merges into.
+_INSTALLED = re.compile(
+    r"\.(cursor|claude|codex)/(agents/ee[-_][\w-]+\.(md|toml)|skills/arc-ee[\w-]*/SKILL\.md)"
+)
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _current_digests(hosts: list[str]) -> dict[str, str]:
+    """Digests of what this version installs, for a state file from before they were recorded."""
+    from electrical_engineer.hosts_install import install as install_agents
+
+    with tempfile.TemporaryDirectory(prefix="arc-pack-") as tmp:
+        root = Path(tmp)
+        out: dict[str, str] = {}
+        for host in hosts:
+            for path in [*install_agents(root, host=host), *install_skills(root, host, repo_root())]:
+                out[path.relative_to(root).as_posix()] = _digest(path)
+        return out
+
+
+def uninstall_pack(into: Path) -> tuple[list[Path], list[str]]:
+    """Remove what install added. Returns (removed files, files left alone and why)."""
     target = Path(into)
     state = state_path(target)
     if not state.is_file():
-        return []
-    data = json.loads(state.read_text(encoding="utf-8"))
+        return [], []
+    data = _parse_settings(state, state.read_text(encoding="utf-8"), json.loads)
+    listed, recorded = data.get("installed_paths"), data.get("sha256")
+    rels = [str(r).replace("\\", "/") for r in listed] if isinstance(listed, list) else []
+    if isinstance(recorded, dict):
+        digests = {str(k).replace("\\", "/"): v for k, v in recorded.items()}
+    else:
+        digests = _current_digests([h for h in MCP_FILES if any(r.startswith(f".{h}/") for r in rels)])
+    inside = target.resolve()
     removed: list[Path] = []
-    for rel in data.get("installed_paths") or []:
+    left: list[str] = []
+    settings: list[tuple[Path, str]] = []
+    remove: list[Path] = []
+    for rel in rels:
+        host = next((h for h, p in MCP_FILES.items() if p.as_posix() == rel), None)
+        # The name is judged before the disk is touched.
+        if host is None and not _INSTALLED.fullmatch(rel):
+            left.append(f"{rel} (not a file Arc installs)")
+            continue
         path = target / rel
-        if path.is_file():
-            path.unlink()
-            removed.append(path)
-            parent = path.parent
-            if parent.name != ".cursor" and parent.name != ".claude" and parent.name != ".codex":
-                try:
-                    parent.rmdir()
-                except OSError:
-                    pass
+        if not path.is_file():
+            continue
+        if not path.resolve().is_relative_to(inside):
+            left.append(f"{rel} (leads outside this folder)")
+        elif host is not None:
+            # The settings file is the student's: take Arc's server out, keep the rest.
+            settings.append(_merged_mcp(target, host, None))
+        elif _digest(path) != digests.get(rel):
+            left.append(f"{rel} (changed since it was installed)")
+        else:
+            remove.append(path)
+    for path, text in settings:
+        if text.strip():
+            write_keeping_backup(path, text)
+        else:
+            remove.append(path)
+    for path in remove:
+        path.unlink()
+        removed.append(path)
+        parent = path.parent
+        if parent.name not in {".cursor", ".claude", ".codex"} and parent != target:
+            try:
+                parent.rmdir()
+            except OSError:
+                pass
     state.unlink()
     if state.parent.exists() and not any(state.parent.iterdir()):
         state.parent.rmdir()
-    return removed
+    return removed, left
 
 
 def matlab_status() -> dict[str, Any]:
@@ -246,29 +399,24 @@ def _probe_mcp_tools() -> dict[str, Any]:
 
 
 def smoke_contract(into: Path | None = None) -> dict[str, bool]:
-    target = into or Path.cwd() / ".vertical-pack-smoke"
-    target = Path(target)
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
-    try:
-        paths = install_pack(target, host="all")
-        pack_install_smoke = len(paths) > 0
-        mcp_paths = {
-            "cursor": target / ".cursor" / "mcp.json",
-            "claude": target / ".mcp.json",
-            "codex": target / ".codex" / "config.toml",
-        }
-        for host, mcp_path in mcp_paths.items():
-            assert mcp_path.is_file(), host
-        assert (target / ".cursor/skills/arc-ee/SKILL.md").is_file()
-        assert (target / ".cursor/skills/arc-ee-web-verify/SKILL.md").is_file()
-        assert (target / ".cursor/agents/ee-circuits.md").is_file()
-        removed = uninstall_pack(target)
-        assert removed, "uninstall removed nothing"
-        assert not state_path(target).exists()
-    except (AssertionError, OSError, ValueError, FileNotFoundError):
-        pack_install_smoke = False
+    """Install and uninstall in a fresh folder (inside ``into`` when given); touch nothing else."""
+    if into is not None:
+        Path(into).mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="arc-smoke-", dir=into) as tmp:
+        target = Path(tmp)
+        try:
+            pack_install_smoke = len(install_pack(target, host="all")) > 0
+            for host, rel in MCP_FILES.items():
+                assert (target / rel).is_file(), host
+            assert (target / ".cursor/skills/arc-ee/SKILL.md").is_file()
+            assert (target / ".cursor/skills/arc-ee-web-verify/SKILL.md").is_file()
+            assert (target / ".cursor/agents/ee-circuits.md").is_file()
+            removed, left = uninstall_pack(target)
+            assert removed, "uninstall removed nothing"
+            assert not left, left
+            assert not state_path(target).exists()
+        except (AssertionError, OSError, ValueError, FileNotFoundError):
+            pack_install_smoke = False
     mat = matlab_status()
     matlab_optional = bool(mat.get("degrades_cleanly"))
     return {"pack_install_smoke": pack_install_smoke, "matlab_optional": matlab_optional}

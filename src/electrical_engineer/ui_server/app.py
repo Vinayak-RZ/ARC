@@ -365,7 +365,15 @@ _UI_EXAMPLES = (
         "subject": "Power",
         "thumbnail": _golden_thumb("swing/power.swing_equal_area.png"),
         "recipe_id": "smib-swing-study",
-        "problem": {"prompt": "SMIB swing"},
+        "problem": {
+            "h_mj_mva": 5.0,
+            "f0_hz": 50.0,
+            "pm_pu": 0.9,
+            "pmax_pre_pu": 2.0,
+            "pmax_fault_pu": 0.5,
+            "pmax_post_pu": 1.5,
+            "prompt": "SMIB swing",
+        },
     },
     {
         "id": "lg-fault",
@@ -389,7 +397,15 @@ _UI_EXAMPLES = (
         "subject": "Power",
         "thumbnail": _golden_thumb("ed/power.dispatch_curve.png"),
         "recipe_id": "ed-lambda-study",
-        "problem": {"PD": 500, "prompt": "Economic dispatch"},
+        "problem": {
+            "PD": 500,
+            "a": [500, 400, 200],
+            "b": [5.3, 5.5, 5.8],
+            "c": [0.004, 0.006, 0.009],
+            "pmin": [50, 30, 20],
+            "pmax": [300, 150, 120],
+            "prompt": "Economic dispatch",
+        },
     },
     {
         "id": "buck-ccm",
@@ -601,33 +617,18 @@ _SUBJECT_RECIPE: dict[str, str] = {
 
 
 def _recipe_from_prompt(prompt: str, subject: str) -> tuple[str, dict]:
+    """Pick the recipe. Never supply numbers here: they would answer another problem."""
     text = (prompt or "").strip().lower()
     subj = (subject or "circuits").strip().lower()
     if "bode" in text or "transfer" in text:
-        return "solve-control-problem", {"tf": "1/(s+1)", "prompt": prompt}
+        return "solve-control-problem", {"prompt": prompt}
     if "swing" in text:
         return "smib-swing-study", {"prompt": prompt}
     if "divider" in text or "vout" in text:
-        return "solve-circuit-problem", {
-            "kind": "voltage_divider",
-            "vin": 10,
-            "r1": 1000,
-            "r2": 1000,
-            "prompt": prompt,
-        }
+        return "solve-circuit-problem", {"kind": "voltage_divider", "prompt": prompt}
     if "motor" in text or "drive" in text:
-        return "solve-drives-problem", {
-            "kind": "dc",
-            "v_dc": 120,
-            "ra_ohm": 1,
-            "k_torque": 0.5,
-            "t_load_nm": 5,
-            "prompt": prompt,
-        }
-    recipe = _SUBJECT_RECIPE.get(subj, "solve-circuit-problem")
-    if recipe == "solve-circuit-problem" and subj == "circuits":
-        return recipe, {"kind": "ohms_law", "v": 12, "r": 4, "prompt": prompt}
-    return recipe, {"prompt": prompt}
+        return "solve-drives-problem", {"kind": "dc", "prompt": prompt}
+    return _SUBJECT_RECIPE.get(subj, "solve-circuit-problem"), {"prompt": prompt}
 
 
 def _safe_book_id(raw: str | None) -> str:
@@ -652,6 +653,9 @@ def _rag_tags(
 
 
 def create_app(root: Path | None = None) -> FastAPI:
+    from electrical_engineer.runner.runs import project_root
+
+    root = root or project_root()  # where execute() writes, also when started from a subfolder
     from electrical_engineer.visual_kit.mpl_threads import install_matplotlib_lock
 
     # Seeding renders figures on a background thread while requests render plots.
@@ -660,6 +664,9 @@ def create_app(root: Path | None = None) -> FastAPI:
     runs = (root or Path.cwd()) / "runs"
     cwd = root or Path.cwd()
     seed_state = {"active": False}
+    from electrical_engineer.ui_server.json_body import JsonBodyRoute
+
+    app.router.route_class = JsonBodyRoute
 
     def _start_seed_if_needed() -> None:
         if _seed_disabled() or seed_state["active"]:
@@ -814,6 +821,7 @@ def create_app(root: Path | None = None) -> FastAPI:
             "run_id": out.get("run_id"),
             "recipe_id": recipe_id,
             "unchecked": bool((out.get("summary") or {}).get("unchecked")),
+            "message": (out.get("summary") or {}).get("message"),
         }
 
     @app.post("/api/examples/{example_id}/run")
@@ -1010,7 +1018,9 @@ def create_app(root: Path | None = None) -> FastAPI:
         lab_meta_mod.ensure_lab_meta(d, kind="circuit")
         try:
             body = await request.json()
-            out = apply_graph(d, body if isinstance(body, dict) else {}, author="human", op="ui_save")
+            if not isinstance(body, dict):  # must not replace the saved circuit with an empty one
+                raise GraphError("the circuit must be a JSON object")
+            out = apply_graph(d, body, author="human", op="ui_save")
         except GraphError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         return {"id": run_id, **out}
@@ -1217,7 +1227,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         hops = payload.get("hops", 1)
         try:
             hops_n = int(hops)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             hops_n = 1
         filters = {}
         for key in ("book_id", "chapter_id", "folder_tag", "domain_tag"):

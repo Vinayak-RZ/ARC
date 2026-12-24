@@ -130,7 +130,8 @@ def register_learn_routes(app: FastAPI, *, root: Path) -> None:
 
     @app.get("/api/learn/courses/{code}/{file}")
     def learn_course_file(code: str, file: str) -> Response:
-        path = courses_mod.resolve_course_file(root, code, file)
+        # Course notes ship with Arc, so look where the curriculum looked, not in the project.
+        path = courses_mod.resolve_course_file(install_root(), code, file)
         if path is None:
             return _err("not_found", "course file not found", 404)
         body = path.read_bytes()

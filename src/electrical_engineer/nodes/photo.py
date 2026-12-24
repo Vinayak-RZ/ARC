@@ -150,7 +150,7 @@ def _solve_value(problem: dict[str, Any]) -> float | None:
         if r == 0:
             return None
         return float(problem["v"]) / r
-    if {"vin", "r1", "r2"} <= set(problem) or kind == "voltage_divider":
+    if {"vin", "r1", "r2"} <= set(problem):
         r1, r2 = float(problem["r1"]), float(problem["r2"])
         if r1 + r2 == 0:
             return None

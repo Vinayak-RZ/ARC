@@ -46,3 +46,21 @@ def test_curriculum_endpoint() -> None:
     assert "EEC-303" in codes
     eec303 = next(s for s in s5["subjects"] if s["code"] == "EEC-303")
     assert any(n["available"] for n in eec303["notes"])
+
+
+def _note_links(client: TestClient) -> list[dict]:
+    semesters = client.get("/api/learn/curriculum").json()["semesters"]
+    return [n for sem in semesters for subj in sem["subjects"] for n in subj["notes"]]
+
+
+def test_every_listed_note_opens_from_a_homework_folder(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path))
+    links = [n["url"] for n in _note_links(client) if n["available"]]
+    assert links
+    assert [u for u in links if client.get(u).status_code != 200] == []
+
+
+def test_no_note_links_when_the_notes_are_not_installed(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "workflows").mkdir()
+    monkeypatch.setenv("EE_REPO_ROOT", str(tmp_path))
+    assert not any(n["available"] for n in _note_links(TestClient(create_app(tmp_path))))

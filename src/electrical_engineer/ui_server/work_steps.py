@@ -20,6 +20,8 @@ def work_steps(run_dir: Path) -> list[dict[str, str]]:
     except ImportError:
         pass
     evid = _load(run_dir / "evidentiary.json") or _load(run_dir / "summary.json")
+    if evid.get("missing_inputs") and problem:
+        return [{"title": "Inputs missing", "result": str(evid.get("message") or ""), "author": "Engine"}]
     recipe = str(evid.get("recipe_id") or "")
     kind = str(problem.get("kind") or "")
     if kind == "voltage_divider" or {"vin", "r1", "r2"} <= set(problem):
