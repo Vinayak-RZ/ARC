@@ -18,7 +18,7 @@ from typing import Any
 import numpy as np
 
 from electrical_engineer.signals_studio import compute as c
-from electrical_engineer.signals_studio import sdomain
+from electrical_engineer.signals_studio import exact, sdomain
 from electrical_engineer.signals_studio import zdomain as zd
 
 RECT = {"shape": "rect", "amp": 1.0, "width": 1.0, "shift": 0.0, "reverse": False}
@@ -112,19 +112,68 @@ def _analog(spec: dict[str, Any]) -> dict[str, Any]:
 
     p = {**DEFAULTS["filters"], **spec, "input": ANALOG_INPUT}
     d = c.analog_design(p)
-    curves = c.filter_curves(p)
-    y = curves["y"]
+    ts = c.analog_window(d, ANALOG_INPUT)
+    y = c.analog_output(d["zeros"], d["poles"], d["gain"], ts, c._vectorize(ANALOG_INPUT)(ts))
     return {
         "mag": [float(v) for v in np.abs(c.zpk_response(d["zeros"], d["poles"], d["gain"], np.array(ANALOG_F)))],
         "gd": [float(v) for v in c.group_delay(d["zeros"], d["poles"], np.array(ANALOG_F))],
         "h": [float(v) for v in c.analog_impulse(d["zeros"], d["poles"], d["gain"], np.array([0.1, 0.5, 1.3]))],
         "f_ref": d["f_ref"],
-        "t0": float(curves["tx"][0]),
-        "t1": float(curves["tx"][-1]),
+        "t0": float(ts[0]),
+        "t1": float(ts[-1]),
         "y_peak": float(np.max(np.abs(y))),
-        "y_energy": c.trapz(curves["ty"], y * y),
+        "y_energy": c.trapz(ts, y * y),
         "y_at": [float(y[i]) for i in (500, 1500, 3000)],
     }
+
+
+# Signals that never end, and awkward ones that do (exact.py / exact.js).
+FT_CASES = ["u(t)", "u(t-1)", "t*u(t)", "exp(-t)*u(t)", "sin(2t)*u(t)", "exp(-0.02*abs(t))", "tri(t)*cos(3t)", "u(t)-u(t-30)", "ramp(2t-1)*rect(t/4)", "cos(t)"]
+DTFT_CASES = ["u(n)", "0.99^n*u(n)", "(-0.8)^n*u(n)", "n*0.5^n*u(n)", "u(n)-u(n-50)", "cos(pi*n/2)*u(n-3)", "delta(n)+delta(n-3)"]
+OUT_CASES = ["u(t)", "sin(2*pi*3t)*u(t)", "exp(-0.05t)*u(t)", "t*u(t)", "u(t)-u(t-30)", "cos(2*pi*t)", "t*exp(-2t)*u(t)", "(sin(2*pi*3t)+sin(2*pi*8t))*rect((t-2)/4)"]
+
+
+def _num(v: float) -> float | str:
+    return v if math.isfinite(v) else "inf"
+
+
+def _out_case(spec: dict[str, Any], x: str) -> dict[str, Any]:
+    from electrical_engineer.signals_studio.schema import DEFAULTS
+
+    d = c.analog_design({**DEFAULTS["filters"], **spec})
+    y = exact.FilterOutput(d["zeros"], d["poles"], d["gain"], exact.pieces(x))
+    return {"peak": _num(y.peak()), "energy": _num(y.energy()), "at": [float(v) for v in y.at([0.3, 1.7, 12.0])]}
+
+
+def endless_cases() -> dict[str, Any]:
+    w, om = 0.7, 1.1
+    lti = {}
+    for name, p in LTI_ENDLESS.items():
+        md = c.lti_ct_model(p)
+        X, H = (complex(v[0]) for v in c.lti_spectra(md, np.array([p["w"]])))
+        lti[name] = {"y": float(c.lti_y(md, np.array([math.floor(p["t"] * md["m"] + 0.5)]))[0]), "X": abs(X), "H": abs(H)}
+    dt = {}
+    for x in DTFT_CASES:
+        g = c._vectorize(x, "n")
+        dt[x] = _cplx([exact.dtft(exact.pieces(x, "n"), lambda n, g=g: float(g(n)), -5, 30, om)])[0]
+    return {
+        "w": w,
+        "omega": om,
+        "ft": {x: _cplx([exact.transform(exact.pieces(x), w)])[0] for x in FT_CASES},
+        "dtft": dt,
+        "lti": lti,
+        "out": {name: {x: _out_case(ANALOG[name], x) for x in OUT_CASES} for name in ("butter_bp2", "cheby_hp4", "rc_lp_parts", "rlc_bp_q5", "rlc_lp_critical")},
+    }
+
+
+LTI_ENDLESS = {
+    "step_late": {"system": "hs", "x": "u(t)", "hs": "1/(s+1)", "t": 25.0, "w": 0.5},
+    "integrator": {"system": "hs", "x": "u(t)", "hs": "1/s", "t": 30.0, "w": 1.0},
+    "integrator_far": {"system": "hs", "x": "u(t)", "hs": "1/s", "t": 100.0, "w": 1.0},
+    "step_step": {"system": "h", "x": "u(t)", "h": "u(t)", "t": 25.0, "w": 1.0},
+    "always_on": {"system": "hs", "x": "cos(t)", "hs": "1/(s+1)", "t": 5.0, "w": 2.0},
+    "no_formula": {"system": "h", "x": "gauss(t)", "h": "exp(-0.02t)*u(t)", "t": 10.0, "w": 1.0},
+}
 
 
 def _ideal_out(kind: str, taper: str) -> dict[str, Any]:
@@ -236,6 +285,7 @@ def cases() -> dict[str, Any]:
         "analog": {k: _analog(v) for k, v in ANALOG.items()},
         "ideal_out": {"lowpass_rect": _ideal_out("lowpass", "rect"), "highpass_hamming": _ideal_out("highpass", "hamming")},
         "typed": typed_cases(),
+        "endless": endless_cases(),
         "seq_formula": {
             "exp_0_8": list(c.formula_sequence("0.8^n*u(n)", -3, 10)),
             "pulse_5": list(c.formula_sequence("u(n)-u(n-5)", -4, 12)),

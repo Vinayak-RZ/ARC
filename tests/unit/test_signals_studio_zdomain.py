@@ -172,7 +172,7 @@ def test_new_solvers_through_the_runner():
     assert z["value"] == pytest.approx(0.8**4) and z["result"]["H_mag"] == pytest.approx(5.0)
     d = solve_ee_v2({"solver": "dft_bin", "samples": [1, 1, 1, 1], "n_fft": 4, "k": 0})
     assert d["value"] == pytest.approx(4.0) and d["result"]["parseval"] == pytest.approx(4.0)
-    y = solve_ee_v2({"solver": "lti_response_at", "x_expr": "u(t)", "x_lo": 0, "x_hi": 20, "t_eval": 1, "num": [1], "den": [1, 1], "h_hi": 10})
+    y = solve_ee_v2({"solver": "lti_response_at", "x_expr": "u(t)", "t_eval": 1, "num": [1], "den": [1, 1]})
     assert y["value"] == pytest.approx(1 - math.exp(-1), rel=1e-6)
 
 

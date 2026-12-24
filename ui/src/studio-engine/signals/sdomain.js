@@ -33,7 +33,7 @@ const cexp = (a) => {
 };
 
 export class SDomainError extends Error {}
-class Unsupported extends Error {}
+export class Unsupported extends Error {}
 class NotBandLimited extends Error {}
 
 // --- tree of the expression language (same grammar as expr.js) ---
@@ -177,7 +177,7 @@ const CONST_FUNCS = {
 }; // prettier-ignore
 
 /** Value of a subtree without the variable, else null. */
-function constOf(node) {
+export function constOf(node) {
   const k = node[0];
   if (k === "num") return node[1];
   if (k === "var") return null;
@@ -463,7 +463,7 @@ function merge(ms) {
 const mmul = (A, B) => merge(A.flatMap((x) => B.map((y) => ({ n: x.n + y.n, a: add(x.a, y.a), c: mul(x.c, y.c) }))));
 const mode = (n, a, c) => ({ n, a, c });
 
-function linear(node) {
+export function linear(node) {
   let ms;
   try {
     ms = modes(node);
@@ -484,7 +484,7 @@ function linear(node) {
 const PAIRS = "u(t), e^(at), t^k, sin, cos, sinh, cosh and ramp(t)";
 const f4 = (v) => Number(v.toPrecision(4)).toString();
 
-function modes(node) {
+export function modes(node) {
   const k = node[0];
   const cv = constOf(node);
   if (cv !== null) return merge([mode(0, C(0), C(cv))]);

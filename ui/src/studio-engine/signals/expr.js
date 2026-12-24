@@ -471,6 +471,41 @@ export function exprFn(text, variable = "t", opts = {}) {
   return cache.get(key);
 }
 
+const scans = new Map();
+
+/** Where |g| is above 0.1% of its peak over [−50, 50]: [lo, hi], or null where it is zero throughout. */
+function scan(text, opts) {
+  const key = JSON.stringify([text, opts]);
+  if (!scans.has(key)) {
+    const { fn } = exprFn(text, "t", opts);
+    const N = 10001;
+    let peak = 0;
+    const vals = new Array(N).fill(0);
+    if (fn) {
+      for (let k = 0; k < N; k += 1) {
+        const v = fn(-50 + k / 100);
+        vals[k] = Number.isFinite(v) ? Math.abs(v) : 0;
+        peak = Math.max(peak, vals[k]);
+      }
+    }
+    let a = 0;
+    let b = N - 1;
+    if (peak > 0) {
+      while (vals[a] <= 1e-3 * peak) a += 1;
+      while (vals[b] <= 1e-3 * peak) b -= 1;
+    }
+    if (scans.size > 100) scans.clear();
+    scans.set(key, peak > 0 ? [-50 + a / 100, -50 + b / 100] : null);
+  }
+  return scans.get(key);
+}
+
+/** How far a typed signal really goes: lo, hi uncut, and which sides never end (reach in compute.py). */
+export function exprReach(text, opts = {}) {
+  const s = scan(text, opts);
+  return s ? { lo: s[0], hi: s[1], left: s[0] <= -49.9, right: s[1] >= 49.9 } : { lo: -1, hi: 1, left: false, right: false };
+}
+
 /**
  * Where a typed continuous signal is worth drawing, in its own variable: where |g| is above
  * 0.1% of its peak over [−50, 50], stretched to hold its impulses. A signal that never dies out
@@ -480,26 +515,10 @@ export function exprFn(text, variable = "t", opts = {}) {
 export function exprExtent(text, opts = {}) {
   const { fn, impulses = [] } = exprFn(text, "t", opts);
   if (!fn) return { extent: [-1, 1], endless: false };
-  const N = 10001;
-  let peak = 0;
-  const vals = new Array(N);
-  for (let k = 0; k < N; k += 1) {
-    const v = fn(-50 + k / 100);
-    vals[k] = Number.isFinite(v) ? Math.abs(v) : 0;
-    peak = Math.max(peak, vals[k]);
-  }
   const at = impulses.map((p) => p.t);
-  if (!(peak > 0) && !at.length) return { extent: [-1, 1], endless: false };
-  let lo = Infinity;
-  let hi = -Infinity;
-  if (peak > 0) {
-    let a = 0;
-    let b = N - 1;
-    while (vals[a] <= 1e-3 * peak) a += 1;
-    while (vals[b] <= 1e-3 * peak) b -= 1;
-    lo = -50 + a / 100;
-    hi = -50 + b / 100;
-  }
+  const s = scan(text, opts);
+  if (!s && !at.length) return { extent: [-1, 1], endless: false };
+  let [lo, hi] = s || [Infinity, -Infinity];
   const endless = hi - lo > 20;
   if (endless) {
     if (lo <= -49.9 && hi >= 49.9) [lo, hi] = [-10, 10];

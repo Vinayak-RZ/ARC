@@ -38,8 +38,8 @@ def _close(got, want, path=""):
         assert len(got) == len(want), path
         for i, (g, w) in enumerate(zip(got, want)):
             _close(g, w, f"{path}[{i}]")
-    elif want is None:
-        assert got is None, f"{path}: {got} != None"
+    elif want is None or isinstance(want, str):
+        assert got == want, f"{path}: {got} != {want}"
     else:
         assert math.isclose(got, want, rel_tol=1e-9, abs_tol=1e-12), f"{path}: {got} != {want}"
 

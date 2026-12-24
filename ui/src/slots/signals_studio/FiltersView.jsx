@@ -8,13 +8,14 @@ import {
   analogImpulse,
   analogOutput,
   analogWindow,
+  exactOutput,
   gainLabel,
   groupDelay,
   idealGain,
   idealImpulse,
   idealOutput,
+  outputReadouts,
   practicalFilter,
-  trapzSq,
   zpkAt,
 } from "../../studio-engine/signals/filters.js";
 import { Plot, fmt } from "./Plot.jsx";
@@ -174,8 +175,9 @@ export function FiltersView() {
     if (!sys) return null;
     const ts = analogWindow(sys, extent);
     const xs = ts.map(x);
-    return { tx: ts, x: xs, ty: ts, y: analogOutput(sys, ts, xs) };
-  }, [ideal, sys, type, W, f0, delay, L, taper, x, extent]);
+    const exact = exactOutput(sys, input);
+    return { tx: ts, x: xs, ty: ts, y: exact.out ? ts.map(exact.out.at) : analogOutput(sys, ts, xs), ...exact };
+  }, [ideal, sys, type, W, f0, delay, L, taper, x, extent, input]);
 
   const fBand = ideal || bandEdges ? (type === "bandpass" ? f0 + W : W) : sys ? sys.fRef : W;
   const fMax = 2.5 * fBand;
@@ -201,10 +203,12 @@ export function FiltersView() {
   const fStep = 10 ** Math.floor(Math.log10(fMax / 400 || 1));
 
   // Readouts: same ids, order and checks as _filters in compute.py.
-  const yPeak = io ? io.y.reduce((m, v) => Math.max(m, Math.abs(v)), 0) : 0;
-  const yEnergy = io ? trapzSq(io.ty, io.y) : 0;
   const gdLabel = fTest === 0 ? "Group delay at DC" : `Group delay at ${fmt(fTest)} Hz`;
   const causal = delay - L / 2 >= -1e-9;
+  const check = ideal ? null : { design, kind: type, W, f0, order, ripple_db: rippleDb, by, Q, R_ohm: R, L_henry: Lh, C_farad: C, f_test: fTest };
+  const outputKey = JSON.stringify(check);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const output = useMemo(() => (io ? outputReadouts(io, input, check && { ...check, expr: input }) : []), [io, input, outputKey]);
   let readouts;
   if (ideal) {
     const edge = 2 / L;
@@ -213,35 +217,15 @@ export function FiltersView() {
     const ripple = Math.max(0, ...fs.map((v, i) => (inPass(v) ? Math.abs(gain[i] - 1) : 0)));
     const stop = Math.max(0, ...fs.map((v, i) => (inStop(v) ? gain[i] : 0)));
     const checkParams = { kind: type, W, f0, delay, length: L, taper };
-    const why = "Trapezoid convolution of x(t) with the truncated h(t); no solver covers the windowed filter's output.";
     readouts = [
       { id: "causal", label: "Causal", value: causal, solver: "windowed_filter_response", key: "causal", params: checkParams },
       { id: "need", label: "Delay needed", value: L / 2, unit: "s", reason: "Half the window length." },
       { id: "ripple", label: "Passband ripple", value: ripple, solver: "windowed_filter_response", params: checkParams, rel_tol: 2e-3 },
       { id: "stop", label: "Stopband peak |H|", value: stop, solver: "windowed_filter_response", key: "stop_peak", params: checkParams, rel_tol: 2e-3 },
       { id: "gd", label: gdLabel, value: delay, unit: "s", reason: "ĥ(t) is symmetric about t_d, so the phase is linear and every frequency is delayed by t_d." },
-      { id: "ypk", label: "Output peak |y|", value: yPeak, reason: why },
-      { id: "ey", label: "Output energy ∫y² dt", value: yEnergy, reason: why },
+      ...output,
     ];
   } else if (sys && io) {
-    const check = {
-      design,
-      kind: type,
-      W,
-      f0,
-      order,
-      ripple_db: rippleDb,
-      by,
-      Q,
-      R_ohm: R,
-      L_henry: Lh,
-      C_farad: C,
-      f_test: fTest,
-      expr: input,
-      t0: io.tx[0],
-      t1: io.tx[io.tx.length - 1],
-      n_points: io.tx.length,
-    };
     const solver = "analog_filter_response";
     readouts = [
       ...(design === "rc" ? [{ id: "fc", label: "Cutoff f_c", value: sys.fRef, unit: "Hz", solver, key: "f3db_hz", params: check, rel_tol: 1e-6 }] : []),
@@ -253,8 +237,7 @@ export function FiltersView() {
         : []),
       { id: "hc", label: gainLabel({ design, type }), value: 20 * Math.log10(Math.hypot(...zpkAt(sys, sys.fRef))), unit: "dB", solver, key: "gain_db", params: check, rel_tol: 1e-6 },
       { id: "gd", label: gdLabel, value: groupDelay(sys, fTest), unit: "s", solver, key: "group_delay_s", params: check, rel_tol: 1e-4 },
-      { id: "ypk", label: "Output peak |y|", value: yPeak, solver, key: "y_peak", params: check, rel_tol: 1e-4 },
-      { id: "ey", label: "Output energy ∫y² dt", value: yEnergy, solver, key: "y_energy", params: check, rel_tol: 1e-4 },
+      ...output,
     ];
   } else {
     readouts = [{ id: "hc", label: "|H|", value: null, reason: "These values don't make a filter: see the note." }];
@@ -286,6 +269,8 @@ export function FiltersView() {
     />
   ) : null;
 
+  // An "∞" or a dash in the results is explained in full here, not only in its tooltip.
+  const endless = [...new Set(output.filter((r) => r.text).map((r) => r.reason))];
   const note = ideal
     ? causal
       ? `Delayed by at least L/2, the truncated h(t) is zero for t < 0, so it can be built. The cost: a delay of ${fmt(delay)} s, and ${taper === "rect" ? "ripple near the band edge from the hard cut (Gibbs)" : "a wider transition band, traded for much less ripple"}.`
@@ -321,7 +306,7 @@ export function FiltersView() {
           </>
         )
       }
-      note={note}
+      note={[note, ...endless].join(" ")}
       inspector={
         <>
           <Select

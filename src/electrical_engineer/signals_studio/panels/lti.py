@@ -8,7 +8,6 @@ from typing import Any
 import numpy as np
 
 from electrical_engineer.signals_studio import compute as c
-from electrical_engineer.signals_studio import zdomain as zd
 from electrical_engineer.signals_studio.figures import Panel, panel_maker
 from electrical_engineer.signals_studio.schema import DEFAULTS
 
@@ -27,8 +26,8 @@ def lti_panels(params: dict[str, Any]) -> list[Panel]:
     if p["system"] == "diff":
         md = c.lti_dt_model(p)
         om = np.linspace(-math.pi, math.pi, 401)
-        X = np.array([abs(c.dtft_at(md["ns"], md["x"], float(w))) for w in om])
-        H = np.array([abs(zd.freq_z(md["b"], md["a"], float(w))) for w in om])
+        X = np.array([abs(c._finite(lambda w=w: c.lti_dt_x(md, float(w)))) for w in om])
+        H = np.array([abs(c._finite(lambda w=w: c.lti_dt_h(md, float(w)))) for w in om])
         return [
             _panel("time", "x[n], h[n] and y[n] = (x * h)[n]", "n", "", "amplitude",
                    [_s("x[n]", md["ns"], md["x"], "stem"), _s("h[n]", md["ns"], md["h"], "points"), _s("y[n]", md["ns"], md["y"], "stem")]),
@@ -48,8 +47,7 @@ def lti_panels(params: dict[str, Any]) -> list[Panel]:
         h = np.where(qs == 0, 2 * h, h)
     y = c.lti_y(md, qs)
     reach = max([abs(z) for z in md["poles"]] + [0.0])
-    span = (md["kx1"] - md["kx0"]) / m
-    wmax = c.nice_up(min(200.0, max(5.0, 40 / max(span, 0.05), 3 * reach)))
+    wmax = c.nice_up(min(200.0, max(5.0, 40 / max(md["span"], 0.05), 3 * reach)))
     ws = np.linspace(0, wmax, 401)
     X, H = c.lti_spectra(md, ws)
     return [
