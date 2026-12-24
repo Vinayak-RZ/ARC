@@ -62,10 +62,14 @@ def test_default_graph_for_divider() -> None:
     assert "run-spice" not in cir
 
 
-def test_compile_step_sources_pulse_keeps_width() -> None:
-    """Tran step must include PW; bare PULSE(... TR TF) collapses and yields flat VC."""
+def test_compile_step_sources_stay_on() -> None:
+    """A stepped source is on from t = 0 for the whole run, however long.
+
+    It used to be a 1 s pulse. An RC of 1 s read at 3 s then gave 5 (1 - e^-1) e^-2 = 0.43 V
+    where 5 (1 - e^-3) = 4.75 V is right.
+    """
     cir = compile_netlist(parse_graph(DIVIDER), step_sources=True)
-    assert "PULSE(0 10.0 0 1n 1n 1)" in cir or "PULSE(0 10 0 1n 1n 1)" in cir
+    assert "PULSE(0 10.0 0 1n 1n 1e9)" in cir
     assert "DC 10" not in cir
 
 

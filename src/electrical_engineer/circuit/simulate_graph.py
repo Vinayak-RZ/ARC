@@ -11,8 +11,24 @@ from electrical_engineer.circuit.graph import (
     parse_graph,
     probe_for_capacitor,
 )
-from electrical_engineer.circuit.netlist import CompileError, compile_netlist
+from electrical_engineer.circuit.netlist import CompileError, compile_netlist, port_nodes
 from electrical_engineer.engines.spice_runner import run_spice_netlist, simulator_status
+
+
+def studio_probe(graph: dict[str, Any]) -> tuple[str, str]:
+    """(probe, label) the studio plots: the first capacitor, else the last node no source sets directly."""
+    parsed = parse_graph(graph)
+    cap = probe_for_capacitor(parsed)
+    if cap:
+        return cap, "V(c)"
+    at = port_nodes(parsed)
+    given = set()
+    for node in parsed["nodes"]:
+        ends = {at.get(f"{node['id']}.n1"), at.get(f"{node['id']}.n2")}
+        if node["type"] == "source_v" and 0 in ends:
+            given |= ends
+    node = max(set(at.values()) - given - {0} or set(at.values()), default=0)
+    return f"v({node})", f"V({node})"
 
 
 def simulate_graph(
@@ -24,18 +40,13 @@ def simulate_graph(
     run_dir.mkdir(parents=True, exist_ok=True)
     prob = {k: v for k, v in problem.items() if k != "cir"}
     parsed = parse_graph(graph)
-    step_src = str(prob.get("analysis") or "").lower() == "tran"
+    analysis = str(problem.get("analysis") or "dc").lower()
     try:
-        base_cir = compile_netlist(parsed, step_sources=step_src)
+        base_cir = compile_netlist(parsed, step_sources=analysis == "tran", ac_sources=analysis == "ac")
     except CompileError as exc:
         return {"ok": False, "error": str(exc), "unchecked": True, "engine": "circuit_graph_sim"}
-    analysis = str(problem.get("analysis") or "dc").lower()
-    probe = str(
-        problem.get("probe")
-        or problem.get("probe_expr")
-        or probe_for_capacitor(parsed)
-        or "v(2)"
-    )
+    # With no probe named and no capacitor, the runner picks the node only if there is just one it could be.
+    probe = problem.get("probe") or problem.get("probe_expr") or probe_for_capacitor(parsed)
     prob.update(
         {
             "analysis": analysis,

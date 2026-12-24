@@ -72,3 +72,18 @@ def test_saved_lab_result_goes_stale_when_the_circuit_changes(simulator, tmp_pat
     moved["nodes"][1]["value"] = 47
     (run / "graph.json").write_text(json.dumps(moved), encoding="utf-8")
     assert client.get("/api/runs/lab1/lab").json()["lab_simulate"]["stale"] is True
+
+
+def test_engine_list_goes_by_the_ngspice_program(monkeypatch, tmp_path) -> None:
+    from electrical_engineer.engines import spice_runner
+
+    def spice_row() -> dict:
+        rows = TestClient(create_app(tmp_path)).get("/api/engines").json()["engines"]
+        return next(r for r in rows if "SPICE" in r["name"])
+
+    monkeypatch.setattr(spice_runner, "_pyspice_installed", lambda: False)
+    monkeypatch.setattr(spice_runner, "_ngspice_executable", lambda: "/usr/bin/ngspice")
+    assert spice_row()["available"] is True
+    monkeypatch.setattr(spice_runner, "_pyspice_installed", lambda: True)
+    monkeypatch.setattr(spice_runner, "_ngspice_executable", lambda: None)
+    assert spice_row()["available"] is False

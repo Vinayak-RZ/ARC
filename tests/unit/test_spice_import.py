@@ -44,7 +44,7 @@ def _same_circuit(cir: str, expected: list[tuple[str, str, str, float | None]]) 
 EXPECTED = {
     "rlc.cir": [("v1", "in", "0", 10), ("r1", "in", "a", 10), ("l1", "a", "out", 0.01), ("c1", "out", "0", 1e-4)],
     "divider.net": [("v1", "in", "0", 12), ("r1", "in", "out", 4700), ("r2", "out", "0", 1e6), ("r3", "out", "0", 4700)],
-    "rectifier.sp": [("v1", "in", "0", 5), ("dd1", "in", "out", None), ("r1", "out", "0", 1000), ("c1", "out", "0", 1e-5)],
+    "rectifier.sp": [("v1", "in", "0", 5), ("d1", "in", "out", None), ("r1", "out", "0", 1000), ("c1", "out", "0", 1e-5)],
     "rc.asc": [("v1", "in", "0", 5), ("r1", "out", "in", 4700), ("c1", "out", "0", 1e-6)],
 }
 

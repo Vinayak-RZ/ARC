@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronDown, ChevronUp, Info } from "lucide-react";
 import { CircuitWaveformPlot, TRACE_COLORS, traceColor } from "./CircuitWaveformPlot.jsx";
 import { HelpButton } from "../../components/HelpButton.jsx";
 import { HELP } from "./help.js";
-import { dockStatus, measurementBasis } from "./dockState.js";
+import { dockStatus, measuredRows, measurementBasis } from "./dockState.js";
 import { EngineInstall, SystemPicker } from "../../components/EngineInstall.jsx";
 import { detectSystem, helpFor } from "../../lib/engineHelp.js";
 
@@ -119,28 +119,14 @@ export function CircuitDock({
 
   const peakV = Number(measurements?.vc_peak_v ?? sim?.result?.Vc_peak_V);
   const peakMs = Number(measurements?.t_peak_ms ?? (Number(sim?.result?.t_Vc_peak_s) * 1000));
-  const finalV = Number(measurements?.final_v ?? sim?.problem?.v_step ?? 10);
-  const settleMs = Number(
-    measurements?.settling_2pct_ms ??
-      Number(sim?.result?.settling_2pct_entry_s ?? sim?.result?.settling_time_2pct_s) * 1000,
-  );
-  const overshoot = Number(measurements?.overshoot_pct ?? sim?.result?.overshoot_pct ?? 0);
+  const finalV = measurements?.final_v ?? NaN;
+  const overshoot = Number(measurements?.overshoot_pct ?? 0);
   const showPeakPill = overshoot >= 0.5;
   const tEndMs = Number(sim?.t_end_ms || 20);
 
   const status = dockStatus({ busy: simBusy, error: simError, notice, sim, stale });
 
-  const measureRows = [
-    { key: "vc_peak", label: "V(c), peak", value: `${fmt(peakV)} V`, testId: "measured-vc-peak" },
-    { key: "t_peak", label: "Time at peak", value: `${fmt(peakMs)} ms`, testId: "measured-t-peak" },
-    { key: "final", label: "Final value", value: `${fmt(finalV)} V` },
-    Number.isFinite(settleMs) && settleMs > 0
-      ? { key: "settle", label: "Settling time (2%)", value: `≈ ${fmt(settleMs, 2)} ms` }
-      : null,
-    Number.isFinite(overshoot)
-      ? { key: "os", label: "Overshoot", value: `${fmt(overshoot, 2)} %` }
-      : null,
-  ].filter(Boolean);
+  const measureRows = measuredRows(sim);
 
   const tableRows = [
     ...(sim?.ok ? measureRows : []).map((r) => ({ metric: r.label, value: r.value, basis: measurementBasis(sim?.engine) })),

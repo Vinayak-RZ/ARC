@@ -206,7 +206,7 @@ Always-on ACI, **5–7 verb kinds** (names illustrative). As-built, the core ver
 | `list_workflows` | read | Catalog. Host-path rows are **short attachments**; mega `solve-*`/`explain-*` marked rollback |
 | `retrieve` | read | Tagged RAG; citations evidentiary |
 | `open_ui` / `clarify` | read (+ questions) | MCP **never waits**. Returns `ui_url` |
-| `simulate_attachment` | write | Named **short** physics id only (`simulate-circuit`, `photo-to-netlist`, …). Those ids are **bindings** of capabilities to this-pass providers. Never `solve-explain` inside |
+| `simulate_attachment` | write | Named **short** physics id only (`simulate-circuit`, `photo-to-netlist`, …). `simulate-circuit` takes the student's circuit as `netlist` (plus `probe`, `analysis`, `f_hz`, `t_s`, `t_stop`) and fails without one. Those ids are **bindings** of capabilities to this-pass providers. Never `solve-explain` inside |
 | `propose_composition` | write | Graph of **capability ids and/or registered provider ids** + typed ports. `apply: false` **validates and records** the plan (no physics run). `apply: true` (default after a plan exists) **validates then runs**. Not a 45-tool dump |
 | `label` / `summary` | write | Gate over child EE artifacts only (FR20) |
 | `eval_run` | write | Gold replay. **CLI** on Chat/Work |

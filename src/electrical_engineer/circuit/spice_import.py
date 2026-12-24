@@ -305,7 +305,7 @@ class _Reader:
         return value
 
     def _source(self, st: Statement, name: str, word: str, rest: str) -> float | None:
-        step = re.fullmatch(r"PULSE\(0 (\S+) 0 1n 1n 1\)", rest)
+        step = re.fullmatch(r"PULSE\(0 (\S+) 0 1n 1n 1(?:e9)?\)", rest)
         if step and self.src.arc_made:  # Arc writes its own steady source this way for a transient run
             return parse_value(step[1])
         wave = re.search(rf"(?<![\w=]){_WAVES}.*", rest, re.IGNORECASE)

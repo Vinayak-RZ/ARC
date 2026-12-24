@@ -238,7 +238,14 @@ def refresh_circuit_lab_verify(
         verify["ok"] = False
         if rel_err > 2.0:
             verify["needs_review"] = True
-    return apply_verify_semantics(verify, meta, graph) or verify
+    return _mark_failed_run(apply_verify_semantics(verify, meta, graph) or verify, sim)
+
+
+def _mark_failed_run(verify: dict[str, Any], sim: dict[str, Any]) -> dict[str, Any]:
+    """A circuit the simulator could not run needs a look. That is not the same as having no simulator."""
+    if sim.get("error") and not sim.get("skipped"):
+        verify |= {"ok": False, "needs_review": True, "simulation_error": str(sim["error"])}
+    return verify
 
 
 def finish_circuit_lab(
@@ -433,7 +440,7 @@ def finish_circuit_lab(
             verify["needs_review"] = True
     verify["graph_revision"] = int(meta.get("revision") or 1)
     verify["computed_at_revision"] = verify["graph_revision"]
-    verify = apply_verify_semantics(verify, meta, graph) or verify
+    verify = _mark_failed_run(apply_verify_semantics(verify, meta, graph) or verify, sim)
     (run_dir / "lab_verify.json").write_text(json.dumps(verify, indent=2), encoding="utf-8")
     meta["lab_verify"] = {
         "mismatch": verify["mismatch"],

@@ -14,8 +14,7 @@ def solve_divider(r1_ohm: float = 1000.0, r2_ohm: float = 1000.0, v_in: float = 
 
         if spice_available():
             cir = (
-                f"* divider\nV1 1 0 DC {v_in}\nR1 1 2 {r1_ohm}\nR2 2 0 {r2_ohm}\n"
-                ".control\nop\nprint v(2) i(v1)\n.endc\n.end\n"
+                f"* divider\nV1 1 0 DC {v_in}\nR1 1 2 {r1_ohm}\nR2 2 0 {r2_ohm}\n.end\n"
             )
             with tempfile.TemporaryDirectory() as td:
                 out = run_spice_netlist(cir, Path(td), {"probe_node": 2})

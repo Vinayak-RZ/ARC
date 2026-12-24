@@ -154,7 +154,7 @@ def test_a_drawing_runs_on_ltspice_when_ngspice_is_missing(fake: Path, tmp_path:
     assert args[0] == "-b" and args[1].endswith("run.cir") and len(args) == 2
     deck = (fake / "deck.cir").read_text()
     assert ".control" not in deck and "_arc_out" not in deck and "print" not in deck
-    assert ".tran 5e-06 0.02 0 5e-06 uic" in deck and deck.rstrip().endswith(".end")
+    assert ".tran 2e-05 0.02 0 2e-05" in deck and deck.rstrip().endswith(".end")
 
 
 def test_steady_and_frequency_runs(fake: Path, tmp_path: Path) -> None:
@@ -168,7 +168,9 @@ def test_steady_and_frequency_runs(fake: Path, tmp_path: Path) -> None:
 
     names = [("frequency", "frequency"), ("V(2)", "voltage")]
     (fake / "result.raw").write_bytes(_raw(names, [[1000 + 0j, 3 - 4j]], form="complex", flags="complex forward"))
-    out = spice_runner.run_spice_netlist(cir, tmp_path, {"probe_node": 2, "analysis": "ac", "f_hz": 1000})
+    ask = {"probe_node": 2, "analysis": "ac", "f_hz": 1000}
+    assert "AC size" in spice_runner.run_spice_netlist(cir, tmp_path, ask)["error"]
+    out = spice_runner.run_spice_netlist(cir.replace("0 10", "0 AC 10"), tmp_path, ask)
     assert out["value"] == 5.0 and ".ac lin 1 1000.0 1000.0" in (fake / "deck.cir").read_text()
 
 

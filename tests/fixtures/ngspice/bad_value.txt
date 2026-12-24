@@ -1,0 +1,17 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * bad value
+
+
+warning, can't find model 'abc' from line
+    r1 1 2 abc
+Error on line 3 or its substitute:
+  r1 1 2 abc
+  unknown parameter (abc)
+    Simulation interrupted due to error!
+
+Error: incomplete or empty netlist
+       or no ".plot", ".print", or ".fourier" lines in batch mode;
+no simulations run!
