@@ -3,8 +3,8 @@ import { useShared } from "./shared.jsx";
 import { linspace } from "../../studio-engine/signals/library.js";
 import { exprFn } from "../../studio-engine/signals/expr.js";
 import { stability } from "../../studio-engine/signals/laplace.js";
-import { LTI_N0, dtftAt, ltiCtModel, ltiDtModel, ltiSpectra, ltiY, stabZ } from "../../studio-engine/signals/lti.js";
-import { freqS, freqZ, rootsText, sSystemFromText, tryParse, zSystemFromText } from "../../studio-engine/signals/zdomain.js";
+import { DT_PAST, LTI_N0, finite, ltiCtModel, ltiDtH, ltiDtModel, ltiDtX, ltiH, ltiSpectra, ltiY, spectrumRows, stabZ } from "../../studio-engine/signals/lti.js";
+import { freqS, rootsText, sSystemFromText, tryParse, zSystemFromText } from "../../studio-engine/signals/zdomain.js";
 import { Plot, fmt } from "./Plot.jsx";
 import { ExprInput, Select, Slider, Tex, ViewLayout, texText } from "./parts.jsx";
 import { CursorReading, Segment, SystemInput } from "./SystemParts.jsx";
@@ -59,9 +59,16 @@ export function LtiView() {
   const setters = { system: setSystem, x: setX, h: setH, hs: setHs, diff_eq: setDiffEq, xn: setXn, t: setT, w: setW, n: setN, omega: setOmega, n1: setN1 };
   const discrete = system === "diff";
 
+  // The drawn window only stretches for a cursor beyond its usual end, so sliding t inside it costs nothing.
+  const usualEnd = useMemo(() => {
+    if (discrete || (system === "hs" && tryParse(sSystemFromText, hs).error)) return 0;
+    const md = ltiCtModel({ system, x, h, hs });
+    return md.q1 / md.m;
+  }, [discrete, system, x, h, hs]);
+  const tFar = t > usualEnd ? t : 0;
   const ct = useMemo(() => {
     if (discrete) return null;
-    const p = { system, x, h, hs };
+    const p = { system, x, h, hs, t: tFar };
     if (system === "hs" && tryParse(sSystemFromText, hs).error) return { error: tryParse(sSystemFromText, hs).error };
     const md = ltiCtModel(p);
     const stride = Math.max(1, Math.ceil((md.q1 - md.q0) / 400));
@@ -75,11 +82,10 @@ export function LtiView() {
       const ih = q - md.kh0;
       // h(0) holds ½·h(0⁺) for the integral (the jump's midpoint); draw h(0⁺).
       const hv = ih >= 0 && ih < md.hk.length ? md.hk[ih] * (md.sys && q === 0 ? 2 : 1) : 0;
-      return [q / md.m, xf(q / md.m), hv, ltiY(md, q)];
+      return [q / md.m, xf(q / md.m), hv, md.why ? NaN : ltiY(md, q)];
     });
     const reach = Math.max(0, ...md.poles.map(([a, b]) => Math.hypot(a, b)));
-    const span = (md.kx1 - md.kx0) / md.m;
-    const wmax = niceUp(Math.min(200, Math.max(5, 40 / Math.max(span, 0.05), 3 * reach)));
+    const wmax = niceUp(Math.min(200, Math.max(5, 40 / Math.max(md.span, 0.05), 3 * reach)));
     const freq = linspace(0, wmax, 201).map((wv) => {
       const { X, H } = ltiSpectra(md, wv);
       const xm = Math.hypot(...X);
@@ -87,15 +93,15 @@ export function LtiView() {
       return [wv, xm, hm, xm * hm];
     });
     return { md, time, freq, wmax };
-  }, [discrete, system, x, h, hs]);
+  }, [discrete, system, x, h, hs, tFar]);
 
   const dt = useMemo(() => {
     if (!discrete) return null;
     if (tryParse(zSystemFromText, "diff", diffEq).error) return { error: tryParse(zSystemFromText, "diff", diffEq).error };
     const md = ltiDtModel({ diff_eq: diffEq, xn, n1 });
     const freq = OMEGA.map((o) => {
-      const xm = Math.hypot(...dtftAt(md.ns, md.x, o));
-      const hm = Math.hypot(...freqZ(md.b, md.a, o));
+      const xm = Math.hypot(...finite(() => ltiDtX(md, o)));
+      const hm = Math.hypot(...finite(() => ltiDtH(md, o)));
       return [o, xm, hm, xm * hm];
     });
     return { md, freq };
@@ -124,16 +130,21 @@ export function LtiView() {
   if (dt && !dt.error) {
     const { md, freq } = dt;
     const nc = Math.min(n, n1);
-    const X = Math.hypot(...dtftAt(md.ns, md.x, omega));
-    const H = Math.hypot(...freqZ(md.b, md.a, omega));
-    const zp = { b: md.b, a: md.a, x: md.x, n_start: LTI_N0, n_eval: nc, omega };
+    const zp = { b: md.b, a: md.a };
+    const xp = { expr: xn, omega, n_start: LTI_N0 };
     const stab = stabZ(md.rmax);
-    const yN = md.y[nc - LTI_N0];
+    const yN = md.past ? NaN : md.y[nc - LTI_N0];
+    const rows = spectrumRows([`|X(e^jΩ)| at Ω = ${fmt(omega)}`, "|H(e^jΩ)|", "|Y| = |X|·|H|"], () => ltiDtX(md, omega), () => ltiDtH(md, omega), stab === "unstable", [
+      { solver: "dtft_at", key: "X_mag", params: xp, rel_tol: 1e-5 },
+      { solver: "z_system_response", key: "H_mag", params: { ...zp, omega }, rel_tol: 1e-6 },
+      { solver: "dtft_at", key: "Y_mag", params: { ...xp, ...zp }, rel_tol: 1e-5 },
+    ]);
+    const [X, H, Y] = rows.map((r) => r.value);
     readouts = [
-      { id: "y", label: `y[${nc}]`, value: yN, solver: "z_system_response", key: "y_n", params: zp, rel_tol: 1e-6 },
-      { id: "xw", label: `|X(e^jΩ)| at Ω = ${fmt(omega)}`, value: X, solver: "z_system_response", key: "X_mag", params: zp, rel_tol: 1e-6 },
-      { id: "hw", label: "|H(e^jΩ)|", value: H, solver: "z_system_response", key: "H_mag", params: zp, rel_tol: 1e-6 },
-      { id: "yw", label: "|Y| = |X|·|H|", value: X * H, solver: "z_system_response", key: "Y_mag", params: zp, rel_tol: 1e-6 },
+      md.past
+        ? { id: "y", label: `y[${nc}]`, value: NaN, text: "—", reason: DT_PAST }
+        : { id: "y", label: `y[${nc}]`, value: yN, solver: "z_system_response", key: "y_n", params: { ...zp, x: md.x, n_start: LTI_N0, n_eval: nc }, rel_tol: 1e-6 },
+      ...rows,
       { id: "dc", label: "H(1), DC gain", value: md.dc, reason: "Σb / Σa: the gain for a constant input." },
       { id: "stability", label: "Stability", value: stab, text: stab, reason: "Every pole of H(z) inside |z| = 1: stable." },
     ];
@@ -150,7 +161,7 @@ export function LtiView() {
     reading = (
       <CursorReading>
         At n = {nc}: x[n] = {fmt(md.x[nc - LTI_N0], 4)}, h[n] = {fmt(md.h[nc - LTI_N0], 4)}, y[n] = {fmt(yN, 4)}. At Ω = {fmt(omega)}: |X| = {fmt(X, 4)}, |H| ={" "}
-        {fmt(H, 4)}, |Y| = {fmt(X * H, 4)}.
+        {fmt(H, 4)}, |Y| = {fmt(Y, 4)}.
       </CursorReading>
     );
     plots = (
@@ -181,7 +192,7 @@ export function LtiView() {
             { id: "H", label: "|H(e^jΩ)|", style: "secondary", points: freq.map((r) => [r[0], r[2]]) },
             { id: "Y", label: "|Y| = |X|·|H|", style: "primary", points: freq.map((r) => [r[0], r[3]]) },
           ]}
-          ariaLabel={`Spectra of input, system and output; at Ω = ${fmt(omega)}, |Y| = ${fmt(X * H)}`}
+          ariaLabel={`Spectra of input, system and output; at Ω = ${fmt(omega)}, |Y| = ${fmt(Y)}`}
         />
       </>
     );
@@ -189,34 +200,38 @@ export function LtiView() {
     const { md, time, freq, wmax } = ct;
     const qt = Math.min(md.q1, Math.max(md.q0, Math.floor(t * md.m + 0.5)));
     const tUsed = qt / md.m;
-    const yNow = ltiY(md, qt);
-    const sp = ltiSpectra(md, w);
-    const X = Math.hypot(...sp.X);
-    const H = Math.hypot(...sp.H);
-    const lp = { x_expr: x, x_lo: md.kx0 / md.m, x_hi: md.kx1 / md.m, t_eval: tUsed, w };
+    const yNow = md.why ? NaN : ltiY(md, qt);
+    const unstable = md.sys !== null && stability(md.poles) === "unstable";
+    const xp = { x_expr: x };
+    const hp = md.sys ? { num: md.sys.num, den: md.sys.den } : { h_expr: h };
+    const check = { solver: "lti_response_at", rel_tol: 5e-3 };
+    const rows = spectrumRows([`|X(jω)| at ω = ${fmt(w)}`, "|H(jω)|", "|Y| = |X|·|H|"], () => md.xFt(w), () => ltiH(md, w), unstable, [
+      { ...check, key: "X_mag", params: { ...xp, part: "X", w } },
+      { ...check, key: "H_mag", params: { ...hp, part: "H", w } },
+      { ...check, key: "Y_mag", params: { ...xp, ...hp, part: "Y", w }, rel_tol: 1e-2 },
+    ]);
+    const [X, H, Y] = rows.map((r) => r.value);
     let dc;
     let dcReason;
     let stab;
     let stabReason;
     if (md.sys) {
-      Object.assign(lp, { num: md.sys.num, den: md.sys.den, h_hi: md.kh1 / md.m });
       const d0 = freqS(md.sys.num, md.sys.den, 0)[0];
       dc = Number.isFinite(d0) ? d0 : Infinity;
       dcReason = "H(s) at s = 0: the gain for a constant input.";
       stab = stability(md.poles);
       stabReason = "Every pole of H(s) in the open left half-plane: stable.";
     } else {
-      Object.assign(lp, { h_expr: h, h_lo: md.kh0 / md.m, h_hi: md.kh1 / md.m });
-      dc = md.hk.reduce((s, v) => s + v, 0) / md.m;
-      dcReason = "∫h dt over h's window: H(jω) at ω = 0.";
+      [dc] = finite(() => md.hFt(0));
+      dcReason = Number.isNaN(dc) ? "h(t) never dies out, so ∫h dt has no finite value." : "∫h dt over all time: H(jω) at ω = 0.";
       stab = md.hEndless ? "unknown" : "stable";
       stabReason = md.hEndless ? "h(t) has not died out within 20 s, so ∫|h| dt can't be judged here." : "h(t) dies out, so ∫|h| dt is finite: BIBO stable.";
     }
     readouts = [
-      { id: "y", label: `y(${fmt(tUsed)})`, value: yNow, solver: "lti_response_at", key: "y_t", params: lp, rel_tol: 5e-3 },
-      { id: "xw", label: `|X(jω)| at ω = ${fmt(w)}`, value: X, solver: "lti_response_at", key: "X_mag", params: lp, rel_tol: 5e-3 },
-      { id: "hw", label: "|H(jω)|", value: H, solver: "lti_response_at", key: "H_mag", params: lp, rel_tol: 5e-3 },
-      { id: "yw", label: "|Y| = |X|·|H|", value: X * H, solver: "lti_response_at", key: "Y_mag", params: lp, rel_tol: 1e-2 },
+      md.why
+        ? { id: "y", label: `y(${fmt(tUsed)})`, value: NaN, text: "—", reason: md.why }
+        : { id: "y", label: `y(${fmt(tUsed)})`, value: yNow, ...check, key: "y_t", params: { ...xp, ...hp, part: "y", t_eval: tUsed } },
+      ...rows,
       { id: "dc", label: "H(0), DC gain", value: dc, reason: dcReason },
       { id: "stability", label: "Stability", value: stab, text: stab, reason: stabReason },
     ];
@@ -236,7 +251,7 @@ export function LtiView() {
       : "Convolving with h(t) in time is multiplying by H(jω) = ∫h(t)e^(−jωt)dt in frequency.";
     reading = (
       <CursorReading>
-        At t = {fmt(tUsed)} s: y(t) = {fmt(yNow, 4)}. At ω = {fmt(w)} rad/s: |X| = {fmt(X, 4)}, |H| = {fmt(H, 4)}, |Y| = {fmt(X * H, 4)}.
+        At t = {fmt(tUsed)} s: y(t) = {fmt(yNow, 4)}. At ω = {fmt(w)} rad/s: |X| = {fmt(X, 4)}, |H| = {fmt(H, 4)}, |Y| = {fmt(Y, 4)}.
       </CursorReading>
     );
     plots = (
@@ -252,7 +267,7 @@ export function LtiView() {
             { id: "x", label: "input x(t)", style: "muted", points: time.map((r) => [r[0], r[1]]) },
             { id: "h", label: md.sys ? "impulse response h(t) = L⁻¹{H(s)}" : "impulse response h(t)", style: "secondary", points: time.map((r) => [r[0], r[2]]) },
             { id: "y", label: "output y(t) = (x * h)(t)", style: "primary", points: time.map((r) => [r[0], r[3]]) },
-            { id: "now", style: "primary", kind: "dots", points: [[tUsed, yNow]], r: 4 },
+            { id: "now", style: "primary", kind: "dots", points: Number.isFinite(yNow) ? [[tUsed, yNow]] : [], r: 4 },
           ]}
           ariaLabel={`Input, impulse response and output against time; at t = ${fmt(tUsed)} s, y = ${fmt(yNow)}`}
         />
@@ -268,7 +283,7 @@ export function LtiView() {
             { id: "H", label: "|H(jω)|", style: "secondary", points: freq.map((r) => [r[0], r[2]]) },
             { id: "Y", label: "|Y(jω)| = |X|·|H|", style: "primary", points: freq.map((r) => [r[0], r[3]]) },
           ]}
-          ariaLabel={`Magnitude spectra of input, system and output; at ω = ${fmt(w)} rad/s, |Y| = ${fmt(X * H)}`}
+          ariaLabel={`Magnitude spectra of input, system and output; at ω = ${fmt(w)} rad/s, |Y| = ${fmt(Y)}`}
         />
       </>
     );
@@ -276,12 +291,14 @@ export function LtiView() {
     note = error || "";
   }
 
+  // A dash in the results is explained in full here, not only in its tooltip.
+  const refused = [...new Set(readouts.filter((r) => r.text === "—").map((r) => r.reason))];
   const tRange = ct && !ct.error ? [ct.md.q0 / ct.md.m, ct.md.q1 / ct.md.m] : [0, 10];
   return (
     <ViewLayout
       help={HELP.lti}
       formula={formula}
-      note={note}
+      note={[note, ...refused].join(" ")}
       inspector={
         <>
           <Segment label="System given as" value={system} options={SYSTEMS} onChange={setSystem} />

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import cmath
 import itertools
 import math
 import warnings
@@ -480,80 +481,262 @@ def dft_bin(samples: list, n_fft: float, k: float = 0.0) -> dict:
     return {"mag": float(abs(X[int(k) % N])), "parseval": float(np.sum(np.abs(X) ** 2) / N), "energy": float(np.sum(x**2))}
 
 
-def lti_response_at(
-    x_expr: str,
-    x_lo: float,
-    x_hi: float,
-    t_eval: float = 0.0,
-    w: float = 0.0,
-    h_expr: str = "",
-    h_lo: float = 0.0,
-    h_hi: float = 0.0,
-    num: list | None = None,
-    den: list | None = None,
-) -> dict:
-    """y(t) = ∫ x(τ) h(t − τ) dτ by adaptive quadrature, with x typed on [x_lo, x_hi] and h either typed
-    on [h_lo, h_hi] or the inverse Laplace transform of num/den (scipy.signal.residue, repeated poles
-    included) on [0, h_hi]; |X(jω)|, |H(jω)| (scipy.signal.freqs for H(s)) and |Y| = |X||H|."""
-    from electrical_engineer.signals_studio.expr import ExprError, compile_expr
+# --- Signals that may never end ------------------------------------------------------------------
+# These solvers find for themselves how far a signal goes; no caller hands them a window. A signal
+# that is still on at |t| = 60 is followed further out: its transform there is the limit, as ε → 0,
+# of the transform of x(t)·e^(−ε|t|) (Abel summation), found by rational extrapolation from ε > 0.
 
-    def typed(text: str):
-        try:
-            g = compile_expr(text, "t")
-        except ExprError as exc:
-            raise ValueError(str(exc)) from None
+_FAR = 60
 
-        def f(t: float) -> float:
-            try:
-                v = float(g(t))
-            except (OverflowError, ZeroDivisionError, ValueError):
-                return 0.0
-            return v if math.isfinite(v) else 0.0
 
-        return f
-
-    x = typed(x_expr)
-    direct = 0.0
-    if num:
-        r, p, k = signal.residue([float(c) for c in num], [float(c) for c in den or [1.0]])
-        powers, prev = [], None
-        for pi in p:
-            powers.append(powers[-1] + 1 if prev is not None and abs(pi - prev) < 1e-3 * max(1.0, abs(pi)) else 0)
-            prev = pi
-        direct = float(np.real(np.sum(k))) if k is not None and len(k) else 0.0
-
-        def h(t: float) -> float:
-            if t < 0:
-                return 0.0
-            return float(np.real(sum(ri * t**m / math.factorial(m) * np.exp(pi * t) for ri, pi, m in zip(r, p, powers))))
-
-        lo, hi = 0.0, float(h_hi)
-    else:
-        h = typed(h_expr)
-        lo, hi = float(h_lo), float(h_hi)
-    a, b = max(x_lo, t_eval - hi), min(x_hi, t_eval - lo)
+def _panels(fn, a: float, b: float, **kw) -> float:
+    """∫_a^b by adaptive quad on unit panels, so no short pulse in a long stretch is missed."""
+    edges = np.concatenate([[a], np.arange(math.floor(a) + 1, math.ceil(b)), [b]])
+    total = 0.0
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", integrate.IntegrationWarning)
-        y = (_quad(lambda tau: x(tau) * h(t_eval - tau), a, b) if b > a else 0.0)
-        if direct and x_lo <= t_eval <= x_hi:
-            y += direct * x(t_eval)
+        for lo, hi in itertools.pairwise(edges):
+            total += integrate.quad(fn, lo, hi, limit=100, **kw)[0]
+    return total
 
-        def ft(fn, a0: float, b0: float) -> float:
-            if not b0 > a0:
-                return 0.0
-            if w == 0:
-                return abs(float(integrate.quad(fn, a0, b0, limit=400)[0]))
-            re = integrate.quad(fn, a0, b0, weight="cos", wvar=w, limit=400)[0]
-            im = integrate.quad(fn, a0, b0, weight="sin", wvar=w, limit=400)[0]
-            return math.hypot(re, im)
 
-        X_mag = ft(x, x_lo, x_hi)
+def _to_zero(eps: list[float], vals: list[complex]) -> complex:
+    """Thiele rational extrapolation of f(ε) to ε = 0 (exact for the rational f of exponentials and powers)."""
+    n = len(eps)
+    prev, cur = [0j] * n, list(vals)
+    out = [cur[0]]
+    for k in range(1, n):
+        nxt = []
+        for i in range(n - k):
+            d = cur[i + 1] - cur[i]
+            if abs(d) < 1e-14 * max(1e-3, abs(cur[i])):
+                break
+            nxt.append((eps[i + k] - eps[i]) / d + prev[i + 1])
+        if not nxt or len(nxt) < n - k:
+            break
+        prev, cur = cur, nxt
+        out.append(cur[0])
+    # f(0) = ρ0 + (0 − ε0)/(ρ1 + (0 − ε1)/(ρ2 − ρ0 + ...))
+    acc = 0j
+    for k in range(len(out) - 1, 0, -1):
+        c = out[k] - (out[k - 2] if k >= 2 else 0)
+        den = c + acc
+        acc = -eps[k - 1] / den if den != 0 else 0j
+    return out[0] + acc
+
+
+_EPS = [0.05, 0.08, 0.12, 0.17, 0.23, 0.3, 0.38, 0.5]
+
+
+def _settled(eps: list[float], vals: list[complex]) -> complex:
+    """The extrapolated limit, refused unless leaving one point out gives the same."""
+    full, less = _to_zero(eps, vals), _to_zero(eps[1:], vals[1:])
+    if not np.isfinite(abs(full)) or abs(full - less) > 1e-3 * max(abs(full), 1e-9):
+        raise ValueError("the integral over all time does not settle to a value")
+    return full
+
+
+def _tail_ft(x, w: float) -> complex:
+    """∫_60^∞ x(t)·e^(−jωt) dt for an x that has no more jumps out there."""
+    if not any(x(_FAR + k * 0.37) for k in range(200)):
+        return 0j
+    nodes, wts = np.polynomial.legendre.leggauss(min(200, 16 + int(abs(w))))
+    panels = np.arange(700)
+    s = (panels[:, None] + (nodes + 1) / 2).ravel()  # time past 60
+    v = np.array([x(_FAR + si) for si in s]) * np.exp(-1j * w * s) * np.tile(wts / 2, panels.size)
+    if abs(v[-nodes.size:]).max() > 1e6 * max(1e-9, abs(v[: nodes.size]).max()):
+        raise ValueError("the signal grows without limit")
+    return complex(np.exp(-1j * w * _FAR)) * _settled(_EPS, [complex(np.sum(v * np.exp(-e * s))) for e in _EPS])
+
+
+def _fourier(x, w: float) -> complex:
+    """X(jω) = ∫ x(t)·e^(−jωt) dt over all time."""
+    if w == 0:
+        mid = complex(_panels(x, -_FAR, _FAR))
+    else:
+        mid = complex(_panels(x, -_FAR, _FAR, weight="cos", wvar=w), -_panels(x, -_FAR, _FAR, weight="sin", wvar=w))
+    return mid + _tail_ft(x, w) + _tail_ft(lambda t: x(-t), -w)
+
+
+def _residue_h(num: list, den: list):
+    """h(t) of num/den for t ≥ 0 from scipy.signal.residue (repeated poles included), and its δ(t) weight."""
+    r, p, k = signal.residue([float(c) for c in num], [float(c) for c in den])
+    powers, prev = [], None
+    for pi in p:
+        powers.append(powers[-1] + 1 if prev is not None and abs(pi - prev) < 1e-3 * max(1.0, abs(pi)) else 0)
+        prev = pi
+    terms = [(complex(ri), complex(pi), m, math.factorial(m)) for ri, pi, m in zip(r, p, powers)]
+
+    def h(t: float) -> float:
+        return 0.0 if t < 0 else sum((ri * t**m / f * cmath.exp(pi * t)).real for ri, pi, m, f in terms)
+
+    return h, float(np.real(np.sum(k))) if k is not None and len(k) else 0.0
+
+
+def lti_response_at(
+    x_expr: str = "", part: str = "y", t_eval: float = 0.0, w: float = 0.0, h_expr: str = "", num: list | None = None, den: list | None = None
+) -> dict:
+    """One number of an LTI story, over all time. ``part``: y = ∫ x(τ) h(t − τ) dτ at t_eval; X = |X(jω)|,
+    H = |H(jω)|, Y = |X||H| at ω. h is typed, or the inverse Laplace transform of num/den.
+
+    y is adaptive quadrature from 60 s before either signal could matter; it is refused when the
+    integrand is still not zero there. The transforms follow a signal that never ends to its limit.
+    """
+    x = _typed(x_expr) if x_expr else None
+    out = {"y_t": math.nan, "X_mag": math.nan, "H_mag": math.nan, "Y_mag": math.nan}
+    if part == "y":
+        t = float(t_eval)
+        direct = 0.0
+        if num:
+            h, direct = _residue_h(num, den or [1.0])
+            hi = t
+        else:
+            h = _typed(h_expr)
+            hi = _FAR + abs(t)
+        lo = -_FAR - abs(t)
+
+        def f(tau: float) -> float:
+            return x(tau) * h(t - tau)
+
+        ends = [lo, *([] if num else [hi])]
+        scale = max(1e-300, max(abs(f(lo + (hi - lo) * i / 997)) for i in range(998)))
+        if any(abs(f(e + s * k * 0.37)) > 1e-9 * scale for e, s in zip(ends, (-1, 1)) for k in range(20)):
+            raise ValueError("x(t) and h(t) overlap without end, so y(t) can't be added up")
+        out["y_t"] = _panels(f, lo, hi) + direct * x(t)
+        return out
+    if part in ("X", "Y"):
+        out["X_mag"] = abs(_fourier(x, float(w)))
+    if part in ("H", "Y"):
         if num:
             _, Hw = signal.freqs([float(c) for c in num], [float(c) for c in den or [1.0]], worN=[float(w)])
-            H_mag = float(abs(Hw[0]))
+            out["H_mag"] = float(abs(Hw[0]))
         else:
-            H_mag = ft(h, lo, hi)
-    return {"y_t": float(y), "X_mag": X_mag, "H_mag": H_mag, "Y_mag": X_mag * H_mag}
+            out["H_mag"] = abs(_fourier(_typed(h_expr), float(w)))
+    out["Y_mag"] = out["X_mag"] * out["H_mag"]
+    return out
+
+
+def dtft_at(expr: str, omega: float, n_start: float = 0.0, b: list | None = None, a: list | None = None) -> dict:
+    """|X(e^jΩ)| of a typed x[n] from n_start on, all of it: samples added one by one, and when they
+    never die out the limit of Σ x[n]·e^(−εn)·e^(−jΩn) as ε → 0. With b, a also |Y| = |X|·|H|."""
+    from electrical_engineer.signals_studio.expr import ExprError, compile_expr
+
+    try:
+        g = compile_expr(expr, "n")
+    except ExprError as exc:
+        raise ValueError(str(exc)) from None
+
+    def x(n: int) -> float:
+        try:
+            v = float(g(float(n)))
+        except (OverflowError, ZeroDivisionError, ValueError):
+            return 0.0
+        return v if math.isfinite(v) else 0.0
+
+    head = np.arange(int(n_start), int(n_start) + 600)
+    tail = head[-1] + 1 + np.arange(1200)
+    X = complex(np.sum(np.array([x(n) for n in head]) * np.exp(-1j * omega * head)))
+    tv = np.array([x(n) for n in tail])
+    if np.any(np.abs(tv) > 1e-14):
+        if abs(tv[-50:]).max() > 1e6 * max(1e-9, abs(tv[:50]).max()):
+            raise ValueError("the signal grows without limit")
+        m = np.arange(tail.size)
+        v = tv * np.exp(-1j * omega * tail)
+        X += _settled(_EPS, [complex(np.sum(v * np.exp(-e * m))) for e in _EPS])
+    out = {"X_mag": abs(X), "Y_mag": math.nan}
+    if b and a:
+        out["Y_mag"] = abs(X) * float(abs(signal.freqz(np.asarray(b, dtype=float), np.asarray(a, dtype=float), worN=[float(omega)])[1][0]))
+    return out
+
+
+def _jumps(x) -> list[float]:
+    """Where x(t) starts, stops or jumps in [−60, 60], found by looking (1/100 s apart) and bisecting."""
+    ts = np.linspace(-_FAR, _FAR, 12001)
+    v = np.array([x(t) for t in ts])
+    d = np.abs(np.diff(v))
+    out = []
+    for i in np.nonzero(d > 0)[0]:
+        near = max(d[i - 1] if i else 0.0, d[i + 1] if i + 1 < d.size else 0.0)
+        edge = (v[i] == 0) != (v[i + 1] == 0)
+        if not (edge or d[i] > 3 * near or (i and d[i] > 0.2 * d.max() and abs(d[i] - d[i - 1]) < 1e-9 * d[i])):
+            continue
+        lo, hi = float(ts[i]), float(ts[i + 1])
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            if (x(mid) == 0) == (v[i] == 0) if edge else abs(x(mid) - v[i]) < abs(x(mid) - v[i + 1]):
+                lo = mid
+            else:
+                hi = mid
+        out.append((lo + hi) / 2)
+    return [t for i, t in enumerate(out) if not i or t - out[i - 1] > 1e-6]
+
+
+def _simulate(z, p, k, x) -> tuple[float, float]:
+    """Peak |y| and ∫y² dt of the filter from rest, by an adaptive ODE solver run until both settle.
+    Energy is nan when it does not."""
+    if any(x(-_FAR - 0.37 * i) for i in range(60)):
+        raise ValueError("x(t) was already on 60 s before t = 0")
+    sos = signal.zpk2sos(z, p, k, analog=True)
+    # Second-order sections in a row, each in its own time scale: u → (b0 s² + b1 s + b2)/(s² + a1 s + a2) → next.
+    secs = []
+    for b0, b1, b2, a0, a1, a2 in sos:
+        # An odd order leaves one first-order section, (b1 s + b2)/(a1 s + a2).
+        secs.append((b1 / a1, b2 / a1, 0.0, a2 / a1, 0.0) if a0 == 0 else (b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0))
+    fast = max(abs(q) for q in p)
+
+    def inside(t: float, a: float, b: float) -> float:  # x just inside the interval, not on its jump
+        return x(min(max(t, a + 1e-12 * max(1, abs(a))), b - 1e-12 * max(1, abs(b))))
+
+    def rate(t: float, s, a: float, b: float) -> list[float]:
+        u, ds = inside(t, a, b), []
+        for i, (b0, b1, b2, a1, a2) in enumerate(secs):  # observable form: y = s1 + b0·u
+            y = s[2 * i] + b0 * u
+            ds += [fast * s[2 * i + 1] + b1 * u - a1 * y, (b2 * u - a2 * y) / fast]
+            u = y
+        ds.append(u * u)
+        return ds
+
+    marks = _jumps(x)
+    if not marks:
+        marks = [0.0] if x(0.0) else []
+    if not marks:
+        return 0.0, 0.0
+    slow = min(-q.real for q in p)
+    step = max(5.0, 6 / slow)
+    edges = [*marks]
+    state = np.zeros(2 * len(secs) + 1)
+    atol = np.array([1e-10] * (state.size - 1) + [1e-14])
+    peak, last_e, prev_e, calls = 0.0, 0.0, 0.0, 0
+    i = 0
+    while True:
+        a = edges[i]
+        final = i + 1 >= len(marks)
+        if final:
+            edges.append(a + step)
+        b = edges[i + 1]
+        sol = integrate.solve_ivp(lambda t, s, a=a, b=b: rate(t, s, a, b), (a, b), state, method="LSODA", rtol=1e-6, atol=atol,
+                                  max_step=min(0.25, b - a), dense_output=True)
+        calls += sol.nfev
+        if not sol.success or calls > 400_000:
+            raise ValueError("the output takes too long to settle to be checked")
+        ts = np.unique((sol.t[:-1, None] + np.diff(sol.t)[:, None] * np.arange(5) / 5).ravel())
+        states, u = sol.sol(ts), np.array([inside(t, a, b) for t in ts])
+        for i_sec, sec in enumerate(secs):
+            u = states[2 * i_sec] + sec[0] * u
+        here = float(np.abs(u).max())
+        state = sol.y[:, -1]
+        e = state[-1] - last_e
+        done_peak = here <= peak * (1 + 1e-5)
+        peak = max(peak, here)
+        if i >= len(marks):
+            if e <= 1e-7 * state[-1]:
+                return peak, float(state[-1])
+            if done_peak and i > len(marks) + 1 and e > 0.97 * prev_e:
+                return peak, math.nan
+        prev_e, last_e = e, float(state[-1])
+        i += 1
+        if i > len(marks) + 60:
+            raise ValueError("the output takes too long to settle to be checked")
 
 
 def _analog_zpk(design: str, kind: str, W: float, f0: float, order: int, ripple_db: float, by: str, Q: float, R: float, L: float, C: float):
@@ -606,13 +789,10 @@ def analog_filter_response(
     C_farad: float = 1e-6,
     f_test: float = 0.0,
     expr: str = "",
-    t0: float = 0.0,
-    t1: float = 1.0,
-    n_points: float = 0,
 ) -> dict:
     """A practical analog filter by scipy.signal: |H| in dB where the studio reads it, group delay at
     f_test by differencing the unwrapped phase, the −3 dB (RC) or ±90° / 0° phase (RLC) frequency by
-    root finding, and the output to a typed x(t) by lsim (state space, x straight between samples)."""
+    root finding, and, given a typed x(t), the output's peak and energy over all time (``_simulate``)."""
     z, p, k, f_ref = _analog_zpk(design, kind, W, f0, order, ripple_db, by, Q, R_ohm, L_henry, C_farad)
 
     def H(f_hz):
@@ -633,31 +813,8 @@ def analog_filter_response(
 
         target = {"lowpass": -_PI / 2, "highpass": _PI / 2, "bandpass": 0.0}[kind]
         out["f_res_hz"] = float(brentq(lambda f: float(np.angle(H(f)[0])) - target, f_ref / 100, f_ref * 100, xtol=1e-14 * f_ref, rtol=1e-14))
-    n = int(n_points)
-    if n >= 2:
-        from electrical_engineer.signals_studio.expr import ExprError, compile_expr
-
-        try:
-            g = compile_expr(expr, "t")
-        except ExprError as exc:
-            raise ValueError(str(exc)) from None
-
-        def x(t: float) -> float:
-            try:
-                v = float(g(t))
-            except (OverflowError, ZeroDivisionError, ValueError):
-                return 0.0
-            return v if math.isfinite(v) else 0.0
-
-        ts = np.linspace(float(t0), float(t1), n)
-        xs = np.array([x(t) for t in ts])
-        # Time in units of 1/ω_ref keeps the state-space coefficients near 1 for high orders.
-        scale = wref
-        sys_n = (np.asarray(z) / scale, np.asarray(p) / scale, k / scale ** (len(p) - len(z)))
-        _, y, _ = signal.lsim(sys_n, U=xs, T=(ts - ts[0]) * scale)  # from rest at t0
-        y = np.real(np.asarray(y, dtype=complex)).ravel()
-        out["y_peak"] = float(np.max(np.abs(y)))
-        out["y_energy"] = float(np.sum(0.5 * (y[1:] ** 2 + y[:-1] ** 2) * np.diff(ts)))
+    if expr:
+        out["y_peak"], out["y_energy"] = _simulate(z, p, k, _typed(expr))
     return out
 
 
@@ -782,9 +939,6 @@ SPECS: dict[str, SolverSpec] = {
             Param("C_farad", default=1e-6),
             Param("f_test", default=0.0),
             Param("expr", kind="str", default=""),
-            Param("t0", default=0.0),
-            Param("t1", default=1.0),
-            Param("n_points", default=0.0),
         ),
         value_key="gain_db",
         unit="dB",
@@ -825,18 +979,27 @@ SPECS: dict[str, SolverSpec] = {
     "lti_response_at": SolverSpec(
         fn=lti_response_at,
         params=(
-            Param("x_expr", kind="str"),
-            Param("x_lo"),
-            Param("x_hi"),
+            Param("x_expr", kind="str", default=""),
+            Param("part", kind="str", choices=("y", "X", "H", "Y"), default="y"),
             Param("t_eval", default=0.0),
             Param("w", default=0.0),
             Param("h_expr", kind="str", default=""),
-            Param("h_lo", default=0.0),
-            Param("h_hi", default=0.0),
             Param("num", kind="list", default=[]),
             Param("den", kind="list", default=[]),
         ),
         value_key="y_t",
+        unit="1",
+    ),
+    "dtft_at": SolverSpec(
+        fn=dtft_at,
+        params=(
+            Param("expr", kind="str"),
+            Param("omega"),
+            Param("n_start", default=0.0),
+            Param("b", kind="list", default=[]),
+            Param("a", kind="list", default=[]),
+        ),
+        value_key="X_mag",
         unit="1",
     ),
 }

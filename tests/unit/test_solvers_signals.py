@@ -166,7 +166,7 @@ def test_rc_cutoff_delay_and_step_output() -> None:
     RC = 0.1
     res = _solve(
         "analog_filter_response", design="rc", kind="lowpass", W=1.0, by="parts", R_ohm=1000, C_farad=1e-4,
-        expr="u(t)-u(t-2)", t0=0.0, t1=6.0, n_points=60001,
+        expr="u(t)-u(t-2)",
     )["result"]
     assert res["f3db_hz"] == pytest.approx(1 / (2 * math.pi * RC), rel=1e-10)
     assert res["group_delay_s"] == pytest.approx(RC, rel=1e-8)
@@ -175,7 +175,7 @@ def test_rc_cutoff_delay_and_step_output() -> None:
     # ∫₀² (1 − e^(−t/RC))² dt + ∫ (a e^(−t/RC))² dt over the tail
     rise = 2 - 2 * RC * (1 - math.exp(-2 / RC)) + RC / 2 * (1 - math.exp(-4 / RC))
     tail = a * a * RC / 2 * (1 - math.exp(-8 / RC))
-    assert res["y_energy"] == pytest.approx(rise + tail, rel=5e-5)  # the jumps are drawn over one sample
+    assert res["y_energy"] == pytest.approx(rise + tail, rel=1e-5)
 
 
 @pytest.mark.parametrize("kind", ["lowpass", "highpass", "bandpass"])

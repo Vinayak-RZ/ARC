@@ -14,11 +14,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
 
-from electrical_engineer.signals_studio import sdomain
+from electrical_engineer.signals_studio import exact, sdomain
 from electrical_engineer.signals_studio import zdomain as zd
 from electrical_engineer.signals_studio.check import check_signal, jsonable
 from electrical_engineer.signals_studio.expr import ExprError, compile_expr
@@ -124,19 +125,31 @@ def _vars(s: dict[str, Any]) -> dict[str, float]:
     return dict(s.get("vars") or {})
 
 
+@lru_cache(maxsize=256)
+def _scan(expr: str, vars: tuple[tuple[str, float], ...]) -> tuple[float, float, bool]:
+    """Where |g| is above 0.1 % of its peak over [−50, 50], and whether it is non-zero there at all."""
+    vals = np.abs(_vectorize(expr, vars=dict(vars), impulses=True)(-50 + np.arange(10001) / 100))
+    peak = float(vals.max())
+    if not peak > 0:
+        return math.inf, -math.inf, False
+    big = np.nonzero(vals > 1e-3 * peak)[0]
+    return float(-50 + big[0] / 100), float(-50 + big[-1] / 100), True
+
+
+def reach(expr: str) -> dict[str, Any]:
+    """How far a typed signal really goes: ``lo``, ``hi`` uncut, and which sides never end (``left``, ``right``)."""
+    lo, hi, any_ = _scan(expr or DEFAULT_EXPR, ())
+    if not any_:
+        return {"lo": -1.0, "hi": 1.0, "left": False, "right": False}
+    return {"lo": lo, "hi": hi, "left": lo <= -49.9, "right": hi >= 49.9}
+
+
 def expr_extent(expr: str, vars: dict[str, float] | None = None) -> tuple[tuple[float, float], bool]:
     """Where a typed signal is worth drawing, stretched to hold its impulses (exprExtent in expr.js)."""
-    g = _vectorize(expr, vars=vars or {}, impulses=True)
-    us = -50 + np.arange(10001) / 100
-    vals = np.abs(g(us))
-    peak = float(vals.max()) if vals.size else 0.0
-    at = [t for t, _ in g.impulses]  # type: ignore[attr-defined]
-    if not peak > 0 and not at:
+    lo, hi, any_ = _scan(expr or DEFAULT_EXPR, tuple(sorted((vars or {}).items())))
+    at = [t for t, _ in unit_impulses(expr, vars)]
+    if not any_ and not at:
         return (-1.0, 1.0), False
-    lo, hi = math.inf, -math.inf
-    if peak > 0:
-        big = np.nonzero(vals > 1e-3 * peak)[0]
-        lo, hi = -50 + big[0] / 100, -50 + big[-1] / 100
     endless = hi - lo > 20
     if endless:
         if lo <= -49.9 and hi >= 49.9:
@@ -959,7 +972,8 @@ def _sampling_typed(p: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         _r("ok", "Meets Nyquist", ok, solver="sampling_alias", key="nyquist_ok", params=check) if bl
         else _r("ok", "Meets Nyquist", False, reason=f"{nbl} Some of the spectrum always folds back, whatever fₛ."),
-        _r("alias", "Band edge folds to" if bl else "99 % band edge folds to", alias, unit="Hz", solver="sampling_alias", params=check),
+        _r("alias", "Band edge folds to", alias, unit="Hz", solver="sampling_alias", params=check) if bl
+        else _r("alias", "99 % band edge folds to", alias, unit="Hz", reason="Folded from the 99 % energy bandwidth, which is a numerical estimate that no solver checks."),
         _r("rate", "Nyquist rate", 2 * band, unit="Hz", reason="2 × the band edge B read from the formula.") if bl
         else _r("rate", "Nyquist rate", None, text="none", reason=f"{nbl} 2 × the 99 % energy bandwidth is {_fmt(2 * band)} Hz."),
         _r("per", "fₛ / B", per, reason="fₛ divided by the band edge." if bl else "fₛ divided by the 99 % energy bandwidth."),
@@ -1301,19 +1315,56 @@ def filter_curves(p: dict[str, Any]) -> dict[str, Any]:
     d = analog_design(p)
     ts = analog_window(d, expr)
     xs = _vectorize(expr)(ts)
-    return {"tx": ts, "x": xs, "ty": ts, "y": analog_output(d["zeros"], d["poles"], d["gain"], ts, xs), "design": d}
+    ps = exact.pieces(expr)
+    out: dict[str, Any] = {"tx": ts, "x": xs, "ty": ts, "design": d, "exact": None}
+    try:
+        if ps is not None:
+            out["exact"] = exact.FilterOutput(d["zeros"], d["poles"], d["gain"], ps)
+            out["starts"] = not ps[0][2]
+    except exact.Endless as exc:
+        out["why"] = str(exc)
+    out["y"] = out["exact"].at(ts) if out["exact"] else analog_output(d["zeros"], d["poles"], d["gain"], ts, xs)
+    return out
 
 
-def _output_readouts(c: dict[str, Any], check: dict[str, Any] | None) -> list[dict[str, Any]]:
+ENERGY_ENDLESS = "This signal never ends, so its energy is infinite."
+PEAK_GROWS = "x(t) grows without limit and so does y(t): it has no largest value."
+
+
+def _output_readouts(c: dict[str, Any], expr: str, check: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Peak and energy of y over all time, never of the part that fits the plot."""
+
+    def row(rid: str, value: float, **extra: Any) -> dict[str, Any]:
+        return _r(rid, {"ypk": "Output peak |y|", "ey": "Output energy ∫y² dt"}[rid], value, **extra)
+
     y, ty = c["y"], c["ty"]
-    peak, energy = float(np.max(np.abs(y))) if y.size else 0.0, trapz(ty, y * y)
     if check is None:
         why = "Trapezoid convolution of x(t) with the truncated h(t); no solver covers the windowed filter's output."
-        return [_r("ypk", "Output peak |y|", peak, reason=why), _r("ey", "Output energy ∫y² dt", energy, reason=why)]
-    return [
-        _r("ypk", "Output peak |y|", peak, solver="analog_filter_response", key="y_peak", params=check, rel_tol=1e-4),
-        _r("ey", "Output energy ∫y² dt", energy, solver="analog_filter_response", key="y_energy", params=check, rel_tol=1e-4),
-    ]
+        r = reach(expr)
+        peak = float(np.max(np.abs(y))) if y.size else 0.0
+        if r["left"] or r["right"]:
+            why = "x(t) never ends; this is the largest |y| in the part of it that is drawn. No solver checks it."
+            ps = exact.pieces(expr)
+            if ps and (exact.forever(ps[-1][2]) or any(a.real < 1e-12 for _, a, _ in ps[0][2])):
+                return [row("ypk", peak, reason=why), row("ey", math.nan, text="∞", reason=ENERGY_ENDLESS)]
+            return [row("ypk", peak, reason=why), row("ey", math.nan, text="—", reason=exact.why_cut("x(t)"))]
+        return [row("ypk", peak, reason=why), row("ey", trapz(ty, y * y), reason=why)]
+    solver = {"solver": "analog_filter_response", "params": check, "rel_tol": 1e-3}
+    if c.get("why"):
+        return [row(k, math.nan, text="—", reason=c["why"]) for k in ("ypk", "ey")]
+    if c["exact"] is None:
+        if expr_extent(expr)[1]:
+            return [row(k, math.nan, text="—", reason=exact.why_cut("x(t)")) for k in ("ypk", "ey")]
+        return [row("ypk", float(np.max(np.abs(y))), key="y_peak", **solver), row("ey", trapz(ty, y * y), key="y_energy", **solver)]
+    if not c["starts"]:
+        solver = {"reason": "Exact, from the formula. No solver checks it: x(t) was already on before t = 0."}
+    try:
+        peak = c["exact"].peak()
+        top = row("ypk", peak, key="y_peak", **solver) if math.isfinite(peak) else row("ypk", math.nan, text="∞", reason=PEAK_GROWS)
+    except exact.Endless as exc:
+        top = row("ypk", math.nan, text="—", reason=str(exc))
+    energy = c["exact"].energy()
+    return [top, row("ey", energy, key="y_energy", **solver) if math.isfinite(energy) else row("ey", math.nan, text="∞", reason=ENERGY_ENDLESS)]
 
 
 def _gd_label(f_test: float) -> str:
@@ -1345,7 +1396,7 @@ def _filters(p: dict[str, Any]) -> list[dict[str, Any]]:
         _r("ripple", "Passband ripple", ripple, solver="windowed_filter_response", params=fp, rel_tol=2e-3),
         _r("stop", "Stopband peak |H|", stop, solver="windowed_filter_response", key="stop_peak", params=fp, rel_tol=2e-3),
         _r("gd", _gd_label(f_test), td, unit="s", reason="ĥ(t) is symmetric about t_d, so the phase is linear and every frequency is delayed by t_d."),
-        *_output_readouts(filter_curves(p), None),
+        *_output_readouts(filter_curves(p), p["input"], None),
     ]
 
 
@@ -1353,7 +1404,6 @@ def _analog_filters(p: dict[str, Any], f_test: float) -> list[dict[str, Any]]:
     c = filter_curves(p)
     d = c["design"]
     design, kind = p["design"], p["type"]
-    ts = c["tx"]
     check = {
         "design": design,
         "kind": kind,
@@ -1367,10 +1417,6 @@ def _analog_filters(p: dict[str, Any], f_test: float) -> list[dict[str, Any]]:
         "L_henry": float(p["L_henry"]),
         "C_farad": float(p["C_farad"]),
         "f_test": f_test,
-        "expr": p["input"],
-        "t0": float(ts[0]),
-        "t1": float(ts[-1]),
-        "n_points": float(ts.size),
     }
     H = zpk_response(d["zeros"], d["poles"], d["gain"], np.array([d["f_ref"]]))[0]
     out: list[dict[str, Any]] = []
@@ -1383,7 +1429,7 @@ def _analog_filters(p: dict[str, Any], f_test: float) -> list[dict[str, Any]]:
         _r("hc", gain_label(p), 20 * math.log10(abs(H)), unit="dB", solver="analog_filter_response", key="gain_db", params=check, rel_tol=1e-6),
         _r("gd", _gd_label(f_test), float(group_delay(d["zeros"], d["poles"], np.array([f_test]))[0]), unit="s",
            solver="analog_filter_response", key="group_delay_s", params=check, rel_tol=1e-4),
-        *_output_readouts(c, check),
+        *_output_readouts(c, p["input"], {**check, "expr": p["input"]}),
     ]
     return out
 
@@ -1525,15 +1571,22 @@ LTI_N0 = -5
 def lti_ct_model(p: dict[str, Any]) -> dict[str, Any]:
     """One continuous LTI story: x on a node grid t = k/m, h on the same spacing, y = x * h.
 
+    [lo, hi] is what is drawn; it stretches to hold the cursor t. The grids of x and h reach as far
+    as y needs anywhere on it, so a signal that never ends is not cut short. ``why`` is set when no
+    grid can: the past that still matters goes back too far.
+
     Jumps take their midpoint value (u(0) = ½, and h(0) = ½·h(0⁺) for a typed H(s)), so the
     Riemann sum y(q/m) = (1/m)·Σ x_k h_(q−k) is as good as a trapezoid rule across them.
     """
     x = _vectorize(p["x"])
     (xa, xb), _ = expr_extent(p["x"])
+    rx = reach(p["x"])
     direct, sys, zeros, poles = 0.0, None, [], []
     if p["system"] == "h":
         hfn = _vectorize(p["h"])
         (ha, hb), h_endless = expr_extent(p["h"])
+        rh = reach(p["h"])
+        unstable = False
     else:
         sys = zd.s_system_from_text(p["hs"])
         zeros, poles = zd.roots(sys["num"]), zd.roots(sys["den"])
@@ -1541,10 +1594,13 @@ def lti_ct_model(p: dict[str, Any]) -> dict[str, Any]:
         direct = gain if len(sys["num"]) == len(sys["den"]) else 0.0
         decays = [-q.real for q in poles if -q.real > 1e-6]
         ha, h_endless = 0.0, False
-        if stability(poles) == "stable":
+        kind = stability(poles)
+        unstable = kind == "unstable"
+        if kind == "stable":
             hb = min(30.0, max(1.0, 7 / min(decays)))
         else:
             hb = min(30.0, 12 / max(0.5, *[abs(q) for q in poles]))
+        rh = {"lo": 0.0, "hi": hb, "left": False, "right": kind != "stable" or 7 / min(decays) > 30}
 
         def hfn(t: np.ndarray) -> np.ndarray:
             t = np.asarray(t, dtype=float)
@@ -1552,15 +1608,46 @@ def lti_ct_model(p: dict[str, Any]) -> dict[str, Any]:
             return np.where(t == 0, 0.5 * v, v)
 
     lo, hi = min(xa, xa + ha), max(xb, xb + hb)
+    if unstable:  # it only grows: draw one h(t) window of it
+        hi = min(hi, xa + 2 * hb)
     hi = min(hi, lo + 40)
+    hi = max(hi, min(float(p.get("t", 0.0)), lo + 400))
+    why = ""
+    if (rx["left"] and rh["right"]) or (rx["right"] and rh["left"]):
+        why = "x(t) and h(t) overlap over an endless stretch of the past, so y(t) can't be added up on any window."
     m = next((s for s in _LTI_STEPS if (hi - lo) * s <= 6000), _LTI_STEPS[-1])
-    kx0, kx1 = math.floor(xa * m), math.ceil(xb * m)
-    kh0, kh1 = math.floor(ha * m), math.ceil(hb * m)
+    # x is needed for τ from lo − (end of h) to hi − (start of h), and h likewise.
+    x0 = lo - rh["hi"] if rx["left"] else min(xa, rx["lo"])
+    x1 = max(hi, rx["hi"] if rh["left"] else hi - ha)
+    h0 = lo - rx["hi"] if rh["left"] else min(ha, rh["lo"])
+    h1 = max(hi, rh["hi"] if rx["left"] else hi - xa)
+    kx0, kx1 = math.floor(x0 * m), math.ceil(x1 * m)
+    kh0, kh1 = math.floor(h0 * m), math.ceil(h1 * m)
     xk = x(np.arange(kx0, kx1 + 1) / m)
     hk = hfn(np.arange(kh0, kh1 + 1) / m)
     q0, q1 = math.floor(lo * m), math.ceil(hi * m)
-    return {"m": m, "kx0": kx0, "kx1": kx1, "kh0": kh0, "kh1": kh1, "xk": xk, "hk": hk, "q0": q0, "q1": q1,
-            "direct": direct, "sys": sys, "zeros": zeros, "poles": poles, "h_endless": h_endless}
+    return {"m": m, "kx0": kx0, "kx1": kx1, "kh0": kh0, "kh1": kh1, "xk": xk, "hk": hk, "q0": q0, "q1": q1, "span": xb - xa,
+            "direct": direct, "sys": sys, "zeros": zeros, "poles": poles, "h_endless": h_endless, "why": why,
+            "x_ft": signal_ft(p["x"], "x(t)"), "h_ft": signal_ft(p["h"], "h(t)") if sys is None else None}
+
+
+def signal_ft(expr: str, name: str) -> Callable[[float], complex]:
+    """X(jω) of a typed signal: closed form when the formula allows it, else a sum over the whole of a
+    signal that ends. Raises ``exact.Endless`` with the reason when there is no finite answer."""
+    ps = exact.pieces(expr)
+    if ps is not None:
+        return lambda w: exact.transform(ps, w, name)
+    r = reach(expr)
+    if r["left"] or r["right"]:
+
+        def refuse(w: float) -> complex:
+            raise exact.Endless(exact.why_cut(name))
+
+        return refuse
+    m = next((s for s in _LTI_STEPS if (r["hi"] - r["lo"]) * s <= 6000), _LTI_STEPS[-1])
+    t = np.arange(math.floor(r["lo"] * m), math.ceil(r["hi"] * m) + 1) / m
+    v = _vectorize(expr)(t)
+    return lambda w: complex(np.sum(v * np.exp(-1j * w * t)) / m)
 
 
 def lti_y(md: dict[str, Any], qs: np.ndarray) -> np.ndarray:
@@ -1574,29 +1661,54 @@ def lti_y(md: dict[str, Any], qs: np.ndarray) -> np.ndarray:
     return y
 
 
-def lti_spectra(md: dict[str, Any], w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """X(jω) and H(jω) on the node grid (H exact for a typed H(s))."""
-    w = np.atleast_1d(np.asarray(w, dtype=float))
-    m = md["m"]
-    tx = np.arange(md["kx0"], md["kx1"] + 1) / m
-    X = np.exp(-1j * np.outer(w, tx)) @ md["xk"] / m
+def _finite(fn: Callable[[], complex]) -> complex:
+    try:
+        return fn()
+    except exact.Endless:
+        return complex(math.nan, math.nan)
+
+
+def lti_h(md: dict[str, Any], w: float) -> complex:
+    """H(jω): the typed H(s) on the jω axis, or the transform of a typed h(t)."""
     if md["sys"] is None:
-        th = np.arange(md["kh0"], md["kh1"] + 1) / m
-        H = np.exp(-1j * np.outer(w, th)) @ md["hk"] / m
-    else:
-        H = np.array([zd.freq_s(md["sys"]["num"], md["sys"]["den"], float(v)) for v in w])
-    return X, H
+        return md["h_ft"](w)
+    H = zd.freq_s(md["sys"]["num"], md["sys"]["den"], w)
+    if not math.isfinite(abs(H)) or any(abs(1j * w - q) < 1e-9 for q in md["poles"]):
+        raise exact.Endless("H(s) has a pole at exactly this frequency, so |H| is infinite here.")
+    return H
+
+
+def lti_spectra(md: dict[str, Any], w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """X(jω) and H(jω); NaN where there is no finite value."""
+    ws = [float(v) for v in np.atleast_1d(np.asarray(w, dtype=float))]
+    return np.array([_finite(lambda v=v: md["x_ft"](v)) for v in ws]), np.array([_finite(lambda v=v: lti_h(md, v)) for v in ws])
 
 
 def lti_dt_model(p: dict[str, Any]) -> dict[str, Any]:
     sys = zd.z_system_from_text("diff", p["diff_eq"])
     n1 = int(p["n1"])
     ns = np.arange(LTI_N0, n1 + 1)
-    xv = _vectorize(p["xn"], "n")(ns)
+    xfn = _vectorize(p["xn"], "n")
+    xv = xfn(ns)
     poles = zd.roots(sys["den"])
-    return {**sys, "ns": ns, "x": xv, "y": np.array(zd.lfilter(sys["b"], sys["a"], xv.tolist())),
+    past = bool(np.any(xfn(np.arange(LTI_N0 - 100, LTI_N0)) != 0))
+    return {**sys, "ns": ns, "past": past, "xfn": lambda n: float(xfn(n)), "pieces": exact.pieces(p["xn"], "n"), "n1": n1, "x": xv, "y": np.array(zd.lfilter(sys["b"], sys["a"], xv.tolist())),
             "h": np.array(zd.lfilter(sys["b"], sys["a"], [1.0 if n == 0 else 0.0 for n in ns])), "poles": poles,
             "rmax": zd.radius(poles)}
+
+
+def lti_dt_x(md: dict[str, Any], omega: float) -> complex:
+    """X(e^jΩ) of the whole input, not only of the samples drawn."""
+    if md["past"]:
+        raise exact.Endless(DT_PAST)
+    return exact.dtft(md["pieces"], md["xfn"], LTI_N0, md["n1"], omega)
+
+
+def lti_dt_h(md: dict[str, Any], omega: float) -> complex:
+    z = complex(math.cos(omega), math.sin(omega))
+    if any(abs(z - q) < 1e-9 for q in md["poles"]):
+        raise exact.Endless("H(z) has a pole at exactly this frequency, so |H| is infinite here.")
+    return zd.freq_z(md["b"], md["a"], omega)
 
 
 def dtft_at(ns: np.ndarray, xs: np.ndarray, omega: float) -> complex:
@@ -1607,20 +1719,52 @@ def _stab_z(rmax: float) -> str:
     return "stable" if rmax < 1 - 1e-9 else "marginal" if rmax <= 1 + 1e-9 else "unstable"
 
 
+UNSTABLE_Y = "The system is unstable, so y(t) grows without limit and has no Fourier transform."
+DT_PAST = "x[n] was already on before n = −5, where the studio starts it, so its past is missing here. Multiply it by u(n) to start it at 0."
+
+
+def _spectrum_rows(names: tuple[str, str, str], X: Any, H: Any, unstable: bool, checks: tuple[dict, dict, dict]) -> list[dict[str, Any]]:
+    """|X|, |H| and |Y| = |X|·|H|: each a finite value with its check, or a dash with the reason."""
+    vals: list[float | None] = []
+    whys: list[str] = []
+    for fn in (X, H):
+        try:
+            vals.append(abs(fn()))
+            whys.append("")
+        except exact.Endless as exc:
+            vals.append(None)
+            whys.append(str(exc))
+    vals.append(vals[0] * vals[1] if vals[0] is not None and vals[1] is not None and not unstable else None)
+    whys.append(UNSTABLE_Y if unstable else whys[0] or whys[1])
+    return [
+        _r(rid, label, v, **check) if v is not None else _r(rid, label, math.nan, text="—", reason=why)
+        for rid, label, v, why, check in zip(("xw", "hw", "yw"), names, vals, whys, checks)
+    ]
+
+
 def _lti(p: dict[str, Any]) -> list[dict[str, Any]]:
     if p["system"] == "diff":
         md = lti_dt_model(p)
         n = min(int(p["n"]), int(p["n1"]))
         om = float(p["omega"])
-        X = abs(dtft_at(md["ns"], md["x"], om))
-        H = abs(zd.freq_z(md["b"], md["a"], om))
-        zp = {"b": md["b"], "a": md["a"], "x": md["x"].tolist(), "n_start": LTI_N0, "n_eval": n, "omega": om}
+        zp = {"b": md["b"], "a": md["a"]}
+        xp = {"expr": p["xn"], "omega": om, "n_start": LTI_N0}
         stab = _stab_z(md["rmax"])
+        label = f"y[{n}]"
+        if md["past"]:
+            y_row = _r("y", label, math.nan, text="—", reason=DT_PAST)
+        else:
+            y_row = _r("y", label, float(md["y"][n - LTI_N0]), solver="z_system_response", key="y_n", rel_tol=1e-6,
+                       params={**zp, "x": md["x"].tolist(), "n_start": LTI_N0, "n_eval": n})
         return [
-            _r("y", f"y[{n}]", float(md["y"][n - LTI_N0]), solver="z_system_response", key="y_n", params=zp, rel_tol=1e-6),
-            _r("xw", f"|X(e^jΩ)| at Ω = {_fmt(om)}", X, solver="z_system_response", key="X_mag", params=zp, rel_tol=1e-6),
-            _r("hw", "|H(e^jΩ)|", H, solver="z_system_response", key="H_mag", params=zp, rel_tol=1e-6),
-            _r("yw", "|Y| = |X|·|H|", X * H, solver="z_system_response", key="Y_mag", params=zp, rel_tol=1e-6),
+            y_row,
+            *_spectrum_rows(
+                (f"|X(e^jΩ)| at Ω = {_fmt(om)}", "|H(e^jΩ)|", "|Y| = |X|·|H|"),
+                lambda: lti_dt_x(md, om), lambda: lti_dt_h(md, om), stab == "unstable",
+                ({"solver": "dtft_at", "key": "X_mag", "params": xp, "rel_tol": 1e-5},
+                 {"solver": "z_system_response", "key": "H_mag", "params": {**zp, "omega": om}, "rel_tol": 1e-6},
+                 {"solver": "dtft_at", "key": "Y_mag", "params": {**xp, **zp}, "rel_tol": 1e-5}),
+            ),
             _r("dc", "H(1), DC gain", zd.dc_gain_z(md["b"], md["a"]), reason="Σb / Σa: the gain for a constant input."),
             _r("stability", "Stability", stab, text=stab, reason="Every pole of H(z) inside |z| = 1: stable."),
         ]
@@ -1628,28 +1772,38 @@ def _lti(p: dict[str, Any]) -> list[dict[str, Any]]:
     m = md["m"]
     qt = min(md["q1"], max(md["q0"], math.floor(float(p["t"]) * m + 0.5)))
     t_used, w = qt / m, float(p["w"])
-    y_now = float(lti_y(md, np.array([qt]))[0])
-    X, H = (abs(v[0]) for v in lti_spectra(md, np.array([w])))
-    lp: dict[str, Any] = {"x_expr": p["x"], "x_lo": md["kx0"] / m, "x_hi": md["kx1"] / m, "t_eval": t_used, "w": w}
+    xp = {"x_expr": p["x"]}
     if md["sys"] is None:
-        lp.update(h_expr=p["h"], h_lo=md["kh0"] / m, h_hi=md["kh1"] / m)
-        dc = float(np.sum(md["hk"]) / m)
-        dc_reason = "∫h dt over h's window: H(jω) at ω = 0."
+        hp: dict[str, Any] = {"h_expr": p["h"]}
+        dc_c = _finite(lambda: md["h_ft"](0.0))
+        dc, dc_reason = float(dc_c.real), "∫h dt over all time: H(jω) at ω = 0."
+        if math.isnan(dc):
+            dc_reason = "h(t) never dies out, so ∫h dt has no finite value."
         stab = "unknown" if md["h_endless"] else "stable"
         stab_reason = ("h(t) has not died out within 20 s, so ∫|h| dt can't be judged here." if md["h_endless"]
                        else "h(t) dies out, so ∫|h| dt is finite: BIBO stable.")
     else:
-        lp.update(num=md["sys"]["num"], den=md["sys"]["den"], h_hi=md["kh1"] / m)
+        hp = {"num": md["sys"]["num"], "den": md["sys"]["den"]}
         dc0 = zd.freq_s(md["sys"]["num"], md["sys"]["den"], 0.0)
         dc = float(dc0.real) if math.isfinite(dc0.real) else math.inf
         dc_reason = "H(s) at s = 0: the gain for a constant input."
         stab = stability(md["poles"])
         stab_reason = "Every pole of H(s) in the open left half-plane: stable."
+    if md["why"]:
+        y_row = _r("y", f"y({_fmt(t_used)})", math.nan, text="—", reason=md["why"])
+    else:
+        y_row = _r("y", f"y({_fmt(t_used)})", float(lti_y(md, np.array([qt]))[0]), solver="lti_response_at", key="y_t", rel_tol=5e-3,
+                   params={**xp, **hp, "part": "y", "t_eval": t_used})
+    solver = {"solver": "lti_response_at", "rel_tol": 5e-3}
     return [
-        _r("y", f"y({_fmt(t_used)})", y_now, solver="lti_response_at", key="y_t", params=lp, rel_tol=5e-3),
-        _r("xw", f"|X(jω)| at ω = {_fmt(w)}", X, solver="lti_response_at", key="X_mag", params=lp, rel_tol=5e-3),
-        _r("hw", "|H(jω)|", H, solver="lti_response_at", key="H_mag", params=lp, rel_tol=5e-3),
-        _r("yw", "|Y| = |X|·|H|", X * H, solver="lti_response_at", key="Y_mag", params=lp, rel_tol=1e-2),
+        y_row,
+        *_spectrum_rows(
+            (f"|X(jω)| at ω = {_fmt(w)}", "|H(jω)|", "|Y| = |X|·|H|"),
+            lambda: md["x_ft"](w), lambda: lti_h(md, w), stab == "unstable",
+            ({**solver, "key": "X_mag", "params": {**xp, "part": "X", "w": w}},
+             {**solver, "key": "H_mag", "params": {**hp, "part": "H", "w": w}},
+             {**solver, "key": "Y_mag", "params": {**xp, **hp, "part": "Y", "w": w}, "rel_tol": 1e-2}),
+        ),
         _r("dc", "H(0), DC gain", dc, reason=dc_reason),
         _r("stability", "Stability", stab, text=stab, reason=stab_reason),
     ]

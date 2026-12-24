@@ -9,6 +9,8 @@ import { convDT, convGrids, overlapAt, sequenceFromFormula, impulseTerms } from 
 import { aliasOf, seriesCoeffs, addSeriesImpulses, numericTransform, impulseTransform } from "./fourier.js";
 import { impulseAt, stepAt } from "./laplace.js";
 import { analogDesign, analogImpulse, analogOutput, analogWindow, groupDelay, idealOutput, practicalFilter, trapzSq, zpkAt } from "./filters.js";
+import { dtft, filterOutput, pieces, transform } from "./exact.js";
+import { ltiCtModel, ltiSpectra, ltiY } from "./lti.js";
 import { dtfs } from "./discrete.js";
 import { exprExtent, exprFn } from "./expr.js";
 import { bandwidthOf, laplaceOf, parseH, pfe, pfeAt } from "./sdomain.js";
@@ -43,6 +45,19 @@ function lap(roots, gain) {
   const sys = { poles: expand(roots, "pole"), zeros: expand(roots, "zero"), gain };
   return { h1: impulseAt(sys, 1), step2: stepAt(sys, 2) };
 }
+
+// Same specs and input as ANALOG / ANALOG_INPUT in parity.py.
+const DEF = { type: "lowpass", W: 1, f0: 3, order: 4, ripple_db: 1, by: "fc", Q: 0.707, R_ohm: 100, L_henry: 0.01, C_farad: 1e-6 };
+const SPECS = {
+  butter_lp4: { design: "butterworth", type: "lowpass", order: 4 },
+  butter_hp3: { design: "butterworth", type: "highpass", order: 3 },
+  butter_bp2: { design: "butterworth", type: "bandpass", order: 2, f0: 3, W: 1 },
+  cheby_lp5: { design: "chebyshev1", type: "lowpass", order: 5, ripple_db: 0.5 },
+  cheby_hp4: { design: "chebyshev1", type: "highpass", order: 4, ripple_db: 2 },
+  rc_lp_parts: { design: "rc", type: "lowpass", by: "parts", R_ohm: 1000, C_farad: 159e-6 },
+  rlc_bp_q5: { design: "rlc", type: "bandpass", by: "fc", f0: 3, Q: 5 },
+  rlc_lp_critical: { design: "rlc", type: "lowpass", by: "fc", W: 1, Q: 0.5 },
+};
 
 describe("browser maths matches the server's (parity.json)", () => {
   it("continuous convolution", () => {
@@ -116,18 +131,6 @@ describe("browser maths matches the server's (parity.json)", () => {
   });
 
   it("practical analog filters: |H|, group delay, h(t) and the output to a typed input", () => {
-    // Same specs and input as ANALOG / ANALOG_INPUT in parity.py.
-    const DEF = { type: "lowpass", W: 1, f0: 3, order: 4, ripple_db: 1, by: "fc", Q: 0.707, R_ohm: 100, L_henry: 0.01, C_farad: 1e-6 };
-    const SPECS = {
-      butter_lp4: { design: "butterworth", type: "lowpass", order: 4 },
-      butter_hp3: { design: "butterworth", type: "highpass", order: 3 },
-      butter_bp2: { design: "butterworth", type: "bandpass", order: 2, f0: 3, W: 1 },
-      cheby_lp5: { design: "chebyshev1", type: "lowpass", order: 5, ripple_db: 0.5 },
-      cheby_hp4: { design: "chebyshev1", type: "highpass", order: 4, ripple_db: 2 },
-      rc_lp_parts: { design: "rc", type: "lowpass", by: "parts", R_ohm: 1000, C_farad: 159e-6 },
-      rlc_bp_q5: { design: "rlc", type: "bandpass", by: "fc", f0: 3, Q: 5 },
-      rlc_lp_critical: { design: "rlc", type: "lowpass", by: "fc", W: 1, Q: 0.5 },
-    };
     const input = "(u(t)-u(t-2))*(1+0.5*sin(3t))";
     const x = makeSignal("custom", { expr: input });
     for (const [name, spec] of Object.entries(SPECS)) {
@@ -146,6 +149,37 @@ describe("browser maths matches the server's (parity.json)", () => {
       near(Math.max(...y.map(Math.abs)), want.y_peak, 1e-8, `${name} peak`);
       near(trapzSq(ts, y), want.y_energy, 1e-8, `${name} energy`);
       [500, 1500, 3000].forEach((k, i) => near(y[k], want.y_at[i], 1e-8, `${name} y[${k}]`));
+    }
+  });
+
+  it("signals that never end: transforms, LTI outputs, and a filter's peak and energy over all time", () => {
+    const E = P.endless;
+    const close = (got, want, what) => got.forEach((v, i) => near(v, want[i], 1e-9 * Math.max(1, Math.abs(want[i])), what));
+    for (const [x, want] of Object.entries(E.ft)) close(transform(pieces(x), E.w), want, `X of ${x}`);
+    for (const [x, want] of Object.entries(E.dtft)) close(dtft(pieces(x, "n"), exprFn(x, "n").fn, -5, 30, E.omega), want, `DTFT of ${x}`);
+    const LTI = {
+      step_late: { system: "hs", x: "u(t)", hs: "1/(s+1)", t: 25, w: 0.5 },
+      integrator: { system: "hs", x: "u(t)", hs: "1/s", t: 30, w: 1 },
+      integrator_far: { system: "hs", x: "u(t)", hs: "1/s", t: 100, w: 1 },
+      step_step: { system: "h", x: "u(t)", h: "u(t)", t: 25, w: 1 },
+      always_on: { system: "hs", x: "cos(t)", hs: "1/(s+1)", t: 5, w: 2 },
+      no_formula: { system: "h", x: "gauss(t)", h: "exp(-0.02t)*u(t)", t: 10, w: 1 },
+    };
+    for (const [name, p] of Object.entries(LTI)) {
+      const md = ltiCtModel(p);
+      const { X, H } = ltiSpectra(md, p.w);
+      close([ltiY(md, Math.floor(p.t * md.m + 0.5)), Math.hypot(...X), Math.hypot(...H)], [E.lti[name].y, E.lti[name].X, E.lti[name].H], name);
+    }
+    for (const [name, cases] of Object.entries(E.out)) {
+      const sys = analogDesign({ ...DEF, ...SPECS[name] });
+      for (const [x, want] of Object.entries(cases)) {
+        const out = filterOutput(sys, pieces(x));
+        for (const k of ["peak", "energy"]) {
+          if (want[k] === "inf") assert.equal(out[k](), Infinity, `${name} ${k} for ${x}`);
+          else near(out[k](), want[k], 1e-7 * Math.max(1, want[k]), `${name} ${k} for ${x}`);
+        }
+        close([0.3, 1.7, 12].map(out.at), want.at, `${name} y(t) for ${x}`);
+      }
     }
   });
 

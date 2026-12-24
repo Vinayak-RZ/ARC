@@ -363,7 +363,9 @@ function typedReadouts(a, fs, recon, aliasHz, nyquistOk) {
     bl
       ? { id: "ok", label: "Meets Nyquist", value: nyquistOk, solver: "sampling_alias", key: "nyquist_ok", params: check }
       : { id: "ok", label: "Meets Nyquist", value: false, reason: `${nbl} Some of the spectrum always folds back, whatever fₛ.` },
-    { id: "alias", label: bl ? "Band edge folds to" : "99 % band edge folds to", value: aliasHz, unit: "Hz", solver: "sampling_alias", params: check },
+    bl
+      ? { id: "alias", label: "Band edge folds to", value: aliasHz, unit: "Hz", solver: "sampling_alias", params: check }
+      : { id: "alias", label: "99 % band edge folds to", value: aliasHz, unit: "Hz", reason: "Folded from the 99 % energy bandwidth, which is a numerical estimate that no solver checks." },
     bl
       ? { id: "rate", label: "Nyquist rate", value: 2 * band, unit: "Hz", reason: "2 × the band edge B read from the formula." }
       : { id: "rate", label: "Nyquist rate", value: null, text: "none", reason: `${nbl} 2 × the 99 % energy bandwidth is ${fmt(2 * band)} Hz.` },

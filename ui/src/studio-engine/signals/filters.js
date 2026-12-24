@@ -3,6 +3,8 @@
  * before t = 0, so it can't be built. Cutting h to a window of length L and delaying it by L/2
  * makes it causal, at the price of ripple in |H(f)|.
  */
+import { Endless, filterOutput, forever, pieces, whyCut } from "./exact.js";
+import { exprExtent, exprReach } from "./expr.js";
 import { sinc } from "./library.js";
 
 const TWO_PI = 2 * Math.PI;
@@ -320,6 +322,60 @@ export function gainLabel({ design, type }) {
   if (design === "rlc") return "|H| at f₀";
   if (type === "bandpass") return "|H| at the upper edge f₀ + W";
   return design === "chebyshev1" ? "|H| at the ripple edge W" : "|H| at the cutoff W";
+}
+
+export const ENERGY_ENDLESS = "This signal never ends, so its energy is infinite.";
+export const PEAK_GROWS = "x(t) grows without limit and so does y(t): it has no largest value.";
+
+/** The exact output for a typed input: { out } (exact.js), { why } when it has none, {} outside the library. */
+export function exactOutput(sys, input) {
+  const ps = pieces(input);
+  if (!ps) return {};
+  try {
+    return { out: filterOutput(sys, ps) };
+  } catch (e) {
+    if (e instanceof Endless) return { why: e.message };
+    throw e;
+  }
+}
+
+/**
+ * Peak and energy of y over all time, never of the part that fits the plot (_output_readouts in
+ * compute.py). `check` holds the solver's parameters; null for the windowed ideal filter.
+ */
+export function outputReadouts({ y, ty, out, why }, input, check) {
+  const label = { ypk: "Output peak |y|", ey: "Output energy ∫y² dt" };
+  const row = (id, value, extra) => ({ id, label: label[id], value, ...extra });
+  const dash = (id, reason) => row(id, NaN, { text: "—", reason });
+  const peakOf = () => y.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  if (!check) {
+    const r = exprReach(input);
+    if (r.left || r.right) {
+      const top = row("ypk", peakOf(), { reason: "x(t) never ends; this is the largest |y| in the part of it that is drawn. No solver checks it." });
+      const ps = pieces(input);
+      if (ps && (forever(ps[ps.length - 1].ms) || ps[0].ms.some((m) => m.a[0] < 1e-12))) return [top, row("ey", NaN, { text: "∞", reason: ENERGY_ENDLESS })];
+      return [top, dash("ey", whyCut("x(t)"))];
+    }
+    const reason = "Trapezoid convolution of x(t) with the truncated h(t); no solver covers the windowed filter's output.";
+    return [row("ypk", peakOf(), { reason }), row("ey", trapzSq(ty, y), { reason })];
+  }
+  if (why) return [dash("ypk", why), dash("ey", why)];
+  let solver = { solver: "analog_filter_response", params: check, rel_tol: 1e-3 };
+  if (!out) {
+    if (exprExtent(input).endless) return [dash("ypk", whyCut("x(t)")), dash("ey", whyCut("x(t)"))];
+    return [row("ypk", peakOf(), { ...solver, key: "y_peak" }), row("ey", trapzSq(ty, y), { ...solver, key: "y_energy" })];
+  }
+  if (!out.starts) solver = { reason: "Exact, from the formula. No solver checks it: x(t) was already on before t = 0." };
+  let top;
+  try {
+    const peak = out.peak();
+    top = Number.isFinite(peak) ? row("ypk", peak, { ...solver, key: "y_peak" }) : row("ypk", NaN, { text: "∞", reason: PEAK_GROWS });
+  } catch (e) {
+    if (!(e instanceof Endless)) throw e;
+    top = dash("ypk", e.message);
+  }
+  const energy = out.energy();
+  return [top, Number.isFinite(energy) ? row("ey", energy, { ...solver, key: "y_energy" }) : row("ey", NaN, { text: "∞", reason: ENERGY_ENDLESS })];
 }
 
 export function trapzSq(ts, ys) {
