@@ -5,7 +5,7 @@ import { H, M, W, clamp, scale, ticks, toPath } from "./plot.js";
  * One line chart for every lesson. Keep the axes fixed while a control moves, so only the curves change.
  *
  * x, y     [min, max] of each axis; xLabel, yLabel with units
- * lines    [{ points: [[x, y]], tone?: "good"|"warn"|"bad"|"ghost"|"second", fill?: true }]
+ * lines    [{ points: [[x, y]], tone?: "good"|"warn"|"bad"|"ghost"|"second"|"sum", fill?: true }]
  * areas    [{ points, tone }]           filled down to y = 0
  * bands    [{ from, to, tone, label? }] shaded range of x
  * marks    [{ x?, y?, label? }]         dashed reference lines
