@@ -95,7 +95,7 @@ def _to_z(mat: list[list[float]], kind: str) -> list[list[float]]:
         if abs(c) < 1e-15:
             raise ValueError("C is zero")
         det_ab = a * d - b * c
-        return [[d / c, det_ab / c], [1.0 / c, a / c]]
+        return [[a / c, det_ab / c], [1.0 / c, d / c]]
     raise ValueError("unknown two-port set")
 
 
