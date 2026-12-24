@@ -40,30 +40,6 @@ def series_rlc_graph(
     }
 
 
-def _node_by_role(parsed: dict[str, Any], role: str) -> dict[str, Any] | None:
-    for node in parsed.get("nodes") or []:
-        nid = str(node.get("id") or "").lower()
-        rtype = str(node.get("type") or "").lower()
-        if role == "source_v" and rtype == "source_v":
-            return node
-        if role == "r1" and rtype == "resistor" and nid in ("r1", "r_1"):
-            return node
-        if role == "r1" and rtype == "resistor" and node.get("refdes", "").upper() == "R1":
-            return node
-    by_type: dict[str, list] = {}
-    for node in parsed.get("nodes") or []:
-        by_type.setdefault(str(node.get("type") or ""), []).append(node)
-    if role == "source_v":
-        return (by_type.get("source_v") or [None])[0]
-    if role == "resistor":
-        return (by_type.get("resistor") or [None])[0]
-    if role == "inductor":
-        return (by_type.get("inductor") or [None])[0]
-    if role == "capacitor":
-        return (by_type.get("capacitor") or [None])[0]
-    return None
-
-
 def format_series_rlc_param_strip(graph: dict[str, Any]) -> str | None:
     """Human strip from compiled netlist values: ``V 10 V · R 10 Ω · L 10.0 mH · C 100 µF``."""
     params = series_rlc_params_from_graph(graph)
@@ -77,23 +53,59 @@ def format_series_rlc_param_strip(graph: dict[str, Any]) -> str | None:
 
 
 def series_rlc_params_from_graph(graph: dict[str, Any]) -> dict[str, float] | None:
-    """Read V/R/L/C from the drawn series RLC graph (first of each kind)."""
+    """V, R, L and C of a circuit that is one single loop, followed wire by wire; None for any other circuit.
+
+    A part across the capacitor, a second loop or a reversed source changes the response, so those
+    circuits do not match even though they hold the same kinds of parts.
+    """
+    from electrical_engineer.circuit.netlist import CompileError, part_value, port_nodes
+
     parsed = parse_graph(graph)
-    src = _node_by_role(parsed, "source_v")
-    res = _node_by_role(parsed, "resistor")
-    ind = _node_by_role(parsed, "inductor")
-    cap = _node_by_role(parsed, "capacitor")
-    if not all((src, res, ind, cap)):
+    parts = {n["id"]: n for n in parsed["nodes"] if n["type"] not in {"ground", "junction"}}
+    kinds = sorted(n["type"] for n in parts.values() if n["type"] != "resistor")
+    if kinds != ["capacitor", "inductor", "source_v"] or len(parts) == 3:
         return None
+    at = port_nodes(parsed)
+    ends: dict[int, list[tuple[str, str]]] = {}
+    for nid in parts:
+        for port, other in (("n1", "n2"), ("n2", "n1")):
+            ends.setdefault(at[f"{nid}.{port}"], []).append((nid, other))
+    if any(len(meet) != 2 for meet in ends.values()):
+        return None
+    source = next(nid for nid, n in parts.items() if n["type"] == "source_v")
+    # Leave the source at its + end and come back at its - end, meeting every part once.
+    path: list[tuple[str, int]] = []
+    came_from, node = source, at[f"{source}.n1"]
+    while True:
+        nid, far = next(((p, o) for p, o in ends[node] if p != came_from), (source, ""))
+        if nid == source:
+            break
+        path.append((nid, node))
+        came_from, node = nid, at[f"{nid}.{far}"]
+    if len(path) != len(parts) - 1:
+        return None
+    cap = next(nid for nid, n in parts.items() if n["type"] == "capacitor")
+    entered = dict(path)[cap]
+    low = at[f"{cap}.n2"] if at[f"{cap}.n1"] != 0 else 0
+    if entered == low:
+        return None  # measured the other way round, so the source drives it negative
     try:
-        return {
-            "v_step": float(src.get("value") or 10.0),
-            "r_ohm": float(res.get("value") or 10.0),
-            "l_h": float(ind.get("value") or 1e-3),
-            "c_f": float(cap.get("value") or 1e-6),
-        }
-    except (TypeError, ValueError):
+        value = {nid: float(part_value(n)) for nid, n in parts.items()}
+    except CompileError:
         return None
+
+    def total(kind: str) -> float:
+        return sum(v for nid, v in value.items() if parts[nid]["type"] == kind)
+
+    params = {
+        "v_step": total("source_v"),
+        "r_ohm": total("resistor"),
+        "l_h": total("inductor"),
+        "c_f": total("capacitor"),
+    }
+    # Callers read a zero as "not given" and would put a default in its place.
+    usable = params["v_step"] != 0 and all(params[k] > 0 for k in ("r_ohm", "l_h", "c_f"))
+    return params if usable else None
 
 
 def _electrical_nodes(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:

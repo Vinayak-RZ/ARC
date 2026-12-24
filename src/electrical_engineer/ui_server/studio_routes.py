@@ -214,23 +214,10 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         )
 
     def _graph_series_rlc(graph: dict) -> dict | None:
-        by_type: dict[str, list] = {}
-        for node in graph.get("nodes") or []:
-            t = str(node.get("type") or "")
-            by_type.setdefault(t, []).append(node)
-        need = {"source_v", "resistor", "inductor", "capacitor"}
-        if not need <= set(by_type):
-            return None
-        try:
-            return {
-                "kind": "series_rlc",
-                "v_step": float(by_type["source_v"][0].get("value") or 10),
-                "r_ohm": float(by_type["resistor"][0].get("value") or 10),
-                "l_h": float(by_type["inductor"][0].get("value") or 0.01),
-                "c_f": float(by_type["capacitor"][0].get("value") or 1e-6),
-            }
-        except (TypeError, ValueError):
-            return None
+        from electrical_engineer.circuit.graph import series_rlc_params_from_graph
+
+        params = series_rlc_params_from_graph(graph)
+        return {"kind": "series_rlc", **params} if params else None
 
     @app.post("/api/circuit-sandbox/simulate")
     async def circuit_sandbox_simulate(request: Request) -> dict:

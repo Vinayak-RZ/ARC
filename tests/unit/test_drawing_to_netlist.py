@@ -110,3 +110,52 @@ def test_capacitor_voltage_is_across_the_capacitor() -> None:
         for k in ("from", "to"):
             e[k] = {"c1.n1": "c1.n2", "c1.n2": "c1.n1"}.get(e[k], e[k])
     assert probe_for_capacitor(turned) == "v(2)"
+
+
+def loop_with(*extra: dict, edges=()) -> dict:
+    graph = series_rlc_graph(10, 10, 0.01, 1e-4)
+    graph["nodes"] += extra
+    graph["edges"] += [{"id": f"x{i}", "from": a, "to": b} for i, (a, b) in enumerate(edges)]
+    return graph
+
+
+def test_one_loop_is_a_series_rlc() -> None:
+    want = {"v_step": 10, "r_ohm": 10, "l_h": 0.01, "c_f": 1e-4}
+    assert series_rlc_params_from_graph(loop_with()) == want
+
+
+def test_two_resistors_in_the_loop_add_up() -> None:
+    graph = loop_with({"id": "r2", "type": "resistor", "value": 5})
+    graph["edges"][0]["to"] = "r2.n1"
+    graph["edges"].append({"id": "e9", "from": "r2.n2", "to": "r1.n1"})
+    assert series_rlc_params_from_graph(graph)["r_ohm"] == 15
+
+
+LOAD = {"id": "r2", "type": "resistor", "refdes": "Load", "value": 10}
+
+
+@pytest.mark.parametrize(
+    "graph",
+    [
+        loop_with(LOAD, edges=[("c1.n1", "r2.n1"), ("r2.n2", "c1.n2")]),  # load across the capacitor
+        loop_with(LOAD, edges=[("vin.n1", "r2.n1"), ("r2.n2", "vin.n2")]),  # load across the source
+        loop_with(edges=[("vin.n1", "c1.n2")]),  # shorted source
+        loop_with(edges=[("r1.n1", "r1.n2")]),  # shorted resistor
+        loop_with({"id": "s1", "type": "switch", "value": 1}, edges=[("l1.n1", "s1.n1"), ("s1.n2", "l1.n2")]),
+        loop_with(LOAD),  # a part wired to nothing
+    ],
+)
+def test_the_same_parts_wired_otherwise_are_not(graph) -> None:
+    assert series_rlc_params_from_graph(graph) is None
+
+
+def test_two_separate_loops_are_not_one() -> None:
+    graph = loop_with()
+    graph["edges"] = [
+        {"id": "a", "from": "vin.n1", "to": "r1.n1"},
+        {"id": "b", "from": "r1.n2", "to": "vin.n2"},
+        {"id": "c", "from": "l1.n1", "to": "c1.n1"},
+        {"id": "d", "from": "l1.n2", "to": "c1.n2"},
+        {"id": "e", "from": "vin.n2", "to": "gnd.n1"},
+    ]
+    assert series_rlc_params_from_graph(graph) is None
