@@ -37,7 +37,7 @@ def test_absent_tool_reports_no_provider(tmp_path: Path, monkeypatch) -> None:
         "electrical_engineer.engines.control_runner.control_available",
         lambda: False,
     )
-    out = execute("solve-control-problem", run_root=tmp_path, problem={"prompt": "step of 1/(s+1)"})
+    out = execute("solve-control-problem", run_root=tmp_path, problem={"tf": "1/(s+1)"})
     assert out["summary"]["unchecked"] is True
     assert _reason(out) == "no-provider"
 
