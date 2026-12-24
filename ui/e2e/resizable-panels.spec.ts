@@ -23,6 +23,8 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 async function controlUrl(request: APIRequestContext) {
   const res = await request.post(`${BASE}/api/control-studio/sessions`, { data: { title: "E2E resize", golden: "pid_dc_motor" } });
   expect(res.ok()).toBeTruthy();
