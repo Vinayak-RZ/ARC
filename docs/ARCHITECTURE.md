@@ -58,7 +58,7 @@ Allowlist. Host and CLI may name these ids. Session-defined ids (`lookup_vout_gu
 | Capability | What it checks or produces | Typical packs | This-pass default provider | Other legal providers (examples, not a promise) |
 |------------|----------------------------|---------------|----------------------------|--------------------------------------------------|
 | `algebraic-check` | Laws, identities, last-line numeric/symbolic | all | `check-numeric` (sympy/hand) | MATLAB symbolic if present |
-| `lumped-circuit-sim` | DC / AC / transient of a **netlist artifact** | circuits, electronics, power_electronics | `run-spice` (ngspice) | LTspice, MATLAB Simscape if present |
+| `lumped-circuit-sim` | DC / AC / transient of a **netlist artifact** | circuits, electronics, power_electronics | `run-spice` (ngspice; LTspice when ngspice is not installed) | MATLAB Simscape if present |
 | `lti-analysis` | TF/SS, step, Bode, Nyquist, root locus | control, signals | `run-python-control` | MATLAB Control Toolbox if present |
 | `power-network-study` | Study-level load flow / fault / per-unit | power | `run-load-flow` (pandapower) | MATPOWER / MATLAB if present |
 | `machine-model` | Transformer and rotating-machine eq. circuits, phasors, tests | machines | `check-numeric` (+ optional numeric) | MATLAB if present |

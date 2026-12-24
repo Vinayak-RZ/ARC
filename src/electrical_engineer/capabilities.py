@@ -82,7 +82,7 @@ DEFAULT_BIND = {
     "ask-student": "ask-human",
 }
 
-# run-spice stays installed: the node uses ngspice when it is on PATH and the
+# run-spice stays installed: the node uses ngspice, or LTspice when that is what is here, and the
 # in-repo series-RLC analytic solver otherwise. Gating on PySpice skipped that path.
 _OPTIONAL_IMPORT = {
     "run-python-control": "control",
