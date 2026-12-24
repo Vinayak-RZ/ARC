@@ -1339,7 +1339,6 @@ a { color: var(--ee-color-primary); }
 .library-form .error-text,
 .library-form .hint { grid-column: 1 / -1; }
 .library-sources-toolbar .run-search,
-.library-ref-search .run-search { flex: 1; min-width: 0; height: 32px; width: 100%; }
 .rights {
   display: flex;
   gap: var(--ee-space-s);
@@ -2067,7 +2066,6 @@ a { color: var(--ee-color-primary); }
 .gallery-lightbox-actions { display: flex; gap: var(--ee-space-s); flex-wrap: wrap; }
 .library-ref-search { display: flex; gap: var(--ee-space-s); margin-bottom: var(--ee-space-m); }
 .library-domain-chips { display: flex; flex-wrap: wrap; gap: var(--ee-space-s); margin-bottom: var(--ee-space-m); }
-.library-ref-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .library-ref-hit {
   width: 100%;
   text-align: left;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BookOpen } from "lucide-react";
 import { MascotState } from "../components/MascotState.jsx";
 import { packLabel } from "../lib/packLabels.js";
+import { ReferenceRecord } from "../reference/ReferenceRecord.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 
 const DOMAINS = [
@@ -26,6 +27,7 @@ function bookIds(items) {
 function ReferenceTab() {
   const [domains, setDomains] = useState([]);
   const [q, setQ] = useState("");
+  const [domain, setDomain] = useState("");
   const [results, setResults] = useState([]);
   const [searched, setSearched] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -36,25 +38,25 @@ function ReferenceTab() {
     setLoading(true);
     fetch("/api/reference")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => setDomains(d.domains || []))
+      .then((d) => setDomains((d.domains || []).filter((x) => x.id !== "course_context")))
       .catch(() => setError("Could not load the reference catalog."))
       .finally(() => setLoading(false));
   }, []);
 
-  async function search(ev) {
-    ev?.preventDefault();
+  /** Show records for some words, or for one domain chip. */
+  async function find(query, chip = "") {
     setError("");
-    const query = q.trim();
+    setDomain(chip);
     if (!query) {
       setResults([]);
       setSearched(false);
       return;
     }
     try {
-      const r = await fetch(`/api/reference?q=${encodeURIComponent(query)}`);
+      const r = await fetch(`/api/reference?limit=50&q=${encodeURIComponent(query)}`);
       const body = await r.json();
       if (!r.ok) throw new Error(body.error || "search");
-      setResults(body.results || []);
+      setResults(chip ? (body.results || []).filter((row) => row.domain === chip) : body.results || []);
       setSearched(true);
     } catch (exc) {
       setError(exc.message || "Search failed.");
@@ -69,6 +71,7 @@ function ReferenceTab() {
       const body = await r.json();
       if (!r.ok) throw new Error(body.error || "missing");
       setSelected(body.record);
+      requestAnimationFrame(() => document.getElementById("ref-title")?.focus());
     } catch (exc) {
       setError(exc.message || "Could not open record.");
     }
@@ -83,7 +86,7 @@ function ReferenceTab() {
 
   return (
     <div className="library-reference">
-      <form className="rv-toolbar" onSubmit={search}>
+      <form className="rv-toolbar" onSubmit={(e) => { e.preventDefault(); find(q.trim()); }}>
         <div className="rv-search">
           <input className="rv-field" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tables, e.g. AWG 12 ampacity" aria-label="Search reference" />
         </div>
@@ -92,48 +95,35 @@ function ReferenceTab() {
         </button>
       </form>
       {error ? <p className="error-text">{error}</p> : null}
-      <div className="library-domain-chips" role="list">
+      <div className="library-domain-chips" role="group" aria-label="Browse by topic">
         {domains.map((d) => (
           <button
             key={d.id}
             type="button"
             className="gallery-filter-chip"
-            role="listitem"
-            onClick={() => {
-              setQ(d.id);
-              setTimeout(() => search({ preventDefault() {} }), 0);
-            }}
+            aria-pressed={domain === d.id}
+            onClick={() => { setQ(""); find(d.id, d.id); }}
           >
             {packLabel(d.id)} · {d.count}
           </button>
         ))}
       </div>
-      <ul className="library-ref-results">
-        {results.map((row) => (
-          <li key={row.id}>
-            <button type="button" className="library-ref-hit" onClick={() => openRecord(row.id)}>
-              <strong>{row.title}</strong>
-              <span className="hint">{packLabel(row.domain) || row.domain}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {searched && !results.length && !error ? (
-        <p className="hint">No references match that search.</p>
-      ) : null}
-      {selected ? (
-        <article className="library-ref-detail card-surface">
-          <h3>{selected.title}</h3>
-          <p className="hint">{packLabel(selected.domain) || selected.domain}</p>
-          <details className="library-ref-diagnostics">
-            <summary>Diagnostics</summary>
-            <p className="hint">{selected.id}</p>
-          </details>
-          <pre className="number-display">{JSON.stringify(selected.values, null, 2)}</pre>
-          <p className="hint">
-            {selected.source?.title} {selected.source?.edition} §{selected.source?.clause}
-          </p>
-        </article>
+      {!searched && !selected ? <p className="hint">Pick a topic, or search. Every value says where it comes from.</p> : null}
+      {searched && !results.length && !error ? <p className="hint">No references match that search.</p> : null}
+      {results.length || selected ? (
+        <div className="ref-layout">
+          <ul className="ref-list" aria-label="Matching references">
+            {results.map((row) => (
+              <li key={row.id}>
+                <button type="button" aria-current={selected?.id === row.id} onClick={() => openRecord(row.id)}>
+                  {row.title}
+                  {domain ? null : <span>{packLabel(row.domain) || row.domain}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {selected ? <ReferenceRecord record={selected} domain={packLabel(selected.domain) || selected.domain} /> : <p className="hint">Choose one to see its values.</p>}
+        </div>
       ) : null}
     </div>
   );
