@@ -82,7 +82,7 @@ def test_kmap_edges() -> None:
     with pytest.raises(ValueError):
         _solve("kmap_minimize", n_vars=2, minterms=[0, 5])
     # Odd parity of 6 variables: no two minterms are adjacent, so 32 terms of 6 literals.
-    parity = [m for m in range(64) if bin(m).count("1") % 2]
+    parity = [m for m in range(64) if m.bit_count() % 2]
     assert _solve("kmap_minimize", n_vars=6, minterms=parity)["value"] == 192
     rng = random.Random(6)
     _solve("kmap_minimize", n_vars=6, minterms=rng.sample(range(64), 32))  # used to need 2^primes steps

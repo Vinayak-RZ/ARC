@@ -8,7 +8,7 @@ export function converterMetrics(p) {
     Vo = d * vin;
     deltaIl = ((vin - Vo) * d) / (l * fs);
     deltaVo = deltaIl / (8 * c * fs);
-    Lcrit = ((vin - Vo) * (1 - d)) / (2 * fs * (Vo / r));
+    Lcrit = ((1 - d) * r) / (2 * fs);
   } else if (topology === "boost") {
     Vo = vin / (1 - d);
     deltaIl = (vin * d) / (l * fs);
