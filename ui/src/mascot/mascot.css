@@ -10,3 +10,4 @@
 [data-theme="dark"] .arc-mascot {
   --arc-mascot-body: #5b8ef5;
 }
+.arc-mascot-host { display: inline-flex; flex: none; line-height: 0; }
