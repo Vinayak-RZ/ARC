@@ -80,3 +80,17 @@ def test_equal_area_critical() -> None:
 def test_lfc_single_area() -> None:
     out = _solve("lfc_single_area", delta_pd_pu=0.01, r_pu=0.05, d_pu=1, f_hz=50)
     assert out["value"] == pytest.approx(-0.02381, rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("pm", "post", "fault", "why"),
+    [
+        (0.5, 1.5, 1.4, "stable for any"),  # cos = -14.9, used to be clamped to 180 deg
+        (0.5, 1.5, 0.65, "stable for any"),  # 154.8 deg on paper, but the rotor turns back before 130 deg
+        (0.95, 1.0, 0.3, "unstable even"),
+        (0.5, 1.0, 1.4, "below post-fault"),
+    ],
+)
+def test_equal_area_rejects_cases_without_a_critical_angle(pm: float, post: float, fault: float, why: str) -> None:
+    with pytest.raises(ValueError, match=why):
+        _solve("equal_area_critical", pm_pu=pm, pmax_pre_pu=2, pmax_post_pu=post, pmax_fault_pu=fault, h_s=5)

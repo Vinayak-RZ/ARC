@@ -488,17 +488,20 @@ def _write_run_json(run_dir: Path, name: str, data: dict[str, Any]) -> None:
 def run_smib_swing(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
     from electrical_engineer.engines.smib_swing import (
         SmibCase,
-        critical_clearing_time_bisection,
         eec301_reference,
+        time_to_angle_during_fault,
     )
 
     run_dir_s = spec.get("run_dir")
     if not run_dir_s:
         return _missing("smib_swing", spec, inputs)
     problem = _problem(spec)
-    case = SmibCase(**{k: problem[k] for k in problem if k in SmibCase.__dataclass_fields__})
-    ref = eec301_reference(case)
-    tcr = critical_clearing_time_bisection(case, h_s=0.001, tol_s=1e-6, t_hi=0.35)
+    try:
+        case = SmibCase(**{k: float(problem[k]) for k in problem if k in SmibCase.__dataclass_fields__})
+        ref = eec301_reference(case)
+    except (ValueError, TypeError) as exc:
+        return {"ok": False, "error": str(exc), "unchecked": True, "tool": "smib_swing"}
+    tcr = time_to_angle_during_fault(case, ref["delta_cr_rad"], h_s=1e-4)
     payload = {**ref, "tcr_s": tcr, "engine": "smib_swing"}
     run_dir = Path(run_dir_s)
     _write_run_json(run_dir, "psa_smib.json", payload)
