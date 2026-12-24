@@ -60,7 +60,7 @@ export function AppShell() {
   });
 
   const applyRoute = useCallback(
-    ({ view: nextView, runId, subject, tab, lab, focus }, { push = true } = {}) => {
+    ({ view: nextView, runId, subject, tab, lab, focus, run }, { push = true } = {}) => {
       const url = new URL(window.location.href);
       if (runId) {
         setRun(runId);
@@ -97,7 +97,8 @@ export function AppShell() {
             for (const key of ["session", "sv", "mode", "golden"]) url.searchParams.delete(key);
           }
           const nextLab = lab || null;
-          const linkedRun = url.searchParams.get("run");
+          const linkedRun = run || null;
+          if (linkedRun) url.searchParams.set("run", linkedRun);
           setStudio({ tab: nextTab, lab: nextLab, runId: linkedRun });
           setStudioRunId(linkedRun);
           if (nextTab === "home") {
@@ -254,7 +255,7 @@ export function AppShell() {
       />
     );
   } else if (view === "problems" && id) {
-    workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} onNavigate={navigate} />;
+    workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} onNavigate={navigate} onRunsChange={reload} />;
   } else if (view === "workspaces") workspace = <WorkspacesPage onNavigate={navigate} />;
   else if (view === "studio") workspace = <StudioPage onNavigate={navigate} />;
   else if (view === "gallery") workspace = renderSlot("visual.gallery");

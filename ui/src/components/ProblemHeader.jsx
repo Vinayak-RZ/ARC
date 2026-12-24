@@ -4,7 +4,7 @@ import { relativeTime } from "../units/format.js";
 import { useLayout } from "../store.js";
 import { ArcMascot } from "../mascot/index.js";
 
-export function ProblemHeader({ runMeta, data, onNavigate, onRunAgain, runAgainPrimary }) {
+export function ProblemHeader({ runMeta, data, onNavigate, onRunAgain, busy }) {
   const subject = runMeta?.subject || subjectTag(runMeta || {});
   const title = displayTitle({ ...runMeta, title: data?.title, recipe_id: runMeta?.recipe_id });
   const updated = relativeTime(runMeta?.modified_at);
@@ -12,7 +12,6 @@ export function ProblemHeader({ runMeta, data, onNavigate, onRunAgain, runAgainP
   const setDrawer = useLayout((s) => s.setParametersOpen);
   const agentEditing = useLayout((s) => s.agentEditing);
   const go = onNavigate || (() => {});
-  const runAgainClass = runAgainPrimary ? "button-primary button-compact" : "button-secondary button-compact";
 
   return (
     <header className="page-header problem-header">
@@ -48,8 +47,8 @@ export function ProblemHeader({ runMeta, data, onNavigate, onRunAgain, runAgainP
             Parameters
           </button>
           {onRunAgain ? (
-            <button type="button" className={runAgainClass} onClick={onRunAgain}>
-              Run again
+            <button type="button" className="button-secondary button-compact" onClick={onRunAgain} disabled={busy}>
+              {busy ? "Running…" : "Run again"}
             </button>
           ) : null}
         </div>
