@@ -1,0 +1,12 @@
+common emitter stage
+VCC vcc 0 12
+VIN in 0 SINE(0 10m 1k)
+C1 in b 1u
+R1 vcc b 47k
+R2 b 0 10k
+RC vcc c 4k7
+RE e 0 1k
+Q1 c b e QN
+.model QN NPN(Bf=200 Is=1e-14)
+.tran 5m
+.end

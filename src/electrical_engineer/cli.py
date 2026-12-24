@@ -20,6 +20,7 @@ COMMANDS = (
     "digital-studio",
     "studio",
     "lab",
+    "circuit",
     "reference",
 )
 
@@ -116,6 +117,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     lab.add_argument("--run", dest="run_id", required=False)
     lab.add_argument("--problem", default=None, help="JSON problem payload for finish")
+    ci = sub.add_parser("circuit", help="Bring a circuit in from LTspice or ngspice")
+    ci_sub = ci.add_subparsers(dest="circuit_cmd")
+    imp = ci_sub.add_parser("import", help="Open a .cir, .net, .sp or .asc file in Circuit Studio")
+    imp.add_argument("file")
+    imp.add_argument("--run", action="store_true", help="Also run the file's own circuit on ngspice or LTspice")
+    imp.add_argument("--json", action="store_true", help="Print the full result as JSON")
     return p
 
 
@@ -363,6 +370,11 @@ def main(argv: list[str] | None = None) -> int:
             print(ui_lab_url(rid, meta))
             return 0
         return 2
+    if args.cmd == "circuit":
+        if args.circuit_cmd != "import":
+            print("electrical-engineer circuit import FILE [--run] [--json]", file=sys.stderr)
+            return 2
+        return _circuit_import(args)
     if args.cmd == "provenance":
         import json
         from pathlib import Path
@@ -419,6 +431,60 @@ def main(argv: list[str] | None = None) -> int:
         print("electrical-engineer hosts install|uninstall|doctor|smoke", file=sys.stderr)
         return 2
     print(args.cmd)
+    return 0
+
+
+def _circuit_import(args) -> int:
+    """`electrical-engineer circuit import FILE`: 0 when it was read (and run, if asked), 1 otherwise."""
+    import json
+    from pathlib import Path
+
+    from electrical_engineer.circuit.import_run import import_to_run, read_file
+    from electrical_engineer.circuit.spice_import import CircuitImportError
+    from electrical_engineer.runner.runs import project_root
+
+    for stream in (sys.stdout, sys.stderr):  # a part name may not fit a Windows console's code page
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+    path = Path(args.file)
+    try:
+        out = import_to_run(read_file(path), path.name, root=project_root(), author="human", run=args.run)
+    except CircuitImportError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    result = out.get("original_run")
+    if args.json:
+        print(json.dumps(out, indent=2))
+        return 0 if result is None or result["ok"] else 1
+    if out["complete"]:
+        print(f"Imported {out['name']}: the drawing is the same circuit.")
+    elif out.get("ui_url"):
+        print(f"Imported {out['name']}, but the drawing is not the whole circuit:")
+    else:
+        print(f"Read {out['name']}, but Arc cannot draw it:")
+    for item in out["issues"]:
+        print(f"  line {item['line']}: {item['message']}" if item["line"] else f"  {item['message']}")
+    if out["notes"]:
+        print("Set aside:")
+        for item in out["notes"]:
+            print(f"  line {item['line']}, {item['name']}: {item['message']}")
+    if out.get("ui_url"):
+        print(f"Open it (with `electrical-engineer ui` running): {out['ui_url']}")
+    print(f"Its own netlist: {out['paths'][0]}")
+    if result is None:
+        if out["runnable"]:
+            print("Add --run to run that netlist on ngspice or LTspice.")
+        return 0
+    if not result["ok"]:
+        print(f"Not run: {result['error']}", file=sys.stderr)
+        if result.get("detail"):
+            print(result["detail"], file=sys.stderr)
+        return 1
+    head = {"tran": "Highest value", "ac": "Largest size", "dc": "End of the sweep"}.get(result["analysis"], "Value")
+    print(f"Run on {result['engine']}. {head} of each signal:")
+    for row in result["rows"]:
+        at = {"tran": " s", "ac": " Hz"}.get(result["analysis"], "")
+        print(f"  {row['name']:<12} {row['value']:.6g} {row['unit']}" + (f"  at {row['at']:.4g}{at}" if "at" in row else ""))
     return 0
 
 

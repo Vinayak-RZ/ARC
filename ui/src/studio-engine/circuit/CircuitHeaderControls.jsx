@@ -20,6 +20,7 @@ export function CircuitHeaderControls({
   saveState = "saved",
   simBusy,
   onRun,
+  onImport,
   onCopyNetlist,
   onDownloadCir,
   onResetPreset,
@@ -159,6 +160,17 @@ export function CircuitHeaderControls({
             </button>
             {overflow ? (
               <div className="cs-menu cs-menu-right" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  title="An LTspice .asc schematic, or a .cir, .net or .sp netlist"
+                  onClick={() => {
+                    setOverflow(false);
+                    onImport?.();
+                  }}
+                >
+                  Import from SPICE…
+                </button>
                 <button
                   type="button"
                   role="menuitem"

@@ -831,7 +831,7 @@
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 40;
+  z-index: 60; /* above the toolbar (40), which hid the first item */
   min-width: 200px;
   padding: 6px;
   border: 1px solid var(--ee-color-hairline);

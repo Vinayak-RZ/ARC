@@ -42,6 +42,22 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "circuit_studio_import",
+        "description": "Bring a SPICE netlist (.cir, .net, .sp) or LTspice schematic (.asc) onto a run as a "
+        "Circuit Studio drawing. `issues` names every part the drawing cannot hold, by line; `complete` is "
+        "true only when there are none. Set run_original to also simulate the file's own circuit.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "The file to import. Give this or text."},
+                "text": {"type": "string", "description": "The file's contents, when there is no file."},
+                "filename": {"type": "string", "description": "With text: a name with the right ending, e.g. rc.cir."},
+                "run_id": {"type": "string", "description": "Put it on this run, replacing its circuit."},
+                "run_original": {"type": "boolean"},
+            },
+        },
+    },
+    {
         "name": "circuit_studio_unit_benchmark",
         "description": "Return frontier B4 contract JSON (circuit_unit_pass_rate, multimodal_path_smoke).",
         "inputSchema": {"type": "object", "properties": {}},
@@ -85,6 +101,29 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         prop["paths"] = [str(run_dir / "draft.cir"), str(run_dir / "confirmed.json")]
         prop["waits"] = not bool(args.get("confirm"))
         return prop
+    if name == "circuit_studio_import":
+        from electrical_engineer.circuit.import_run import import_to_run, read_file
+        from electrical_engineer.circuit.spice_import import CircuitImportError
+
+        try:
+            if args.get("text"):
+                data, filename = str(args["text"]).encode(), str(args.get("filename") or "circuit.cir")
+            elif args.get("path"):
+                path = Path(str(args["path"]))
+                data, filename = read_file(path), path.name
+            else:
+                return {"error": "give path or text", "waits": False}
+            out = import_to_run(
+                data,
+                filename,
+                root=project_root(),
+                author="agent",
+                run_id=args.get("run_id"),
+                run=bool(args.get("run_original")),
+            )
+        except CircuitImportError as exc:
+            return {"error": str(exc), "waits": False}
+        return {**out, "waits": False}
     if name == "circuit_studio_unit_benchmark":
         import subprocess
         import sys
@@ -125,5 +164,6 @@ STUDIO = StudioSpec(
     handle=handle_tool,
     aliases=LEGACY_NAMES,
     ui_tab="circuits",
+    routes="electrical_engineer.ui_server.circuit_import_routes:register",
     summary="Circuit graphs on a run: parts, wiring, simulate, derive-then-verify, schematic ingest.",
 )

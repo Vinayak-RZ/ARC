@@ -212,15 +212,17 @@ def matlab_status() -> dict[str, Any]:
 def doctor() -> dict[str, Any]:
     from electrical_engineer.engines.control_runner import control_available
     from electrical_engineer.engines.power_runner import pandapower_available
-    from electrical_engineer.engines.spice_runner import spice_available
+    from electrical_engineer.engines.spice_runner import simulator_status
     from electrical_engineer.matlab_mcp import matlab_bin, simulink_extension
 
     manifest_ok = (repo_root() / MANIFEST_REL).is_file()
     mcp_probe = _probe_mcp_tools()
+    spice = simulator_status()["backend"]
     return {
         "pack_manifest": manifest_ok,
         "engines": {
-            "ngspice": spice_available(),
+            "ngspice": spice == "ngspice",
+            "ltspice": spice == "ltspice",
             "python_control": control_available(),
             "pandapower": pandapower_available(),
         },

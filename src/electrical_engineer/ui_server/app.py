@@ -691,7 +691,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         from electrical_engineer import __version__
         from electrical_engineer.engines.spice_runner import simulator_status
 
-        # Circuits run through the ngspice program; having PySpice alone simulates nothing.
+        # Circuits run through ngspice or LTspice; having PySpice alone simulates nothing.
         spice = simulator_status()
 
         def probe(label: str, module: str | None = None, *, detail: str = "") -> dict:
@@ -706,7 +706,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         rows = [
             {"name": "Numeric (algebraic checks)", "available": True, "detail": ""},
             {
-                "name": "SPICE (ngspice)",
+                "name": "SPICE (LTspice)" if spice["backend"] == "ltspice" else "SPICE (ngspice)",
                 "available": spice["available"],
                 "detail": spice["reason"] or "",
             },

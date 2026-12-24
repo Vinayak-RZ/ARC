@@ -1,0 +1,51 @@
+/* Import dialog content. Tokens only, so light and dark both work. */
+.ci-line {
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+.ci-error {
+  color: var(--ee-semantic-down);
+}
+.ci-plot .cs-wave-plot {
+  height: 240px;
+  min-height: 0;
+  overflow: hidden;
+}
+.ci-plot .cs-wave-plot-title {
+  display: none; /* the heading above already says what this is */
+}
+.ci-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+}
+.ci-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.ci-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.ci-table th,
+.ci-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ee-color-hairline);
+  text-align: left;
+  font-weight: 400;
+}
+.ci-table thead th {
+  color: var(--ee-color-muted);
+}
+.ci-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

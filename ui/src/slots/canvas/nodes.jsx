@@ -103,7 +103,7 @@ function Glyph({ kind }) {
 
 function labelSide(kind, rot) {
   if (kind === "ground" || kind === "source_v" || kind === "source_i") return "right";
-  if (kind === "capacitor" && (rot === 90 || rot === 270)) return "right";
+  if (rot === 90 || rot === 270) return "right"; // above would sit on the wire
   return "above";
 }
 
