@@ -80,6 +80,7 @@ function Board({ stages, index, selId, ...rest }) {
     const root = ref.current;
     if (!root || !selId) return setLines([]);
     const box = root.getBoundingClientRect();
+    const scale = root.currentCSSZoom || 1; // the text size setting zooms the page
     const at = (id) => root.querySelector(`[data-topic="${id}"]`)?.getBoundingClientRect();
     const edges = [...(index.inn.get(selId) || []), ...(index.out.get(selId) || [])];
     return setLines(
@@ -89,10 +90,10 @@ function Board({ stages, index, selId, ...rest }) {
         if (!a || !b) return [];
         const sameCol = Math.abs(a.left - b.left) < 40;
         const right = b.left > a.left;
-        const x1 = (sameCol || !right ? a.left : a.right) - box.left;
-        const x2 = (sameCol || right ? b.left : b.right) - box.left;
-        const y1 = a.top + a.height / 2 - box.top;
-        const y2 = b.top + b.height / 2 - box.top;
+        const x1 = ((sameCol || !right ? a.left : a.right) - box.left) / scale;
+        const x2 = ((sameCol || right ? b.left : b.right) - box.left) / scale;
+        const y1 = (a.top + a.height / 2 - box.top) / scale;
+        const y2 = (b.top + b.height / 2 - box.top) / scale;
         const mid = sameCol ? Math.min(x1, x2) - 14 : (x1 + x2) / 2;
         return [{ key: `${e.from}>${e.to}`, kind: e.kind, d: `M${x1} ${y1}H${mid}V${y2}H${x2}`, x2, y2 }];
       }),
