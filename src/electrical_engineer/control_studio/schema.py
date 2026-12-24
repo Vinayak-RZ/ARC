@@ -11,6 +11,7 @@ _CONTRACT = json.loads(
 )
 SCHEMA = str(_CONTRACT["properties"]["schema"]["const"])
 BLOCK_TYPES = frozenset(_CONTRACT["$defs"]["blockType"]["enum"])
+SOURCE_TYPES = ("step", "ramp", "sine")
 MAX_BLOCKS = int(_CONTRACT["properties"]["blocks"]["maxItems"])
 MAX_WIRES = int(_CONTRACT["properties"]["wires"]["maxItems"])
 

@@ -138,10 +138,13 @@ def _inverse_laplace_at_t(num: list[float], den: list[float], t_eval: float) -> 
 
 
 def laplace_inverse_pf(num: list, den: list, t_eval: float = 1.0) -> dict:
-    num_f = [float(x) for x in num]
-    den_f = [float(x) for x in den]
+    num_f = np.trim_zeros([float(x) for x in num], "f")
+    den_f = np.trim_zeros([float(x) for x in den], "f")
+    if len(num_f) > len(den_f):
+        raise ValueError("improper F(s), degree of num above den: not supported (CD-LAPLACE-IMPROPER)")
     r, p, k = signal.residue(num_f, den_f)
-    f_t = _inverse_laplace_at_t(num_f, den_f, t_eval)
+    # Equal degrees add direct_terms[0]*delta(t), which is 0 for t > 0: invert the strictly proper rest.
+    f_t = _inverse_laplace_at_t(list(np.polydiv(num_f, den_f)[1]), den_f, t_eval)
     return {
         "f_t": f_t,
         "residues": [complex(x) for x in r],

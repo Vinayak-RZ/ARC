@@ -78,15 +78,23 @@ PALETTE: list[dict[str, Any]] = [
 ]
 
 
+def num_param(params: dict[str, Any], *names: str, default: float) -> float:
+    """First of ``names`` the user set, else ``default``. An explicit 0 is a value, not "unset"."""
+    for name in names:
+        if params.get(name) not in (None, ""):
+            return float(params[name])
+    return default
+
+
 def dc_motor_tf(params: dict[str, Any]):
     """J,b,K,R,L plant; output shaft velocity / torque input (UG simplification)."""
     import control
 
-    J = float(params.get("J") or 0.01)
-    b = float(params.get("b") or 0.1)
-    K = float(params.get("K") or 0.01)
-    R = float(params.get("R") or 1.0)
-    L = float(params.get("L") or 0.5)
+    J = num_param(params, "J", default=0.01)
+    b = num_param(params, "b", default=0.1)
+    K = num_param(params, "K", default=0.01)
+    R = num_param(params, "R", default=1.0)
+    L = num_param(params, "L", default=0.5)
     # K/(R+sL) * K/(Js+b) roughly; standard second-order approx:
     num = [K]
     den = [L * J, L * b + R * J, R * b + K * K]
@@ -96,8 +104,8 @@ def dc_motor_tf(params: dict[str, Any]):
 def first_order_tf(params: dict[str, Any]):
     import control
 
-    k = float(params.get("k") or 1.0)
-    tau = float(params.get("tau") or 1.0)
+    k = num_param(params, "k", default=1.0)
+    tau = num_param(params, "tau", default=1.0)
     return control.tf([k], [tau, 1.0])
 
 

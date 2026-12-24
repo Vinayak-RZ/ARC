@@ -99,10 +99,13 @@ def test_golden_simulates_and_analyzes(name: str, tmp_path: Path) -> None:
     from electrical_engineer.control_studio.analyze import analyze
 
     diagram = GOLDENS[name]()
+    # The AGC diagram answers from the transfer function typed in its meta. Its area blocks have no
+    # model here (changing the tie gain changes nothing), so that number is not a check of the diagram.
+    unchecked = name == "two_area_agc"
     sim = simulate(diagram, run_dir=tmp_path)
-    assert sim["ok"] and sim["unchecked"] is False
+    assert sim["ok"] and sim["unchecked"] is unchecked
     an = analyze(diagram, run_dir=tmp_path)
-    assert an["ok"] and an["unchecked"] is False
+    assert an["ok"] and an["unchecked"] is unchecked
     for png in ("studio_bode.png", "studio_nyquist.png", "studio_root_locus.png"):
         assert (tmp_path / png).is_file() and (tmp_path / png.replace(".png", "_dark.png")).is_file()
 

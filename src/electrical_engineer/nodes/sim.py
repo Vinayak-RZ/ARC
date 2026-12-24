@@ -237,8 +237,9 @@ def seed_control_lab(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
     return {
         **out,
         "ok": ok,
-        "unchecked": False,
-        "value": derived_value if derived_value is not None else out.get("simulated"),
+        "unchecked": not ok,
+        # Without a plant from the problem the lab shows a stock example, whose number answers nothing asked.
+        "value": derived_value if derived_value is not None else (out.get("simulated") if golden else None),
         "capability": "lumped-control-sim",
         "tool": "control_lab",
     }

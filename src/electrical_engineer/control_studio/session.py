@@ -34,16 +34,7 @@ def _unity_plant_diagram(*, k: float, tau: float, title: str) -> dict[str, Any]:
         if block.get("id") == "G" and block.get("type") == "plant_first_order":
             block.setdefault("params", {})["k"] = float(k)
             block["params"]["tau"] = float(tau)
-    pole = 1.0 / float(tau) if tau else 1.0
-    diagram["meta"] = {
-        "unity_feedback": {
-            "blocks": [
-                {"id": "G", "tf": f"{float(k)}/(s+{pole:g})"},
-                {"id": "H", "tf": "1"},
-            ],
-            "unity_feedback": {"forward": "G", "feedback": "H", "negative": True},
-        }
-    }
+    diagram["meta"] = {}  # the blocks are the model
     return layout_chain(diagram)
 
 
