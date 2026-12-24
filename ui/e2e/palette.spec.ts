@@ -16,7 +16,7 @@ test("search finds a lesson and a formula, and Esc gives the focus back", async 
   await expect(dialog).toBeHidden();
   await expect(before).toBeFocused();
 
-  await page.keyboard.press("Control+k");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await box.fill("induction");
   await expect(dialog.getByRole("option", { name: "The motor that must slip" })).toBeVisible();
   await dialog.getByRole("option", { name: "The motor that must slip" }).click();

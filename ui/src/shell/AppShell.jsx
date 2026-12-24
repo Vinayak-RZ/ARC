@@ -4,6 +4,7 @@ import { PageLoading } from "../components/PageLoading.jsx";
 import { MobileNav } from "./MobileNav.jsx";
 import { Sidebar } from "./Sidebar.jsx";
 import { AppTopBar } from "./AppTopBar.jsx";
+import { ServerStatus } from "./ServerStatus.jsx";
 import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
 import { learnTabOf, useLayout } from "../store.js";
@@ -54,6 +55,12 @@ export function AppShell() {
   const { runs, loading: runsLoading, error: runsError, reload, seeding } = useRunsList();
   const { data } = useRun(id);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const [visit, setVisit] = useState(0);
+  const onServerBack = useCallback(() => {
+    reload();
+    // Load the page afresh, except an open studio, which may hold a drawing that is not saved.
+    if (useLayout.getState().view !== "studio" || document.querySelector(".studio-booting")) setVisit((n) => n + 1);
+  }, [reload]);
   const [settingsTab, setSettingsTab] = useState(() => {
     const q = new URLSearchParams(window.location.search);
     return q.get("view") === "settings" ? q.get("tab") || "agents" : "agents";
@@ -269,8 +276,9 @@ export function AppShell() {
       <Sidebar onNavigate={navigate} settingsTab={settingsTab} />
       <div className="product-main">
         <AppTopBar onNavigate={navigate} runMeta={runMeta} />
+        <ServerStatus onBack={onServerBack} />
         <main id="workspace" className="workspace product-workspace">
-          <Suspense fallback={<WorkspaceFallback view={view} />}>{workspace}</Suspense>
+          <Suspense key={visit} fallback={<WorkspaceFallback view={view} />}>{workspace}</Suspense>
         </main>
       </div>
       <MobileNav onNavigate={navigate} />

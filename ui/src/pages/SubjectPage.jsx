@@ -158,7 +158,11 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
         <button type="button" className="text-link" onClick={onBack}>
           ← Learn
         </button>
-        <MascotState kind="error" title="Subject not found" actionLabel="Back" onAction={onBack} />
+        {error ? (
+          <MascotState kind="error" title="This course did not load" actionLabel="Try again" onAction={reload} />
+        ) : (
+          <MascotState kind="error" title="There is no such course" actionLabel="Back" onAction={onBack} />
+        )}
       </div>
     );
   }

@@ -827,3 +827,7 @@ button.rv-badge { font-family: inherit; cursor: pointer; }
 
 /* The search box is the only stop in the palette, so its cursor is enough. */
 .cmdk-root [cmdk-input]:focus-visible { outline: none; box-shadow: none; border-color: var(--ee-color-hairline); }
+
+/* A studio that is starting, or could not: one message in the middle, not squeezed into the first grid column. */
+#workspace .studio.studio-booting { display: flex; align-items: center; justify-content: center; min-height: 60vh; }
+#workspace .studio.studio-booting .mascot-state { width: min(440px, 100%); padding: 24px; box-sizing: border-box; }

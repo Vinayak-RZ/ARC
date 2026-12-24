@@ -750,7 +750,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         <MascotState
           kind="error"
           title="Studio did not start"
-          message={bootError}
+          message={/failed to fetch|networkerror|load failed|http 50/i.test(bootError) ? "Arc is not answering. It opens by itself once Arc is running again." : bootError}
           actionLabel="Retry"
           onAction={() => {
             setBootError("");

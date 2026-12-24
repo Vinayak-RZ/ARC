@@ -1,0 +1,2 @@
+.server-status { margin: 0; padding: 10px 24px; font-size: 14px; line-height: 20px; color: var(--ee-color-ink); background: var(--ee-semantic-warn-tint); border-bottom: 1px solid var(--ee-color-hairline); }
+.server-status code { font-size: 13px; padding: 1px 6px; border-radius: 4px; background: var(--ee-color-surface-card); }
