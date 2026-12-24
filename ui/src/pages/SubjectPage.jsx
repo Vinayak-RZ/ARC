@@ -8,6 +8,7 @@ import { useRevisionGraph } from "../revision/useRevision.js";
 
 const CONTENT_TABS = [
   { id: "notes", label: "Notes" },
+  { id: "topics", label: "Topics" },
   { id: "practice", label: "Practice" },
   { id: "labs", label: "Labs" },
 ];
@@ -25,13 +26,11 @@ function syncEmbeddedTheme(event) {
 }
 
 /** The course's topics from the revision map, in study order, each opening its formulas there. */
-function CourseTopics({ subjectId, onNavigate }) {
-  const { data } = useRevisionGraph();
-  const topics = (data?.concepts || []).filter((c) => c.subject === subjectId);
+function CourseTopics({ topics, heading, onNavigate }) {
   if (!topics.length) return null;
   return (
     <section aria-label="Topics to revise">
-      <h2 className="learn-group-label">Topics to revise</h2>
+      {heading ? <h2 className="learn-group-label">Topics to revise</h2> : null}
       <ul className="rv-rows learn-topic-rows">
         {topics.map((t) => (
           <li key={t.id}>
@@ -84,6 +83,8 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
   const notesFile = notesFiles.find((n) => n.url === selectedNotesUrl) || notesFiles[0];
   const practiceFiles = (subject?.notes || []).filter((n) => n.kind === "practice" && n.available);
   const originalLabs = (subject?.notes || []).filter((n) => n.kind === "lab" && n.available);
+  const { data: map } = useRevisionGraph();
+  const mapTopics = (map?.concepts || []).filter((c) => c.subject === subjectId);
   // With nothing of its own to show, a course page is just its lessons and topics.
   const hasMaterial = Boolean(subject?.topics?.length || notesFiles.length || practiceFiles.length || originalLabs.length);
   const iframeSrc = notesFile
@@ -208,7 +209,7 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
         </section>
       ) : null}
 
-      {subject.topics?.length ? null : <CourseTopics subjectId={subject.id} onNavigate={onNavigate} />}
+      {hasMaterial ? null : <CourseTopics topics={mapTopics} heading onNavigate={onNavigate} />}
 
       {hasMaterial ? (
       <div className={subject.topics?.length ? "learn-subject-layout" : "learn-subject-layout is-single"}>
@@ -240,6 +241,7 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
           <div className="tabs" role="tablist">
             {CONTENT_TABS.map((t) => {
               if (t.id === "notes" && !notesFile) return null;
+              if (t.id === "topics" && !mapTopics.length) return null;
               return (
                 <button
                   key={t.id}
@@ -286,6 +288,8 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
               />
             )
           ) : null}
+
+          {tab === "topics" ? <CourseTopics topics={mapTopics} onNavigate={onNavigate} /> : null}
 
           {tab === "practice" ? (
             <div className="learn-practice">

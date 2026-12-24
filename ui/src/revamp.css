@@ -811,3 +811,10 @@ button.rv-badge { font-family: inherit; cursor: pointer; }
 .rv-settings-head h2 { margin-bottom: 6px; }
 .rv-settings-head p { margin-top: 0; font-size: 14px; line-height: 20px; }
 .rv-card, .rv-panel, .rv-books, .rv-books-empty, .learn-subject-card, .rv-studio, .library-form, .rv-shot, .problems-table { border-radius: var(--rv-radius-surface); }
+
+/* Keyboard focus on studio canvases, where parts and wires had no ring, and on rows that only changed tint.
+   !important: each studio's own sheet loads later, and wires carry inline styles. */
+.react-flow__node:focus-visible { outline: 2px solid var(--ee-color-primary) !important; outline-offset: 5px; border-radius: 8px; }
+#root .react-flow__edge:focus-visible .react-flow__edge-path { stroke: var(--ee-color-primary) !important; stroke-width: 4px !important; }
+.example-card.example-row:focus-visible, .studio-showcase-card:focus-visible, .studio-pick-row:focus-visible,
+.studio-syllabus-tile:focus-visible, .studio-compact-row:focus-visible, .ds-gate-btn:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: -2px; }
