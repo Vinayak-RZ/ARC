@@ -24,12 +24,11 @@ def simulate_graph(
     run_dir.mkdir(parents=True, exist_ok=True)
     prob = {k: v for k, v in problem.items() if k != "cir"}
     parsed = parse_graph(graph)
-    step_src = str(prob.get("analysis") or "").lower() == "tran"
+    analysis = str(problem.get("analysis") or "dc").lower()
     try:
-        base_cir = compile_netlist(parsed, step_sources=step_src)
+        base_cir = compile_netlist(parsed, step_sources=analysis == "tran", ac_sources=analysis == "ac")
     except CompileError as exc:
         return {"ok": False, "error": str(exc), "unchecked": True, "engine": "circuit_graph_sim"}
-    analysis = str(problem.get("analysis") or "dc").lower()
     # With no probe named and no capacitor, the runner picks the node only if there is just one it could be.
     probe = problem.get("probe") or problem.get("probe_expr") or probe_for_capacitor(parsed)
     prob.update(

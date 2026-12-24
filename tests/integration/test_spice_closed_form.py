@@ -127,6 +127,16 @@ def test_rlc_example_through_the_recipe(tmp_path) -> None:
     assert out["summary"]["value"] == pytest.approx(want, abs=5e-3)
 
 
+@pytest.mark.parametrize("f", [50.0, 159.15494, 2000.0])
+def test_ac_of_a_drawn_circuit(tmp_path, f) -> None:
+    from electrical_engineer.circuit.graph import rc_lowpass_graph
+    from electrical_engineer.circuit.simulate_graph import simulate_graph
+
+    ask = {"analysis": "ac", "f_hz": f}
+    out = simulate_graph(rc_lowpass_graph(5, 1000, 1e-6), ask, run_dir=tmp_path)
+    assert out["simulated"] == pytest.approx(5 / math.hypot(1, 2 * math.pi * f * 1e-3), rel=1e-6)
+
+
 def test_renamed_and_retyped_parts(tmp_path) -> None:
     from electrical_engineer.circuit.graph import divider_graph
     from electrical_engineer.circuit.simulate_graph import simulate_graph

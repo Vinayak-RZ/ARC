@@ -112,8 +112,8 @@ def _label(node: dict[str, Any]) -> str:
     return re.sub(r"[^\w .()/-]", "", str(node.get("refdes") or node["id"]).replace("\n", " "))[:40].strip()
 
 
-def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str:
-    """The drawing as a netlist. ``step_sources``: they switch on at t = 0."""
+def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False, ac_sources: bool = False) -> str:
+    """The drawing as a netlist. ``step_sources``: they switch on at t = 0. ``ac_sources``: they have an AC size."""
     nodes = list(graph.get("nodes") or [])
     if not any(n.get("type") == "ground" for n in nodes):
         raise CompileError("missing ground")
@@ -146,7 +146,7 @@ def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str
                 # On at t = 0, with a width no run outlasts.
                 lines.append(f"{name} {n1} {n2} PULSE(0 {float(val)} 0 1n 1n 1e9)")
             else:
-                lines.append(f"{name} {n1} {n2} DC {val}")
+                lines.append(f"{name} {n1} {n2} DC {val}" + (f" AC {val}" if ac_sources else ""))
         elif kind == "switch":
             lines.append(f"{name} {n1} {n2} {1e-3 if part_value(node) >= 0.5 else 1e9}")
         elif kind == "diode":
