@@ -5,8 +5,17 @@ import { niceTicks } from "../../studio-engine/math/ticks.js";
  * Small SVG plot for the Signals Studio.
  * series: [{ id, label, points: [[x, y], …], kind: "line" | "stem" | "area" | "dots", style }]
  * Drag anywhere on the plot to move `onDragX` (the τ / t₀ / n cursor).
+ * Hover (or focus the plot and use ←/→, Shift for bigger steps, Enter to move the drag cursor
+ * there, Esc to clear) shows every trace's value at that x. Plots given the same `link` share
+ * that cursor, so the time panels of one view read off the same instant.
  */
 const PAD = { l: 48, r: 14, t: 10, b: 30 };
+
+// Linked cursors: plots with the same `link` key show the same hover x.
+const linked = new Map(); // key -> Set<setter>
+function shareCursor(key, x, from) {
+  for (const set of linked.get(key) || []) if (set !== from) set(x);
+}
 // The y-axis label sits in its own strip above the plot, so it never covers a trace.
 const Y_LABEL_STRIP = 16;
 const CHAR_PX = 6.5;
@@ -83,14 +92,27 @@ export function Plot({
   onDragX,
   ariaLabel,
   xLog = false,
+  link,
 }) {
   const ref = useRef(null);
   const clip = useId();
   const [w, setW] = useState(520);
   const dragging = useRef(false);
   // Hover: a crosshair with each trace's value. Zoom: the +/− buttons narrow the x range.
-  const [hover, setHover] = useState(null);
+  const [hover, setHoverLocal] = useState(null);
   const [zoom, setZoom] = useState(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const setHover = (x) => {
+    setHoverLocal(x);
+    if (link) shareCursor(link, x, setHoverLocal);
+  };
+
+  useEffect(() => {
+    if (!link) return undefined;
+    if (!linked.has(link)) linked.set(link, new Set());
+    linked.get(link).add(setHoverLocal);
+    return () => linked.get(link)?.delete(setHoverLocal);
+  }, [link]);
 
   useEffect(() => {
     const el = ref.current;
@@ -152,6 +174,26 @@ export function Plot({
     setZoom([a, a + span]);
   }
 
+  function onKeyDown(e) {
+    const span = b.xMax - b.xMin;
+    const stepX = span * (e.shiftKey ? 0.1 : 0.01);
+    const here = hover ?? (b.xMin + b.xMax) / 2;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      setKeyboard(true);
+      setHover(Math.min(b.xMax, Math.max(b.xMin, here + (e.key === "ArrowRight" ? stepX : -stepX))));
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      setKeyboard(true);
+      setHover(e.key === "Home" ? b.xMin : b.xMax);
+    } else if (e.key === "Enter" && onDragX && hover !== null) {
+      e.preventDefault();
+      onDragX(hover);
+    } else if (e.key === "Escape") {
+      setHover(null);
+    }
+  }
+
   const legend = series.filter((s) => s.label);
   const readings =
     hover === null
@@ -190,7 +232,15 @@ export function Plot({
         height={height}
         viewBox={`0 0 ${w} ${height}`}
         role="img"
-        aria-label={ariaLabel || legend.map((s) => s.label).join(", ")}
+        aria-label={`${ariaLabel || legend.map((s) => s.label).join(", ")}. Use the left and right arrow keys to read values${onDragX ? ", Enter to move the cursor there" : ""}.`}
+        aria-roledescription="plot"
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onFocus={() => setKeyboard(true)}
+        onBlur={() => {
+          setKeyboard(false);
+          setHover(null);
+        }}
         className={onDragX ? "is-draggable" : ""}
         {...pointer}
       >
@@ -266,6 +316,14 @@ export function Plot({
             </div>
           ))}
         </div>
+      ) : null}
+      {keyboard ? (
+        <p className="ss-sr-only" aria-live="polite">
+          {hover === null
+            ? ""
+            : `${xLabel ? xLabel.split(" ")[0] : "x"} = ${fmt(xLog ? 10 ** hover : hover)}: ` +
+              readings.map(({ s, p }) => `${s.label} ${fmt(p[1])}`).join(", ")}
+        </p>
       ) : null}
     </figure>
   );

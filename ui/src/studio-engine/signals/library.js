@@ -86,9 +86,15 @@ export const DEFAULT_EXPR = "exp(-2t)*u(t)";
 
 export const DEFAULT_PARAMS = { amp: 1, width: 1, shift: 0, reverse: false };
 
-/** g for a typed expression: undefined points (1/0, log of a negative) count as 0. */
-function customG(expr) {
-  const { fn } = exprFn(expr || DEFAULT_EXPR, "t");
+/** Options for a typed signal: its parameters, with impulses kept apart. */
+const typedOpts = (vars) => ({ vars: vars || {}, impulses: true });
+
+/**
+ * g for a typed expression: undefined points (1/0, log of a negative) count as 0.
+ * Impulses are not part of g; signalImpulses lists them.
+ */
+function customG(expr, vars) {
+  const { fn } = exprFn(expr || DEFAULT_EXPR, "t", typedOpts(vars));
   if (!fn) return () => 0;
   return (u) => {
     const v = fn(u);
@@ -98,7 +104,7 @@ function customG(expr) {
 
 /** Build x(t) for a shape id and { amp, width, shift, reverse, expr }. */
 export function makeSignal(shape, params = {}) {
-  const def = shape === "custom" ? { g: customG(params.expr) } : SHAPES[shape];
+  const def = shape === "custom" ? { g: customG(params.expr, params.vars) } : SHAPES[shape];
   if (!def) throw new Error(`unknown signal: ${shape}`);
   const { amp, width, shift, reverse } = { ...DEFAULT_PARAMS, ...params };
   if (!(width > 0)) throw new Error("width must be positive");
@@ -110,9 +116,9 @@ export function makeSignal(shape, params = {}) {
  * One period of a periodic wave, repeated: x(t) = A·g(t mod T) for a typed g on [0, T),
  * a centred pulse train of duty d, or a library wave.
  */
-export function makePeriodic(wave, { amp = 1, T = 1, duty = 0.5, expr } = {}) {
+export function makePeriodic(wave, { amp = 1, T = 1, duty = 0.5, expr, vars } = {}) {
   if (wave === "custom") {
-    const g = customG(expr);
+    const g = customG(expr, vars);
     return (t) => amp * g(t - T * Math.floor(t / T));
   }
   if (wave === "pulse_train") {
@@ -150,7 +156,7 @@ const EXTENT = { rect: [-0.5, 0.5], tri: [-1, 1], gaussian: [-1.5, 1.5], exp: [0
 
 /** [t_lo, t_hi] where x(t) is worth drawing, for { shape, width, shift, reverse }. */
 export function support(shape, params = {}) {
-  const [u0, u1] = shape === "custom" ? exprExtent(params.expr || DEFAULT_EXPR).extent : EXTENT[shape] || [-1, 1];
+  const [u0, u1] = shape === "custom" ? exprExtent(params.expr || DEFAULT_EXPR, typedOpts(params.vars)).extent : EXTENT[shape] || [-1, 1];
   const { width, shift, reverse } = { ...DEFAULT_PARAMS, ...params };
   const ends = [u0, u1].map((u) => shift + (reverse ? -u : u) * width);
   return [Math.min(...ends), Math.max(...ends)];
@@ -168,6 +174,45 @@ export function linspace(a, b, n) {
 /** The time scale of a signal's features: its width, or for a typed signal a quarter of its extent. */
 export function featureScale(sig) {
   if (sig.shape !== "custom") return sig.width;
-  const [a, b] = exprExtent(sig.expr || DEFAULT_EXPR).extent;
+  const [a, b] = exprExtent(sig.expr || DEFAULT_EXPR, typedOpts(sig.vars)).extent;
   return (sig.width * (b - a)) / 4;
+}
+
+/** Impulses [{ t, w }] of a typed g(u) (delta(t − t₀) in the formula). */
+export function unitImpulses(expr, vars) {
+  return exprFn(expr || DEFAULT_EXPR, "t", typedOpts(vars)).impulses || [];
+}
+
+/**
+ * Impulses of x(t) = A·g(σ(t − t_s)/w): δ(u/w) = w·δ(u), so each lands at t_s + σ·w·u₀ with
+ * weight A·w·w₀. Library shapes have none. Same as signal_impulses in compute.py.
+ */
+export function signalImpulses(shape, params = {}) {
+  if (shape !== "custom") return [];
+  const { amp, width, shift, reverse } = { ...DEFAULT_PARAMS, ...params };
+  const sigma = reverse ? -1 : 1;
+  return unitImpulses(params.expr, params.vars).map(({ t, w }) => ({ t: shift + sigma * width * t, w: amp * width * w }));
+}
+
+/** Impulses of one period of a typed wave: those of g on 0 ≤ t < T, weights times A. */
+export function periodicImpulses(expr, { amp = 1, T = 1, vars } = {}) {
+  return unitImpulses(expr || "exp(-t/2)", vars)
+    .filter(({ t }) => t >= 0 && t < T)
+    .map(({ t, w }) => ({ t, w: amp * w }));
+}
+
+/**
+ * An impulse train drawn as arrows: a line series with a gap between arrows. Each arrow is a
+ * stem from 0 to its weight with a head; xSpan and ySpan size the head. Only arrows inside
+ * [lo, hi] are drawn.
+ */
+export function impulseArrows(imps, { lo = -Infinity, hi = Infinity, xSpan = 1, ySpan = 1 } = {}) {
+  const pts = [];
+  const dx = 0.012 * xSpan;
+  for (const { t, w } of imps) {
+    if (t < lo || t > hi || !Number.isFinite(w) || w === 0) continue;
+    const dy = Math.min(Math.abs(w) / 2, 0.07 * ySpan) * Math.sign(w);
+    pts.push([t, 0], [t, w], [NaN, NaN], [t - dx, w - dy], [t, w], [t + dx, w - dy], [NaN, NaN]);
+  }
+  return pts;
 }

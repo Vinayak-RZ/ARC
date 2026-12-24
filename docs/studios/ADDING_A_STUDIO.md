@@ -40,8 +40,8 @@ topics; the registry standardises the plumbing, not the verbs.
 
 | `state` | Use when | Example | Where it lives |
 |---|---|---|---|
-| `session` | The student **builds** something (a diagram, a machine) worth naming, reopening and undoing | Control, Digital | `.electrical-engineer/<id>/<session>.json` with op log, undo, redo |
-| `singleton` | The student **explores** fixed views by turning knobs; one shared state is enough | Signals | `.electrical-engineer/<id>/state.json` |
+| `session` | The student **builds** something worth naming, reopening and undoing, or **explores** knobs that a student and an agent both change (undo matters) | Control, Digital, Signals (workspaces; `default` is the shared one) | `.electrical-engineer/<id>/<session>.json` with op log, undo, redo |
+| `singleton` | One shared state and no history is really enough (rare: prefer `session` with a fixed `default` id, as Signals does) | none today | `.electrical-engineer/<id>/state.json` |
 | `run` | The work belongs to a problem's evidence | Circuit lab, lab collab | `runs/<run_id>/` |
 | `stateless` | Each call is a calculation | Syllabus simulators | nothing saved |
 
