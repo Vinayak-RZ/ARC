@@ -265,13 +265,11 @@ concepts:
     lane: circuits
     formulas:
       - {label: "Thevenin", tex: 'V_{th}=V_{oc},\qquad Z_{th}=\dfrac{V_{oc}}{I_{sc}}'}
-      - {label: "Maximum power transfer", tex: 'Z_L=Z_{th}^*'}
       - {label: "Maximum power (resistive)", tex: 'P_{max}=\dfrac{V_{th}^2}{4R_{th}}'}
       - {label: "Norton equivalent", tex: 'I_N=\dfrac{V_{th}}{R_{th}},\qquad R_N=R_{th}'}
       - {label: "Superposition", tex: 'v=\sum_kv_k\quad(\text{one source on, the rest off})'}
       - {label: "Millman's theorem", tex: 'V=\dfrac{\sum_kV_k/R_k}{\sum_k1/R_k}'}
       - {label: "Maximum power (AC)", tex: 'Z_L=Z_{th}^{*}'}
-      - {label: "Maximum power delivered", tex: 'P_{max}=\dfrac{V_{th}^2}{4R_{th}}'}
     idea: Thevenin and Norton replace any linear network by one source and one impedance. Superposition and maximum power transfer follow from linearity.
     remember: Thevenin is the open-circuit voltage in series with the impedance seen with sources off. Maximum power is delivered when the load equals the source impedance.
     watch: Turn off voltage sources by shorting them and current sources by opening them. Superposition does not apply to power.
@@ -314,7 +312,6 @@ concepts:
     formulas:
       - {label: "ABCD parameters", tex: '\begin{bmatrix}V_1\\I_1\end{bmatrix}=\begin{bmatrix}A&B\\C&D\end{bmatrix}\begin{bmatrix}V_2\\-I_2\end{bmatrix}'}
       - {label: "Cascade", tex: 'T=T_1T_2'}
-      - {label: "Reciprocal network", tex: 'AD-BC=1'}
       - {label: "Z parameters", tex: 'V_1=Z_{11}I_1+Z_{12}I_2,\qquad V_2=Z_{21}I_1+Z_{22}I_2'}
       - {label: "Y parameters", tex: 'I_1=Y_{11}V_1+Y_{12}V_2,\qquad I_2=Y_{21}V_1+Y_{22}V_2'}
       - {label: "Z and Y are inverses", tex: '\mathbf Z=\mathbf Y^{-1}'}
@@ -328,8 +325,6 @@ concepts:
     subject: eec-201
     lane: circuits
     formulas:
-      - {label: "Star", tex: 'V_L=\sqrt3\,V_{ph},\qquad I_L=I_{ph}'}
-      - {label: "Delta", tex: 'V_L=V_{ph},\qquad I_L=\sqrt3\,I_{ph}'}
       - {label: "Total power", tex: 'P=\sqrt3\,V_LI_L\cos\varphi'}
       - {label: "Star connection", tex: 'V_L=\sqrt3\,V_{ph},\qquad I_L=I_{ph}'}
       - {label: "Delta connection", tex: 'V_L=V_{ph},\qquad I_L=\sqrt3\,I_{ph}'}
@@ -364,8 +359,6 @@ concepts:
       - {label: "Coupled coils", tex: 'v_1=L_1\dfrac{di_1}{dt}\pm M\dfrac{di_2}{dt}'}
       - {label: "Coupling coefficient", tex: 'k=\dfrac{M}{\sqrt{L_1L_2}}\le1'}
       - {label: "Series connection", tex: 'L_{eq}=L_1+L_2\pm2M'}
-      - {label: "Induced voltages", tex: 'v_1=L_1\dfrac{di_1}{dt}\pm M\dfrac{di_2}{dt}'}
-      - {label: "Series opposing", tex: 'L_{eq}=L_1+L_2-2M'}
       - {label: "Ideal transformer", tex: '\dfrac{V_1}{V_2}=\dfrac{N_1}{N_2}=\dfrac{I_2}{I_1}'}
       - {label: "Reflected impedance", tex: 'Z_{in}=Z_1+\dfrac{\omega^2M^2}{Z_2+Z_L}'}
     idea: When flux from one coil links another, the coils influence each other. The mutual inductance M captures the link.
@@ -431,7 +424,6 @@ concepts:
     formulas:
       - {label: "Characteristic equation", tex: 'a_ns^n+a_{n-1}s^{n-1}+\dots+a_0=0'}
       - {label: "Third row entry", tex: 'b_1=\dfrac{a_{n-1}a_{n-2}-a_na_{n-3}}{a_{n-1}}'}
-      - {label: "Rule", tex: '\text{sign changes in first column}=\text{RHP poles}'}
       - {label: "Necessary condition", tex: '\text{every coefficient of the characteristic polynomial must be positive}'}
       - {label: "Reading the array", tex: '\text{sign changes in the first column}=\text{number of right-half-plane poles}'}
       - {label: "Second order", tex: 'a_2s^2+a_1s+a_0\ \text{stable}\iff a_2,a_1,a_0>0'}
@@ -647,7 +639,6 @@ concepts:
       - {label: "Velocity", tex: 'v=\dfrac{1}{\sqrt{LC}}'}
       - {label: "Reflection coefficient", tex: '\rho=\dfrac{Z_L-Z_0}{Z_L+Z_0}'}
       - {label: "Transmission coefficient", tex: '\tau=\dfrac{2Z_L}{Z_L+Z_0}'}
-      - {label: "Characteristic impedance", tex: 'Z_c=\sqrt{L/C}'}
       - {label: "Current wave", tex: 'i=\dfrac{v}{Z_c}'}
       - {label: "Transmitted wave", tex: '\tau=1+\Gamma=\dfrac{2Z_L}{Z_L+Z_c}'}
       - {label: "Open and short end", tex: '\Gamma_{open}=+1,\qquad \Gamma_{short}=-1'}
@@ -691,8 +682,6 @@ concepts:
     subject: eec-202
     lane: measure
     formulas:
-      - {label: "Current transformer", tex: '\dfrac{I_p}{I_s}=\dfrac{N_s}{N_p}'}
-      - {label: "Voltage transformer", tex: '\dfrac{V_p}{V_s}=\dfrac{N_p}{N_s}'}
       - {label: "Burden", tex: 'S=V_sI_s'}
       - {label: "Ratio error", tex: '\epsilon=\dfrac{K_nI_s-I_p}{I_p}\times100\%'}
       - {label: "CT ratio", tex: '\dfrac{I_p}{I_s}=\dfrac{N_s}{N_p}'}
@@ -709,7 +698,6 @@ concepts:
     lane: power
     formulas:
       - {label: "Network equation", tex: '\mathbf{I}=Y_{bus}\mathbf{V}'}
-      - {label: "Entries", tex: 'Y_{ii}=\sum_jy_{ij},\qquad Y_{ij}=-y_{ij}'}
       - {label: "Impedance matrix", tex: 'Z_{bus}=Y_{bus}^{-1}'}
       - {label: "Diagonal and off-diagonal", tex: 'Y_{ii}=\sum_{j}y_{ij}+y_{i0},\qquad Y_{ij}=-y_{ij}'}
       - {label: "Bus injection", tex: 'I_i=\sum_jY_{ij}V_j,\qquad S_i=V_iI_i^{*}'}
@@ -725,9 +713,8 @@ concepts:
       - {label: "Real power at bus i", tex: 'P_i=\sum_k|V_iV_kY_{ik}|\cos(\theta_{ik}+\delta_k-\delta_i)'}
       - {label: "Reactive power at bus i", tex: 'Q_i=-\sum_k|V_iV_kY_{ik}|\sin(\theta_{ik}+\delta_k-\delta_i)'}
       - {label: "Gauss-Seidel update", tex: 'V_i^{(k+1)}=\dfrac{1}{Y_{ii}}\left(\dfrac{P_i-jQ_i}{V_i^{(k)*}}-\sum_{j\neq i}Y_{ij}V_j\right)'}
-      - {label: "Newton-Raphson step", tex: '\begin{bmatrix}\Delta P\\\Delta Q\end{bmatrix}=J\begin{bmatrix}\Delta\delta\\\Delta|V|\end{bmatrix}'}
       - {label: "Mismatch", tex: '\Delta P_i=P_i^{sp}-P_i^{calc},\qquad \Delta Q_i=Q_i^{sp}-Q_i^{calc}'}
-      - {label: "Jacobian system", tex: '\begin{pmatrix}\Delta P\\ \Delta Q\end{pmatrix}=\begin{pmatrix}J_1&J_2\\ J_3&J_4\end{pmatrix}\begin{pmatrix}\Delta\delta\\ \Delta|V|\end{pmatrix}'}
+      - {label: "Newton-Raphson step", tex: '\begin{pmatrix}\Delta P\\ \Delta Q\end{pmatrix}=\begin{pmatrix}J_1&J_2\\ J_3&J_4\end{pmatrix}\begin{pmatrix}\Delta\delta\\ \Delta|V|\end{pmatrix}'}
       - {label: "Line flow and loss", tex: 'S_{ij}=V_iI_{ij}^{*},\qquad S_{loss}=S_{ij}+S_{ji}'}
       - {label: "DC load flow", tex: 'P_{ij}=\dfrac{\delta_i-\delta_j}{x_{ij}}'}
     idea: Given the generation and load, load flow finds every bus voltage and every line flow in steady state.
@@ -837,7 +824,6 @@ concepts:
       - {label: "Single-phase full wave", tex: 'V_{dc}=\dfrac{2V_m}{\pi}'}
       - {label: "Ripple factor", tex: 'RF=\sqrt{\left(\dfrac{V_{rms}}{V_{dc}}\right)^2-1}'}
       - {label: "Rectification efficiency", tex: '\eta=\dfrac{P_{dc}}{P_{ac}}'}
-      - {label: "Half-controlled half wave", tex: 'V_{dc}=\dfrac{V_m}{2\pi}(1+\cos\alpha)'}
       - {label: "Three-phase half wave", tex: 'V_{dc}=\dfrac{3\sqrt3\,V_m}{2\pi}\cos\alpha'}
       - {label: "Overlap drop", tex: '\Delta V=\dfrac{3\omega L_s}{\pi}I_d'}
       - {label: "Total harmonic distortion", tex: 'THD=\sqrt{\dfrac{I_{rms}^2}{I_1^2}-1}'}
