@@ -20,7 +20,7 @@ def recorded(name: str) -> str:
 @pytest.fixture()
 def ngspice_says(monkeypatch):
     def use(name: str) -> None:
-        monkeypatch.setattr(sr, "spice_available", lambda: True)
+        monkeypatch.setattr(sr, "_ngspice_executable", lambda: "ngspice")
         monkeypatch.setattr(sr, "_run_ngspice", lambda deck: (recorded(name), None))
 
     return use
@@ -125,3 +125,43 @@ def test_several_candidates_are_named_instead_of_guessed(tmp_path) -> None:
     out = sr.run_spice_netlist("V1 1 0 10\nR1 1 2 1k\nR2 2 3 1k\nR3 3 0 1k\n", tmp_path, {})
     assert out["ok"] is False
     assert "Say which node" in out["error"] and "1, 2, 3" in out["error"]
+
+
+RLC = "* rlc\nV1 1 0 DC 10\nR1 1 2 2\nL1 2 3 10m\nC1 3 0 100u\n"
+
+
+def plan(cir: str, **ask) -> dict:
+    return sr._tran_plan(cir, **{"t_s": None, "t_stop": None, "derive_metric": None, **ask})
+
+
+def test_time_step_follows_the_circuit_and_the_time() -> None:
+    assert plan(RLC, t_s=5e-3)["step"] == pytest.approx(5e-6)
+    # sqrt(LC) = 1 ms, so a long run still gets twenty steps to the radian.
+    assert plan(RLC, t_s=0.5)["step"] == pytest.approx(5e-5)
+    # The netlist's own step is kept when it is finer.
+    assert plan(RLC + ".tran 1u 5m\n")["step"] == pytest.approx(1e-6)
+    assert plan("V1 1 0 SIN(0 1 10k)\nR1 1 0 1k\n", t_s=0.01)["step"] == pytest.approx(2.5e-6)
+
+
+def test_answer_that_moves_with_the_step_is_refused(monkeypatch, tmp_path) -> None:
+    peaks = iter(range(1, 100))
+
+    def table(deck):
+        v = next(peaks)
+        return f"Index time _arc_out\n0\t0.0\t0.0\n1\t1.0e-3\t{v}\n2\t5.0e-3\t{v}\n", None
+
+    monkeypatch.setattr(sr, "_ngspice_executable", lambda: "ngspice")
+    monkeypatch.setattr(sr, "_run_ngspice", table)
+    out = sr.run_spice_netlist(RLC, tmp_path, {"analysis": "tran", "t_s": 5e-3, "probe": "v(3)"})
+    assert out["ok"] is False and "time step" in out["error"]
+
+
+def test_spice_number_suffixes() -> None:
+    got = [sr._spice_number(t) for t in ("10m", "1Meg", "4.7k", "100uF", "1e-3", "{x}", "abc")]
+    assert got == [pytest.approx(0.01), 1e6, 4700, pytest.approx(1e-4), 1e-3, None, None]
+
+
+def test_final_value_only_when_the_curve_has_settled() -> None:
+    rise = [(t / 100, 1 - math.exp(-t / 100)) for t in range(1001)]
+    assert sr._settled_value(rise) == pytest.approx(1, abs=1e-3)
+    assert sr._settled_value(rise[:300]) is None

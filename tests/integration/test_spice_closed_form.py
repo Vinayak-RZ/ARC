@@ -55,3 +55,45 @@ def test_named_nodes_through_the_recipe(tmp_path) -> None:
     cir = "* divider\nV1 in 0 10\nR1 in out 1k\nR2 out 0 3k\n.end\n"
     out = execute("simulate-circuit", run_root=tmp_path, problem={"cir": cir})
     assert out["summary"]["value"] == pytest.approx(7.5)
+
+
+def rlc(t: float, r: float, l: float = 10e-3, c: float = 100e-6, v: float = 10.0) -> float:
+    """Capacitor voltage of a series RLC from rest, from the two roots of LC s^2 + RC s + 1."""
+    a, w2 = r / (2 * l), 1 / (l * c)
+    root = cmath.sqrt(a * a - w2)
+    s1, s2 = -a + root, -a - root
+    return (v * (1 + (s2 * cmath.exp(s1 * t) - s1 * cmath.exp(s2 * t)) / (s1 - s2))).real
+
+
+def pulse_rlc(r: float) -> str:
+    return f"* rlc\nV1 1 0 PULSE(0 10 0 1n 1n 10 20)\nR1 1 2 {r}\nL1 2 3 10m\nC1 3 0 100u\n.end\n"
+
+
+# R = 2 rings (damping 0.1) and R = 50 does not (damping 2.5).
+@pytest.mark.parametrize("r", [2.0, 10.0, 50.0])
+@pytest.mark.parametrize("t", [1e-3, 5e-3, 40e-3])
+def test_rlc_step(tmp_path, r, t) -> None:
+    assert run(pulse_rlc(r), tmp_path, analysis="tran", t_s=t, probe="v(3)") == pytest.approx(rlc(t, r), abs=5e-3)
+
+
+def test_coarse_step_in_the_netlist_does_not_spoil_the_answer(tmp_path) -> None:
+    cir = pulse_rlc(2.0).replace(".end", ".tran 1m 5m\n.end")
+    assert rlc(5e-3, 2.0) == pytest.approx(9.0145, abs=1e-4)
+    assert run(cir, tmp_path, probe="v(3)") == pytest.approx(9.0145, abs=5e-3)
+
+
+def test_fast_circuit_in_a_long_window(tmp_path) -> None:
+    """1 uH and 1 nF ring at 5 MHz: peak 10 (1 + exp(-pi z / sqrt(1 - z^2))) with z = 0.158."""
+    cir = "* fast\nV1 1 0 PULSE(0 10 0 1p 1p 1 2)\nR1 1 2 10\nL1 2 3 1u\nC1 3 0 1n\n.end\n"
+    z = 5 * math.sqrt(1e-3)
+    want = 10 * (1 + math.exp(-math.pi * z / math.sqrt(1 - z * z)))
+    got = run(cir, tmp_path, analysis="tran", t_s=1e-7, t_stop=2e-5, derive_metric="peak", probe="v(3)")
+    assert got == pytest.approx(want, rel=1e-3)
+
+
+def test_unsettled_run_has_no_final_value(tmp_path) -> None:
+    cir = "* slow rc\nV1 1 0 PULSE(0 10 0 1n 1n 10 20)\nR1 1 2 1meg\nC1 2 0 1u\n.end\n"
+    ask = {"analysis": "tran", "probe": "v(2)", "derive_metric": "Vc_final"}
+    out = sr.run_spice_netlist(cir, tmp_path, {**ask, "t_stop": 0.02})
+    assert out["ok"] is False and "still changing" in out["error"]
+    assert run(cir, tmp_path, **ask, t_stop=9.0) == pytest.approx(10 * (1 - math.exp(-9)), rel=1e-3)

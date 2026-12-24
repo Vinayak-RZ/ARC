@@ -170,10 +170,27 @@ def _tran_plan(
     stop = max(stop, float(t_s or 0.0))
     if stop <= 0:
         raise ValueError("The transient time must be greater than zero.")
+    parts = _elements(cir)
+    limits = [stop / 1000.0]
+    if len(own) >= 2 and own[0] > 0:
+        limits.append(own[0])
+    sizes: dict[str, list[float]] = {"l": [], "c": []}
+    for words in parts:
+        if words[0][0] in sizes and len(words) > 3:
+            value = _spice_number(words[3])
+            if value and value > 0:
+                sizes[words[0][0]].append(value)
+    if sizes["l"] and sizes["c"]:
+        # The fastest ringing this circuit could have, twenty steps to the radian.
+        limits.append((min(sizes["l"]) * min(sizes["c"])) ** 0.5 / 20.0)
+    for m in re.finditer(r"(?i)\bsin\s*\(?\s*\S+\s+\S+\s+([\w.+-]+)", cir):
+        freq = _spice_number(m[1])
+        if freq:
+            limits.append(1.0 / (40.0 * freq))
     has_uic = re.search(r"(?im)^[ \t]*\.tran\b.*\buic\b", cir) is not None
     return {
         "stop": stop,
-        "step": min(stop / 4000.0, 50e-6),
+        "step": max(min(limits), stop / 20_000.0),
         "uic": has_uic,
         "from_rest": False,
     }
@@ -475,6 +492,11 @@ def _ngspice_error(output: str, analysis: str) -> str | None:
     return None
 
 
+# Two runs, the second with half the time step, must agree this closely (as a share of the curve's height).
+_STEP_AGREEMENT = 2e-4
+_STEP_HALVINGS = 4
+
+
 def _measure_tran(
     output: str, metric: str, t_s: float | None, stop: float
 ) -> tuple[float, list[tuple[float, float]]] | str:
@@ -573,8 +595,30 @@ def run_spice_netlist(
     else:
         found = _measure_tran(output, metric, t_s, plan["stop"])
         step = plan["step"]
-        if isinstance(found, str):
-            return missing(output) if found == "missing" else failed(found)
+        for _ in range(_STEP_HALVINGS):
+            if isinstance(found, str):
+                return missing(output) if found == "missing" else failed(found)
+            step /= 2.0
+            finer_deck = _ensure_control_block(cir_body, probe=probe, step=step, **ask)
+            output, error = _run_ngspice(finer_deck)
+            error = error or _ngspice_error(output, analysis)
+            if error:
+                return failed(error, detail=output[-500:])
+            finer = _measure_tran(output, metric, t_s, plan["stop"])
+            if isinstance(finer, str):
+                return failed(finer)
+            height = max(abs(v) for _, v in finer[1])
+            agreed = all(
+                abs(a - b) <= _STEP_AGREEMENT * height
+                for a, b in ((found[0], finer[0]), (found[1][-1][1], finer[1][-1][1]))
+            )
+            found = finer
+            if agreed:
+                (run_dir / "spice_run.cir").write_text(finer_deck, encoding="utf-8")
+                break
+        else:
+            return failed("The answer keeps changing as the time step gets smaller. Try a shorter time.")
+        assert not isinstance(found, str)
         out["value"], series = found
         out["time_step_s"] = step
         if metric not in _PEAK_METRICS | _FINAL_METRICS:
