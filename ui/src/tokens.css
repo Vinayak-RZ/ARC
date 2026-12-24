@@ -1031,7 +1031,6 @@ textarea::placeholder {
 .example-card.example-row:focus-visible {
   border-color: transparent;
   background: var(--ee-color-primary-tint);
-  outline: none;
 }
 .example-card:disabled { opacity: 0.6; cursor: wait; }
 .example-card-title { font-weight: 600; font-size: var(--ee-type-body); color: var(--ee-color-ink); }
@@ -3075,7 +3074,6 @@ a { color: var(--ee-color-primary); }
 .studio-showcase-card:focus-visible {
   border-color: var(--ee-color-primary);
   box-shadow: 0 0 0 1px var(--ee-color-primary-tint);
-  outline: none;
 }
 .studio-showcase-preview {
   display: block;
@@ -3282,7 +3280,6 @@ a { color: var(--ee-color-primary); }
 .studio-pick-row:hover,
 .studio-pick-row:focus-visible {
   background: var(--ee-color-primary-tint);
-  outline: none;
 }
 .studio-pick-row strong { font-size: var(--ee-type-body); font-weight: 600; }
 .lab-shell { padding: var(--ee-space-m) var(--ee-space-l) var(--ee-space-l); color: var(--ee-color-ink); }
@@ -3730,7 +3727,6 @@ a { color: var(--ee-color-primary); }
 .studio-syllabus-tile:hover,
 .studio-syllabus-tile:focus-visible {
   background: var(--ee-color-primary-tint);
-  outline: none;
 }
 .studio-syllabus-tile .studio-showcase-blurb {
   -webkit-line-clamp: 2;
@@ -3761,7 +3757,6 @@ a { color: var(--ee-color-primary); }
 .studio-compact-row:hover,
 .studio-compact-row:focus-visible {
   background: var(--ee-color-primary-tint);
-  outline: none;
 }
 .studio-showcase-preview-fallback {
   background: var(--ee-color-surface-soft);
@@ -3933,7 +3928,6 @@ a { color: var(--ee-color-primary); }
   min-height: 44px;
   padding: 2px 0;
 }
-.home-composer-text:focus { outline: none; }
 .home-composer-bar { display: flex; align-items: center; gap: 8px; }
 .home-dash .home-composer-hint {
   position: absolute;
