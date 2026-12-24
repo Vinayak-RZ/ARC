@@ -119,13 +119,12 @@ def _dc_divider(problem: dict[str, Any]) -> dict[str, Any]:
 
 
 def _series_rlc(problem: dict[str, Any]) -> dict[str, Any]:
-    from electrical_engineer.engines.rlc_transient import series_rlc_step
+    from electrical_engineer.engines.rlc_transient import given, series_rlc_step
 
-    vin = float(problem.get("vin") or problem.get("v_step") or 10)
-    r_ohm = float(problem.get("r_ohm") or problem.get("r") or 10)
-    l_h = float(problem.get("l_h") or problem.get("l") or 1e-3)
-    c_f = float(problem.get("c_f") or problem.get("c") or 1e-6)
-    step_v = float(problem.get("v_step") or vin)
+    r_ohm = given(problem, "r_ohm", "r", default=10)
+    l_h = given(problem, "l_h", "l", default=1e-3)
+    c_f = given(problem, "c_f", "c", default=1e-6)
+    step_v = given(problem, "v_step", "vin", default=10)
     meta = series_rlc_step(r_ohm, l_h, c_f, step_v)
     t_peak_s = float(meta["t_Vc_peak_s"])
     t_settle = meta.get("settling_2pct_entry_s") or meta.get("settling_time_2pct_s")
