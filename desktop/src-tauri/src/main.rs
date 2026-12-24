@@ -134,6 +134,8 @@ fn main() {
                 .title("Arc")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(960.0, 640.0)
+                // Off, so files dropped on the page reach the page (Library > Your documents).
+                .disable_drag_drop_handler()
                 // Only Arc's own page learns the token.
                 .initialization_script(format!(
                     "if (location.origin === '{origin}') window.__ARC_DESKTOP__ = {{ token: '{token}' }};"
