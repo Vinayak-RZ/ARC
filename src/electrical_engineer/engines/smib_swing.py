@@ -80,18 +80,27 @@ def post_fault_max_angle(case: SmibCase) -> float:
     return math.pi - math.asin(ratio)
 
 
+def equal_area_angle(pm: float, d0: float, dmax: float, p_fault: float, p_post: float) -> float:
+    """Critical clearing angle (rad) from equal areas; raises when no such angle exists."""
+    if p_fault >= p_post:
+        raise ValueError("no critical angle: during-fault Pmax must be below post-fault Pmax")
+    cos_cr = (pm * (dmax - d0) + p_post * math.cos(dmax) - p_fault * math.cos(d0)) / (p_post - p_fault)
+    if cos_cr > math.cos(d0):
+        raise ValueError("no critical angle: unstable even if the fault is cleared at once")
+    always_stable = cos_cr < math.cos(dmax)
+    if not always_stable and p_fault > pm:
+        # The rotor may swing back during the fault, before it ever reaches the angle.
+        turn = math.pi - math.asin(pm / p_fault)
+        always_stable = math.cos(turn) > cos_cr and pm * (turn - d0) + p_fault * (math.cos(turn) - math.cos(d0)) <= 0
+    if always_stable:
+        raise ValueError("no critical angle: stable for any clearing time")
+    return math.acos(cos_cr)
+
+
 def critical_clearing_angle(case: SmibCase, delta0: float | None = None) -> float:
     """Equal-area δ_cr for nonzero during-fault Pmax (EEC-301 Eq. on sheet)."""
     d0 = delta0 if delta0 is not None else initial_angle_pre_fault(case)
-    dmax = post_fault_max_angle(case)
-    p2 = case.pmax_fault_pu
-    p3 = case.pmax_post_pu
-    if abs(p3 - p2) < 1e-15:
-        raise ValueError("Pmax fault and post must differ for this closed form")
-    num = case.pm_pu * (dmax - d0) + p3 * math.cos(dmax) - p2 * math.cos(d0)
-    cos_cr = num / (p3 - p2)
-    cos_cr = max(-1.0, min(1.0, cos_cr))
-    return math.acos(cos_cr)
+    return equal_area_angle(case.pm_pu, d0, post_fault_max_angle(case), case.pmax_fault_pu, case.pmax_post_pu)
 
 
 def _advance(

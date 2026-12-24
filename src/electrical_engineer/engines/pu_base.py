@@ -17,7 +17,8 @@ def impedance_pu_on_new_base(
 ) -> complex:
     if s_old_mva <= 0 or s_new_mva <= 0 or v_old_kv <= 0 or v_new_kv <= 0:
         raise ValueError("MVA and kV bases must be positive")
-    return z_pu * (s_old_mva / s_new_mva) * (v_old_kv / v_new_kv) ** 2
+    # Z_ohm = z_pu V^2/S is fixed, so z_new = z_old (S_new/S_old) (V_old/V_new)^2.
+    return z_pu * (s_new_mva / s_old_mva) * (v_old_kv / v_new_kv) ** 2
 
 
 def aggregate_fault_impedance(
@@ -27,6 +28,8 @@ def aggregate_fault_impedance(
     v_system_kv: float,
 ) -> dict[str, Any]:
     """Convert each element to system base and return Z1/Z2/Z0 sum table."""
+    if not elements:
+        raise ValueError("at least one impedance element is required")
     rows: list[dict[str, Any]] = []
     z1 = 0j
     z2 = 0j

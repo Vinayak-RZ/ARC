@@ -43,6 +43,8 @@ def line_parameters(
         c_f_per_m = 2 * math.pi * _EPS0 / math.log(deq / r_m)
     else:
         raise ValueError("config must be single_phase, three_phase_equilateral, or three_phase_transposed")
+    if deq <= 2 * r_m:
+        raise ValueError("conductors overlap: spacing must exceed the diameter")
     l_h_per_km = l_h_per_m * 1000.0
     c_f_per_km = c_f_per_m * 1000.0
     xl_ohm_per_km = _TWO_PI * f_hz * l_h_per_km
@@ -72,11 +74,11 @@ def capacitance_geometry(
             raise ValueError("parallel plate needs area and spacing")
         c_f = eps * area_m2 / d_m
     elif geometry == "coaxial":
-        if length_m <= 0 or b_m <= a_m <= 0:
+        if length_m <= 0 or not 0 < a_m < b_m:
             raise ValueError("coaxial needs length and radii a<b")
         c_f = _TWO_PI * eps * length_m / math.log(b_m / a_m)
     elif geometry == "spherical":
-        if b_m <= a_m <= 0:
+        if not 0 < a_m < b_m:
             raise ValueError("spherical needs radii a<b")
         c_f = 4 * math.pi * eps * a_m * b_m / (b_m - a_m)
     elif geometry == "isolated_sphere":
