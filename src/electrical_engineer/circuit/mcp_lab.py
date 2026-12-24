@@ -15,7 +15,7 @@ from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
-        "name": "arc_circuit_lab_open",
+        "name": "circuit_studio_open",
         "description": "Open or create a circuit lab artifact on a run (seeds graph from problem when provided).",
         "inputSchema": {
             "type": "object",
@@ -26,7 +26,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "arc_circuit_lab_set_graph",
+        "name": "circuit_studio_set_graph",
         "description": "Replace the full arc.circuit.v1 graph on a run.",
         "inputSchema": {
             "type": "object",
@@ -35,7 +35,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "arc_circuit_lab_add_part",
+        "name": "circuit_studio_add_part",
         "description": "Add one part to the run circuit graph.",
         "inputSchema": {
             "type": "object",
@@ -52,7 +52,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "arc_circuit_lab_connect",
+        "name": "circuit_studio_connect",
         "description": "Connect two ports on the run circuit graph.",
         "inputSchema": {
             "type": "object",
@@ -66,7 +66,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "arc_circuit_lab_simulate",
+        "name": "circuit_studio_simulate",
         "description": "Compile graph to SPICE and simulate (ngspice when available).",
         "inputSchema": {
             "type": "object",
@@ -75,7 +75,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "arc_circuit_lab_finish_solve",
+        "name": "circuit_studio_finish_solve",
         "description": "Seed lab from problem, simulate, verify-after-derive.",
         "inputSchema": {
             "type": "object",
@@ -84,7 +84,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "arc_circuit_lab_re_derive",
+        "name": "circuit_studio_re_derive",
         "description": "Re-run agent derivation for the current lab graph and refresh verify.",
         "inputSchema": {
             "type": "object",
@@ -93,7 +93,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "arc_circuit_lab_get",
+        "name": "circuit_studio_get",
         "description": "Read graph, lab_meta, and last simulation on a run.",
         "inputSchema": {
             "type": "object",
@@ -104,6 +104,10 @@ TOOL_DEFS: list[dict[str, Any]] = [
 ]
 
 
+LAB_NAMES = frozenset(str(t["name"]) for t in TOOL_DEFS)
+# Names before the #93 rename; they keep working for one release.
+LEGACY_NAMES = {"arc_circuit_lab_" + n.removeprefix("circuit_studio_"): n for n in LAB_NAMES}
+
 def _run_dir(run_id: str | None, root: Path) -> Path:
     rid = str(run_id or new_run_id())
     d = root / "runs" / rid
@@ -113,9 +117,10 @@ def _run_dir(run_id: str | None, root: Path) -> Path:
 
 
 def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    name = LEGACY_NAMES.get(name, name)
     root = project_root()
     try:
-        if name == "arc_circuit_lab_open":
+        if name == "circuit_studio_open":
             run_dir = _run_dir(args.get("run_id"), root)
             problem = dict(args.get("problem") or {})
             lab_meta.ensure_lab_meta(run_dir, kind="circuit")
@@ -130,11 +135,11 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 "lab_meta": meta,
                 "waits": False,
             }
-        if name == "arc_circuit_lab_set_graph":
+        if name == "circuit_studio_set_graph":
             run_dir = _run_dir(args["run_id"], root)
             out = apply_graph(run_dir, args["graph"], author="agent", op="set_graph")
             return {**out, "waits": False}
-        if name == "arc_circuit_lab_add_part":
+        if name == "circuit_studio_add_part":
             run_dir = _run_dir(args["run_id"], root)
             part = {
                 "id": args["id"],
@@ -146,18 +151,18 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             }
             out = add_part(run_dir, part, author="agent")
             return {**out, "waits": False}
-        if name == "arc_circuit_lab_connect":
+        if name == "circuit_studio_connect":
             run_dir = _run_dir(args["run_id"], root)
             edge = {"id": args.get("edge_id"), "from": args["from"], "to": args["to"]}
             out = connect_ports(run_dir, edge, author="agent")
             return {**out, "waits": False}
-        if name == "arc_circuit_lab_simulate":
+        if name == "circuit_studio_simulate":
             run_dir = _run_dir(args["run_id"], root)
             problem = dict(args.get("problem") or {})
             graph = load_graph(run_dir)
             sim = simulate_graph(graph, problem, run_dir=run_dir)
             return {"run_id": run_dir.name, **sim, "waits": False}
-        if name == "arc_circuit_lab_finish_solve":
+        if name == "circuit_studio_finish_solve":
             run_dir = _run_dir(args.get("run_id"), root)
             verify = finish_circuit_lab(run_dir, dict(args["problem"]))
             meta = lab_meta.load_lab_meta(run_dir)
@@ -168,14 +173,14 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 "mismatch": verify.get("mismatch"),
                 "waits": False,
             }
-        if name == "arc_circuit_lab_re_derive":
+        if name == "circuit_studio_re_derive":
             run_dir = _run_dir(args["run_id"], root)
             from electrical_engineer.collab.lab_verify import agent_rederive_circuit_lab
 
             verify = agent_rederive_circuit_lab(run_dir)
             meta = lab_meta.load_lab_meta(run_dir)
             return {"run_id": run_dir.name, "verify": verify, "lab_meta": meta, "waits": False}
-        if name == "arc_circuit_lab_get":
+        if name == "circuit_studio_get":
             run_dir = _run_dir(args["run_id"], root)
             meta = lab_meta.load_lab_meta(run_dir)
             sim_path = run_dir / "lab_simulate.json"

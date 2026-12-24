@@ -15,11 +15,12 @@ from electrical_engineer.engines.circuit_multimodal import (
 from electrical_engineer.engines.circuit_verify import verify_after_derive
 from electrical_engineer.runner.execute import execute
 from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
     *mcp_lab.TOOL_DEFS,
     {
-        "name": "arc_circuit_derive_verify",
+        "name": "circuit_studio_derive_verify",
         "description": "Run derive-circuit workflow on a problem.json-shaped payload.",
         "inputSchema": {
             "type": "object",
@@ -28,7 +29,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "arc_circuit_image_to_netlist",
+        "name": "circuit_studio_image_to_netlist",
         "description": "Propose SPICE netlist from schematic PNG or Visual Kit component id; optional confirm.",
         "inputSchema": {
             "type": "object",
@@ -41,7 +42,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "arc_circuit_unit_benchmark",
+        "name": "circuit_studio_unit_benchmark",
         "description": "Return frontier B4 contract JSON (circuit_unit_pass_rate, multimodal_path_smoke).",
         "inputSchema": {"type": "object", "properties": {}},
     },
@@ -49,9 +50,9 @@ TOOL_DEFS: list[dict[str, Any]] = [
 
 
 def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
-    if name.startswith("arc_circuit_lab_"):
+    if name in mcp_lab.LAB_NAMES:
         return mcp_lab.handle_tool(name, args)
-    if name == "arc_circuit_derive_verify":
+    if name == "circuit_studio_derive_verify":
         problem = dict(args.get("problem") or {})
         root = project_root()
         out = execute("derive-circuit", cwd=root, problem=problem)
@@ -65,7 +66,7 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             "paths": [str(run_dir / "evidentiary.json"), str(verify_path)],
             "waits": False,
         }
-    if name == "arc_circuit_image_to_netlist":
+    if name == "circuit_studio_image_to_netlist":
         root = project_root()
         run_id = str(args.get("run_id") or new_run_id())
         run_dir = create_run_dir(root, run_id)
@@ -84,10 +85,11 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         prop["paths"] = [str(run_dir / "draft.cir"), str(run_dir / "confirmed.json")]
         prop["waits"] = not bool(args.get("confirm"))
         return prop
-    if name == "arc_circuit_unit_benchmark":
+    if name == "circuit_studio_unit_benchmark":
         import subprocess
         import sys
 
+        root = project_root()
         script = root / "scripts" / "run_circuit_benchmark.py"
         proc = subprocess.run(
             [sys.executable, str(script)],
@@ -105,3 +107,23 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         contract["waits"] = False
         return contract
     return {"error": f"unknown tool {name}", "waits": False}
+
+
+# Names before the #93 rename (arc_circuit_*); they keep working for one release.
+LEGACY_NAMES = {
+    **mcp_lab.LEGACY_NAMES,
+    **{"arc_circuit_" + str(t["name"]).removeprefix("circuit_studio_"): str(t["name"]) for t in TOOL_DEFS},
+}
+
+
+STUDIO = StudioSpec(
+    id="circuit",
+    title="Circuit Studio",
+    tool_prefix="circuit_studio_",
+    state="run",
+    tools=tuple(TOOL_DEFS),
+    handle=handle_tool,
+    aliases=LEGACY_NAMES,
+    ui_tab="circuits",
+    summary="Circuit graphs on a run: parts, wiring, simulate, derive-then-verify, schematic ingest.",
+)

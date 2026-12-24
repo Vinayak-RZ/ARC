@@ -13,6 +13,7 @@ from electrical_engineer.control_studio.library import PALETTE
 from electrical_engineer.control_studio.schema import StudioError, empty_diagram, parse_diagram
 from electrical_engineer.control_studio.validate import validate
 from electrical_engineer.runner.runs import project_root
+from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
@@ -256,3 +257,17 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     except StudioError as exc:
         return {"error": str(exc), "waits": False}
     return {"error": f"unknown control studio tool {name}", "waits": False}
+
+
+STUDIO = StudioSpec(
+    id="control",
+    title="Control Studio",
+    tool_prefix="control_studio_",
+    state="session",
+    tools=tuple(TOOL_DEFS),
+    handle=handle_tool,
+    sessions=session_mod.STORE,
+    ui_tab="control",
+    summary="Block diagrams (summing junctions, PID, plants); step, Bode, margins, Routh.",
+    routes="electrical_engineer.ui_server.studio_routes:register_studio_routes",
+)

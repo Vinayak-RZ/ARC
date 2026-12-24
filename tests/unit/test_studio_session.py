@@ -1,6 +1,14 @@
-"""Shared studio session op_log."""
+"""Shared studio session store: op log, undo/redo, merges, listing."""
 
-from electrical_engineer.studio_kernel.session import SessionError, append_op, reject_over_cap
+import pytest
+
+from electrical_engineer.studio_kernel import session as kernel
+from electrical_engineer.studio_kernel.session import (
+    SessionError,
+    SessionStore,
+    append_op,
+    reject_over_cap,
+)
 
 
 def test_op_log_records_author_and_undo():
@@ -29,3 +37,55 @@ def test_cap_rejection():
         assert "8" in str(exc)
     else:
         raise AssertionError("expected SessionError")
+
+
+def _store(**kw) -> SessionStore:
+    return SessionStore("demo_studio", "dm-", **kw)
+
+
+def test_unchanged_edit_logs_but_adds_no_undo_step(tmp_path):
+    store = _store()
+    sid = store.create({"title": "A", "v": 1}, author="human", target="blank", root=tmp_path)["session_id"]
+    out = store.commit(sid, {"title": "A", "v": 1}, author="human", op="edit", root=tmp_path)
+    assert out["revision"] == 2 and out["can_undo"] is False
+
+
+def test_rapid_repeats_merge_into_one_undo_step(tmp_path, monkeypatch):
+    now = {"ms": 1_000}
+    monkeypatch.setattr(kernel, "_now_ms", lambda: now["ms"])
+    store = _store(merge_window_ms=1500)
+    sid = store.create({"title": "A", "v": 0}, author="human", target="blank", root=tmp_path)["session_id"]
+    for ms, v in ((1_000, 1), (1_500, 12), (2_000, 123)):  # typing 1, 12, 123 into one field
+        now["ms"] = ms
+        store.commit(sid, {"title": "A", "v": v}, author="human", op="set", target="d", root=tmp_path)
+    now["ms"] = 9_000  # later: a new undo step
+    store.commit(sid, {"title": "A", "v": 7}, author="human", op="set", target="d", root=tmp_path)
+    assert store.undo(sid, root=tmp_path)["diagram"]["v"] == 123
+    assert store.undo(sid, root=tmp_path)["diagram"]["v"] == 0
+    with pytest.raises(SessionError, match="nothing to undo"):
+        store.undo(sid, root=tmp_path)
+
+
+def test_errors_use_the_studios_own_type(tmp_path):
+    class StudioError(ValueError):
+        pass
+
+    with pytest.raises(StudioError, match="unknown session"):
+        _store(error=StudioError).load("dm-missing", root=tmp_path)
+
+
+def test_list_skips_untitled_and_filtered_sessions(tmp_path):
+    store = _store()
+    keep = store.create({"title": "Keep"}, author="human", target="blank", root=tmp_path)["session_id"]
+    store.create({"title": ""}, author="human", target="blank", root=tmp_path)
+    store.create({"title": "scratch pad"}, author="human", target="blank", root=tmp_path)
+    listed = store.list(tmp_path, keep=lambda sid, title: "scratch" not in title)
+    assert [i["session_id"] for i in listed] == [keep]
+
+
+def test_stable_session_id_and_extra_fields(tmp_path):
+    store = _store()
+    out = store.create({"title": "Run"}, author="agent", target="plant", session_id="dm-run-1", extra={"run_binding": {"k": 2}},
+                       presence_author="agent", root=tmp_path)
+    assert out["session_id"] == "dm-run-1" and out["run_binding"] == {"k": 2}
+    assert store.load("dm-run-1", root=tmp_path)["presence"]["last_author"] == "agent"

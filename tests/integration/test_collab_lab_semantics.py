@@ -36,7 +36,7 @@ def test_mcp_and_api_interleaved_edits_preserve_last_write(tmp_path: Path, monke
     monkeypatch.setenv("EE_NO_SEED", "1")
     (tmp_path / "runs").mkdir()
     opened = circuit_mcp(
-        "arc_circuit_lab_open",
+        "circuit_studio_open",
         {"problem": {"kind": "voltage_divider", "vin": 12, "r1": 1000, "r2": 1000}},
     )
     rid = opened["run_id"]
@@ -48,7 +48,7 @@ def test_mcp_and_api_interleaved_edits_preserve_last_write(tmp_path: Path, monke
     client = TestClient(create_app(tmp_path))
     put = client.put(f"/api/runs/{rid}/graph", json=graph)
     assert put.status_code == 200
-    get_mcp = circuit_mcp("arc_circuit_lab_get", {"run_id": rid})
+    get_mcp = circuit_mcp("circuit_studio_get", {"run_id": rid})
     r1 = next(n for n in get_mcp["graph"]["nodes"] if n.get("refdes") == "R1" or n.get("id") == "r1")
     assert float(r1["value"]) == 2000.0
     meta = load_lab_meta(run_dir)
@@ -61,7 +61,7 @@ def test_restore_returns_agent_baseline_graph(tmp_path: Path, monkeypatch) -> No
     monkeypatch.setenv("EE_NO_SEED", "1")
     (tmp_path / "runs").mkdir()
     out = circuit_mcp(
-        "arc_circuit_lab_finish_solve",
+        "circuit_studio_finish_solve",
         {"problem": {"kind": "voltage_divider", "vin": 10, "r1": 1000, "r2": 1000, "tol": 1e-3}},
     )
     rid = out["run_id"]
@@ -113,10 +113,10 @@ def test_mcp_get_idempotent_on_retry(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "runs").mkdir()
     rid = circuit_mcp(
-        "arc_circuit_lab_open",
+        "circuit_studio_open",
         {"problem": {"kind": "voltage_divider", "vin": 5, "r1": 1, "r2": 1}},
     )["run_id"]
-    a = circuit_mcp("arc_circuit_lab_get", {"run_id": rid})
-    b = circuit_mcp("arc_circuit_lab_get", {"run_id": rid})
+    a = circuit_mcp("circuit_studio_get", {"run_id": rid})
+    b = circuit_mcp("circuit_studio_get", {"run_id": rid})
     assert a["graph"] == b["graph"]
     assert a["lab_meta"]["revision"] == b["lab_meta"]["revision"]

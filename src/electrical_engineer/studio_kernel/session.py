@@ -1,36 +1,61 @@
-"""op_log and cap checks shared by new studios. Control and Digital keep their own stores."""
+"""Session store shared by studios that keep a diagram per session (state kind ``session``).
+
+A session is one JSON file, ``.electrical-engineer/<studio>/<session_id>.json``, holding the diagram,
+a revision counter, an op log, undo/redo stacks and presence (who edited last). ``SessionStore``
+owns all of that: create, load, save (and publish to the studio's SSE stream), list recent
+sessions, log ops, undo and redo. A studio keeps only what is its own: its schema, its goldens and
+what an edit does to its diagram. See ``docs/studios/ADDING_A_STUDIO.md``.
+
+Undo model: the top of ``undo_stack`` is always the current diagram. An edit pushes the new diagram
+and clears ``redo_stack``; undo moves the top to ``redo_stack``; redo moves it back.
+"""
 
 from __future__ import annotations
 
 import json
 import time
+import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+UNDO_KEEP = 64
 
 
 class SessionError(ValueError):
     pass
 
 
-def append_op(payload: dict[str, Any], op: dict[str, Any], author: str) -> dict[str, Any]:
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def _copy(value: Any) -> Any:
+    return json.loads(json.dumps(value))
+
+
+def append_op(
+    payload: dict[str, Any], op: dict[str, Any], author: str, *, snapshot: bool = True, strict: bool = True
+) -> dict[str, Any]:
+    """Log an op and bump the revision.
+
+    ``snapshot`` pushes the diagram as a new undo step and clears redo (an edit). Create, undo and
+    redo pass ``snapshot=False`` because they manage the stacks themselves. ``strict`` refuses an
+    author other than human or agent; otherwise it is recorded as agent.
+    """
     if author not in ("human", "agent"):
-        raise SessionError("author must be human or agent")
-    entry = {
-        "id": f"op-{len(payload.get('op_log') or []) + 1}",
-        "ts_ms": int(time.time() * 1000),
-        "author": author,
-        **op,
-    }
+        if strict:
+            raise SessionError("author must be human or agent")
+        author = "agent"
+    entry = {"id": f"op-{len(payload.get('op_log') or []) + 1}", "ts_ms": _now_ms(), "author": author, **op}
     payload.setdefault("op_log", []).append(entry)
     payload["revision"] = int(payload.get("revision") or 0) + 1
     payload["updated_at_ms"] = entry["ts_ms"]
-    diagram = payload.get("diagram")
-    if diagram is not None:
-        snapshot = json.loads(json.dumps(diagram))
-        payload.setdefault("undo_stack", []).append(snapshot)
-        if len(payload["undo_stack"]) > 64:
-            payload["undo_stack"] = payload["undo_stack"][-64:]
-    payload["redo_stack"] = []
+    if snapshot and payload.get("diagram") is not None:
+        payload.setdefault("undo_stack", []).append(_copy(payload["diagram"]))
+        payload["redo_stack"] = []
+        if len(payload["undo_stack"]) > UNDO_KEEP:
+            payload["undo_stack"] = payload["undo_stack"][-UNDO_KEEP:]
     return entry
 
 
@@ -44,3 +69,237 @@ def studio_dir(name: str, root: Path) -> Path:
     d = root / ".electrical-engineer" / safe
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def relative_time(ts_ms: int) -> str:
+    delta = max(0, (_now_ms() - ts_ms) // 1000)
+    if delta < 60:
+        return "just now"
+    if delta < 3600:
+        return f"{delta // 60}m ago"
+    if delta < 86400:
+        return f"{delta // 3600}h ago"
+    return f"{delta // 86400}d ago"
+
+
+def history_flags(payload: dict[str, Any]) -> dict[str, bool]:
+    """Whether undo/redo have anything to do (the undo stack's top is the current diagram)."""
+    return {"can_undo": len(payload.get("undo_stack") or []) > 1, "can_redo": bool(payload.get("redo_stack"))}
+
+
+class SessionStore:
+    """File-backed sessions for one studio.
+
+    ``name`` is the folder under ``.electrical-engineer/`` and ``prefix`` starts every session id
+    (``cs-``, ``ds-``). ``error`` is the studio's own error type, so callers keep catching what they
+    catch today. ``merge_window_ms`` > 0 folds rapid repeats of one edit on one target (typing a
+    value digit by digit) into one undo step.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        prefix: str,
+        *,
+        error: type[Exception] = SessionError,
+        merge_window_ms: int = 0,
+        root: Callable[[], Path] | None = None,
+    ) -> None:
+        self.name, self.prefix, self.error, self.merge_window_ms = name, prefix, error, merge_window_ms
+        self._default_root = root
+
+    # --- files -------------------------------------------------------------------------------
+
+    def dir(self, root: Path | None = None) -> Path:
+        if root is None:
+            if self._default_root is None:
+                from electrical_engineer.runner.runs import project_root
+
+                root = project_root()
+            else:
+                root = self._default_root()
+        return studio_dir(self.name, root)
+
+    def new_id(self) -> str:
+        return f"{self.prefix}{uuid.uuid4().hex[:12]}"
+
+    def path(self, session_id: str, root: Path | None = None) -> Path:
+        sid = "".join(c for c in session_id if c.isalnum() or c in "-_")
+        return self.dir(root) / f"{sid}.json"
+
+    def load(self, session_id: str, root: Path | None = None) -> dict[str, Any]:
+        path = self.path(session_id, root)
+        if not path.is_file():
+            raise self.error(f"unknown session {session_id}")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise self.error("corrupt session file")
+        return data
+
+    def save(self, session_id: str, payload: dict[str, Any], root: Path | None = None) -> None:
+        self.path(session_id, root).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        try:
+            from electrical_engineer.ui_server.studio_events import publish
+        except ImportError:
+            return
+        publish(
+            session_id,
+            {
+                "type": "session",
+                "revision": payload.get("revision"),
+                "presence": payload.get("presence"),
+                "last_op": (payload.get("op_log") or [])[-1:],
+            },
+        )
+
+    # --- lifecycle ---------------------------------------------------------------------------
+
+    def create(
+        self,
+        diagram: dict[str, Any],
+        *,
+        author: str,
+        target: str,
+        detail: dict[str, Any] | None = None,
+        session_id: str | None = None,
+        extra: dict[str, Any] | None = None,
+        presence_author: str = "system",
+        root: Path | None = None,
+    ) -> dict[str, Any]:
+        """Start a session on ``diagram`` (the first undo step) and save it.
+
+        ``session_id`` defaults to a new random id; pass one for a stable id (a run's session).
+        """
+        sid = session_id or self.new_id()
+        payload: dict[str, Any] = {
+            "session_id": sid,
+            "revision": 0,
+            "diagram": diagram,
+            "op_log": [],
+            "undo_stack": [_copy(diagram)],
+            "redo_stack": [],
+            "presence": {"agent_editing": False, "last_author": presence_author, "highlight_until_ms": 0},
+            "updated_at_ms": _now_ms(),
+            **(extra or {}),
+        }
+        op: dict[str, Any] = {"op": "create", "target": target}
+        if detail is not None:
+            op["detail"] = detail
+        append_op(payload, op, author, snapshot=False, strict=False)
+        self.save(sid, payload, root)
+        return payload
+
+    def list(
+        self, root: Path | None = None, *, limit: int = 12, keep: Callable[[str, str], bool] | None = None
+    ) -> list[dict[str, Any]]:
+        """Most recently changed sessions with a title. ``keep(session_id, title)`` filters more."""
+        items: list[dict[str, Any]] = []
+        for path in sorted(self.dir(root).glob(f"{self.prefix}*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            sid = str(data.get("session_id") or path.stem)
+            title = str((data.get("diagram") or {}).get("title") or "").strip()
+            if not title or (keep is not None and not keep(sid, title)):
+                continue
+            updated = int(data.get("updated_at_ms") or 0)
+            items.append(
+                {
+                    "session_id": sid,
+                    "title": title,
+                    "relative_time": relative_time(updated) if updated else "",
+                    "revision": data.get("revision") or 0,
+                    "updated_at_ms": updated,
+                }
+            )
+            if len(items) >= limit:
+                break
+        return items
+
+    # --- edits -------------------------------------------------------------------------------
+
+    def _merges_with_last(self, payload: dict[str, Any], op: str, target: str | None, author: str) -> bool:
+        if not self.merge_window_ms or target is None:
+            return False
+        if payload.get("redo_stack") or len(payload.get("undo_stack") or []) < 2:
+            return False
+        log = payload.get("op_log") or []
+        last = log[-1] if log else None
+        if not last or last.get("op") != op or last.get("target") != target or last.get("author") != author:
+            return False
+        return _now_ms() - int(last.get("ts_ms") or 0) <= self.merge_window_ms
+
+    def commit(
+        self,
+        session_id: str,
+        diagram: dict[str, Any],
+        *,
+        author: str,
+        op: str,
+        target: str | None = None,
+        detail: dict[str, Any] | None = None,
+        agent_hold_ms: int = 0,
+        root: Path | None = None,
+    ) -> dict[str, Any]:
+        """Save an edited diagram as one undo step (or fold it into the last, see merge_window_ms).
+
+        An edit that changes nothing is logged but adds no undo step. ``agent_hold_ms`` keeps the
+        "agent is editing" badge up that long after an agent's edit.
+        """
+        payload = self.load(session_id, root)
+        unchanged = diagram == payload.get("diagram")
+        merge = self._merges_with_last(payload, op, target, author)
+        payload["diagram"] = diagram
+        body: dict[str, Any] = {"op": op, "target": target}
+        if detail:
+            body["detail"] = detail
+        entry = append_op(payload, body, author, snapshot=not (unchanged or merge), strict=False)
+        if merge and not unchanged:
+            payload["undo_stack"][-1] = _copy(diagram)
+            payload["redo_stack"] = []
+        now = _now_ms()
+        presence = payload.setdefault("presence", {"agent_editing": False, "last_author": author, "highlight_until_ms": 0})
+        presence["last_author"] = author
+        presence["agent_editing"] = author == "agent"
+        presence["highlight_until_ms"] = now + (4000 if author == "agent" else 1500)
+        if author == "agent" and agent_hold_ms:
+            presence["agent_editing_until_ms"] = now + agent_hold_ms
+        self.save(session_id, payload, root)
+        return {
+            "session_id": session_id,
+            "revision": payload["revision"],
+            "diagram": diagram,
+            "last_op": entry,
+            "presence": presence,
+            **history_flags(payload),
+        }
+
+    def undo(self, session_id: str, *, author: str = "human", root: Path | None = None) -> dict[str, Any]:
+        payload = self.load(session_id, root)
+        stack = payload.get("undo_stack") or []
+        if len(stack) < 2:
+            raise self.error("nothing to undo")
+        current = stack.pop()
+        # Older sessions may hold repeated snapshots; skip any identical to the current diagram.
+        while len(stack) > 1 and stack[-1] == current:
+            stack.pop()
+        payload.setdefault("redo_stack", []).append(current)
+        payload["diagram"] = _copy(stack[-1])
+        append_op(payload, {"op": "undo"}, author, snapshot=False, strict=False)
+        self.save(session_id, payload, root)
+        return {"session_id": session_id, "diagram": payload["diagram"], "revision": payload["revision"], **history_flags(payload)}
+
+    def redo(self, session_id: str, *, author: str = "human", root: Path | None = None) -> dict[str, Any]:
+        payload = self.load(session_id, root)
+        rstack = payload.get("redo_stack") or []
+        if not rstack:
+            raise self.error("nothing to redo")
+        restored = rstack.pop()
+        payload["diagram"] = _copy(restored)
+        payload.setdefault("undo_stack", []).append(restored)
+        append_op(payload, {"op": "redo"}, author, snapshot=False, strict=False)
+        self.save(session_id, payload, root)
+        return {"session_id": session_id, "diagram": payload["diagram"], "revision": payload["revision"], **history_flags(payload)}

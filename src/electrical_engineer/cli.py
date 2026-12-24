@@ -18,6 +18,7 @@ COMMANDS = (
     "hosts",
     "control-studio",
     "digital-studio",
+    "studio",
     "lab",
     "reference",
 )
@@ -94,8 +95,17 @@ def build_parser() -> argparse.ArgumentParser:
     ds.add_argument("--golden", default=None)
     ds.add_argument("--input-string", default="")
     ds.add_argument("--out")
+    st = sub.add_parser(
+        "studio",
+        help="Any registered studio: list them, list a studio's tools, or call a tool (same result as over MCP)",
+    )
+    st.add_argument("action", choices=("list", "tools", "call"))
+    st.add_argument("target", nargs="?", help="tools: a studio id; call: a tool name")
+    st.add_argument("--args", dest="tool_args", default="{}", help="call: the tool's arguments as a JSON object")
     sy = sub.add_parser("syllabus", help="Run a syllabus studio simulator")
-    sy.add_argument("studio", choices=("dcdc", "rectifier", "inverter", "signals", "bridge", "smith", "machine", "power", "idmt", "digital", "circuit", "meter"))
+    from electrical_engineer.studio_kernel.simulators import KINDS as SIMULATOR_KINDS
+
+    sy.add_argument("studio", choices=SIMULATOR_KINDS)
     sy.add_argument("--params", default="{}", help="JSON object of studio inputs")
     lab = sub.add_parser("lab", help="Shared lab artifacts on runs (circuit)")
     lab.add_argument(
@@ -225,14 +235,17 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if not out.get("empty") else 1
         print(args.action)
         return 0
+    if args.cmd == "studio":
+        return _studio_command(args)
     if args.cmd == "syllabus":
         import json
 
         from electrical_engineer.studio_kernel.mcp_tools import handle_tool
 
         params = json.loads(args.params)
-        print(json.dumps(handle_tool("syllabus_simulate", {"studio": args.studio, "params": params}), indent=2))
-        return 0
+        out = handle_tool("syllabus_simulate", {"studio": args.studio, "params": params})
+        print(json.dumps(out, indent=2))
+        return 1 if out.get("ok") is False else 0
     if args.cmd == "control-studio":
         import json
         from pathlib import Path
@@ -323,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         if not run_dir.is_dir():
             create_run_dir(root, rid)
         if args.action == "get":
-            out = mcp_lab.handle_tool("arc_circuit_lab_get", {"run_id": rid})
+            out = mcp_lab.handle_tool("circuit_studio_get", {"run_id": rid})
             print(json.dumps(out, indent=2))
             return 0 if "error" not in out else 1
         if args.action == "finish":
@@ -338,7 +351,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if verify.get("ok") else 1
         if args.action == "simulate":
             prob = json.loads(args.problem) if args.problem else {}
-            out = mcp_lab.handle_tool("arc_circuit_lab_simulate", {"run_id": rid, "problem": prob})
+            out = mcp_lab.handle_tool("circuit_studio_simulate", {"run_id": rid, "problem": prob})
             print(json.dumps(out, indent=2))
             return 0 if out.get("ok") else 1
         if args.action == "open":
@@ -411,3 +424,36 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def _studio_command(args) -> int:
+    """`electrical-engineer studio list | tools <id> | call <tool> --args JSON`, from the studio registry."""
+    import json
+
+    from electrical_engineer.studio_kernel import registry
+
+    if args.action == "list":
+        for s in registry.summaries():
+            print(f"{s['id']:<10} {s['state']:<10} {s['tool_prefix']:<17} {len(s['tools']):>2} tools  {s['title']}")
+        return 0
+    if args.action == "tools":
+        spec = registry.get(args.target or "")
+        if spec is None:
+            ids = ", ".join(s.id for s in registry.studios())
+            print(f"unknown studio {args.target!r}; one of: {ids}", file=sys.stderr)
+            return 2
+        for tool in spec.tools:
+            first = str(tool.get("description", "")).strip().splitlines()[0] if tool.get("description") else ""
+            print(f"{tool['name']}: {first}")
+        return 0
+    if not args.target:
+        print("studio call needs a tool name, e.g. studio call signals_studio_get_state", file=sys.stderr)
+        return 2
+    try:
+        call_args = json.loads(args.tool_args)
+    except json.JSONDecodeError as exc:
+        print(f"--args is not JSON: {exc}", file=sys.stderr)
+        return 2
+    out = registry.call_tool(args.target, call_args)
+    print(json.dumps(out, indent=2, default=str))
+    return 1 if registry.is_error(out) else 0

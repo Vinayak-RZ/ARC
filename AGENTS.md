@@ -28,6 +28,10 @@ Product execution graph **complete through H1** on `cursor/ee-product-execution-
 - **Reference library:** curated open/factual EE data in `src/electrical_engineer/reference/data/`; retrieve via `electrical-engineer reference search|get` or MCP `arc_reference_search` / `arc_reference_get`. Agent skill: [`skills/reference/SKILL.md`](skills/reference/SKILL.md). Coverage and gaps: [`docs/reference/COVERAGE.md`](docs/reference/COVERAGE.md), [`docs/reference/GAPS.md`](docs/reference/GAPS.md). When a problem names a standard curve, conductor, IEEE case, or limit table, **look it up and cite** — do not assume constants.
 - **Provenance honesty:** Never write `Web-verify:`, `web-verified`, or similar in answers/notes unless the same run has `evidence/web_sources.json` (or `host_submit.json`) with **URL + quoted snippet + timestamp** per claim source. Use `arc_reference_get` / `reference engine` for NEC/IEEE tables, then `arc_web_evidence_submit` when you need a verified label. Otherwise say **unverified (from memory)**. CLI gate: `electrical-engineer provenance audit <file>`.
 
+## Studios
+
+Every studio (Control, Digital, Signals, Circuit, syllabus simulators, lab collab) registers one `StudioSpec` in `src/electrical_engineer/studio_kernel/registry.py`; the MCP server builds its studio tools from that registry. To add or extend a studio, follow [`docs/studios/ADDING_A_STUDIO.md`](docs/studios/ADDING_A_STUDIO.md) and copy [`docs/studios/template/example_studio/`](docs/studios/template/example_studio/). Never import a studio by name in `mcp/server.py`.
+
 ## UI and visual design
 
 Product UI work must follow [`docs/design/DESIGN.md`](docs/design/DESIGN.md) (Learning Lab / Cobalt tokens) and the `.cursor/skills/product-thinking` skill before changing layout or copy. Encode tokens once in `ui/src/tokens.css` and `ui/src/tokens.js`; keep `src/electrical_engineer/visual_kit/design_tokens.py` aligned for matplotlib output.

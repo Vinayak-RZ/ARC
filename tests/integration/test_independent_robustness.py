@@ -14,11 +14,11 @@ from electrical_engineer.engines.spice_runner import simulator_status
 def test_mcp_add_part_duplicate_id_error(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "runs").mkdir()
-    rid = circuit_mcp("arc_circuit_lab_open", {"problem": {"kind": "voltage_divider", "vin": 10, "r1": 1, "r2": 1}})[
+    rid = circuit_mcp("circuit_studio_open", {"problem": {"kind": "voltage_divider", "vin": 10, "r1": 1, "r2": 1}})[
         "run_id"
     ]
     out = circuit_mcp(
-        "arc_circuit_lab_add_part",
+        "circuit_studio_add_part",
         {"run_id": rid, "id": "r1", "type": "resistor", "value": 1},
     )
     assert "error" in out or out.get("ok") is False
@@ -29,7 +29,7 @@ def test_mcp_simulate_empty_graph(tmp_path: Path, monkeypatch) -> None:
     (tmp_path / "runs").mkdir()
     rid = "empty-graph"
     (tmp_path / "runs" / rid).mkdir()
-    out = circuit_mcp("arc_circuit_lab_simulate", {"run_id": rid, "problem": {}})
+    out = circuit_mcp("circuit_studio_simulate", {"run_id": rid, "problem": {}})
     assert out.get("error") or out.get("unchecked") or not out.get("ok", True)
 
 
@@ -38,7 +38,7 @@ def test_extreme_component_values_simulate_or_fail_cleanly(tmp_path: Path, monke
     monkeypatch.chdir(tmp_path)
     (tmp_path / "runs").mkdir()
     out = circuit_mcp(
-        "arc_circuit_lab_finish_solve",
+        "circuit_studio_finish_solve",
         {
             "problem": {
                 "kind": "voltage_divider",

@@ -250,19 +250,19 @@ def test_mcp_lab_surface() -> None:
     from electrical_engineer.collab.mcp_tools import TOOL_DEFS as COLLAB_TOOL_DEFS
 
     names = {t["name"] for t in mcp_lab.TOOL_DEFS}
-    assert "arc_circuit_lab_finish_solve" in names
-    assert any(t["name"] == "arc_lab_finish_control" for t in COLLAB_TOOL_DEFS)
+    assert "circuit_studio_finish_solve" in names
+    assert any(t["name"] == "lab_collab_finish_control" for t in COLLAB_TOOL_DEFS)
 
 
 def test_agent_mcp_build_divider(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "runs").mkdir(exist_ok=True)
     out = circuit_mcp(
-        "arc_circuit_lab_finish_solve",
+        "circuit_studio_finish_solve",
         {
             "problem": {"kind": "voltage_divider", "vin": 12, "r1": 3000, "r2": 1000, "tol": 1e-3},
         },
     )
     assert out.get("run_id")
-    get = circuit_mcp("arc_circuit_lab_get", {"run_id": out["run_id"]})
+    get = circuit_mcp("circuit_studio_get", {"run_id": out["run_id"]})
     assert get["graph"]["nodes"]

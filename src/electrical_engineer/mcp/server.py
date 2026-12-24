@@ -1,4 +1,12 @@
-"""JSON-RPC MCP stdio. Never waits on humans. 5–7 always-on verbs."""
+"""JSON-RPC MCP stdio. Never waits on humans.
+
+Two kinds of tools:
+
+- ``CORE_TOOLS``: the always-on verbs (catalog, retrieve, attach, propose, label, clarify, plus
+  reference, evidence, visual kit and trap checks), defined and handled in this file.
+- Studio tools: assembled from ``studio_kernel.registry``. Each studio registers a ``StudioSpec``;
+  this file never imports a studio by name. See ``docs/studios/ADDING_A_STUDIO.md``.
+"""
 
 from __future__ import annotations
 
@@ -9,22 +17,11 @@ from typing import Any
 
 from electrical_engineer.capabilities import CapabilityError, bind
 from electrical_engineer.catalog import list_workflow_ids
-from electrical_engineer.circuit.mcp_tools import TOOL_DEFS as CIRCUIT_TOOLS
-from electrical_engineer.circuit.mcp_tools import handle_tool as circuit_handle
-from electrical_engineer.collab.mcp_tools import TOOL_DEFS as COLLAB_TOOLS
-from electrical_engineer.collab.mcp_tools import handle_tool as collab_handle
 from electrical_engineer.compose.graph import ComposeError, compose
-from electrical_engineer.control_studio.mcp_tools import TOOL_DEFS as CONTROL_STUDIO_TOOLS
-from electrical_engineer.control_studio.mcp_tools import handle_tool as control_studio_handle
-from electrical_engineer.digital_studio.mcp_tools import TOOL_DEFS as DIGITAL_STUDIO_TOOLS
-from electrical_engineer.digital_studio.mcp_tools import handle_tool as digital_studio_handle
 from electrical_engineer.rag.retrieve import retrieve
 from electrical_engineer.runner.fsm import parse_recipe
 from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
-from electrical_engineer.signals_studio.mcp_tools import TOOL_DEFS as SIGNALS_STUDIO_TOOLS
-from electrical_engineer.signals_studio.mcp_tools import handle_tool as signals_studio_handle
-from electrical_engineer.studio_kernel.mcp_tools import TOOL_DEFS as SYLLABUS_TOOLS
-from electrical_engineer.studio_kernel.mcp_tools import handle_tool as syllabus_handle
+from electrical_engineer.studio_kernel import registry
 from electrical_engineer.unchecked import UNCHECKED
 
 ASK_ON_MCP = {"photo-to-netlist", "compose-from-parts", "control-diagram-to-model"}
@@ -39,7 +36,7 @@ HOST_ATTACHMENTS = frozenset(
     }
 )
 
-TOOLS = [
+CORE_TOOLS = [
     {
         "name": "list_workflows",
         "description": "List named workflow ids",
@@ -176,7 +173,13 @@ TOOLS = [
             "required": ["solution_trace"],
         },
     },
-] + CONTROL_STUDIO_TOOLS + DIGITAL_STUDIO_TOOLS + SIGNALS_STUDIO_TOOLS + SYLLABUS_TOOLS + CIRCUIT_TOOLS + COLLAB_TOOLS
+]
+
+TOOLS = CORE_TOOLS + registry.studio_tools()
+
+
+class MethodNotFound(ValueError):
+    """A JSON-RPC method this server does not implement."""
 
 
 def fail_closed(run_id: str | None = None) -> dict[str, Any]:
@@ -445,34 +448,51 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             payload = verify_trace_payload(trace)
             payload["waits"] = False
             return _ok(payload)
-        if name.startswith("control_studio_"):
-            return _ok(control_studio_handle(name, args))
-        if name.startswith("digital_studio_"):
-            return _ok(digital_studio_handle(name, args))
-        if name.startswith("signals_studio_"):
-            out = signals_studio_handle(name, args)
-            return _ok(out, error="error" in out)
-        if name == "syllabus_simulate":
-            return _ok(syllabus_handle(name, args))
-        if name.startswith("arc_circuit_"):
-            return _ok(circuit_handle(name, args))
-        if name.startswith("arc_lab_"):
-            return _ok(collab_handle(name, args))
-        return _ok({"error": f"unknown tool {name}", "waits": False}, error=True)
-    if method == "notifications/initialized":
+        if registry.owner(str(name)) is not None:
+            out = registry.call_tool(str(name), args)
+            return _ok(out, error=registry.is_error(out))
+        return _ok({"ok": False, "error": f"unknown tool {name}", "waits": False}, error=True)
+    if method == "ping":
+        return {}
+    if method.startswith("notifications/"):
         return None
-    raise ValueError(method)
+    raise MethodNotFound(method)
+
+
+def _reply(msg_id: Any, *, result: Any = None, error: dict[str, Any] | None = None) -> str:
+    body: dict[str, Any] = {"jsonrpc": "2.0", "id": msg_id}
+    if error is not None:
+        body["error"] = error
+    else:
+        body["result"] = result
+    return json.dumps(body) + "\n"
 
 
 def serve(stdin=None, stdout=None) -> None:
+    """Read JSON-RPC lines until EOF. A bad line or a failing call gets an error reply; the loop goes on."""
     stdin = stdin or sys.stdin
     stdout = stdout or sys.stdout
     for line in stdin:
         line = line.strip()
         if not line:
             continue
-        msg = json.loads(line)
-        result = handle(msg.get("method", ""), msg.get("params"))
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError as exc:
+            stdout.write(_reply(None, error={"code": -32700, "message": f"parse error: {exc}"}))
+            stdout.flush()
+            continue
+        if not isinstance(msg, dict):
+            stdout.write(_reply(None, error={"code": -32600, "message": "request must be an object"}))
+            stdout.flush()
+            continue
+        try:
+            result = handle(str(msg.get("method") or ""), msg.get("params"))
+            reply = _reply(msg.get("id"), result=result)
+        except MethodNotFound as exc:
+            reply = _reply(msg.get("id"), error={"code": -32601, "message": f"method not found: {exc}"})
+        except Exception as exc:  # noqa: BLE001 - keep serving; report the failure to the host
+            reply = _reply(msg.get("id"), error={"code": -32603, "message": f"{type(exc).__name__}: {exc}"})
         if "id" in msg:
-            stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}) + "\n")
+            stdout.write(reply)
             stdout.flush()

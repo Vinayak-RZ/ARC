@@ -14,6 +14,7 @@ from electrical_engineer.digital_studio.schema import StudioError, parse_diagram
 from electrical_engineer.digital_studio.simulate import simulate_sequence
 from electrical_engineer.digital_studio.sync import table_from_fsm
 from electrical_engineer.digital_studio.validate import validate
+from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
@@ -334,3 +335,17 @@ def _seq_tool(args: dict[str, Any]) -> dict[str, Any]:
     result["ui_url"] = f"{ui_page_url()}?view=studio&tab=digital&session={sid}" if sid else None
     result["waits"] = False
     return result
+
+
+STUDIO = StudioSpec(
+    id="digital",
+    title="Digital Studio",
+    tool_prefix="digital_studio_",
+    state="session",
+    tools=tuple(TOOL_DEFS),
+    handle=handle_tool,
+    sessions=session_mod.STORE,
+    ui_tab="digital",
+    summary="State machines, state tables, K-map minimisation, gate timing and hazards.",
+    routes="electrical_engineer.ui_server.digital_studio_routes:register_digital_studio_routes",
+)

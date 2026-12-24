@@ -43,7 +43,7 @@ problem = {
 }
 g = series_rlc_graph(vin=10, r_ohm=10, l_h=0.01, c_f=1e-4)
 rid = new_run_id()
-mcp_lab.handle_tool("arc_circuit_lab_open", {"run_id": rid})
+mcp_lab.handle_tool("circuit_studio_open", {"run_id": rid})
 (ROOT / "runs" / rid / "problem.json").write_text(json.dumps(problem))
 # Label only (no values): lets the lab bar name the problem like a normal agent run does.
 (ROOT / "runs" / rid / "summary.json").write_text(
@@ -69,17 +69,17 @@ with sync_playwright() as p:
     for n in g["nodes"]:
         built["nodes"].append(n)
         mcp_lab.handle_tool(
-            "arc_circuit_lab_set_graph", {"run_id": rid, "graph": json.loads(json.dumps(built))}
+            "circuit_studio_set_graph", {"run_id": rid, "graph": json.loads(json.dumps(built))}
         )
         page.wait_for_timeout(550)
     for e in g["edges"]:
         built["edges"].append(e)
         mcp_lab.handle_tool(
-            "arc_circuit_lab_set_graph", {"run_id": rid, "graph": json.loads(json.dumps(built))}
+            "circuit_studio_set_graph", {"run_id": rid, "graph": json.loads(json.dumps(built))}
         )
         page.wait_for_timeout(450)
     mark("build_done")
-    mcp_lab.handle_tool("arc_circuit_lab_finish_solve", {"run_id": rid, "problem": problem})
+    mcp_lab.handle_tool("circuit_studio_finish_solve", {"run_id": rid, "problem": problem})
     page.locator(".studio-circuit-results .se-waveform").first.wait_for(timeout=60000)
     page.get_by_text("Agrees", exact=False).first.wait_for(timeout=60000)
     mark("agent_verified")
