@@ -1,7 +1,20 @@
 import { useCallback, useEffect } from "react";
 import { useNodesInitialized, useReactFlow, useUpdateNodeInternals } from "@xyflow/react";
 
+// Default floor keeps block text readable at the default panel widths. Once the student has
+// dragged a splitter, fit may zoom out further so a narrowed canvas shows the whole loop
+// instead of cropping it.
 const MIN_ZOOM = 0.6;
+const MIN_ZOOM_RESIZED = 0.4;
+const SPLIT_KEYS = ["arc.layout.control.results", "arc.layout.control.palette"];
+
+function fitMinZoom() {
+  try {
+    return SPLIT_KEYS.some((k) => window.localStorage.getItem(k) != null) ? MIN_ZOOM_RESIZED : MIN_ZOOM;
+  } catch {
+    return MIN_ZOOM;
+  }
+}
 const MAX_ZOOM = 1.25;
 
 export function useFitContent() {
@@ -10,7 +23,7 @@ export function useFitContent() {
     (duration = 0) => {
       const edgeCount = getEdges().length;
       if (edgeCount < 1) return;
-      fitView({ padding: 0.05, duration, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, includeHiddenNodes: false });
+      fitView({ padding: 0.05, duration, minZoom: fitMinZoom(), maxZoom: MAX_ZOOM, includeHiddenNodes: false });
     },
     [fitView, getEdges],
   );

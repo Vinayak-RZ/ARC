@@ -1,0 +1,45 @@
+/* Resizable panel handles (DESIGN.md section 6, "Resizable panels"). */
+.arc-splitter-frame {
+  position: relative;
+  pointer-events: none;
+  z-index: 6;
+  min-width: 0;
+  min-height: 0;
+}
+.arc-splitter {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  background: transparent;
+  outline: none;
+}
+.arc-splitter-x { top: 0; bottom: 0; width: 8px; cursor: col-resize; }
+.arc-splitter-x.arc-splitter-end { left: -4px; }
+.arc-splitter-x.arc-splitter-start { right: -4px; }
+.arc-splitter-y { left: 0; right: 0; height: 8px; cursor: row-resize; }
+.arc-splitter-y.arc-splitter-end { top: -4px; }
+.arc-splitter-y.arc-splitter-start { bottom: -4px; }
+.arc-splitter::after {
+  content: "";
+  position: absolute;
+  background: var(--ee-color-primary, #285fc5);
+  border-radius: 1px;
+  opacity: 0;
+}
+.arc-splitter-x::after { top: 0; bottom: 0; left: 3px; width: 2px; }
+.arc-splitter-y::after { left: 0; right: 0; top: 3px; height: 2px; }
+.arc-splitter:hover::after {
+  opacity: 1;
+  transition: opacity 80ms linear 120ms;
+}
+.arc-splitter:focus-visible::after,
+.arc-splitter.is-dragging::after {
+  opacity: 1;
+  transition: none;
+}
+body.arc-resizing { user-select: none; -webkit-user-select: none; }
+body.arc-resizing-x, body.arc-resizing-x * { cursor: col-resize !important; }
+body.arc-resizing-y, body.arc-resizing-y * { cursor: row-resize !important; }
+@media (prefers-reduced-motion: reduce) {
+  .arc-splitter:hover::after { transition: none; }
+}
