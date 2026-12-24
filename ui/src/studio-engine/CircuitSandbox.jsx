@@ -1173,7 +1173,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     return (
       <div className={`lab-surface lab-surface-circuit${linkedRunId ? " has-linked-run" : ""} is-pe-study`}>
         {collabChrome}
-        <div ref={shellRef} className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
+        <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
           <div className="cs-app control-studio studio studio-circuit-app is-pe-study">
             <header className="studio-bar" aria-label="Circuit toolbar">
               <div className="studio-bar-title">
@@ -1305,7 +1305,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         onResetPreset={() => loadExample(presetId || "rlc")}
         onClearCanvas={clearCanvas}
       />
-      <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
+      <div ref={shellRef} className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
         <div
           ref={studioRef}
           className={`cs-studio-v2 studio-circuit-app${dockCollapsed ? " is-dock-collapsed" : ""}${
