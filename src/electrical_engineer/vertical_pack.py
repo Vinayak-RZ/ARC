@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
+import tempfile
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
@@ -227,6 +229,7 @@ def write_state(
         "arc_repo": str(arc_root),
         "hosts": list(hosts),
         "installed_paths": paths,
+        "sha256": {rel: _digest(into / rel) for rel in paths if Path(rel) not in MCP_FILES.values()},
     }
     path.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
     return path
@@ -258,28 +261,83 @@ def install_pack(into: Path, host: str = "all") -> list[Path]:
     return written
 
 
-def uninstall_pack(into: Path) -> list[Path]:
+# The only files install creates, besides the settings files it merges into.
+_INSTALLED = re.compile(
+    r"\.(cursor|claude|codex)/(agents/ee[-_][\w-]+\.(md|toml)|skills/arc-ee[\w-]*/SKILL\.md)"
+)
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _current_digests(hosts: list[str]) -> dict[str, str]:
+    """Digests of what this version installs, for a state file from before they were recorded."""
+    from electrical_engineer.hosts_install import install as install_agents
+
+    with tempfile.TemporaryDirectory(prefix="arc-pack-") as tmp:
+        root = Path(tmp)
+        out: dict[str, str] = {}
+        for host in hosts:
+            for path in [*install_agents(root, host=host), *install_skills(root, host, repo_root())]:
+                out[path.relative_to(root).as_posix()] = _digest(path)
+        return out
+
+
+def uninstall_pack(into: Path) -> tuple[list[Path], list[str]]:
+    """Remove what install added. Returns (removed files, files left alone and why)."""
     target = Path(into)
     state = state_path(target)
     if not state.is_file():
-        return []
-    data = json.loads(state.read_text(encoding="utf-8"))
+        return [], []
+    data = _parse_settings(state, state.read_text(encoding="utf-8"), json.loads)
+    listed, recorded = data.get("installed_paths"), data.get("sha256")
+    rels = [str(r).replace("\\", "/") for r in listed] if isinstance(listed, list) else []
+    if isinstance(recorded, dict):
+        digests = {str(k).replace("\\", "/"): v for k, v in recorded.items()}
+    else:
+        digests = _current_digests([h for h in MCP_FILES if any(r.startswith(f".{h}/") for r in rels)])
+    inside = target.resolve()
     removed: list[Path] = []
-    for rel in data.get("installed_paths") or []:
+    left: list[str] = []
+    settings: list[tuple[Path, str]] = []
+    remove: list[Path] = []
+    for rel in rels:
+        host = next((h for h, p in MCP_FILES.items() if p.as_posix() == rel), None)
+        # The name is judged before the disk is touched.
+        if host is None and not _INSTALLED.fullmatch(rel):
+            left.append(f"{rel} (not a file Arc installs)")
+            continue
         path = target / rel
-        if path.is_file():
-            path.unlink()
-            removed.append(path)
-            parent = path.parent
-            if parent.name != ".cursor" and parent.name != ".claude" and parent.name != ".codex":
-                try:
-                    parent.rmdir()
-                except OSError:
-                    pass
+        if not path.is_file():
+            continue
+        if not path.resolve().is_relative_to(inside):
+            left.append(f"{rel} (leads outside this folder)")
+        elif host is not None:
+            # The settings file is the student's: take Arc's server out, keep the rest.
+            settings.append(_merged_mcp(target, host, None))
+        elif _digest(path) != digests.get(rel):
+            left.append(f"{rel} (changed since it was installed)")
+        else:
+            remove.append(path)
+    for path, text in settings:
+        if text.strip():
+            write_keeping_backup(path, text)
+        else:
+            remove.append(path)
+    for path in remove:
+        path.unlink()
+        removed.append(path)
+        parent = path.parent
+        if parent.name not in {".cursor", ".claude", ".codex"} and parent != target:
+            try:
+                parent.rmdir()
+            except OSError:
+                pass
     state.unlink()
     if state.parent.exists() and not any(state.parent.iterdir()):
         state.parent.rmdir()
-    return removed
+    return removed, left
 
 
 def matlab_status() -> dict[str, Any]:
@@ -359,7 +417,7 @@ def smoke_contract(into: Path | None = None) -> dict[str, bool]:
         assert (target / ".cursor/skills/arc-ee/SKILL.md").is_file()
         assert (target / ".cursor/skills/arc-ee-web-verify/SKILL.md").is_file()
         assert (target / ".cursor/agents/ee-circuits.md").is_file()
-        removed = uninstall_pack(target)
+        removed, _left = uninstall_pack(target)
         assert removed, "uninstall removed nothing"
         assert not state_path(target).exists()
     except (AssertionError, OSError, ValueError, FileNotFoundError):

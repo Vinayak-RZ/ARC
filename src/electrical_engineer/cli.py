@@ -418,8 +418,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(path)
             return 0
         if args.hosts_cmd == "uninstall":
-            for path in vertical_pack.uninstall_pack(_Path(args.into)):
+            removed, left = vertical_pack.uninstall_pack(_Path(args.into))
+            for path in removed:
                 print(path)
+            for note in left:
+                print(f"left alone: {note}", file=sys.stderr)
             return 0
         if args.hosts_cmd == "doctor":
             print(json.dumps(vertical_pack.doctor(), indent=2))

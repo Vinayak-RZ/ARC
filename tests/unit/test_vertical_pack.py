@@ -226,3 +226,66 @@ def test_install_backs_up_an_edited_skill_or_agent(tmp_path: Path) -> None:
     for rel in (".claude/agents/ee-circuits.md", ".claude/skills/arc-ee/SKILL.md"):
         assert (tmp_path / rel).read_text(encoding="utf-8") != "mine"
         assert (tmp_path / f"{rel}.arc-backup").read_text(encoding="utf-8") == "mine"
+
+
+def test_uninstall_keeps_the_students_settings(tmp_path: Path) -> None:
+    into = _student_folder(tmp_path)
+    vertical_pack.install_pack(into, host="all")
+    _removed, left = vertical_pack.uninstall_pack(into)
+    assert left == []
+    for rel in (".cursor/mcp.json", ".mcp.json"):
+        assert json.loads((into / rel).read_text(encoding="utf-8")) == JSON_BEFORE
+    assert _toml(into / ".codex/config.toml") == tomllib.loads(TOML_BEFORE)
+    assert (into / ".mcp.json.arc-backup").is_file()
+
+
+@pytest.mark.parametrize("old_state", [False, True])
+def test_uninstall_only_removes_files_it_installed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], old_state: bool
+) -> None:
+    from electrical_engineer.cli import main
+
+    into = tmp_path / "hw"
+    into.mkdir()
+    vertical_pack.install_pack(into, host="cursor")
+    outside = [tmp_path / "x.txt", tmp_path / "abs.txt", tmp_path / "ee-x.md"]
+    essay = into / "essay.txt"
+    for path in [*outside, essay]:
+        path.write_text("keep", encoding="utf-8")
+    edited = into / ".cursor" / "agents" / "ee-circuits.md"
+    edited.write_text("my notes", encoding="utf-8")
+    state = vertical_pack.state_path(into)
+    data = json.loads(state.read_text(encoding="utf-8"))
+    extra = ["../x.txt", str(outside[1]), ".cursor/agents/../../../ee-x.md", "essay.txt", 7]
+    data["installed_paths"] += extra
+    if old_state:
+        del data["sha256"]
+    else:
+        data["sha256"] |= {str(p): vertical_pack._digest(essay) for p in extra}
+    state.write_text(json.dumps(data), encoding="utf-8")
+
+    assert main(["hosts", "uninstall", "--into", str(into)]) == 0
+    err = capsys.readouterr().err
+    for name in ("../x.txt", "abs.txt", "ee-x.md", "essay.txt", "ee-circuits.md (changed"):
+        assert name in err
+    assert err.count("left alone") == 6
+    for path in [*outside, essay, edited]:
+        assert path.is_file()
+    assert set(_files(into)) == {"essay.txt", str(Path(".cursor/agents/ee-circuits.md"))}
+
+
+def test_uninstall_does_not_follow_a_link_out_of_the_folder(tmp_path: Path) -> None:
+    into, other = tmp_path / "hw", tmp_path / "other"
+    vertical_pack.install_pack(into, host="cursor")
+    (into / ".cursor").rename(other)
+    try:
+        (into / ".cursor").symlink_to(other, target_is_directory=True)
+    except OSError:
+        import _winapi
+
+        _winapi.CreateJunction(str(other), str(into / ".cursor"))
+    before = _files(other)
+    removed, left = vertical_pack.uninstall_pack(into)
+    assert removed == []
+    assert left and all("outside this folder" in note for note in left)
+    assert _files(other) == before
