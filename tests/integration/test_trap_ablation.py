@@ -100,10 +100,11 @@ def test_ablation_t12_pu_base_not_transformer_only() -> None:
         v_system_kv=13.8,
     )
     bare = abs(x_xf_100)
-    assert abs(arc["z1_pu"] - (0.1j + 0.1j)) < 1e-9
+    # Z_ohm = 0.2*13.8^2/50; divided by 13.8^2/100 gives 0.4 pu (a machine looks larger on a larger base)
+    assert abs(arc["z1_pu"] - (0.4j + 0.1j)) < 1e-9
     assert abs(bare - 0.1) < 1e-9
     assert abs(abs(arc["z1_pu"]) - bare) > 0.05
-    assert abs(impedance_pu_on_new_base(x_gen_50, s_old_mva=50, s_new_mva=100, v_old_kv=13.8, v_new_kv=13.8) - 0.1j) < 1e-12
+    assert abs(impedance_pu_on_new_base(x_gen_50, s_old_mva=50, s_new_mva=100, v_old_kv=13.8, v_new_kv=13.8) - 0.4j) < 1e-12
 
 
 def test_ablation_t13_ed_penalty_beats_naive_lambda() -> None:
