@@ -40,6 +40,7 @@ function readUrlState() {
 
 export function AppShell() {
   const view = useLayout((s) => s.view);
+  const sidebarCollapsed = useLayout((s) => s.sidebarCollapsed);
   const id = useLayout((s) => s.currentRunId);
   const learnSubjectId = useLayout((s) => s.learnSubjectId);
   const setLearnTab = useLayout((s) => s.setLearnTab);
@@ -258,7 +259,7 @@ export function AppShell() {
   else if (view === "library") workspace = renderSlot("rag.inventory");
   else if (view === "settings") workspace = <SettingsPage onRunsChange={reload} initialTab={settingsTab} />;
   return (
-    <div className="product-shell">
+    <div className={sidebarCollapsed ? "product-shell is-sidebar-collapsed" : "product-shell"}>
       <a className="skip" href="#workspace">
         Skip to workspace
       </a>
