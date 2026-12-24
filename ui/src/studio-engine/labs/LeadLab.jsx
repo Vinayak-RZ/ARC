@@ -6,6 +6,8 @@ import { registerLab } from "./registry.js";
 import { postProgress } from "../../hooks/useLearn.js";
 import { openMatchingProblem } from "./openExample.js";
 
+const fmt = (v, digits, unit = "") => (Number.isFinite(v) ? `${v.toFixed(digits)}${unit}` : "—");
+
 export function LeadLab() {
   const [K, setK] = useState(10);
   const [a, setA] = useState(1);
@@ -79,27 +81,27 @@ export function LeadLab() {
         <>
           <div className="card">
             <div className="learn-code-label">PM unc</div>
-            <strong>{design.pmUnc.toFixed(2)}°</strong>
+            <strong>{fmt(design.pmUnc, 2, "°")}</strong>
           </div>
           <div className="card">
             <div className="learn-code-label">PM comp</div>
-            <strong>{design.pmComp != null ? `${design.pmComp.toFixed(2)}°` : "—"}</strong>
+            <strong>{fmt(design.pmComp, 2, "°")}</strong>
           </div>
           <div className="card">
             <div className="learn-code-label">α</div>
-            <strong>{design.alpha.toFixed(3)}</strong>
+            <strong>{fmt(design.alpha, 3)}</strong>
           </div>
           <div className="card">
             <div className="learn-code-label">τ</div>
-            <strong>{design.tau.toFixed(4)}</strong>
+            <strong>{fmt(design.tau, 4)}</strong>
           </div>
           <div className="card">
             <div className="learn-code-label">ωm</div>
-            <strong>{design.wm.toFixed(3)} rad/s</strong>
+            <strong>{fmt(design.wm, 3, " rad/s")}</strong>
           </div>
           <div className="card">
             <div className="learn-code-label">1/α</div>
-            <strong>{design.networkGain.toFixed(3)}</strong>
+            <strong>{fmt(design.networkGain, 3)}</strong>
           </div>
         </>
       }
@@ -109,6 +111,7 @@ export function LeadLab() {
         <p className="hint">
           EET-123 lead design: φm = PMtarget − PMunc + ε → α → ωm at −10 log10(α) → τ = 1/(ωm√α).
           Default plant K=10, a=1, b=0 uses hard-coded PMunc = 17.96°.
+          {design.feasible ? "" : ` No design: one lead section adds 0° to 90°, and this needs φm = ${fmt(design.phiM, 1)}°.`}
         </p>
       }
     >
