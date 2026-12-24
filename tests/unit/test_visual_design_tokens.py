@@ -14,17 +14,17 @@ from electrical_engineer.visual_kit.design_tokens import (
 
 def test_light_theme_learning_lab_palette() -> None:
     t = get_theme("light")
-    assert t.canvas == LL_CANVAS == "#FAFAF9"
+    assert t.canvas == LL_CANVAS == "#F4F6F8"
     assert t.surface == "#FFFFFF"
-    assert t.ink == "#202020"
-    assert t.muted == "#70706c"
-    assert t.body == "#5F5F5C"
-    assert t.primary == LL_COBALT == "#2F6FEB"
+    assert t.ink == "#1B2430"
+    assert t.muted == "#59697C"
+    assert t.body == "#465568"
+    assert t.primary == LL_COBALT == "#285FC5"
     assert t.primary_dark == "#1D47A3"
     assert t.copper == "#E07A3F"
-    assert t.success == "#2F9E6A"
+    assert t.success == "#1A6B45"
     assert t.fault == t.critical == "#D0312D"
-    assert t.hairline == "#E4E4E2"
+    assert t.hairline == "#D5DDE6"
     assert t.bg == t.surface
     assert t.font_family == "DejaVu Sans"
     assert "Geist" in FONT_SANS_STACK

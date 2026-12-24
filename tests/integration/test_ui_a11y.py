@@ -39,10 +39,10 @@ def test_skip_link_and_no_wan() -> None:
     assert "named runs · exact token unchecked" not in shell
     assert 'register("rag.inventory"' in root
     library = _read("slots", "library.jsx")
-    assert "Add a PDF you have rights to; it stays on this machine." in library
+    assert "Your books stay on this machine" in library
     assert 'aria-label="Book"' in library
     assert "I have rights to this file." in library
-    assert "Search tagged books" in library
+    assert "Search your books" in library
     assert "No passages for that query." in library
     problems = _read("pages", "ProblemsPage.jsx")
     assert "No problems yet" in problems
