@@ -232,7 +232,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   });
   const shellRef = useRef(null);
   const drawerSplit = useResizable({
-    key: "circuit.activity", cssVar: "--lab-drawer-w", axis: "x", defaultPx: 320, minPx: 240, maxPx: 560,
+    key: "circuit.activity", cssVar: "--lab-drawer-w", axis: "x", defaultPx: 320, minPx: 300, maxPx: 560,
     side: "end", containerRef: shellRef, minOtherPx: 480, enabled: Boolean(linkedRunId),
   });
   const dockSplit = useResizable({
