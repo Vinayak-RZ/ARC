@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from electrical_engineer.engines.pu_base import aggregate_fault_impedance, impedance_pu_on_new_base
 
 
@@ -29,3 +31,8 @@ def test_aggregate_includes_gen_and_xfmr() -> None:
     # gen 0.2 pu on 50 MVA is 0.4 pu on 100 MVA, plus 0.1 pu transformer
     assert abs(out["z1_pu"] - (0.4j + 0.1j)) < 1e-9
     assert len(out["table"]) == 2
+
+
+def test_no_elements_is_not_a_zero_impedance() -> None:
+    with pytest.raises(ValueError, match="element"):
+        aggregate_fault_impedance([], s_system_mva=100, v_system_kv=13.8)

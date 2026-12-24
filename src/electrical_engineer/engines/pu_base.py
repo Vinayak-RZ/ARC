@@ -28,6 +28,8 @@ def aggregate_fault_impedance(
     v_system_kv: float,
 ) -> dict[str, Any]:
     """Convert each element to system base and return Z1/Z2/Z0 sum table."""
+    if not elements:
+        raise ValueError("at least one impedance element is required")
     rows: list[dict[str, Any]] = []
     z1 = 0j
     z2 = 0j
