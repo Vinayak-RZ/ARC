@@ -63,8 +63,9 @@
 .cx-slider output { text-align: right; font-variant-numeric: tabular-nums; }
 .cx-say { margin: 0; font-size: 19px; line-height: 28px; font-weight: 600; min-height: 28px; }
 .cx-say.is-bad { color: var(--ee-semantic-down); }
-.cx-goal { margin: 0; font-size: 15px; line-height: 22px; color: var(--ee-color-body); }
-.cx-goal strong { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; color: var(--ee-color-primary); }
+.cx-goal { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; font-size: 15px; line-height: 22px; color: var(--ee-color-body); }
+.cx-goal strong { display: inline-flex; align-items: baseline; gap: 4px; margin-right: 6px; color: var(--ee-color-primary); }
+.cx-goal svg { align-self: center; }
 .cx-goal.is-done strong { color: var(--ee-semantic-up-text, var(--ee-semantic-up)); }
 .cx-why { font-size: 14px; color: var(--ee-color-body); }
 .cx-why summary { cursor: pointer; width: fit-content; color: var(--ee-color-primary); }
