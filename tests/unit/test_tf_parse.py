@@ -28,7 +28,7 @@ def test_lead_block_is_a_transfer_function():
 
 
 def test_feedback_transfer_function_is_h():
-    from electrical_engineer.control_studio.compose import _unity_from_wired
+    from electrical_engineer.control_studio.compose import compose_closed_loop
 
     diagram = {
         "schema": "arc.control_studio.v1",
@@ -47,7 +47,7 @@ def test_feedback_transfer_function_is_h():
             {"id": "w3", "from": "g:out", "to": "y:in"},
         ],
     }
-    sys, meta = _unity_from_wired(diagram)
+    sys, meta = compose_closed_loop(diagram)
     assert meta["feedback"] == "h"
     # T(0) = G(0) / (1 + H G(0)) = 1 / (1+2) 
     assert float(sys.dcgain()) == pytest.approx(1.0 / 3.0, rel=1e-3)

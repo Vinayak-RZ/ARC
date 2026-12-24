@@ -58,7 +58,8 @@ def analyze(diagram: dict[str, Any], *, run_dir: Path | None = None) -> dict[str
 
     return {
         "ok": True,
-        "unchecked": False,
+        "unchecked": bool(meta["unchecked_reasons"]),
+        "unchecked_reasons": meta["unchecked_reasons"],
         "num": num,
         "den": den,
         "poles": [complex(p).real for p in poles] if poles else [],
