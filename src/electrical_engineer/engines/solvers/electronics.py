@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import itertools
-
 from electrical_engineer.engines.solvers.spec import Param, SolverSpec
 
 _VAR_NAMES = "ABCDEF"
@@ -17,22 +15,26 @@ def bjt_divider_bias(
     re: float,
     beta: float,
     vbe: float = 0.7,
+    vce_sat: float = 0.2,
 ) -> dict:
     if r1 <= 0 or r2 <= 0 or rc <= 0 or re <= 0 or beta <= 0:
         raise ValueError("resistances and beta must be positive")
     vth = vcc * r2 / (r1 + r2)
     rth = (r1 * r2) / (r1 + r2)
-    denom = rth + (beta + 1) * re
-    ib = (vth - vbe) / denom if denom > 0 else 0.0
+    ib = max(vth - vbe, 0.0) / (rth + (beta + 1) * re)
     ic = beta * ib
-    ie = ib * (beta + 1)
-    vce = vcc - ic * rc - ie * re
-    if ic <= 0:
-        region = "cutoff"
-    elif vce < vbe:
+    region = "active" if ib > 0 else "cutoff"
+    if vcc - ic * rc - (ib + ic) * re < vce_sat:
+        # Ic = beta Ib no longer holds; VCE is held at vce_sat, which leaves the base and collector loops:
+        #   (Rth + RE) Ib + RE Ic = Vth - VBE,   RE Ib + (RC + RE) Ic = VCC - VCE(sat)
         region = "saturation"
-    else:
-        region = "active"
+        det = (rth + re) * (rc + re) - re * re
+        ib, ic = (
+            ((vth - vbe) * (rc + re) - re * (vcc - vce_sat)) / det,
+            ((vcc - vce_sat) * (rth + re) - re * (vth - vbe)) / det,
+        )
+    ie = ib + ic
+    vce = vcc - ic * rc - ie * re
     return {
         "ic_A": ic,
         "ib_A": ib,
@@ -196,42 +198,37 @@ def _covers(implicant: str, minterm: int, n_vars: int) -> bool:
     return True
 
 
+def _minimum_cover(primes: list[str], minterms: list[int], n_vars: int) -> list[str]:
+    """Fewest literals, then fewest terms, such that every minterm is covered (exact integer program)."""
+    import numpy as np
+    from scipy.optimize import Bounds, LinearConstraint, milp
+
+    covers = np.array([[_covers(p, m, n_vars) for p in primes] for m in minterms], dtype=float)
+    cost = [(len(primes) + 1) * (n_vars - p.count("-")) + 1 for p in primes]
+    res = milp(
+        cost,
+        constraints=LinearConstraint(covers, lb=1),
+        integrality=np.ones(len(primes)),
+        bounds=Bounds(0, 1),
+        options={"mip_rel_gap": 0},
+    )
+    if not res.success:
+        raise ValueError(f"no minimal cover found: {res.message}")
+    return [p for p, x in zip(primes, res.x) if x > 0.5]
+
+
 def kmap_minimize(n_vars: float, minterms: list, dont_cares: list | None = None) -> dict:
     n_vars = int(n_vars)
     if not 2 <= n_vars <= 6:
         raise ValueError("n_vars must be between 2 and 6")
     dc = {int(x) for x in (dont_cares or [])}
     mt = {int(x) for x in minterms}
-    work = mt | dc
-    primes = sorted(_qm_prime_implicants(n_vars, work))
-    essential: list[str] = []
-    covered = set()
-    for p in primes:
-        hits = {m for m in mt if _covers(p, m, n_vars)}
-        if len(hits) == 1:
-            essential.append(p)
-            covered |= hits
-    remaining = mt - covered
-    candidate = set(essential)
-    if remaining:
-        covers_for: list[tuple[str, set[int]]] = []
-        for p in primes:
-            hits = {m for m in mt if _covers(p, m, n_vars)}
-            if hits:
-                covers_for.append((p, hits))
-        best_score = 10**9
-        best_pick: set[str] = set(candidate)
-        for r in range(len(covers_for) + 1):
-            for combo in itertools.combinations(covers_for, r):
-                pick = set(candidate) | {p for p, _ in combo}
-                if not all(any(_covers(p, m, n_vars) for p in pick) for m in mt):
-                    continue
-                sop = " + ".join(_bits_to_term(p) for p in sorted(pick))
-                score = _sop_literal_count(sop)
-                if score < best_score:
-                    best_score = score
-                    best_pick = pick
-        candidate = best_pick
+    if any(not 0 <= m < 2**n_vars for m in mt | dc):
+        raise ValueError(f"minterms and don't-cares must be between 0 and {2**n_vars - 1}")
+    if not mt:
+        return {"literal_count": 0.0, "sop": "0", "n_terms": 0, "prime_implicants": []}
+    primes = [p for p in sorted(_qm_prime_implicants(n_vars, mt | dc)) if any(_covers(p, m, n_vars) for m in mt)]
+    candidate = _minimum_cover(primes, sorted(mt), n_vars)
     selected = sorted(candidate)
     terms = [_bits_to_term(p) for p in dict.fromkeys(selected)]
     sop = " + ".join(terms)
@@ -254,6 +251,7 @@ SPECS: dict[str, SolverSpec] = {
             Param("re"),
             Param("beta"),
             Param("vbe", default=0.7),
+            Param("vce_sat", default=0.2),
         ),
         value_key="ic_A",
         unit="A",
