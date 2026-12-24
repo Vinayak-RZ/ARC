@@ -237,7 +237,7 @@ export function CircuitHeaderControls({
                     onRun?.();
                   }}
                 >
-                  Run simulation (ngspice transient)
+                  Run simulation (response over time)
                 </button>
               </div>
             ) : null}

@@ -3,6 +3,9 @@ import { CheckCircle2, ChevronDown, ChevronUp, Info } from "lucide-react";
 import { CircuitWaveformPlot, TRACE_COLORS, traceColor } from "./CircuitWaveformPlot.jsx";
 import { HelpButton } from "../../components/HelpButton.jsx";
 import { HELP } from "./help.js";
+import { dockStatus, measurementBasis } from "./dockState.js";
+import { EngineInstall, SystemPicker } from "../../components/EngineInstall.jsx";
+import { detectSystem, helpFor } from "../../lib/engineHelp.js";
 
 function fmt(n, digits = 3) {
   if (!Number.isFinite(n)) return "—";
@@ -58,6 +61,23 @@ function NetlistLine({ text }) {
   );
 }
 
+/** Why the last run failed, in full. A missing simulator also gets its install steps. */
+function DockError({ error }) {
+  const [system, setSystem] = useState(detectSystem);
+  return (
+    <div className="cs-dock-error">
+      <p role="alert" data-testid="circuit-sim-error">{error.message}</p>
+      {error.needsSimulator ? (
+        <>
+          <p>Install it with the steps for your computer, restart Arc, then run the simulation again.</p>
+          <SystemPicker value={system} onChange={setSystem} />
+          <EngineInstall help={helpFor("ngspice (SPICE)")} system={system} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 /** Full-width Circuit Studio results dock: Waveforms / Measurements / Netlist. */
 export function CircuitDock({
   collapsed,
@@ -68,11 +88,13 @@ export function CircuitDock({
   sim,
   labVerify = null,
   simError = null,
+  notice = "",
+  stale = false,
 }) {
   const traces = sim?.traces || [];
   const measurements = sim?.measurements || null;
   const cir = sim?.cir || "";
-  const verified = Boolean(labVerify?.matched);
+  const verified = Boolean(labVerify?.matched) && !stale && !simError;
 
   const [visible, setVisible] = useState({});
 
@@ -106,18 +128,7 @@ export function CircuitDock({
   const showPeakPill = overshoot >= 0.5;
   const tEndMs = Number(sim?.t_end_ms || 20);
 
-  let status = "Not simulated";
-  let statusClass = "";
-  if (simBusy) {
-    status = "Simulating…";
-    statusClass = "is-busy";
-  } else if (simError) {
-    status = simError;
-    statusClass = "is-err";
-  } else if (sim?.ok) {
-    status = `Simulation complete (${sim.engine || "ngspice"})`;
-    statusClass = "is-ok";
-  }
+  const status = dockStatus({ busy: simBusy, error: simError, notice, sim, stale });
 
   const measureRows = [
     { key: "vc_peak", label: "V(c), peak", value: `${fmt(peakV)} V`, testId: "measured-vc-peak" },
@@ -132,7 +143,7 @@ export function CircuitDock({
   ].filter(Boolean);
 
   const tableRows = [
-    ...measureRows.map((r) => ({ metric: r.label, value: r.value, basis: "ngspice transient" })),
+    ...(sim?.ok ? measureRows : []).map((r) => ({ metric: r.label, value: r.value, basis: measurementBasis(sim?.engine) })),
     Number.isFinite(Number(measurements?.zeta ?? sim?.result?.zeta))
       ? {
           metric: "ζ",
@@ -174,8 +185,8 @@ export function CircuitDock({
         </div>
         <div className="cs-dock-status">
           <HelpButton topic={HELP.results} label="What does this mean?" testId="help-circuit-results" />
-          <span className={`cs-status-dot ${statusClass}`} aria-hidden />
-          <span>{status}</span>
+          <span className={`cs-status-dot ${status.tone}`} aria-hidden />
+          <span className="cs-dock-status-text" data-testid="circuit-sim-status">{status.text}</span>
           {verified ? (
             <span className="cs-verified-pill">
               <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden />
@@ -199,8 +210,9 @@ export function CircuitDock({
         </div>
       </div>
       {!collapsed ? (
-        <div className="cs-dock-body">
-          {tab === "waveforms" ? (
+        <div className={`cs-dock-body${stale ? " is-stale" : ""}`}>
+          {simError && !simBusy ? <DockError error={simError} /> : null}
+          {simError && !simBusy ? null : tab === "waveforms" ? (
             !sim?.ok && !simBusy ? (
               <p className="cs-dock-empty">
                 Run simulation to plot waveforms and measure peak, settling, and overshoot.
@@ -262,7 +274,7 @@ export function CircuitDock({
             )
           ) : null}
 
-          {tab === "measurements" ? (
+          {!simError && tab === "measurements" ? (
             <div className="cs-meas-table-wrap">
               <div className="cs-meas-table-toolbar">
                 <CopyButton
@@ -299,12 +311,12 @@ export function CircuitDock({
             </div>
           ) : null}
 
-          {tab === "netlist" ? (
+          {!simError && tab === "netlist" ? (
             <div className="cs-netlist-wrap">
               <div className="cs-netlist-toolbar">
                 <div className="cs-netlist-meta">
                   <span className="cs-netlist-title">SPICE netlist</span>
-                  <span className="cs-netlist-hint">arc.circuit.v1 → ngspice</span>
+                  <span className="cs-netlist-hint">compiled from your drawing</span>
                 </div>
                 <CopyButton label="Copy netlist" getText={() => cir || ""} />
               </div>

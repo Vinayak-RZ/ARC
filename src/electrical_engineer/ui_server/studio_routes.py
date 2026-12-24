@@ -311,7 +311,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
                 peak = float(vc["points"][peak_idx][1])
                 t_peak_s = float(vc["points"][peak_idx][0]) / 1000.0
             final_v = float(vc["points"][-1][1]) if vc and vc.get("points") else float(gen_problem["v_step"])
-            backend = (sim.get("simulator") or {}).get("backend") or sim.get("engine") or "ngspice"
+            backend = sim.get("tool") or (sim.get("simulator") or {}).get("backend")
             return {
                 "ok": True,
                 "engine": backend,
@@ -373,10 +373,12 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             trace = {**trace, "vc_trace_ms": sim_trace["vc_trace_ms"]}
         peak = float(sim.get("simulated") if sim.get("simulated") is not None else trace.get("Vc_peak_V"))
         trace = {**trace, "Vc_peak_V": peak}
-        backend = (sim.get("simulator") or {}).get("backend") or sim.get("engine") or "ngspice"
+        backend = sim.get("tool") or (sim.get("simulator") or {}).get("backend")
         param_strip = format_series_rlc_param_strip(parsed)
-        overshoot_pct = float(trace.get("overshoot_pct") or 0.0)
         step_v = float(problem.get("v_step") or 10.0)
+        # From the simulated peak: the dock credits this number to the simulator.
+        overshoot_pct = max(0.0, (peak - step_v) / step_v * 100.0)
+        trace["overshoot_pct"] = overshoot_pct
         final_v = step_v
         if overshoot_pct < 0.5 and sim_trace.get("vc_trace_ms"):
             final_v = float(sim_trace["vc_trace_ms"][-1][1])
@@ -398,10 +400,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             "vc_peak_v": float(peak),
             "t_peak_ms": float(trace.get("t_Vc_peak_s") or 0) * 1000,
             "final_v": float(final_v),
-            "settling_2pct_ms": float(
-                trace.get("settling_2pct_entry_s") or trace.get("settling_time_2pct_s") or 0
-            )
-            * 1000,
+            "settling_2pct_ms": float(sim_trace.get("settling_2pct_entry_s") or 0) * 1000,
             "overshoot_pct": overshoot_pct,
             "zeta": trace.get("zeta"),
             "omega_n_rad_s": trace.get("omega_n_rad_s"),

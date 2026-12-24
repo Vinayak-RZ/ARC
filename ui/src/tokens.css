@@ -539,14 +539,6 @@ body { margin: 0; background: var(--ee-color-canvas); height: 100dvh; overflow: 
   pointer-events: none;
   text-align: right;
 }
-.cs-app.control-studio.studio.studio-circuit-app .studio-circuit-msg {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
-  margin: 0;
-}
 .studio-circuit-presets {
   grid-area: presets;
   display: flex;

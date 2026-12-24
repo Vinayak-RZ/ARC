@@ -6,7 +6,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from electrical_engineer.circuit.graph import parse_graph, probe_for_capacitor
+from electrical_engineer.circuit.graph import (
+    graph_electrical_signature,
+    parse_graph,
+    probe_for_capacitor,
+)
 from electrical_engineer.circuit.netlist import CompileError, compile_netlist
 from electrical_engineer.engines.spice_runner import run_spice_netlist, simulator_status
 
@@ -46,7 +50,12 @@ def simulate_graph(
         }
     )
     sim_status = simulator_status()
-    out: dict[str, Any] = {"simulator": sim_status, "engine": "circuit_graph_sim"}
+    out: dict[str, Any] = {
+        "simulator": sim_status,
+        "engine": "circuit_graph_sim",
+        # Lets a later reader tell whether the circuit changed after this run.
+        "graph_signature": graph_electrical_signature(parsed),
+    }
     if not sim_status.get("available"):
         out.update({"ok": False, "skipped": True, "reason": sim_status.get("reason"), "unchecked": True})
         (run_dir / "lab_simulate.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
