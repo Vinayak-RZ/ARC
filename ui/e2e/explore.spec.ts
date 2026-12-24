@@ -15,6 +15,16 @@ test("lessons open from Learn and from a course page, and Back returns to the li
   await expect(page.getByRole("heading", { name: "What does a pole do?" })).toBeVisible();
 });
 
+test("a course page lists its topics, a topic opens in the map, and links to its lesson", async ({ page }) => {
+  await page.goto(`${BASE}/?view=learn&subject=eec-202`);
+  const topics = page.getByRole("region", { name: "Topics to revise" });
+  await expect(topics.getByRole("button")).toHaveCount(3);
+  await topics.getByRole("button", { name: /bridge/i }).click();
+  await expect(page).toHaveURL(/tab=revision&focus=bridges/);
+  await page.getByRole("button", { name: /Try it: Balancing a bridge/ }).click();
+  await expect(page.getByRole("heading", { name: "How can zero tell you a value?" })).toBeVisible();
+});
+
 test("Control Studio switches between Explore and Build", async ({ page }) => {
   await page.goto(`${BASE}/?view=studio&tab=control&mode=explore`);
   await expect(page.getByRole("heading", { name: "What does a pole do?" })).toBeVisible({ timeout: 30_000 });

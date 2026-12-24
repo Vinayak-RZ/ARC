@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { useCurriculum, useAchievements, postProgress, tryRecipe } from "../hooks/useLearn.js";
 import { MascotState } from "../components/MascotState.jsx";
 import { LessonLink } from "../explore/ExplorePage.jsx";
 import { lessonsForCourse } from "../explore/registry.js";
+import { useRevisionGraph } from "../revision/useRevision.js";
 
 const CONTENT_TABS = [
   { id: "notes", label: "Notes" },
@@ -19,6 +21,31 @@ function syncEmbeddedTheme(event) {
   event.currentTarget.contentWindow?.postMessage(
     { type: "arc-theme", theme: document.documentElement.dataset.theme || "light" },
     "*",
+  );
+}
+
+/** The course's topics from the revision map, in study order, each opening its formulas there. */
+function CourseTopics({ subjectId, onNavigate }) {
+  const { data } = useRevisionGraph();
+  const topics = (data?.concepts || []).filter((c) => c.subject === subjectId);
+  if (!topics.length) return null;
+  return (
+    <section aria-label="Topics to revise">
+      <h2 className="learn-group-label">Topics to revise</h2>
+      <ul className="rv-rows learn-topic-rows">
+        {topics.map((t) => (
+          <li key={t.id}>
+            <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: t.id })}>
+              <span className="rv-row-main">
+                <span className="rv-row-title">{t.title}</span>
+                <span className="rv-row-meta">{t.idea}</span>
+              </span>
+              <ArrowRight size={14} aria-hidden className="rv-row-go" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -57,6 +84,8 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
   const notesFile = notesFiles.find((n) => n.url === selectedNotesUrl) || notesFiles[0];
   const practiceFiles = (subject?.notes || []).filter((n) => n.kind === "practice" && n.available);
   const originalLabs = (subject?.notes || []).filter((n) => n.kind === "lab" && n.available);
+  // With nothing of its own to show, a course page is just its lessons and topics.
+  const hasMaterial = Boolean(subject?.topics?.length || notesFiles.length || practiceFiles.length || originalLabs.length);
   const iframeSrc = notesFile
     ? notesFile.url + (topic?.anchor ? `#${topic.anchor}` : "")
     : null;
@@ -155,17 +184,19 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
             </a>
           ) : null}
         </p>
-        <p className="home-lede">
-          {(subject.notes || []).some((n) => n.available)
-            ? "Study material available"
-            : subject.source === "provided"
-              ? "Syllabus only"
-              : "Inferred syllabus"}
-          {" · "}
-          {subject.progress?.total
-            ? `${subject.progress?.done || 0} / ${subject.progress.total} topics`
-            : "Not started"}
-        </p>
+        {hasMaterial ? (
+          <p className="home-lede">
+            {(subject.notes || []).some((n) => n.available)
+              ? "Study material available"
+              : subject.source === "provided"
+                ? "Syllabus only"
+                : "Inferred syllabus"}
+            {" · "}
+            {subject.progress?.total
+              ? `${subject.progress?.done || 0} / ${subject.progress.total} topics`
+              : "Not started"}
+          </p>
+        ) : null}
       </header>
 
       {lessonsForCourse(subject.code).length ? (
@@ -177,6 +208,9 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
         </section>
       ) : null}
 
+      {subject.topics?.length ? null : <CourseTopics subjectId={subject.id} onNavigate={onNavigate} />}
+
+      {hasMaterial ? (
       <div className={subject.topics?.length ? "learn-subject-layout" : "learn-subject-layout is-single"}>
         {subject.topics?.length ? (
           <aside className="learn-outline" aria-label="Topics">
@@ -331,6 +365,8 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
           ) : null}
         </div>
       </div>
+
+      ) : null}
 
       {toast ? (
         <div className="learn-toast" role="status">
