@@ -64,3 +64,16 @@ def test_upload_tag_and_query(tmp_path) -> None:
     assert body["empty"] is False
     miss = client.post("/api/rag/query", json={"query": "ohm", "book_id": "missing-book"})
     assert miss.json()["empty"] is True
+
+
+def test_upload_keeps_greek_and_maths_symbols(tmp_path) -> None:
+    """Windows' default encoding cannot write these, and most EE notes have them."""
+    (tmp_path / "workflows").mkdir()
+    client = TestClient(create_app(tmp_path))
+    text = "Cutoff: \u03c9 = 1/RC, C = 4.7 \u03bcF, gain = \u2212R2/R1, R = 10 k\u03a9"
+    up = client.post(
+        "/api/rag/upload?rights=true&filename=filters.md", content=text.encode("utf-8")
+    )
+    assert up.status_code == 200
+    hit = client.post("/api/rag/query", json={"query": "cutoff gain"}).json()
+    assert text in hit["passages"][0]["text"]
