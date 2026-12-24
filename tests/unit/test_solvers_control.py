@@ -120,3 +120,29 @@ def test_lag_refuses_a_target_it_cannot_meet() -> None:
     with pytest.raises(ValueError, match="never falls through"):
         _solve("lag_compensator", num=[1], den=[1, 1, 0, 0], pm_target_deg=40)  # 1/(s^2(s+1)) starts at -180
 
+
+@pytest.mark.parametrize(
+    ("num", "den", "y_ss", "stability"),
+    [
+        ([1], [1, -1], None, "unstable"),
+        ([1], [1, 0], None, "marginal"),
+        ([1], [1, 0.02, 1], 1.0, "stable"),  # G(0), however long the ringing lasts
+        ([3], [1, 2], 1.5, "stable"),
+    ],
+)
+def test_runner_final_value(tmp_path, num, den, y_ss, stability) -> None:
+    from electrical_engineer.engines.control_runner import run_control_plots
+
+    out = run_control_plots(tmp_path, {"num": num, "den": den})
+    assert out["y_ss"] == out["value"] == (None if y_ss is None else pytest.approx(y_ss))
+    assert out["stability"] == stability
+
+
+def test_composed_value_is_the_dc_gain() -> None:
+    from electrical_engineer.nodes.study import compose_control_blocks
+
+    loop = {"unity_feedback": {"forward": "G"}}
+    out = compose_control_blocks({"problem": {"blocks": [{"id": "G", "tf": "10/(s+2)"}], **loop}}, {})
+    assert out["value"] == pytest.approx(10 / 12)  # 10/(s + 12) at s = 0
+    out = compose_control_blocks({"problem": {"blocks": [{"id": "G", "tf": "1/s"}], "structure": "series"}}, {})
+    assert out["value"] is None

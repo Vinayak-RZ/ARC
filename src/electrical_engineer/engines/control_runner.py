@@ -73,7 +73,11 @@ def run_control_plots(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
         encoding="utf-8",
     )
 
-    y_ss = float(y[-1]) if len(y) else None
+    # A final value exists only when every pole is in the open left half-plane; it is then G(0).
+    from electrical_engineer.engines.solvers.control import routh_hurwitz
+
+    stability = routh_hurwitz(sys.den[0][0].tolist())["stability"]
+    y_ss = float(sys.num[0][0][-1] / sys.den[0][0][-1]) if stability == "stable" else None
     margins: dict[str, float] = {}
     try:
         from electrical_engineer.engines.control_margins import loop_margins
@@ -87,6 +91,7 @@ def run_control_plots(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
         "unchecked": False,
         "value": y_ss,
         "y_ss": y_ss,
+        "stability": stability,
         "paths": [str(bode_png), str(step_png), str(artifact_png), str(artifact_svg)],
         "bode_png": str(bode_png),
         "step_png": str(step_png),
