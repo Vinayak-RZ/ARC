@@ -52,7 +52,6 @@ def derive(problem: dict[str, Any], *, item_root: Path | None = None) -> dict[st
             analysis=analysis,
             f_hz=float(f_hz) if f_hz is not None else None,
             t_s=float(t_s) if t_s is not None else None,
-            dt=float(problem["dt"]) if problem.get("dt") is not None else None,
             probe=probe,
         )
     except MnaError as exc:
@@ -85,10 +84,10 @@ def derive(problem: dict[str, Any], *, item_root: Path | None = None) -> dict[st
 
 
 def _default_unit(probe: str, analysis: str) -> str:
-    p = probe.lower()
+    p = probe.lower().replace(" ", "")
     if p.startswith("ph("):
         return "deg"
-    if p.startswith("i("):
+    if p.startswith(("i(", "mag(i(")):
         return "A"
     if analysis == "ac" and p.startswith("mag("):
         return "V"
