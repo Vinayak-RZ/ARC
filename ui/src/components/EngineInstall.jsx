@@ -1,5 +1,6 @@
 import { Command } from "./Command.jsx";
 import { SYSTEMS } from "../lib/engineHelp.js";
+import "./SetupGuide.css";
 
 export function SystemPicker({ value, onChange }) {
   return (

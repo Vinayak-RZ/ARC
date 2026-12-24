@@ -45,6 +45,7 @@ import { CircuitToolbar } from "./circuit/CircuitToolbar.jsx";
 import { CircuitInspector } from "./circuit/CircuitInspector.jsx";
 import { CircuitDock } from "./circuit/CircuitDock.jsx";
 import { CircuitHeaderControls, defaultTitleForPreset } from "./circuit/CircuitHeaderControls.jsx";
+import { electricalSignature, engineOf, simulateFailure } from "./circuit/dockState.js";
 import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
 import "./circuit/circuit-studio.css";
@@ -183,6 +184,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [msg, setMsg] = useState("");
   const [fitKey, setFitKey] = useState(0);
   const [sim, setSim] = useState(null);
+  const [simError, setSimError] = useState(null);
   const [study, setStudy] = useState(null);
   const [simBusy, setSimBusy] = useState(false);
   const [labMeta, setLabMeta] = useState(null);
@@ -261,7 +263,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     return `Vc,peak = ${peakV.toFixed(3)} V at ${tFmt} ms`;
   }
 
-  function applyLabSimulate(labSimulate, labVerify, keep = null) {
+  /** `graph` is the circuit this result belongs to; null when it belongs to an earlier revision. */
+  function applyLabSimulate(labSimulate, labVerify, graph, keep = null) {
     if (!labSimulate?.ok && !labSimulate?.simulated) return;
     const trace = labSimulate.trace || labSimulate.spice || labSimulate;
     const peakV = Number(labSimulate.simulated ?? trace?.Vc_peak_V ?? labVerify?.simulated);
@@ -293,9 +296,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             },
           ]
         : []);
+    setSimError(null);
     setSim({
       ok: true,
-      engine: labSimulate.engine || labSimulate.simulator?.backend || keep?.engine || "ngspice",
+      graphSig: graph ? electricalSignature(graph) : "",
+      engine: engineOf(labSimulate) || keep?.engine || "",
       result,
       problem,
       headline: labSimulate.headline || rlcResultHeadline(result, problem),
@@ -362,7 +367,9 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
           setFitKey((k) => k + 1);
           const tracePts = body?.lab_simulate?.trace?.vc_trace_ms || body?.lab_simulate?.vc_trace_ms;
           if (tracePts?.length) {
-            applyLabSimulate(body.lab_simulate, body.lab_verify);
+            const shown = toFlow(currentGraph);
+            const outdated = body.lab_simulate.stale ?? body.lab_verify?.stale;
+            applyLabSimulate(body.lab_simulate, body.lab_verify, outdated ? null : fromFlow(shown.nodes, shown.edges));
           } else if (graph?.nodes?.length && autoSimForRun.current !== linkedRunId) {
             autoSimForRun.current = linkedRunId;
             void runSimulate(graph, { silent: true });
@@ -700,6 +707,9 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
 
   const patchPart = useCallback(
     (nodeId, patch) => {
+      // Enter commits a value and leaving the field commits it again; the repeat must not cost an undo.
+      const cur = nodesRef.current.find((n) => n.id === nodeId)?.data;
+      if (cur && Object.entries(patch).every(([k, v]) => cur[k] === v)) return;
       snapshot();
       userTouched.current = true;
       setNodes((ns) => {
@@ -806,6 +816,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setEdges(e);
     setPresetId(id);
     setSim(null);
+    setSimError(null);
     setStudy(null);
     setMsg("");
     setStudyErr("");
@@ -823,18 +834,18 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   }
 
   function copyNetlist() {
-    const text = sim?.cir || "";
+    const text = stale ? "" : sim?.cir || "";
     if (!text) {
-      setMsg("Run simulation to compile the SPICE netlist");
+      setMsg("Run the simulation first to get the netlist.");
       return;
     }
     void navigator.clipboard?.writeText(text);
   }
 
   function downloadCir() {
-    const text = sim?.cir || "";
+    const text = stale ? "" : sim?.cir || "";
     if (!text) {
-      setMsg("Run simulation to compile the SPICE netlist");
+      setMsg("Run the simulation first to get the netlist.");
       return;
     }
     const blob = new Blob([text], { type: "text/plain" });
@@ -901,6 +912,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       setDockCollapsed(false);
     }
     setMsg("");
+    setSimError(null);
     const graph =
       graphOverride && typeof graphOverride === "object" && graphOverride.schema
         ? graphOverride
@@ -928,7 +940,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         if (silent) {
           autoSimForRun.current = "";
         } else {
-          setMsg(body.error || "Simulate failed");
+          setSimError(simulateFailure(body));
         }
         setSim(null);
       } else {
@@ -939,6 +951,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         if (!body.headline && body.result) {
           body.headline = rlcResultHeadline(body.result, body.problem || params);
         }
+        body.graphSig = electricalSignature(graph);
         setSim(body);
         if (linkedRunId) {
           const vr = await fetch(`/api/runs/${linkedRunId}/lab/verify`, { method: "POST" });
@@ -948,13 +961,13 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             const labSim = payload.lab_verify?.simulate;
             const labTrace = labSim?.trace || labSim;
             if (labTrace?.vc_trace_ms?.length) {
-              applyLabSimulate(labSim, payload.lab_verify, body);
+              applyLabSimulate(labSim, payload.lab_verify, graph, body);
             }
           }
         }
       }
     } catch {
-      setMsg("Could not reach the solver.");
+      if (!silent) setSimError({ message: "Arc did not answer. Check that it is still running, then run the simulation again.", needsSimulator: false });
       setSim(null);
     } finally {
       if (!silent && token === simToken.current) setSimBusy(false);
@@ -981,6 +994,14 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       persist(next, edges);
     },
     [nodes, edges, persist, setNodes, snapshot],
+  );
+
+  // The other view modes show a different drawing on purpose, so only "yours" is compared.
+  const stale = useMemo(
+    () =>
+      Boolean(sim?.ok) &&
+      (!sim.graphSig || (viewMode === "yours" && sim.graphSig !== electricalSignature(fromFlow(nodes, edges)))),
+    [sim, viewMode, nodes, edges],
   );
 
   const diffChips = useMemo(() => {
@@ -1026,6 +1047,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   async function restoreAgent() {
     if (!linkedRunId) return;
     if (!window.confirm("Replace your changes with the agent's version?")) return;
+    const agentGraph = labMeta?.agent_seed_graph || labMeta?.agent_baseline_graph;
     setMsg("");
     try {
       const r = await fetch(`/api/runs/${linkedRunId}/lab/restore`, { method: "POST" });
@@ -1039,7 +1061,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       userTouched.current = false;
       loadLinkedRun(true);
       if (body.lab_verify?.simulate?.trace?.vc_trace_ms?.length) {
-        applyLabSimulate(body.lab_verify.simulate, body.lab_verify);
+        applyLabSimulate(body.lab_verify.simulate, body.lab_verify, body.lab_verify.stale ? null : agentGraph);
       } else {
         void runSimulate(null, { silent: true });
       }
@@ -1053,6 +1075,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setNodes([]);
     setEdges([]);
     setSim(null);
+    setSimError(null);
     setStudy(null);
     setMsg("");
     setFitKey((k) => k + 1);
@@ -1312,7 +1335,6 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                 disabled={simBusy}
               />
               <div className="cs-canvas studio-circuit-canvas flow-wrap" ref={wrapRef}>
-                {msg ? <p className="hint studio-circuit-msg">{msg}</p> : null}
                 <ReactFlow
                   nodes={nodes}
                   edges={edges}
@@ -1361,7 +1383,9 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             simBusy={simBusy}
             sim={sim}
             labVerify={labVerify}
-            simError={sim && !sim.ok ? sim.error || msg : null}
+            simError={simError}
+            notice={msg}
+            stale={stale}
           />
         </div>
         {collabDrawer}
