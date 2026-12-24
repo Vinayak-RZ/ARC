@@ -634,6 +634,7 @@
 .learn-page .learn-subject-card { padding: 20px 22px; gap: 10px; min-height: 168px; align-content: start; }
 .learn-page .learn-subject-title { font-size: 18px; line-height: 24px; letter-spacing: -0.01em; }
 .learn-page .learn-code-label { font-size: 12px; }
+.learn-subject-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 10px 0 0; }
 .learn-page .learn-source { margin-top: auto; font-size: 13px; }
 .learn-page .learn-group-label { font-size: 12px; margin-top: 8px; }
 

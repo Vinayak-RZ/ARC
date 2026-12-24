@@ -8,6 +8,11 @@ const CONTENT_TABS = [
   { id: "labs", label: "Labs" },
 ];
 
+/** SDSLabs' StudyPortal (IIT Roorkee) files material under the same course codes. Arc links there and copies nothing. */
+function studyPortalUrl(code) {
+  return /^[A-Z]{3}-\d{3}$/.test(code || "") ? `https://studyportal.sdslabs.co/files/${code}` : null;
+}
+
 function syncEmbeddedTheme(event) {
   event.currentTarget.contentWindow?.postMessage(
     { type: "arc-theme", theme: document.documentElement.dataset.theme || "light" },
@@ -138,9 +143,16 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
           {subject.code ? ` · ${subject.code}` : ""}
         </p>
         <h1>{subject.title}</h1>
-        <button type="button" className="rv-link" style={{ marginTop: 10 }} onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: `subject:${subject.id}` })}>
-          What this builds on
-        </button>
+        <p className="learn-subject-links">
+          <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: `subject:${subject.id}` })}>
+            What this builds on
+          </button>
+          {studyPortalUrl(subject.code) ? (
+            <a className="rv-link" href={studyPortalUrl(subject.code)} target="_blank" rel="noreferrer">
+              Past papers and notes on StudyPortal
+            </a>
+          ) : null}
+        </p>
         <p className="home-lede">
           {(subject.notes || []).some((n) => n.available)
             ? "Study material available"
