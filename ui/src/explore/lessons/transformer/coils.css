@@ -1,0 +1,3 @@
+.tr-core { fill: var(--ee-color-surface-strong); stroke: var(--ee-color-hairline-strong); }
+.tr-coil { fill: none; stroke: var(--ee-color-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tr-coil.is-second { stroke: var(--ee-color-copper, #a8562a); }
