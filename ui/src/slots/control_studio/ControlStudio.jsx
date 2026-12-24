@@ -23,6 +23,7 @@ import {
   diagramToFlow,
   flowSignature,
   flowToDiagram,
+  freshId,
   humanBlockLabel,
   issuesByBlock,
   semanticSignature,
@@ -539,7 +540,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const onConnect = useCallback(
     (conn) => {
       setEdges((eds) => {
-        const next = addEdge({ ...conn, id: `w-${eds.length + 1}`, type: "signal" }, eds);
+        const next = addEdge({ ...conn, id: freshId("w-", eds), type: "signal" }, eds);
         persist(flowToDiagram(nodes, next, diagramBase.current), {
           op: "connect",
           target: `${conn.source}→${conn.target}`,
@@ -566,21 +567,35 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   nodesRef.current = nodes;
   edgesRef.current = edges;
 
-  const onEdgesDelete = useCallback(
-    (deleted) => {
-      const ids = new Set(deleted.map((e) => e.id));
-      const next = edgesRef.current.filter((e) => !ids.has(e.id));
-      persist(flowToDiagram(nodesRef.current, next, diagramBase.current), { op: "disconnect" });
+  // One save for the whole delete: a block goes together with the wires attached to it.
+  const onDelete = useCallback(
+    ({ nodes: goneNodes, edges: goneEdges }) => {
+      const blocks = new Set(goneNodes.map((n) => n.id));
+      const wires = new Set(goneEdges.map((e) => e.id));
+      if (!blocks.size && !wires.size) return;
+      persist(
+        flowToDiagram(
+          nodesRef.current.filter((n) => !blocks.has(n.id)),
+          edgesRef.current.filter((e) => !wires.has(e.id)),
+          diagramBase.current,
+        ),
+        blocks.size ? { op: "delete_block", target: [...blocks].join(", ") } : { op: "disconnect" },
+      );
+      if (blocks.size) setSelectedId((cur) => (blocks.has(cur) ? null : cur));
     },
     [persist],
   );
 
   function placeBlock(item, position) {
-    const id = `${item.type}${nodes.length + 1}`;
+    const id = freshId(item.type, nodes);
+    // Clicked in the palette rather than dropped: put it below the diagram, where nothing is in the way.
+    const below = nodes.length
+      ? { x: Math.min(...nodes.map((n) => n.position.x)), y: Math.max(...nodes.map((n) => n.position.y)) + 144 }
+      : { x: 120, y: 120 };
     const nx = {
       id,
       type: item.type === "sum" ? "sum" : item.type === "gain" ? "gain" : item.type === "transfer_function" ? "tf" : item.type === "pid" ? "pid" : item.type === "scope" ? "scope" : item.type.startsWith("plant_") ? "plant" : ["step", "ramp", "sine"].includes(item.type) ? "source" : "generic",
-      position: position || { x: 120 + nodes.length * 36, y: 120 },
+      position: position || below,
       data: {
         blockId: id,
         blockType: item.type,
@@ -591,6 +606,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     const nextNodes = [...nodes, nx];
     setNodes(nextNodes);
     persist(flowToDiagram(nextNodes, edges, diagramBase.current), { op: "add_block", target: id });
+    if (!position) setFitBump((n) => n + 1);
   }
 
   function runSim() {
@@ -799,12 +815,12 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           onZoomIn={() => zoomApi.current.in?.()}
           onZoomOut={() => zoomApi.current.out?.()}
         />
-        <StudioPalette groups={groups} onDragStart={(item) => placeBlock(item)} />
+        <StudioPalette groups={groups} onAdd={(item) => placeBlock(item)} />
         <div className="cs-canvas-col">
         <div className={`studio-canvas${connecting ? " is-connecting" : ""}`}>
           {wireHintOpen ? (
             <p className="studio-wire-hint">
-              <span>Drag a port onto another port. Click a wire, then Delete, to remove it.</span>
+              <span>Drag a port onto another port. Click a block or wire, then press Delete, to remove it.</span>
               <button type="button" className="studio-wire-hint-close" onClick={dismissWireHint} aria-label="Dismiss hint">
                 <X size={13} strokeWidth={2} aria-hidden />
               </button>
@@ -820,7 +836,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
-              onEdgesDelete={onEdgesDelete}
+              onDelete={onDelete}
               onConnectStart={() => setConnecting(true)}
               onConnectEnd={() => setConnecting(false)}
               deleteKeyCode={["Backspace", "Delete"]}

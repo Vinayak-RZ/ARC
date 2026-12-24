@@ -53,7 +53,7 @@ const SECTIONS = [
   { label: "Sinks", types: ["scope"] },
 ];
 
-export function StudioPalette({ groups, onDragStart }) {
+export function StudioPalette({ groups, onAdd }) {
   const [q, setQ] = useState("");
   const items = useMemo(() => (groups || []).flatMap((g) => g.items || []), [groups]);
   const sections = useMemo(() => {
@@ -94,8 +94,8 @@ export function StudioPalette({ groups, onDragStart }) {
                       onDragStart={(e) => {
                         e.dataTransfer.setData("application/control-studio-block", JSON.stringify(item));
                         e.dataTransfer.effectAllowed = "copy";
-                        onDragStart?.(item);
                       }}
+                      onClick={() => onAdd?.(item)}
                     >
                       <Icon size={16} strokeWidth={1.6} aria-hidden />
                       <span>{item.label}</span>
