@@ -831,3 +831,4 @@ button.rv-badge { font-family: inherit; cursor: pointer; }
 /* A studio that is starting, or could not: one message in the middle, not squeezed into the first grid column. */
 #workspace .studio.studio-booting { display: flex; align-items: center; justify-content: center; min-height: 60vh; }
 #workspace .studio.studio-booting .mascot-state { width: min(440px, 100%); padding: 24px; box-sizing: border-box; }
+.rv-links { display: inline-flex; flex-wrap: wrap; gap: 4px 18px; }

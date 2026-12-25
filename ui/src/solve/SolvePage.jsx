@@ -4,6 +4,7 @@ import { MascotState } from "../components/MascotState.jsx";
 import { showQuantity } from "../formatAnswer.js";
 import { useLayout } from "../store.js";
 import { draftFrom, emptyDraft, isUsed, readDraft } from "./inputs.js";
+import { Practice } from "./Practice.jsx";
 import { useForms } from "./useForms.js";
 import "./solve.css";
 
@@ -83,7 +84,10 @@ function Solver({ form, onNavigate, onSaved }) {
         <form className="sv-panel" onSubmit={(e) => { e.preventDefault(); if (answer && !saving) save(); }}>
           <div className="sv-head">
             <h2>Your numbers</h2>
-            <button type="button" className="rv-link" onClick={() => setDraft({ ...emptyDraft(form.fields), ...draftFrom(form.example) })}>Use an example</button>
+            <span>
+              {form.practice ? <button type="button" className="rv-link" onClick={() => onNavigate({ view: "solve", focus: `practice-${form.id}` })}>Practise</button> : null}
+              <button type="button" className="rv-link" onClick={() => setDraft({ ...emptyDraft(form.fields), ...draftFrom(form.example) })}>Use an example</button>
+            </span>
           </div>
           {form.fields.filter((f) => isUsed(f, draft)).map((f) => (
             <Field key={f.name} field={f} value={draft[f.name] ?? ""} wrong={wrong.includes(f.name)} onChange={(v) => setDraft({ ...draft, [f.name]: v })} />
@@ -119,20 +123,30 @@ export function SolvePage({ onNavigate, onSaved }) {
   const [query, setQuery] = useState("");
   if (failed) return <MascotState kind="error" title="The problems did not load" message="Check that Arc is running, then try again." actionLabel="Try again" onAction={reload} />;
   if (!forms) return <div className="rv-loading" aria-busy="true" />;
-  const form = forms.find((f) => f.id === picked);
+  const practice = picked?.startsWith("practice");
+  const kind = practice ? picked.slice("practice-".length) : picked;
+  const form = forms.find((f) => f.id === kind && (!practice || f.practice));
+  if (practice && (form || kind === "mix")) return <Practice key={picked} forms={forms} kind={form?.id} onNavigate={onNavigate} />;
   if (form) return <Solver key={form.id} form={form} onNavigate={onNavigate} onSaved={onSaved} />;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = forms.filter((f) => words.every((w) => `${f.title} ${f.subject} ${f.fields.map((x) => x.label).join(" ")}`.toLowerCase().includes(w)));
+  const hits = forms.filter((f) => (!practice || f.practice) && words.every((w) => `${f.title} ${f.subject} ${f.fields.map((x) => x.label).join(" ")}`.toLowerCase().includes(w)));
   const subjects = [...new Set(hits.map((f) => f.subject))];
   return (
     <div className="page-column sv">
-      <h1>Solve with your own numbers</h1>
-      <p className="sv-lede">Pick a kind of problem. Arc works it out with a tested solver, no AI needed.</p>
+      <h1>{practice ? "Practise" : "Solve with your own numbers"}</h1>
+      <p className="sv-lede">{practice ? "Pick a kind of problem. Arc makes up new numbers each time, and checks your answer." : "Pick a kind of problem. Arc works it out with a tested solver, no AI needed."}</p>
+      <div className="sv-tools">
+        <div className="rv-segmented" role="group" aria-label="What to do">
+          <button type="button" aria-pressed={!practice} onClick={() => onNavigate({ view: "solve" })}>Your own numbers</button>
+          <button type="button" aria-pressed={Boolean(practice)} onClick={() => onNavigate({ view: "solve", focus: "practice" })}>Practise</button>
+        </div>
+        {practice ? <button type="button" className="rv-link" onClick={() => onNavigate({ view: "solve", focus: "practice-mix" })}>Surprise me</button> : null}
+      </div>
       <input className="rv-field sv-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search, for example relay or op-amp" aria-label="Search problems to solve" />
       {subjects.map((s) => (
         <section key={s} className="sv-subject" aria-label={s}>
           <h2>{s}</h2>
-          <div>{hits.filter((f) => f.subject === s).map((f) => <button key={f.id} type="button" onClick={() => onNavigate({ view: "solve", focus: f.id })}>{f.title}</button>)}</div>
+          <div>{hits.filter((f) => f.subject === s).map((f) => <button key={f.id} type="button" onClick={() => onNavigate({ view: "solve", focus: practice ? `practice-${f.id}` : f.id })}>{f.title}</button>)}</div>
         </section>
       ))}
       {hits.length ? null : <p className="sv-wait">Nothing matches that. Try one word, such as motor.</p>}

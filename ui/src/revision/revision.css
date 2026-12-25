@@ -230,13 +230,6 @@
 
 /* formulas */
 .rm-formula-block { display: grid; gap: 6px; }
-.rm-formulas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.rm-formulas li { display: grid; gap: 1px; padding: 7px 10px 6px; border-radius: 10px; background: var(--ee-color-surface-soft); border: 1px solid var(--ee-color-hairline); }
-.rm-formula-label { font-size: 11.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ee-color-muted); }
-.rm-formula-tex { overflow-x: auto; overflow-y: hidden; color: var(--ee-color-ink); }
-.rm-formula-tex .katex-display { margin: 2px 0; text-align: left; }
-.rm-formula-tex .katex-display > .katex { text-align: left; }
-.rm-formulas.is-large .katex { font-size: 1.22em; }
 
 @media (max-width: 860px) {
   .rm-body { grid-template-columns: minmax(0, 1fr); }

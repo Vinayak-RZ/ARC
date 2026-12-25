@@ -19,7 +19,7 @@ KEY_NAMES = {
     "poles_z_inv": "First pole, in z⁻¹",
     "breakaway": "Breakaway point",
     "ess_selected": "Steady-state error",
-    "Vo_V": "Vo",
+    "Vo_V": "Output voltage",
     "V_LL1_rms_V": "Fundamental line voltage, rms",
     "V1_rms_V": "Fundamental voltage, rms",
     "t_op_s": "Relay time t",

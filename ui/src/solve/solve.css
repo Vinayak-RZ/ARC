@@ -31,3 +31,14 @@
 .sv-also dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-width: 800px) { .sv-columns, .sv-subject { grid-template-columns: minmax(0, 1fr); } .sv-subject h2 { padding-top: 0; } }
 @media (max-width: 460px) { .sv-field { grid-template-columns: minmax(0, 1fr); } .sv-hint { grid-column: 1; } }
+.sv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 14px; }
+.sv-head > span { display: flex; gap: 16px; }
+.sv-given { margin-bottom: 10px; }
+.sv-formulas summary { cursor: pointer; font-size: 14px; color: var(--ee-color-primary); }
+.sv-formulas[open] summary { margin-bottom: 10px; }
+.sv-try { display: flex; gap: 10px; margin-bottom: 10px; }
+.sv-try .sv-input { flex: 1 1 auto; max-width: 300px; }
+.sv-note { margin: 0; }
+.sv-right { display: flex; align-items: center; gap: 7px; margin: 0 0 12px; font-size: 16px; font-weight: 600; color: var(--ee-semantic-up); }
+.sv-next { display: flex; margin-top: 14px; }
+.sv-next:empty { display: none; }

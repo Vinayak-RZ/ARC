@@ -199,7 +199,7 @@ def given(solver: str, problem: dict[str, Any]) -> list[dict[str, Any]]:
     for field in form(solver)["fields"]:
         if field["name"] in problem:
             raw = problem[field["name"]]
-            if isinstance(raw, (int, float)) and (raw == 0 or 0.01 <= abs(raw) < 1e5):
+            if isinstance(raw, (int, float)) and (raw == 0 or 0.01 <= abs(raw) < 1e4):
                 shown = f"{raw:g}{'' if field['unit'] in {'%', '°'} else ' '}{field['unit']}".strip()  # as it was typed
                 rows.append({"label": field["label"], "value": shown, "unit": ""})
                 continue

@@ -14,7 +14,9 @@ from starlette.concurrency import run_in_threadpool
 
 from electrical_engineer.circuit.answer_label import KEY_NAMES, shown_unit
 from electrical_engineer.engines.solvers import SPECS
-from electrical_engineer.engines.solvers.forms import FORMS, all_forms, also, form
+from electrical_engineer.engines.solvers.forms import FORMS, all_forms, also, form, given
+from electrical_engineer.engines.solvers.practice import PRACTICE, mark, question
+from electrical_engineer.engines.solvers.working import formulas
 
 BODY = Body(None)
 MAX_LIST = 1024
@@ -106,7 +108,7 @@ def register(app: FastAPI, runs: Path, cwd: Path | None, execute: Callable[..., 
 
     @app.get("/api/solvers")
     def solvers() -> dict:
-        return {"forms": all_forms()}
+        return {"forms": [f | {"practice": f["id"] in PRACTICE} for f in all_forms()]}
 
     @app.post("/api/solve")
     def solve(body: Any = BODY):
@@ -116,6 +118,30 @@ def register(app: FastAPI, runs: Path, cwd: Path | None, execute: Callable[..., 
             return work_out(read_problem(body.get("solver"), body.get("inputs")))
         except BadInput as exc:
             return JSONResponse({"error": str(exc)}, status_code=422)
+
+    @app.get("/api/practice/{solver}")
+    def practice(solver: str, seed: int = 0):
+        """Question number ``seed``. The answer is not in the reply."""
+        if solver not in PRACTICE:
+            return JSONResponse({"error": "There is no practice for this yet."}, status_code=404)
+        problem = read_problem(solver, question(solver, seed))
+        out = work_out(problem)
+        return {"given": given(solver, problem), "quantity": out["quantity"], "unit": out["unit"], "formulas": formulas(solver, problem)}
+
+    @app.post("/api/practice/{solver}")
+    def check(solver: str, seed: int = 0, body: Any = BODY):
+        """Mark an answer. The right one comes back once it is found, or when the student asks to see it."""
+        if solver not in PRACTICE:
+            return JSONResponse({"error": "There is no practice for this yet."}, status_code=404)
+        body = body if isinstance(body, dict) else {}
+        out = work_out(read_problem(solver, question(solver, seed)))
+        if body.get("show") is True:
+            return {"right": False, "hint": "", "answer": out}
+        try:
+            right, hint = mark(_number("Your answer", body.get("answer")), out["value"], out["unit"], whole=solver == "routh_hurwitz")
+        except BadInput as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return {"right": right, "hint": hint, "answer": out if right else None}
 
     @app.post("/api/solve/save")
     async def save(body: Any = BODY):

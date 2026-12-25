@@ -30,15 +30,15 @@ export function LessonLink({ lesson, onNavigate }) {
   );
 }
 
-/** After the pictures, the same idea with the student's own numbers. */
+/** After the pictures, the same idea as a question to work out. */
 function SolveLinks({ topics, onNavigate }) {
   const { forms } = useForms();
   const mine = (forms || []).filter((f) => topics?.includes(f.topic));
   if (!mine.length) return null;
   return (
     <p className="cx-solve">
-      Solve one with your own numbers:{" "}
-      {mine.map((f) => <button key={f.id} type="button" className="rv-link" onClick={() => onNavigate?.({ view: "solve", focus: f.id })}>{f.title}</button>)}
+      Now try one on paper:{" "}
+      {mine.map((f) => <button key={f.id} type="button" className="rv-link" onClick={() => onNavigate?.({ view: "solve", focus: f.practice ? `practice-${f.id}` : f.id })}>{f.title}</button>)}
     </p>
   );
 }
