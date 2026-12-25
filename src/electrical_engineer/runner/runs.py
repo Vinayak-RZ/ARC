@@ -102,7 +102,7 @@ def project_path(text: str | Path, *, base: Path | None = None) -> Path:
     root = project_root(base)
     raw = str(text)
     # Windows UNC and non-local backslash paths must be refused before abspath or is_file() touches them.
-    if raw.startswith("\\\\") or raw.startswith("//") or (os.name != "nt" and "\\" in raw):
+    if raw.startswith(("\\\\", "//")) or (os.name != "nt" and "\\" in raw):
         raise UnsafePathError(f"path must be inside the project folder: {raw[:200]!r}")
     path = Path(os.path.abspath((base or Path.cwd()) / text))
     try:
