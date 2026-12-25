@@ -46,8 +46,8 @@ function writeSidebarCollapsed(collapsed, key = SIDEBAR_KEY) {
   }
 }
 
-const VIEWS = ["home", "learn", "problems", "solve", "workspaces", "studio", "gallery", "library", "settings"];
-const OLD_VIEWS = { runs: "problems", "control-studio": "studio", agents: "settings" };
+const VIEWS = ["home", "learn", "problems", "solve", "workspaces", "agents", "studio", "gallery", "library", "settings"];
+const OLD_VIEWS = { runs: "problems", "control-studio": "studio" };
 
 /** A page of Arc. A mistyped address opens Home, not a blank page. */
 export function normalizeView(view) {

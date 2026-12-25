@@ -161,13 +161,32 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 .bc-sidebar-logo {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 34px;
   height: 34px;
   border-radius: 50%;
   background: #ffffff;
+  overflow: hidden;
+  clip-path: circle(50% at 50% 50%);
+  isolation: isolate;
   flex-shrink: 0;
+}
+.bc-sidebar-logo .arc-mascot-host {
+  width: 28px !important;
+  height: 28px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(2.5px, 3px);
+}
+.bc-sidebar-logo .brand-mascot.arc-mascot,
+.bc-sidebar-logo .arc-mascot {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
 }
 .sidebar-brand-btn {
   color: #ffffff !important;
@@ -275,6 +294,8 @@
 .product-shell.is-bc-bleed.is-bc-practise{ --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
 .product-shell.is-bc-bleed.is-bc-studios { --bc-topbar-bg: #2f7340; --bc-topbar-on: #ffffff; }
 .product-shell.is-bc-bleed.is-bc-workspaces { --bc-topbar-bg: #4a596c; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-agents { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-settings { --bc-topbar-bg: #4a596c; --bc-topbar-on: #ffffff; }
 
 .product-workspace.is-bleed {
   padding: 0 !important;
@@ -939,8 +960,9 @@ textarea,
   max-height: 46px !important;
   align-self: center !important;
   justify-content: center !important;
-  padding: 4px 6px !important;
-  font-size: 11px !important;
+  padding: 4px 2px !important;
+  font-size: 10px !important;
+  white-space: nowrap !important;
 }
 /* Bench picture: zero clipping of x-axis label */
 .bn-main {

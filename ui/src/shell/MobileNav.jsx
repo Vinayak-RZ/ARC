@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Bot,
   FolderOpen,
   GraduationCap,
   Home,
@@ -16,6 +17,7 @@ const ITEMS = [
   { id: "problems", label: "Problems", icon: ListChecks },
   { id: "studio", label: "Studios", icon: Workflow },
   ...(isDesktop ? [{ id: "workspaces", label: "Workspaces", icon: FolderOpen }] : []),
+  { id: "agents", label: "Agents", icon: Bot },
   { id: "library", label: "Library", icon: BookOpen },
   { id: "settings", label: "Settings", icon: Settings },
 ];

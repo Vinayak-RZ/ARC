@@ -172,8 +172,7 @@ export function CommandPalette({ runs, onNavigate }) {
                   key={item.id}
                   value={`${item.label} ${item.id}`}
                   onSelect={() => {
-                    if (item.id === "agents") onNavigate({ view: "settings", tab: "agents" });
-                    else onNavigate({ view: item.id });
+                    onNavigate({ view: item.id });
                     setOpen(false);
                   }}
                 >

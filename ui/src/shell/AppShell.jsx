@@ -15,6 +15,7 @@ import { warmLearnData } from "../hooks/useLearn.js";
 const HomePage = lazy(() => import("../pages/HomePage.jsx").then((m) => ({ default: m.HomePage })));
 const ProblemsPage = lazy(() => import("../pages/ProblemsPage.jsx").then((m) => ({ default: m.ProblemsPage })));
 const ProblemDetailPage = lazy(() => import("../pages/ProblemDetailPage.jsx").then((m) => ({ default: m.ProblemDetailPage })));
+const AgentsPage = lazy(() => import("../pages/AgentsPage.jsx").then((m) => ({ default: m.AgentsPage })));
 const SettingsPage = lazy(() => import("../pages/SettingsPage.jsx").then((m) => ({ default: m.SettingsPage })));
 const StudioPage = lazy(() => import("../pages/StudioPage.jsx").then((m) => ({ default: m.StudioPage })));
 const SolvePage = lazy(() => import("../solve/SolvePage.jsx").then((m) => ({ default: m.SolvePage })));
@@ -64,7 +65,8 @@ export function AppShell() {
   }, [reload]);
   const [settingsTab, setSettingsTab] = useState(() => {
     const q = new URLSearchParams(window.location.search);
-    return q.get("view") === "settings" ? q.get("tab") || "agents" : "agents";
+    const raw = q.get("view") === "settings" ? q.get("tab") || "appearance" : "appearance";
+    return raw === "agents" ? "appearance" : raw;
   });
 
   const applyRoute = useCallback(
@@ -80,7 +82,7 @@ export function AppShell() {
         url.searchParams.delete("tab");
         url.searchParams.delete("lab");
       } else {
-        const v = nextView || "home";
+        const v = nextView === "settings" && tab === "agents" ? "agents" : nextView || "home";
         setView(v);
         clearRun();
         url.searchParams.set("view", v);
@@ -119,7 +121,7 @@ export function AppShell() {
         } else if (v === "settings") {
           url.searchParams.delete("session");
           url.searchParams.delete("lab");
-          const next = tab || "agents";
+          const next = tab && tab !== "agents" ? tab : "appearance";
           setSettingsTab(next);
           url.searchParams.set("tab", next);
         } else {
@@ -165,7 +167,8 @@ export function AppShell() {
         setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });
         setStudioRunId(studioRun);
       }
-      if (v === "settings") setSettingsTab(tab || "agents");
+      if (v === "settings" && tab === "agents") setView("agents");
+      else if (v === "settings") setSettingsTab(tab || "appearance");
     }
     // ponytail: warm Learn before first click so SPA nav does not blank on lazy/network
     const warm = () => {
@@ -218,7 +221,8 @@ export function AppShell() {
         } else {
           setStudioRunId(null);
         }
-        if ((v || "home") === "settings") setSettingsTab(tab || "agents");
+        if ((v || "home") === "settings" && tab === "agents") setView("agents");
+        else if ((v || "home") === "settings") setSettingsTab(tab || "appearance");
       }
     }
     window.addEventListener("popstate", onPop);
@@ -275,7 +279,8 @@ export function AppShell() {
   else if (view === "studio") workspace = <StudioPage onNavigate={navigate} />;
   else if (view === "gallery") workspace = renderSlot("visual.gallery");
   else if (view === "library") workspace = renderSlot("rag.inventory");
-  else if (view === "settings") workspace = <SettingsPage onRunsChange={reload} initialTab={settingsTab} />;
+  else if (view === "agents") workspace = <AgentsPage runs={runs} onOpenProblem={openProblem} onNavigate={navigate} />;
+  else if (view === "settings") workspace = <SettingsPage onRunsChange={reload} onNavigate={navigate} initialTab={settingsTab} />;
   const learnTab = useLayout((s) => s.learnTab);
   const studioTabNow = useLayout((s) => s.studioTab) || "home";
   const revFocusNow = useLayout((s) => s.revisionFocus);
@@ -287,8 +292,9 @@ export function AppShell() {
   const isStudioHomeBleed = view === "studio" && (studioTabNow === "home" || studioTabNow === "diagrams");
   const isBenchBleed = view === "studio" && ["dcdc", "rectifier", "inverter", "power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow) && ["power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow);
   const isWorkspacesBleed = view === "workspaces";
+  const isAgentsBleed = view === "agents";
   const isSettingsBleed = view === "settings";
-  const isAnyBleed = isHomeBleed || isLearnBleed || isSubjectBleed || isSolveListBleed || isSolvePracticeList || isStudioHomeBleed || isBenchBleed || isWorkspacesBleed || isSettingsBleed;
+  const isAnyBleed = isHomeBleed || isLearnBleed || isSubjectBleed || isSolveListBleed || isSolvePracticeList || isStudioHomeBleed || isBenchBleed || isWorkspacesBleed || isAgentsBleed || isSettingsBleed;
   const stageClass = isHomeBleed
     ? "is-bc-home"
     : isLearnBleed && learnTab === "revision"
@@ -305,7 +311,11 @@ export function AppShell() {
                 ? "is-bc-studios"
                 : isWorkspacesBleed
                   ? "is-bc-workspaces"
-                  : isSubjectBleed || isBenchBleed
+                  : isAgentsBleed
+                    ? "is-bc-agents"
+                    : isSettingsBleed
+                      ? "is-bc-settings"
+                      : isSubjectBleed || isBenchBleed
                     ? "is-bc-dynamic"
                     : "";
   const shellClasses = [
@@ -319,7 +329,7 @@ export function AppShell() {
       <a className="skip" href="#workspace">
         Skip to workspace
       </a>
-      <Sidebar onNavigate={navigate} settingsTab={settingsTab} />
+      <Sidebar onNavigate={navigate} />
       <div className="product-main">
         <AppTopBar onNavigate={navigate} runMeta={runMeta} />
         <ServerStatus onBack={onServerBack} />
