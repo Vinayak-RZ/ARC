@@ -40,7 +40,7 @@ Every pack owns genres solve, derive, design, simulate, review, explain, report.
 
 ## 1. Catalog
 
-Discovery: `electrical-engineer workflows` / `list_workflow_ids()` → **80** YAML recipes under `workflows/`.  
+Discovery: `electrical-engineer workflows` / `list_workflow_ids()` → **81** YAML recipes under `workflows/`.  
 `compose-from-parts` is a CLI/MCP compose path (**not** a YAML recipe id).
 
 ### Cross-cutting
@@ -61,6 +61,7 @@ Discovery: `electrical-engineer workflows` / `list_workflow_ids()` → **80** YA
 | simulate-circuit | Simulate a netlist (SPICE) | v1 | `run-spice`; `repair_max: 2` |
 | simulate-after-confirm | Simulate only after UI topology confirm | v1 | C4; spice on confirmed netlist only |
 | review-circuit-solution | Find mistakes in a circuit solution | v1 | Review genre; label unchecked if not tool-checked |
+| series-rlc-transient | Step response of a series RLC, derived and then checked with SPICE | v1 | Also saves the circuit for Circuit Studio |
 | explain-circuits | Explain a circuit idea for a viva | v1 | RAG filters + citations |
 
 ### Control (specified in full; implement after circuits slice)

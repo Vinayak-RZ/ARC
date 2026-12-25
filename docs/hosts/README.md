@@ -9,22 +9,35 @@ window is a complete path with no assistant. Why Arc is not a generic command
 line or MCP, and why the numbers stay deterministic:
 [`ON_THE_HARNESS.md`](../ON_THE_HARNESS.md).
 
-There is no `init-host` helper for MCP. Copy or symlink skills. Point the
-assistant at:
+The quickest way to connect is one command, run for your homework folder:
+
+```text
+electrical-engineer hosts install --into <homework> --host all
+```
+
+It writes the MCP connection, the skills and the pack specialists for Cursor,
+Claude Code and Codex. It keeps the settings you already have and backs them up.
+`electrical-engineer hosts uninstall --into <homework>` removes only what it
+added. `electrical-engineer hosts doctor` lists the engines Arc can find.
+
+To connect by hand, point the assistant at this stdio command:
 
 ```text
 electrical-engineer mcp
 ```
 
-Pack specialist files: `electrical-engineer hosts install --into <homework>`.
+The Agents page in Arc shows the same steps for each assistant. There is no
+desktop installer for Arc yet: install it from a clone first
+([quick start](../../README.md#quick-start)).
 
 **Same lab on every assistant:** same tools, same gates, unverified numbers
 labeled. Same lab does not mean identical IDE screens.
 
 **Tools the assistant can call:** list lab recipes, look up a citation, open
 the local window, run a short simulation, propose a combination of allowed
-checks, read the labeled result. Replay a named recipe is the command-line /
-test path. This checkout has 80 named lab recipes. If none fits, the assistant
+checks, read the labeled result, look up a reference table, and work in the
+same studio sessions that you see. Replay a named recipe is the command-line /
+test path. This checkout has 81 named lab recipes. If none fits, the assistant
 proposes allowed checks and Arc validates then runs. Photo / compose /
 control-diagram never wait in chat: you get a
 link to the local window. On a large assignment the assistant writes
@@ -45,7 +58,7 @@ next to Arc. Arc calls MATLAB MCP internally when `matlab-mcp-server` is
 installed (`run-matlab-if-present`), and Simulink tools when
 `EE_SIMULINK_TOOLS_JSON` points at toolkit `tools.json`
 (`run-simulink-if-present`). Peer Copilot / `model_*` scalars stay unverified
-until Arc recomputes them ([`../PRD.md`](../PRD.md) FR20). Product and CI work
+until Arc recomputes them ([`../ARCHITECTURE.md`](../ARCHITECTURE.md) §2.2). Product and CI work
 with zero MATLAB. See [`ON_THE_HARNESS.md`](../ON_THE_HARNESS.md).
 
 - [Cursor](cursor.md)

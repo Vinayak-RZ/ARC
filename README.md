@@ -296,7 +296,7 @@ Host adapters: [`docs/hosts/README.md`](docs/hosts/README.md). **12 EE specialis
 
 You need **Python 3.11+**. The workspace runs without an agent. A coding assistant is optional.
 
-There is **no desktop installer** and **no PyPI release** yet. Clone the repository and install from the clone.
+There is **no desktop installer** and **no PyPI release** yet. Clone the repository and install from the clone. Once there is a release, `pip install electrical-engineer` or `uvx electrical-engineer workflows` will be enough.
 
 ### Install from a clone
 
