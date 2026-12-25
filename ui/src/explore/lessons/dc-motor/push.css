@@ -1,0 +1,4 @@
+.mp-supply { fill: var(--ee-color-surface-strong); }
+.mp-back { fill: var(--ee-color-primary); }
+.mp-left { fill: var(--ee-color-copper, #a8562a); }
+.mp-big { font-size: 18px; font-weight: 650; fill: var(--ee-color-ink); font-variant-numeric: tabular-nums; }
