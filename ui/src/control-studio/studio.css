@@ -2102,8 +2102,8 @@
   border-radius: 12px;
 }
 .cs-ctl .studio-results-stage.is-step {
-  flex: 1 1 356px;
-  min-height: 356px;
+  flex: 1 1 352px;
+  min-height: 352px; /* leaves room for the second plot in a 900 px window */
 }
 .cs-ctl .studio-results-stage.is-aux {
   flex: 1.1 1 250px;
@@ -2187,7 +2187,7 @@
 .cs-ctl .studio-step-plot {
   position: relative;
   flex: 1 1 0;
-  min-height: 256px;
+  min-height: 252px;
   overflow: hidden;
 }
 .cs-ctl .studio-step-plot .studio-step-svg {

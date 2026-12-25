@@ -7,7 +7,7 @@ import { AppTopBar } from "./AppTopBar.jsx";
 import { ServerStatus } from "./ServerStatus.jsx";
 import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
-import { learnTabOf, useLayout } from "../store.js";
+import { learnTabOf, sidebarShut, useLayout } from "../store.js";
 import { applyTheme, getStoredTheme } from "./theme.js";
 import { LearnPage, LearnSkeleton } from "../pages/LearnPage.jsx";
 import { SubjectPage } from "../pages/SubjectPage.jsx";
@@ -42,7 +42,7 @@ function readUrlState() {
 
 export function AppShell() {
   const view = useLayout((s) => s.view);
-  const sidebarCollapsed = useLayout((s) => s.sidebarCollapsed);
+  const sidebarCollapsed = useLayout(sidebarShut);
   const id = useLayout((s) => s.currentRunId);
   const learnSubjectId = useLayout((s) => s.learnSubjectId);
   const setLearnTab = useLayout((s) => s.setLearnTab);

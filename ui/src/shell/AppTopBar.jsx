@@ -1,7 +1,7 @@
 import { Moon, Search, Sun } from "lucide-react";
 import { displayTitle } from "../runDisplay.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
-import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
+import { LAB_TITLES } from "../studio-engine/labs/registry.js";
 import { useLayout } from "../store.js";
 import { applyTheme, useResolvedTheme } from "./theme.js";
 
@@ -123,7 +123,7 @@ export function AppTopBar({ onNavigate, runMeta }) {
     const inWorkspace = studioTab !== "home" && studioTab !== "diagrams";
     const workspaceTitle =
       studioTab === "labs"
-        ? LAB_REGISTRY.find((l) => l.id === studioLab)?.title || studioLab || "Lab"
+        ? LAB_TITLES[studioLab] || "Lab"
         : STUDIO_WORKSPACES.find((w) => w.tab === (studioTab === "timing" ? "digital" : studioTab))?.title || studioTab;
     if (inWorkspace) {
       crumb = (

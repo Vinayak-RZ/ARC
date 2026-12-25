@@ -16,9 +16,30 @@ function readSidebarCollapsed() {
   return false;
 }
 
-function writeSidebarCollapsed(collapsed) {
+// A studio needs the width, so on a laptop its sidebar starts as icons. That choice is remembered on its own.
+const STUDIO_SIDEBAR_KEY = "arc-sidebar-collapsed-studio";
+const roomy = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(min-width: 1600px)") : null;
+
+function readStudioSidebar() {
   try {
-    localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+    const v = localStorage.getItem(STUDIO_SIDEBAR_KEY);
+    return v === "0" || v === "1" ? v === "1" : null;
+  } catch {
+    return null;
+  }
+}
+
+const inStudio = (s) => s.view === "studio" && s.studioTab !== "home" && s.studioTab !== "diagrams";
+
+/** Is the sidebar down to icons on the page that is open now? */
+export function sidebarShut(s) {
+  if (!inStudio(s)) return s.sidebarCollapsed;
+  return s.studioSidebarCollapsed ?? (s.sidebarCollapsed || !s.roomy);
+}
+
+function writeSidebarCollapsed(collapsed, key = SIDEBAR_KEY) {
+  try {
+    localStorage.setItem(key, collapsed ? "1" : "0");
   } catch {
     /* ignore */
   }
@@ -68,6 +89,8 @@ export const useLayout = create((set) => ({
   studioRunId: _bootRoute.studioRunId ?? null,
   studioLab: _bootRoute.studioLab ?? null,
   sidebarCollapsed: readSidebarCollapsed(),
+  studioSidebarCollapsed: readStudioSidebar(),
+  roomy: roomy ? roomy.matches : true,
   sidebarLastToggledAt: 0,
   agentEditing: false,
   themeMode: "light",
@@ -118,9 +141,10 @@ export const useLayout = create((set) => ({
   setAgentEditing: (agentEditing) => set({ agentEditing }),
   toggleSidebar: () =>
     set((s) => {
-      const sidebarCollapsed = !s.sidebarCollapsed;
-      writeSidebarCollapsed(sidebarCollapsed);
-      return { sidebarCollapsed, sidebarLastToggledAt: Date.now() };
+      const shut = !sidebarShut(s);
+      const studio = inStudio(s);
+      writeSidebarCollapsed(shut, studio ? STUDIO_SIDEBAR_KEY : SIDEBAR_KEY);
+      return { [studio ? "studioSidebarCollapsed" : "sidebarCollapsed"]: shut, sidebarLastToggledAt: Date.now() };
     }),
   setSidebarCollapsed: (sidebarCollapsed) => {
     writeSidebarCollapsed(sidebarCollapsed);
@@ -143,3 +167,5 @@ export const useLayout = create((set) => ({
       inspectorEpoch: s.inspectorEpoch + 1,
     })),
 }));
+
+roomy?.addEventListener?.("change", (e) => useLayout.setState({ roomy: e.matches }));

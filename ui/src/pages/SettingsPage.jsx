@@ -198,7 +198,7 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
               <SettingRow title="Motion" desc="Reduced turns off animations and transitions.">
                 <Choice label="Motion" options={MOTION} value={look.motion} onChange={(motion) => changeLook({ motion })} />
               </SettingRow>
-              <SettingRow title="Sidebar" desc="Ctrl+B switches it from anywhere.">
+              <SettingRow title="Sidebar" desc="Ctrl+B switches it from anywhere. On a laptop, studios start with icons to leave more room.">
                 <Choice
                   label="Sidebar"
                   options={[{ id: "names", label: "Names" }, { id: "icons", label: "Icons only" }]}

@@ -684,16 +684,18 @@
   justify-content: start;
 }
 
-/* Very narrow windows: keep the primary action reachable. */
-@media (max-width: 1200px) {
-  .ds-app .ds-bar .cs-tool-readout {
+@container dsbar (max-width: 1220px) {
+  .ds-app .ds-bar .cs-tool-readout,
+  .ds-app .ds-bar .cs-preset-label {
     display: none;
   }
 }
-@media (max-width: 1100px) {
+@container dsbar (max-width: 880px) {
   .ds-app .ds-bar .cs-preset-select {
-    width: 208px;
+    width: 130px;
   }
+}
+@container dsbar (max-width: 950px) {
   .ds-app .ds-bar .cs-simulate-btn span {
     display: none;
   }
@@ -701,8 +703,5 @@
     width: var(--cs-ctl-h);
     padding: 0;
     justify-content: center;
-  }
-  .ds-app .ds-bar .cs-preset-label {
-    display: none;
   }
 }

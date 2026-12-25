@@ -653,11 +653,15 @@
   color: var(--ee-color-ink);
 }
 
-/* Narrow windows: the secondary actions keep their icon and lose the word, so the bar never scrolls. */
+/* As the bar gets narrower it gives up words, the least needed first, so it never scrolls and Simulate always
+   shows. It measures itself, not the window: the sidebar takes 56 or 200 px. */
+.ds-app .ds-bar {
+  container: dsbar / inline-size;
+}
 .ds-app .ds-bar .cs-preset-select {
   width: 250px;
 }
-@media (max-width: 1420px) {
+@container dsbar (max-width: 1370px) {
   .ds-app .ds-bar .cs-preset-select {
     width: 212px;
   }
