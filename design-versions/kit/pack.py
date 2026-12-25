@@ -1,7 +1,11 @@
 """Pack the compare page and every design into one HTML file that opens by double-click, with no internet.
 Run: python kit/pack.py   ->   "Arc designs for review.html" in the folder above.
 Run: python kit/pack.py _shots/pack-test.html   ->   a trial copy somewhere else."""
-import base64, io, json, re, sys
+import base64
+import io
+import json
+import re
+import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
