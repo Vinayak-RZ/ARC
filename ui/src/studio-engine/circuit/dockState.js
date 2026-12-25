@@ -55,3 +55,9 @@ export function measuredRows(sim) {
     Number.isFinite(overshoot) ? { key: "os", label: "Overshoot", value: `${shown(overshoot, 2)} %` } : null,
   ].filter(Boolean);
 }
+
+/** Do the hand answer and this simulation agree, for the circuit as it is now? */
+export function agreesWithHand(v) {
+  if (!v || v.mismatch || v.needs_review || v.stale || v.sim_skipped) return false;
+  return v.matched === true || (v.status === "agrees" && v.verdict_current !== false);
+}

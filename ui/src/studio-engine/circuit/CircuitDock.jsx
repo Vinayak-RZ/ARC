@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronDown, ChevronUp, Info } from "lucide-react";
 import { CircuitWaveformPlot, TRACE_COLORS, traceColor } from "./CircuitWaveformPlot.jsx";
 import { HelpButton } from "../../components/HelpButton.jsx";
 import { HELP } from "./help.js";
-import { dockStatus, measuredRows, measurementBasis } from "./dockState.js";
+import { agreesWithHand, dockStatus, measuredRows, measurementBasis } from "./dockState.js";
 import { EngineInstall, SystemPicker } from "../../components/EngineInstall.jsx";
 import { detectSystem, helpFor } from "../../lib/engineHelp.js";
 
@@ -94,7 +94,7 @@ export function CircuitDock({
   const traces = sim?.traces || [];
   const measurements = sim?.measurements || null;
   const cir = sim?.cir || "";
-  const verified = Boolean(labVerify?.matched) && !stale && !simError;
+  const verified = agreesWithHand(labVerify) && !stale && !simError;
 
   const [visible, setVisible] = useState({});
 

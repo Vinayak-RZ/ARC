@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dockStatus, electricalSignature, engineOf, measuredRows, measurementBasis, simulateFailure } from "./dockState.js";
+import { agreesWithHand, dockStatus, electricalSignature, engineOf, measuredRows, measurementBasis, simulateFailure } from "./dockState.js";
 
 const graph = (r, x = 0) => ({
   nodes: [{ id: "r1", type: "resistor", refdes: "R1", value: r, x, rot: x ? 90 : 0 }],
@@ -54,4 +54,10 @@ test("a curve that has not settled gives no final value", () => {
   const rows = measuredRows({ problem: { v_step: 10 }, measurements: { vc_peak_v: 1.8, t_peak_ms: 20, final_v: null } });
   assert.equal(rows.find((r) => r.key === "final").value, "not settled in this run");
   assert.equal(rows.some((r) => r.key === "settle" || r.key === "os"), false);
+});
+
+test("Verified only when the hand answer agrees with a current simulation", () => {
+  const ok = { status: "agrees", mismatch: false, needs_review: false, stale: false, sim_skipped: false, verdict_current: true };
+  assert.equal(agreesWithHand(ok), true);
+  for (const bad of [null, {}, { ...ok, status: "differs" }, { ...ok, mismatch: true }, { ...ok, stale: true }, { ...ok, verdict_current: false }, { ...ok, sim_skipped: true }]) assert.equal(agreesWithHand(bad), false);
 });

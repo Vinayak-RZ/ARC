@@ -216,7 +216,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [studyParams, setStudyParams] = useState(() => (studyKind ? defaultsFor(studyKind) : {}));
   const [studyErr, setStudyErr] = useState("");
   const [toolMode, setToolMode] = useState("select");
-  // Collapsed until the first run: before that the panel is one sentence and the canvas is the job.
+  // Collapsed until the first result: before that the panel is one sentence and the canvas is the job.
   const [dockCollapsed, setDockCollapsed] = useState(true);
   const [dockTab, setDockTab] = useState("waveforms");
   const [canUndo, setCanUndo] = useState(false);
@@ -390,6 +390,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             const shown = toFlow(currentGraph);
             const outdated = body.lab_simulate.stale ?? body.lab_verify?.stale;
             applyLabSimulate(body.lab_simulate, body.lab_verify, outdated ? null : fromFlow(shown.nodes, shown.edges));
+            setDockCollapsed(false); // it already has a result, so show it
           } else if (graph?.nodes?.length && autoSimForRun.current !== linkedRunId) {
             autoSimForRun.current = linkedRunId;
             void runSimulate(graph, { silent: true });
