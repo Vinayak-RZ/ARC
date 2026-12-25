@@ -145,6 +145,19 @@ Each readout carries a chip: **Verified** when a second solver agrees, **Uncheck
 
 </details>
 
+### Learn by dragging
+
+<p align="center">
+  <img src="docs/assets/readme/lesson-rectifier-light.png" width="900" alt="A lesson on controlled rectifiers: drag a dot through the supply cycle and the circuit beside it shows which two thyristors carry the current">
+</p>
+
+**36 short lessons** under **Learn, Explore**, from Kirchhoff's laws to PWM inverters. Each asks three or four questions and gives you one or two things to move and a goal to reach. The maths is one click away when you want it. A lesson leads on to questions for you to work out on paper.
+
+| | |
+|---|---|
+| ![A lesson on the node method: guess the voltage of a point, and arrows show how much current flows in and out](docs/assets/readme/lesson-node-light.png) | ![A practice question on a node voltage: the answer was 1000 times too large, and Arc says the digits are right and the size is not](docs/assets/readme/practise-light.png) |
+| **Guess the node voltage** until what flows in flows out. That is the node method. | **Practise** has 51 kinds of question with new numbers each time. A wrong answer gets a hint about the slip, worked out from your number and not by an AI. |
+
 ### The revision map
 
 <p align="center">
