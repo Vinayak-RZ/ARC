@@ -49,8 +49,8 @@ class StudioSpec:
 
     ``state`` says where the studio keeps what the student and the agent share:
 
-    - ``session``: one saved document per id, with an op log and undo (Control, Digital);
-    - ``singleton``: one shared state for the whole project (Signals);
+    - ``session``: one saved document per id, with an op log and undo (Control, Digital, Signals workspaces);
+    - ``singleton``: one shared state for the whole project, no history (none today);
     - ``run``: lives in a problem's run folder (Circuit lab, lab collab);
     - ``stateless``: every call stands alone (syllabus simulators).
     """

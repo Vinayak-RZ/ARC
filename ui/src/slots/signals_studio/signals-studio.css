@@ -748,3 +748,245 @@
   align-items: center;
   gap: 4px;
 }
+
+/* Workspace bar: undo/redo, export, workspace, recent changes, notes */
+.ss-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ee-space-s);
+  padding: var(--ee-space-s) var(--ee-space-m);
+  border-top: 1px solid var(--ee-color-hairline);
+  font-size: 0.85rem;
+}
+.ss-history {
+  display: flex;
+  gap: var(--ee-space-s);
+}
+.ss-history .ss-export {
+  margin-left: auto;
+}
+.ss-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ss-export-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ee-space-xs) var(--ee-space-s);
+  margin: 0;
+}
+.ss-export-files a {
+  color: var(--ee-color-primary);
+}
+.ss-workspace-pick select {
+  flex: 1;
+  min-width: 0;
+}
+.ss-recent summary {
+  cursor: pointer;
+  color: var(--ee-color-muted);
+}
+.ss-recent ul,
+.ss-notes ul {
+  list-style: none;
+  margin: var(--ee-space-xs) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ss-author {
+  font-weight: 600;
+  padding: 0 4px;
+  border-radius: var(--ee-radius-s);
+  background: var(--ee-color-surface-subtle);
+}
+.ss-author.is-agent {
+  color: var(--ee-color-copper);
+}
+.ss-when {
+  color: var(--ee-color-muted);
+}
+.ss-notes .ss-row input {
+  flex: 1;
+  min-width: 0;
+}
+.ss-plot svg:focus-visible {
+  outline: 2px solid var(--ee-color-primary);
+  outline-offset: 2px;
+  border-radius: var(--ee-radius-s);
+}
+.ss-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Z-transform and LTI views (SystemParts.jsx). */
+.ss-zplane {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  max-height: 340px;
+  margin: 0 auto;
+}
+.ss-zplane-hole {
+  fill: var(--ee-color-surface-card);
+}
+.ss-zplane-roc {
+  stroke: var(--ee-color-copper);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.ss-plots-pair {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .ss-plots-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ss-system-segment {
+  align-self: flex-start;
+}
+.ss-cursor-reading {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ee-color-muted);
+}
+
+/* Cursor readout under a plot (CursorReadout in parts.jsx): focusable, arrow keys move the cursor. */
+.ss-cursor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--ee-space-m);
+  margin: -2px 0 var(--ee-space-s);
+  padding: 4px 8px;
+  border-radius: var(--ee-radius-xl);
+  font-size: 12px;
+  color: var(--ee-color-body);
+  background: var(--ee-color-surface-soft);
+  cursor: default;
+}
+.ss-cursor:focus-visible {
+  outline: 2px solid var(--ee-color-primary);
+  outline-offset: 1px;
+}
+.ss-cursor-at {
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+.ss-cursor-item b {
+  font-weight: 600;
+  color: var(--ee-color-ink);
+}
+
+/* Step-through controls for discrete convolution. */
+.ss-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ss-steps .ss-button {
+  flex: 1;
+  min-width: 0;
+}
+.ss-running {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ee-color-body);
+}
+
+/* Laplace: s-plane beside the Bode plots (#94) */
+.ss-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--ee-space-s);
+  align-items: start;
+}
+.ss-pair-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ee-space-s);
+  min-width: 0;
+}
+@media (max-width: 1180px) {
+  .ss-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ss-pair > .ss-plot {
+  position: relative;
+  min-width: 0;
+}
+.ss-splane-cursor {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-size: 11px;
+  color: var(--ee-color-muted);
+  background: var(--ee-color-surface-card);
+  padding: 1px 6px;
+  border-radius: var(--ee-radius-xl);
+  pointer-events: none;
+}
+/* Sampling: one row per tone */
+.ss-tone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--ee-space-s);
+  align-items: end;
+}
+.ss-warn {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ee-color-ink);
+  background: var(--ee-color-surface-soft);
+  border-left: 3px solid var(--ee-color-copper);
+  padding: 6px 10px;
+  border-radius: var(--ee-radius-xl);
+}
+
+/* Where a typed formula stops reading: the text again with a caret under the position. */
+.ss-expr-caret {
+  margin: 0;
+  padding: 0 9px;
+  font-family: var(--ee-font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: pre;
+  overflow-x: auto;
+  color: var(--ee-semantic-down-text, var(--ee-semantic-down));
+}
+
+/* Sliders for a formula's named parameters, set off from the shape's own sliders. */
+.ss-params {
+  display: grid;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--ee-color-primary);
+}
+
+/* A cursor slider and the values the plots take there. */
+.ss-cursor-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ee-color-ink);
+}
+.ss-cursor-values b {
+  font-weight: 600;
+}
+.ss-cursors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px 20px;
+}
