@@ -9,6 +9,11 @@ from pathlib import Path
 _BUNDLE = Path(__file__).resolve().parent / "_bundle"
 
 
+def user_dir() -> Path:
+    """Arc's own folder for this user, outside every project (user memory lives here too)."""
+    return Path.home() / ".local" / "share" / "electrical-engineer"
+
+
 def bundle_root() -> Path | None:
     """Return packaged asset root when workflows/ are shipped in the wheel."""
     if (_BUNDLE / "workflows").is_dir():

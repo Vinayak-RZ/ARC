@@ -424,15 +424,18 @@ def _main(argv: list[str] | None = None) -> int:
         return 2
     if args.cmd == "hosts":
         from electrical_engineer import vertical_pack
+        from electrical_engineer.hosts_install import BACKUP_MARK
 
         if args.hosts_cmd == "install":
             for path in vertical_pack.install_pack(Path(args.into), host=args.host):
-                print(path)
+                print(f"backup of the file above: {path}" if path.name.endswith(BACKUP_MARK) else path)
             return 0
         if args.hosts_cmd == "uninstall":
-            removed, left = vertical_pack.uninstall_pack(Path(args.into))
+            removed, left, backups = vertical_pack.uninstall_pack(Path(args.into))
             for path in removed:
                 print(path)
+            for path in backups:
+                print(f"settings kept, Arc's entry taken out; backup: {path}")
             for note in left:
                 print(f"left alone: {note}", file=sys.stderr)
             return 0
