@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, FileUp, Search, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ChevronRight, FileText, FileUp, Search, X } from "lucide-react";
 import { packLabel } from "../lib/packLabels.js";
 import { documentsFrom, excerpt, fileProblem, titleFrom } from "./documents.js";
+import "../workspaces/workspaces.css";
 import "./documents.css";
+
+const PdfReader = lazy(() => import("../workspaces/PdfReader.jsx").then((m) => ({ default: m.PdfReader })));
 
 const SUBJECTS = ["circuits", "signals", "electronics", "machines", "power", "control", "power_electronics", "measurements", "em", "maths"];
 const KINDS = [
@@ -25,6 +28,63 @@ async function upload(file, subject, kind) {
   if (r.ok) return "";
   const body = await r.json().catch(() => ({}));
   return body.error || "Arc could not read this file.";
+}
+
+async function fetchFile(key) {
+  const r = await fetch(`/api/rag/file?source=${encodeURIComponent(key)}`).catch(() => null);
+  if (r?.ok) return r;
+  const body = await r?.json().catch(() => null);
+  throw new Error(body?.error || "Arc could not open this document.");
+}
+
+/** One document, to read. PDFs open at the page a search result came from. */
+function DocumentView({ doc, startPage, backLabel, onBack }) {
+  const [page, setPage] = useState(startPage || 1);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const heading = useRef(null);
+  const isPdf = doc.type === "PDF";
+  const load = useCallback(
+    () =>
+      fetchFile(doc.key)
+        .then((r) => r.arrayBuffer())
+        .catch((exc) => {
+          setError(exc.message);
+          throw exc;
+        }),
+    [doc.key],
+  );
+
+  useEffect(() => {
+    heading.current.focus();
+    if (!isPdf) fetchFile(doc.key).then((r) => r.text()).then(setText, (exc) => setError(exc.message));
+  }, [doc.key, isPdf]);
+
+  return (
+    <section className="doc-view" aria-label="Open document">
+      <div className="doc-view-head">
+        <button type="button" className="button-secondary rv-btn" onClick={onBack}>
+          <ArrowLeft size={16} aria-hidden="true" /> {backLabel}
+        </button>
+        <h2 ref={heading} tabIndex={-1}>
+          {doc.title}
+        </h2>
+      </div>
+      <div className="ws-view">
+        {error ? <p className="rv-empty" role="alert">{error}</p> : null}
+        {!error && isPdf ? (
+          <Suspense fallback={<p className="rv-empty">Opening PDF…</p>}>
+            <PdfReader load={load} page={page} onPage={setPage} />
+          </Suspense>
+        ) : null}
+        {!error && !isPdf ? (
+          <pre className="ws-textfile" tabIndex={0} aria-label={doc.title}>
+            {text}
+          </pre>
+        ) : null}
+      </div>
+    </section>
+  );
 }
 
 function AddDialog({ files, docs, onFiles, onClose, onAdded }) {
@@ -131,7 +191,7 @@ export function DocumentsTab() {
   const [dragging, setDragging] = useState(false);
   const [subject, setSubject] = useState("");
   const [query, setQuery] = useState("");
-  const [scope, setScope] = useState("");
+  const [open, setOpen] = useState(null);
   const [results, setResults] = useState(null);
 
   function load() {
@@ -151,7 +211,7 @@ export function DocumentsTab() {
   const own = useMemo(() => (docs || []).filter((d) => !d.included), [docs]);
   const subjects = useMemo(() => [...new Set((docs || []).map((d) => d.subject))].sort(), [docs]);
   const shown = (docs || []).filter((d) => !subject || d.subject === subject);
-  const titleOf = (passage) => docs.find((d) => d.key === (passage.source || passage.path))?.title || titleFrom(passage.source || passage.path);
+  const docOf = (passage) => (docs || []).find((d) => d.key === (passage.source || passage.path));
 
   function choose(list) {
     setStatus("");
@@ -167,15 +227,19 @@ export function DocumentsTab() {
       const r = await fetch("/api/rag/query", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q, ...(scope ? { book_id: scope } : {}) }),
+        body: JSON.stringify({ query: q }),
       });
       if (!r.ok) throw new Error();
       const body = await r.json();
-      const hits = (body.passages || []).map((p) => ({ title: titleOf(p), id: p.node_id || p.path, ...excerpt(p.text || "", q) }));
-      setResults({ query: q, hits: hits.filter((h) => h.parts) });
+      const hits = (body.passages || []).map((p) => ({ doc: docOf(p), id: p.node_id || p.path, ...excerpt(p.text || "", q) }));
+      setResults({ query: q, hits: hits.filter((h) => h.doc && h.parts) });
     } catch {
       setError("The search did not work. Try again.");
     }
+  }
+
+  if (open) {
+    return <DocumentView doc={open.doc} startPage={open.page} backLabel={results ? "Back to results" : "Back to documents"} onBack={() => setOpen(null)} />;
   }
 
   const addButton = (
@@ -227,14 +291,6 @@ export function DocumentsTab() {
             aria-label="Search inside your documents"
           />
         </div>
-        <select className="rv-field doc-scope" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Search in">
-          <option value="">All documents</option>
-          {(docs || []).filter((d) => d.bookId).map((d) => (
-            <option key={d.key} value={d.bookId}>
-              {d.title}
-            </option>
-          ))}
-        </select>
         <button type="submit" className="button-secondary rv-btn">
           <Search size={16} aria-hidden="true" /> Search
         </button>
@@ -257,10 +313,10 @@ export function DocumentsTab() {
             <ul className="rv-panel doc-list">
               {results.hits.map((hit) => (
                 <li key={hit.id} className="doc-hit">
-                  <p className="doc-hit-title">
-                    <strong>{hit.title}</strong>
-                    {hit.page ? <span className="rv-row-meta">Page {hit.page}</span> : null}
-                  </p>
+                  <button type="button" className="doc-hit-title" onClick={() => setOpen({ doc: hit.doc, page: hit.page })}>
+                    <strong>{hit.doc.title}</strong>
+                    {hit.page ? <span>Open page {hit.page}</span> : <span>Open</span>}
+                  </button>
                   <p>{hit.parts.map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text))}</p>
                 </li>
               ))}
@@ -284,7 +340,8 @@ export function DocumentsTab() {
           {shown.length ? (
             <ul className="rv-panel doc-list">
               {shown.map((d) => (
-                <li key={d.key} className="doc-row">
+                <li key={d.key}>
+                  <button type="button" className="doc-row" onClick={() => setOpen({ doc: d })}>
                   <span className="rv-book-icon" aria-hidden="true">
                     <FileText size={18} strokeWidth={1.5} />
                   </span>
@@ -296,6 +353,8 @@ export function DocumentsTab() {
                     </span>
                   </span>
                   {d.unreadable ? <span className="doc-scan">Scan: can’t be searched</span> : null}
+                    <ChevronRight size={16} className="rv-row-go" aria-hidden="true" />
+                  </button>
                 </li>
               ))}
             </ul>

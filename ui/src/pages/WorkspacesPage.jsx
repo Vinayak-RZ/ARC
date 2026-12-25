@@ -19,6 +19,12 @@ const FILTERS = [
 ];
 const ICONS = { pdf: FileText, note: NotebookText, result: FileCheck2, sidecar: FileCheck2 };
 
+/** A new version of the file makes a new loader, so the reader shows the change. */
+function WorkspacePdf({ workspaceId, path, version, ...reader }) {
+  const load = useCallback(() => workspaces.bytes(workspaceId, path), [workspaceId, path, version]);
+  return <PdfReader load={load} {...reader} />;
+}
+
 function TextFile({ workspaceId, file }) {
   const [text, setText] = useState(null);
   const [error, setError] = useState("");
@@ -199,7 +205,7 @@ function OpenWorkspace({ workspace, onClose, onPick, onNavigate, error }) {
           {path && listing && !file ? <p className="rv-empty">This file is no longer in the folder.</p> : null}
           {file?.kind === "pdf" ? (
             <Suspense fallback={<p className="rv-empty">Opening PDF…</p>}>
-              <PdfReader key={path} workspaceId={workspace.id} path={path} version={file.modified_at} page={page} onPage={setPage} onSelect={setSelection} />
+              <WorkspacePdf key={path} workspaceId={workspace.id} path={path} version={file.modified_at} page={page} onPage={setPage} onSelect={setSelection} />
             </Suspense>
           ) : null}
           {file && file.kind !== "pdf" ? <TextFile key={path} workspaceId={workspace.id} file={file} /> : null}

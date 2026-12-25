@@ -15,7 +15,6 @@ export function documentsFrom(items) {
     if (!key || docs.has(key)) continue;
     docs.set(key, {
       key,
-      bookId: row.book_id || "",
       title: row.title || titleFrom(key),
       type: (baseName(key).split(".").pop() || "").toUpperCase(),
       subject: row.domain_tag || "",

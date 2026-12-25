@@ -60,6 +60,17 @@ def listed_inventory(cwd: Path | None = None) -> list[dict]:
     return [*seed_inventory(cwd), *load_inventory(cwd)]
 
 
+def listed_file(source: str, cwd: Path | None = None) -> Path | None:
+    """The file behind a listed document. Any path that is not in the inventory gives None."""
+    if not any(source == (rec.get("source") or rec.get("path")) for rec in listed_inventory(cwd)):
+        return None
+    for base in (project_root(cwd), rag_root(cwd), corpus_dir(cwd)):
+        path = base / source
+        if path.is_file():
+            return path
+    return None
+
+
 def save_inventory(items: list[dict], cwd: Path | None = None) -> None:
     inventory_path(cwd).write_text(json.dumps(items, indent=2), encoding="utf-8")
 

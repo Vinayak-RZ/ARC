@@ -19,6 +19,7 @@ BIND_HOST = "127.0.0.1"
 BIND_PORT = int(os.environ.get("EE_UI_PORT", os.environ.get("ARC_CAPTURE_PORT", "8765")))
 _UPLOAD_MAX = 20 * 1024 * 1024
 _UPLOAD_SUFFIX = {".md", ".txt", ".pdf"}
+_NO_FILE = "This file is no longer on this computer. Add it again."
 
 
 def ui_page_url(run_id: str | None = None) -> str:
@@ -1128,6 +1129,20 @@ def create_app(root: Path | None = None) -> FastAPI:
         from electrical_engineer.rag.inventory import listed_inventory
 
         return {"items": listed_inventory(cwd)}
+
+    @app.get("/api/rag/file")
+    def rag_file(source: str) -> Response:
+        from electrical_engineer.rag.inventory import listed_file
+
+        path = listed_file(source, cwd)
+        if path is None or path.suffix.lower() not in _UPLOAD_SUFFIX:
+            return JSONResponse({"error": _NO_FILE}, status_code=404)
+        pdf = path.suffix.lower() == ".pdf"
+        return FileResponse(
+            path,
+            media_type="application/pdf" if pdf else "text/plain; charset=utf-8",
+            headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
+        )
 
     @app.post("/api/rag/upload")
     async def rag_upload(request: Request) -> dict:

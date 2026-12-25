@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Minus, Plus, SquareDashedMousePointer } from "lucide-react";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import { workspaces } from "./desktop.js";
 import { asFractions, boxFrom, textInBox } from "./region.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -23,8 +22,11 @@ function crop(canvas, [x0, y0, x1, y1]) {
   return out.toDataURL("image/png");
 }
 
-/** One page at a time, with zoom, text selection and a region tool. Never writes to the PDF. */
-export function PdfReader({ workspaceId, path, version, page, onPage, onSelect }) {
+/**
+ * One page at a time, with zoom and text selection. Never writes to the PDF. `load` gives the bytes; a
+ * new function reloads the file. Without `onSelect` there is no region tool.
+ */
+export function PdfReader({ load, page, onPage, onSelect }) {
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState("");
   const [zoom, setZoom] = useState(1.25);
@@ -34,6 +36,7 @@ export function PdfReader({ workspaceId, path, version, page, onPage, onSelect }
   const canvasRef = useRef(null);
   const textRef = useRef(null);
   const sheetRef = useRef(null);
+  const scrollRef = useRef(null);
   const dragRef = useRef(null);
   const count = doc?.numPages || 0;
   const current = Math.min(Math.max(1, page), count || 1);
@@ -42,8 +45,7 @@ export function PdfReader({ workspaceId, path, version, page, onPage, onSelect }
     let task;
     let cancelled = false;
     setError("");
-    workspaces
-      .bytes(workspaceId, path)
+    load()
       .then((data) => {
         if (cancelled) return null;
         task = pdfjs.getDocument({
@@ -55,7 +57,15 @@ export function PdfReader({ workspaceId, path, version, page, onPage, onSelect }
         });
         return task.promise;
       })
-      .then((d) => !cancelled && d && setDoc(d))
+      .then(async (d) => {
+        if (cancelled || !d) return;
+        // Open wide pages, such as slides, small enough to need no sideways scrolling.
+        const { width } = (await d.getPage(1)).getViewport({ scale: 1 });
+        if (cancelled) return;
+        const room = scrollRef.current.clientWidth - 2 * 16 - 16;
+        setZoom((z) => ZOOMS.findLast((step) => step <= z && step * width <= room) ?? ZOOMS[0]);
+        setDoc(d);
+      })
       .catch((exc) => {
         if (cancelled) return;
         setDoc(null);
@@ -65,7 +75,7 @@ export function PdfReader({ workspaceId, path, version, page, onPage, onSelect }
       cancelled = true;
       task?.destroy();
     };
-  }, [workspaceId, path, version]);
+  }, [load]);
 
   useEffect(() => {
     setPageText(String(current));
@@ -110,6 +120,7 @@ export function PdfReader({ workspaceId, path, version, page, onPage, onSelect }
   // Text selection by mouse or keyboard. An empty selection keeps the last passage, so a click in the
   // send panel does not lose it.
   useEffect(() => {
+    if (!onSelect) return undefined;
     let timer;
     function onSelection() {
       clearTimeout(timer);
@@ -201,19 +212,21 @@ export function PdfReader({ workspaceId, path, version, page, onPage, onSelect }
         <button type="button" className="ws-icon" aria-label="Zoom in" disabled={zoom >= ZOOMS.at(-1)} onClick={() => step(1)}>
           <Plus size={16} aria-hidden />
         </button>
-        <button
-          type="button"
-          className="button-secondary rv-btn ws-region-btn"
-          aria-pressed={regionMode}
-          onClick={() => {
-            setRegionMode((on) => !on);
-            setBox(null);
-          }}
-        >
-          <SquareDashedMousePointer size={16} aria-hidden /> Select a region
-        </button>
+        {onSelect ? (
+          <button
+            type="button"
+            className="button-secondary rv-btn ws-region-btn"
+            aria-pressed={regionMode}
+            onClick={() => {
+              setRegionMode((on) => !on);
+              setBox(null);
+            }}
+          >
+            <SquareDashedMousePointer size={16} aria-hidden /> Select a region
+          </button>
+        ) : null}
       </div>
-      <div className="ws-scroll" tabIndex={0} role="region" aria-label="PDF page">
+      <div ref={scrollRef} className="ws-scroll" tabIndex={0} role="region" aria-label="PDF page">
         <div ref={sheetRef} className="ws-sheet">
           <canvas ref={canvasRef} aria-hidden="true" />
           <div ref={textRef} className="ws-text" />

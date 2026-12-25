@@ -10,6 +10,31 @@ const PORT = Number(process.env.ARC_DOCS_PORT || 8796);
 const BASE = `http://127.0.0.1:${PORT}`;
 const NOTES = "Active filters\n\nThe cutoff is ω = 1/RC with C = 4.7 μF. The gain is −R2/R1.\n";
 
+function makePdf(pages: string[]): Buffer {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ...pages.flatMap((text, i) => {
+      const s = `BT /F1 14 Tf 40 340 Td (${text}) Tj ET`;
+      return [
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+        `<< /Length ${s.length} >>\nstream\n${s}\nendstream`,
+      ];
+    }),
+  ];
+  let out = "%PDF-1.4\n";
+  const at = objects.map((body, i) => {
+    const start = out.length;
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return start;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
 let base: string;
 let server: ChildProcess;
 
@@ -75,6 +100,34 @@ test("add notes with symbols, search inside them, and refuse what cannot be adde
   await expect(dialog.getByText("Already in your documents.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+});
+
+test("a PDF opens when clicked, and a search result opens at its page", async ({ page }) => {
+  await page.goto(`${BASE}/?view=library`);
+  await page.getByRole("tab", { name: "Your documents" }).click();
+  await page.getByLabel("Choose documents").setInputFiles([{ name: "Lecture_4.pdf", mimeType: "application/pdf", buffer: makePdf(["Kirchhoff loops", "Thevenin equivalents"]) }]);
+  const dialog = page.getByRole("dialog", { name: "Add documents" });
+  await dialog.getByLabel("Subject").selectOption("circuits");
+  await dialog.getByLabel(/I have the right/).check();
+  await dialog.getByRole("button", { name: "Add 1 document" }).click();
+
+  await page.getByRole("button", { name: /^Lecture 4/ }).click();
+  await expect(page.locator('.ws-sheet[data-ready="1"]')).toBeVisible();
+  await expect(page.locator(".ws-text")).toContainText("Kirchhoff loops");
+  await expect(page.getByRole("heading", { name: "Lecture 4" })).toBeFocused();
+  expect(await page.locator(".ws-scroll").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(page.getByRole("button", { name: "Select a region" })).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).include(".doc-view").analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Back to documents" }).click();
+
+  const search = page.getByRole("searchbox", { name: "Search inside your documents" });
+  await search.fill("thevenin");
+  await search.press("Enter");
+  await page.getByRole("button", { name: "Lecture 4 Open page 2" }).click();
+  await expect(page.locator('.ws-sheet[data-ready="2"]')).toBeVisible();
+  await expect(page.locator(".ws-text")).toContainText("Thevenin equivalents");
+  await page.getByRole("button", { name: "Back to results" }).click();
+  await expect(page.getByRole("heading", { name: "1 passage for “thevenin”" })).toBeVisible();
 });
 
 test("files dropped on the page open the same form", async ({ page }) => {
