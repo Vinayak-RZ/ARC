@@ -9,7 +9,7 @@ Each pattern has a reference page to open. Names like `bc-stage` are in `bc.css`
 1. **Stage:** goal, one or two live numbers, one sentence of feedback, the picture, one slider. The goal is something to achieve, so the student knows when they have done it.
 2. When they reach it, the sentence says so and tells them what they just found.
 3. **White:** why it works, in two or three short paragraphs. Then **Show the maths**, closed at first.
-4. One link to the next lesson.
+4. One link to the next lesson, with its drawing (`.bc-next`).
 
 Goal and numbers can sit above a wide picture, as in `starter.html`, or left of a tall one, as in the wheel lesson. Let the object decide.
 

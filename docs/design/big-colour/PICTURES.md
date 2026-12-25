@@ -29,7 +29,8 @@ The first two are in the references. The last two are suggestions.
 - **Thick lines.** `--bc-line` for the signal, `--bc-line-soft` for guides. Round ends and joins.
 - **Pictures explain themselves.** Put words where the thing is ("Target", "Pull me down"), at 16px or more. No axes, grid or legend, unless reading a graph is the lesson.
 - **One accent.** `--hi` is on whatever the goal is about. The exception is when the idea needs separate things told apart, such as three phases. Then use up to three colours and label each one directly.
-- **Shades of the stage colour are allowed inside an object** for depth, as flat fills.
+- **Shades of the stage colour are allowed inside an object** for depth, as flat fills. Use `.bc-dark` and `.bc-light`, or `var(--dark)` and `var(--light)`. A large object usually needs one of them, or it reads as a flat cut-out.
+- **The handle belongs to the object.** Pull the crate, the plate, the lever on the transformer. A handle on a rail beside the object is only the slider drawn twice.
 - **Draw to the size you have.** Measure the container and compute in pixels, as `starter.html` does. Stretching one fixed drawing makes phone lines thin.
 
 ## Making it true

@@ -8,7 +8,7 @@
 <body class="bc" data-subject="control">
 <header class="bc-top bc-in">
   <a class="bc-logo" href="#" aria-label="Arc home"><span><img src="assets/arc-icon.png" alt=""></span>Arc</a>
-  <nav class="bc-nav" aria-label="Main"><a href="#" aria-current="page">Learn</a><a href="#">Practise</a><a href="#">Map</a><a href="#">Studios</a></nav>
+  <nav class="bc-nav" aria-label="Main"><a href="#">Home</a><a href="#" aria-current="page">Learn</a><a href="#">Map</a><a href="#">Practise</a><a href="#">Studios</a></nav>
 </header>
 <main>
   <section class="bc-stage">
@@ -21,7 +21,7 @@
       <p class="bc-say" id="say" aria-live="polite"></p>
     </div>
     <div class="bc-pic" id="pic"></div>
-    <div class="bc-drive bc-in"><label for="z">Damping</label><input class="bc-slider" id="z" type="range" min="0.05" max="1.6" step="0.01"></div>
+    <div class="bc-drive bc-in"><label for="z">Damping</label><output id="zout" for="z"></output><input class="bc-slider" id="z" type="range" min="0.05" max="1.6" step="0.01"></div>
   </section>
   <section class="bc-read bc-in">
     <h2 class="bc-h2">Why some damping is best</h2>
@@ -32,6 +32,7 @@
       <p><b>ζ = c / (2√(km))</b>The damping ratio compares the damping you have with the amount that just stops the bounce.</p>
       <p><b>overshoot = e^(−πζ / √(1 − ζ²))</b>Only for ζ below 1. It depends on nothing else.</p>
     </div>
+    <a class="bc-next" data-subject="control" href="#"><span><small>Next lesson</small>Stable, without solving it</span><svg viewBox="0 0 64 44" aria-hidden="true"><path class="bc-soft" style="stroke-width:3" d="M8 8H40V38H8ZM8 18H40M8 28H40M20 8V38"/><path class="bc-hi" style="stroke-width:3.5" d="M46 32C49 22 51 22 53 28S57 34 60 10"/></svg></a>
   </section>
 </main>
 <script src="stage.js"></script>
@@ -64,6 +65,7 @@ function weight() { // the weight hangs at the height the graph shows right now
   spring.setAttribute("d", d + `L${cx} ${(top - 16).toFixed(1)}V${top.toFixed(1)}`); dot.setAttribute("cx", X(now)); dot.setAttribute("cy", h);
 }
 function draw() {
+  $("zout").textContent = z.toFixed(2);
   const o = over(), t = settle();
   line.setAttribute("d", BC.curve((x) => Y(y(((x - x0) / (W - x0)) * T)), x0, W, 400)); aim.setAttribute("d", `M0 ${target}H${W}`);
   word.setAttribute("x", W - 24); word.setAttribute("y", target - 18);

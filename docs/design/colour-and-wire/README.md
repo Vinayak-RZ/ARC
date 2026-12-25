@@ -24,10 +24,16 @@ Everything in [Big colour](../big-colour/README.md) still applies. These rules a
 
 | Part | What it is |
 |---|---|
-| Blue opening | A live circuit: battery, switch, resistor you drag, coil, capacitor. The yellow bar is the capacitor's voltage and draws the trace. The numbers are calculated, not animated. |
+| Blue opening | A live circuit: battery, switch, and a resistor, coil and capacitor you drag. More turns give more inductance and a wider plate gives more capacitance, both in proportion. The yellow bar is the capacitor's voltage and draws the trace. The numbers are calculated, not animated. |
 | Yellow question | "Will it ring?" with new values each time. The answer draws the real curve, standing on the wire. |
-| Subjects | Eleven tiles that touch, plus all lessons. The wire takes the subject's shape in each. Names are always horizontal. |
-| Studios | Four tiles, one picture each. |
+| Subjects | Eleven tiles that touch, plus all lessons. The wire takes the subject's shape in each, and moving across a tile changes one real quantity in it, such as damping or number of turns. Names are always horizontal. |
+| Studios | Four tiles, one picture each. Moving across a tile works its picture. |
+
+Rules for a tile people can play with:
+
+- It is still a link. Moving over it, dragging sideways on a phone, or the left and right keys change it; a click or Enter opens it; a drag never does.
+- One quantity per tile. The line under the name says what it is and its value, then goes back to the lesson count.
+- It goes back to its starting picture when the pointer or finger leaves.
 
 ## Roadmap
 

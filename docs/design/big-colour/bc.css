@@ -35,6 +35,9 @@
 [data-subject="comms"]       { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
 [data-subject="ml"]          { --bg: #56671f; --on: #ffffff; --hi: #ffd36b; --block: #455219; }
 
+/* Two shades of the stage colour, for depth inside a drawn object. Not for panels or text. */
+[data-subject], :root { --dark: color-mix(in srgb, var(--bg) 74%, #000); --light: color-mix(in srgb, var(--bg) 74%, #fff); }
+
 *, *::before, *::after { box-sizing: border-box; }
 .bc [hidden] { display: none; }
 .bc { margin: 0; overflow-x: clip; background: var(--bc-paper); color: var(--bc-ink); font: 400 var(--bc-t-body)/1.45 var(--bc-font); -webkit-font-smoothing: antialiased; }
@@ -72,7 +75,8 @@
 .bc-line, .bc-hi, .bc-soft { fill: none; stroke: var(--on); stroke-width: var(--bc-line); stroke-linecap: round; stroke-linejoin: round; }
 .bc-hi { stroke: var(--hi); }
 .bc-soft { stroke-width: var(--bc-line-soft); opacity: .45; }
-.bc-solid { fill: var(--on); } .bc-shade { fill: var(--block); } .bc-lit { fill: var(--hi); }
+.bc-solid { fill: var(--on); } .bc-shade { fill: var(--block); } .bc-lit { fill: var(--hi); } .bc-dark { fill: var(--dark); } .bc-light { fill: var(--light); }
+.bc-line.thick, .bc-hi.thick { stroke-width: calc(var(--bc-line) * 1.6); } /* a cable, a beam, a rope */
 .bc-pic text { fill: var(--on); font: 600 17px var(--bc-font); }
 .bc-grip { cursor: grab; touch-action: none; outline: none; }
 .bc .bc-grip:focus-visible { outline: none; }
@@ -85,6 +89,7 @@
 /* the slider does the same job as dragging the picture */
 .bc-drive { display: flex; align-items: center; gap: 24px; padding-block: 12px 36px; }
 .bc-drive label { font-weight: 650; white-space: nowrap; }
+.bc-drive output { min-width: 5.5ch; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bc-slider { flex: 1; min-width: 0; height: 48px; margin: 0; appearance: none; background: none; cursor: pointer; border-radius: 99px; }
 .bc-slider::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--on) 45%, transparent); }
 .bc-slider::-webkit-slider-thumb { appearance: none; width: 42px; height: 42px; margin-top: -17px; border-radius: 50%; border: 0; background: var(--on); }
@@ -120,17 +125,21 @@
 .bc-read p { max-width: 62ch; font-size: var(--bc-t-lead); line-height: 1.5; }
 .bc-read .bc-line { stroke: var(--bc-ink); }
 .bc-read .bc-hi { stroke: var(--bg); }
+/* the last thing in a lesson: one link, with that lesson's drawing */
+.bc-next { display: flex; align-items: center; gap: 24px; margin-top: 20px; padding: 28px 32px; background: var(--bg); color: var(--on); font-size: var(--bc-t-question); font-weight: 700; line-height: 1.1; letter-spacing: -.03em; text-decoration: none; }
+.bc-next svg { flex: none; width: 132px; height: 88px; margin-left: auto; } .bc-next:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.bc-next small { display: block; margin-bottom: 6px; font-size: var(--bc-t-small); font-weight: 600; letter-spacing: 0; }
 .bc-maths { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px 48px; font-size: var(--bc-t-lead); }
 .bc-maths b { display: block; font: 500 24px/1.5 var(--bc-mono); }
 
 @media (max-width: 720px) {
   :root { --bc-edge: 16px; --bc-bar: 62px; --bc-line: 7px; --bc-line-soft: 4px; --bc-t-lead: 18px; --bc-t-body: 17px; }
   .bc-top { gap: 6px; padding-inline: 12px; }
-  .bc-logo { font-size: 0; } .bc-logo span { width: 36px; height: 36px; } .bc-logo img { width: 22px; }
+  .bc-logo { min-width: 44px; min-height: 44px; justify-content: center; font-size: 0; } .bc-logo span { width: 36px; height: 36px; } .bc-logo img { width: 22px; }
   .bc-nav { flex: 1; justify-content: space-between; gap: 0; } .bc-nav a { padding: 12px 8px; font-size: 15px; line-height: 20px; }
   .bc-tell { grid-template-columns: 1fr; } .bc-nums { gap: 20px; }
   .bc-pic { min-height: 280px; }
   .bc-drive { flex-wrap: wrap; gap: 4px 16px; } .bc-slider { flex: 1 0 100%; }
-  .bc-read { padding-block: 40px 64px; }
+  .bc-read { padding-block: 40px 64px; } .bc-drive output { margin-left: auto; } .bc-next { padding: 20px; } .bc-next svg { width: 84px; height: 56px; }
 }
 @media (prefers-reduced-motion: reduce) { .bc *, .bc *::before { animation: none !important; transition: none !important; } }

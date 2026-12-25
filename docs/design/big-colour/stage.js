@@ -30,7 +30,7 @@ const BC = (() => {
   };
   /* Calls draw(seconds) every frame, but only while the picture is on screen. Reduced motion gets one still frame. */
   const loop = (el, draw, stillAt = 0) => {
-    let seen = true, t = 0, last = 0;
+    let seen = true, t = stillAt, last = 0;
     new IntersectionObserver(([e]) => (seen = e.isIntersecting)).observe(el);
     const tick = (now) => { if (seen && !document.hidden && !calm.matches) { t += Math.min(0.05, (now - last) / 1000); draw(t); } last = now; requestAnimationFrame(tick); };
     draw(stillAt); requestAnimationFrame(tick);
