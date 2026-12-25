@@ -31,10 +31,11 @@ def test_skip_link_and_no_wan() -> None:
     sidebar = _read("shell", "Sidebar.jsx")
     assert 'alt="Arc"' in sidebar or 'label="Arc"' in sidebar
     home = _read("pages", "HomePage.jsx")
-    assert "Try an example" in home
+    assert "Try a worked example" in home
     assert "/api/examples" in home
     settings = _read("pages", "SettingsPage.jsx")
-    assert "electrical-engineer mcp" in settings
+    assert "AssistantConnect" in settings
+    assert "electrical-engineer mcp" in _read("components", "AssistantConnect.jsx")
     assert "named runs · exact token unchecked" not in shell
     assert 'register("rag.inventory"' in root
     library = _read("slots", "library.jsx")

@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
-import { Bot, Check, Copy, Cpu, Database, Info, Keyboard, Palette } from "lucide-react";
+import { Bot, Check, Cpu, Database, Info, Keyboard, Palette } from "lucide-react";
+import { AssistantConnect } from "../components/AssistantConnect.jsx";
+import { Command } from "../components/Command.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
+import { EngineInstall, SystemPicker } from "../components/EngineInstall.jsx";
+import "../components/SetupGuide.css";
+import { detectSystem, engineSummary, helpFor } from "../lib/engineHelp.js";
 import { useLayout } from "../store.js";
 import { applyTheme } from "../shell/theme.js";
 
@@ -18,21 +23,6 @@ const GROUPS = [
   { label: "Product", ids: ["about"] },
 ];
 
-/** What each engine unlocks and how to get it. Facts from docs/ARCHITECTURE.md and the install extras. */
-const ENGINE_HELP = [
-  { match: "numeric", unlocks: "Algebraic checks on every workflow.", fix: "" },
-  { match: "spice", unlocks: "Circuit transient and AC simulation checks. Also needs the ngspice program installed.", fix: "uv sync --extra sim" },
-  { match: "control", unlocks: "Step, Bode and margin checks in Control Studio.", fix: "uv sync --extra control" },
-  { match: "pandapower", unlocks: "Load flow and fault studies.", fix: "uv sync --extra power" },
-  { match: "matlab", unlocks: "Optional second opinion through Arc.", fix: "Needs a licensed MATLAB on this machine. Arc works without it." },
-  { match: "simulink", unlocks: "Optional plant models through Arc.", fix: "Needs the Simulink Agentic Toolkit. Arc works without it." },
-];
-
-function helpFor(name) {
-  const n = name.toLowerCase();
-  return ENGINE_HELP.find((h) => n.includes(h.match)) || { unlocks: "", fix: "" };
-}
-
 function SettingRow({ title, desc, children, stack = false }) {
   return (
     <div className={`rv-setting${stack ? " is-stack" : ""}`}>
@@ -45,28 +35,11 @@ function SettingRow({ title, desc, children, stack = false }) {
   );
 }
 
-function Command({ text }) {
-  const [done, setDone] = useState(false);
-  function copy() {
-    navigator.clipboard?.writeText(text);
-    setDone(true);
-    setTimeout(() => setDone(false), 1600);
-  }
-  return (
-    <div className="rv-command">
-      <code>{text}</code>
-      <button type="button" className="button-quiet settings-copy" onClick={copy} aria-label={`Copy ${text}`}>
-        {done ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-        {done ? "Copied" : "Copy"}
-      </button>
-    </div>
-  );
-}
-
 export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
   const [tab, setTab] = useState(initialTab);
   const [engines, setEngines] = useState(null);
   const [version, setVersion] = useState("");
+  const [system, setSystem] = useState(detectSystem);
   const [dataMsg, setDataMsg] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const themeMode = useLayout((s) => s.themeMode);
@@ -111,7 +84,7 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
     applyTheme(mode);
   }
 
-  const ready = engines ? engines.filter((e) => e.available).length : 0;
+  const { ready, total } = engineSummary(engines);
   const active = TABS.some((t) => t.id === tab) ? tab : "agents";
   const current = TABS.find((t) => t.id === active);
 
@@ -187,30 +160,20 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
               <SettingRow title="Toggle sidebar" desc="Collapse the sidebar to icons.">
                 <span className="rv-keys"><kbd>Ctrl</kbd><kbd>B</kbd></span>
               </SettingRow>
-              <SettingRow title="Solve from Home" desc="Send the problem in the composer.">
-                <span className="rv-keys"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
-              </SettingRow>
             </div>
           ) : null}
 
           {active === "agents" ? (
             <div className="rv-card">
-              <SettingRow
-                stack
-                title="1. Install Arc's agent cards"
-                desc="Copies the specialist agent cards into the agent folders of your coursework project, never this repository."
-              >
-                <Command text="electrical-engineer hosts install --host all" />
+              <SettingRow stack title="Connect your assistant" desc="It then works on the same circuits and problems as you.">
+                <AssistantConnect />
               </SettingRow>
               <SettingRow
                 stack
-                title="2. Start the MCP server"
-                desc="Your agent starts this itself once it is configured. Run it by hand to check that it starts."
+                title="Add specialist helpers (optional)"
+                desc="Run this inside your coursework folder. It adds one helper per subject for Claude Code, Cursor and Codex."
               >
-                <Command text="electrical-engineer mcp" />
-              </SettingRow>
-              <SettingRow title="Connection status" desc="Arc cannot see whether an agent is connected. Check inside the agent.">
-                <span className="rv-row-meta">Cursor · Claude Code · Codex · ChatGPT desktop</span>
+                <Command text="electrical-engineer hosts install --into . --host all" />
               </SettingRow>
             </div>
           ) : null}
@@ -218,8 +181,9 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
           {active === "engines" ? (
             <>
               <p className="rv-summary">
-                <strong>{engines === null ? "…" : ready}</strong> of {engines ? engines.length : "…"} ready
+                <strong>{engines === null ? "…" : ready}</strong> of {engines ? total : "…"} ready. MATLAB and Simulink are optional. Restart Arc after installing something.
               </p>
+              <SystemPicker value={system} onChange={setSystem} />
               <div className="rv-card">
                 {(engines || []).map((row) => {
                   const help = helpFor(row.name);
@@ -229,9 +193,7 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
                         <span className={`rv-status${row.available ? "" : " is-open"}`}>
                           {row.available ? "Ready" : "Not installed"}
                         </span>
-                        {!row.available && help.fix ? (
-                          help.fix.startsWith("uv ") ? <Command text={help.fix} /> : <span className="rv-row-meta">{help.fix}</span>
-                        ) : null}
+                        {row.available ? null : <EngineInstall help={help} system={system} />}
                       </div>
                     </SettingRow>
                   );
@@ -276,7 +238,7 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
                 <span className="rv-row-meta">electrical-engineer {version || "…"}</span>
               </SettingRow>
               <SettingRow title="Source" desc="Apache-2.0. No commercial textbooks are shipped.">
-                <a className="rv-link" href="https://github.com/Vinayak-RZ/Electrical-Engineer" target="_blank" rel="noreferrer">
+                <a className="rv-link" href="https://github.com/Vinayak-RZ/ARC" target="_blank" rel="noreferrer">
                   GitHub
                 </a>
               </SettingRow>
