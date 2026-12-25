@@ -28,7 +28,7 @@ def _read_text(rec: dict, cwd: Path | None) -> str:
         try:
             p = project_path(raw, base=base)
             if p.is_file():
-                return p.read_text(errors="replace", encoding="utf-8")
+                return p.read_text(encoding="utf-8", errors="replace")
         except (UnsafePathError, OSError):
             pass
     return ""

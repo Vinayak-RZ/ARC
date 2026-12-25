@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Arc",
+  "version": "0.1.0",
+  "identifier": "dev.arc.desktop",
+  "build": { "frontendDist": "../splash" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": "default-src 'none'; style-src 'unsafe-inline'" }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png", "icons/icon.ico"] }
+}

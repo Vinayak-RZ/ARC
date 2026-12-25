@@ -24,18 +24,20 @@ import { applyTheme, resolveTheme } from "./theme.js";
 import { LESSONS } from "../explore/registry.js";
 import { useForms } from "../solve/useForms.js";
 import { useRevisionGraph } from "../revision/useRevision.js";
+import { isDesktop } from "../workspaces/desktop.js";
 
 const SIDEBAR_TRANSITION_MS = 180;
 
 const NAV = [
-  { id: "home", label: "Home", Icon: Home },
-  { id: "learn", label: "Learn", Icon: GraduationCap },
-  { id: "problems", label: "Problems", Icon: FolderOpen },
-  { id: "studio", label: "Studios", Icon: SlidersHorizontal },
-  { id: "agents", label: "Agents", Icon: Bot },
-  { id: "gallery", label: "Gallery", Icon: Image },
-  { id: "library", label: "Library", Icon: BookOpen },
-  { id: "settings", label: "Settings", Icon: Settings },
+  { id: "home", label: "Home", keys: "G H", Icon: Home },
+  { id: "learn", label: "Learn", keys: "G E", Icon: GraduationCap },
+  { id: "problems", label: "Problems", keys: "G P", Icon: FolderOpen },
+  { id: "studio", label: "Studios", keys: "G S", Icon: SlidersHorizontal },
+  ...(isDesktop ? [{ id: "workspaces", label: "Workspaces", keys: "", Icon: FolderOpen }] : []),
+  { id: "agents", label: "Agents", keys: "G A", Icon: Bot },
+  { id: "gallery", label: "Gallery", keys: "G G", Icon: Image },
+  { id: "library", label: "Library", keys: "G L", Icon: BookOpen },
+  { id: "settings", label: "Settings", keys: "G ,", Icon: Settings },
 ];
 
 const ACTIONS = [

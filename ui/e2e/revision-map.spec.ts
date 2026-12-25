@@ -156,7 +156,6 @@ test.describe("Revision map views", () => {
     await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
     await expect(lessons.first().locator("strong")).not.toHaveText(first);
   });
-
   test("Enter in the search opens the best match, and a link brings its topic on screen", async ({ page }) => {
     await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
     await page.getByLabel("Find a topic").fill("per-unit");

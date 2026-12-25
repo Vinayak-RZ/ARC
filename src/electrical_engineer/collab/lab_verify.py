@@ -414,14 +414,17 @@ def accept_simulated_lab(run_dir: Path) -> dict[str, Any]:
         "derived": simulated,
         "simulated": simulated,
     }
+    lab_meta.save_lab_meta(run_dir, meta)
+    # After the save, so the op is appended to the updated meta rather than overwritten.
     append_lab_op(
         run_dir,
         author="human",
         op="accept_simulated",
-        target="value",
-        before=old_value if old_value is not None else derived_was,
-        after=simulated,
+        detail={
+            "target": "value",
+            "before": old_value if old_value is not None else derived_was,
+            "after": simulated,
+        },
         electrical=False,
     )
-    lab_meta.save_lab_meta(run_dir, meta)
     return verify

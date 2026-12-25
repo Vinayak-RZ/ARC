@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  FolderOpen,
   GraduationCap,
   Home,
   ListChecks,
@@ -7,12 +8,14 @@ import {
   Workflow,
 } from "lucide-react";
 import { useLayout } from "../store.js";
+import { isDesktop } from "../workspaces/desktop.js";
 
 const ITEMS = [
   { id: "home", label: "Home", icon: Home },
   { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "problems", label: "Problems", icon: ListChecks },
   { id: "studio", label: "Studios", icon: Workflow },
+  ...(isDesktop ? [{ id: "workspaces", label: "Workspaces", icon: FolderOpen }] : []),
   { id: "library", label: "Library", icon: BookOpen },
   { id: "settings", label: "Settings", icon: Settings },
 ];

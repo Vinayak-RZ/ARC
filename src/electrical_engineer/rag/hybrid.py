@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+import zlib
 from collections import Counter
 
 _TOKEN = re.compile(r"[a-z0-9]+")
@@ -50,7 +51,8 @@ def _hash_embed(text: str, dim: int = 64) -> list[float]:
     """Deterministic bag-of-tokens hash embed for CI without sentence-transformers."""
     vec = [0.0] * dim
     for t in tokens(text):
-        vec[hash(t) % dim] += 1.0
+        # Not hash(): Python salts it per process, so results changed between launches.
+        vec[zlib.crc32(t.encode()) % dim] += 1.0
     norm = math.sqrt(sum(v * v for v in vec)) or 1.0
     return [v / norm for v in vec]
 

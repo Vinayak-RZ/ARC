@@ -342,6 +342,8 @@ uv run --with build python scripts/build_release_wheel.py
 uv run python scripts/smoke_wheel_install.py
 ```
 
+To open your own course folder and read its PDFs beside Arc, use the desktop app: [`desktop/README.md`](desktop/README.md).
+
 ### Optional: uv
 
 If you use [uv](https://docs.astral.sh/uv/), the same extras apply:

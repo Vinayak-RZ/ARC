@@ -381,3 +381,18 @@ Autonomy: host-in-loop; no nested spawn; no `/in-cloud` EE children. Tools: chil
 - **Alternatives:** Pydantic runtime models (rejected); diagonal `straight` edges (rejected); KiCad-class editor (CD-KICAD).
 - **Sources:** owner request; `docs/ui-ia.md`; `docs/rag-byo.md`
 
+---
+
+## ADR-0019 — Workspaces: a real folder, sidecars beside the PDF, desktop only
+
+- **Date:** 2026-12-25
+- **Status:** accepted
+- **Context:** Issue 88. The Workspaces page was an empty placeholder. Students keep PDFs and notes in their own folders, and Arc must not lock work into a private format.
+- **Decision:**
+  - **Shell.** Tauri opens one window on the existing localhost server. Its page may call one native command, the folder picker. It has no file or shell permission.
+  - **Sharing the path.** The shell starts the server with a random token and gives the token to its own window. The Workspaces routes exist only when that token is set, and every request must carry it. The server confines reads and writes to the bound folder.
+  - **Sidecar.** `<name>.pdf.arc.json` sits beside the PDF, not in a hidden folder, so it moves with the file and the student can see it. Runs go under `Arc/runs/`. The list of recent folders stays in the user's data folder.
+  - **Region to problem.** The PDF's own text only suggests values, and an ambiguous passage leaves a field blank. The student confirms every value. A region with no text keeps its picture and the student types the values.
+  - **Outside changes.** The page asks for a listing every two seconds. This is not a native watcher, but it also works on network and synced folders.
+- **Alternatives:** Browser File System Access API (no Firefox or Safari, no shared path with the server); Electron (a much larger runtime); Tauri file-system scopes (a second access rule beside the server's).
+- **Consequences:** The shell needs an installed `electrical-engineer`. There is no installer yet. An agent cannot reach a workspace over MCP yet.

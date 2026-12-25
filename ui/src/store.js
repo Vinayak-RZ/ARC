@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { isDesktop } from "./workspaces/desktop.js";
 
 const SIDEBAR_KEY = "arc-sidebar-collapsed";
 
@@ -51,6 +52,7 @@ const OLD_VIEWS = { runs: "problems", "control-studio": "studio", agents: "setti
 /** A page of Arc. A mistyped address opens Home, not a blank page. */
 export function normalizeView(view) {
   const v = OLD_VIEWS[view] || view;
+  if (v === "workspaces" && !isDesktop) return "home";
   return VIEWS.includes(v) ? v : "home";
 }
 
@@ -98,6 +100,8 @@ export const useLayout = create((set) => ({
   agentEditing: false,
   themeMode: "light",
   commandOpen: false,
+  openWorkspace: null, // {id, name, path_on_disk, path?, page?}
+  studioPrefill: null, // {kind, values}: used once by the syllabus studio it names
   parametersOpen: false,
   parametersStale: false,
   problemTab: "work",
@@ -154,6 +158,8 @@ export const useLayout = create((set) => ({
     set({ sidebarCollapsed });
   },
   setThemeMode: (themeMode) => set({ themeMode }),
+  setOpenWorkspace: (openWorkspace) => set({ openWorkspace }),
+  setStudioPrefill: (studioPrefill) => set({ studioPrefill }),
   setCommandOpen: (commandOpen) => set({ commandOpen }),
   setParametersOpen: (parametersOpen) => set({ parametersOpen }),
   setProblemTab: (problemTab) => set({ problemTab }),

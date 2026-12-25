@@ -42,7 +42,7 @@ def parse_document(path: Path) -> ParseResult:
 
 
 def _parse_text(path: Path) -> ParseResult:
-    text = path.read_text(errors="replace", encoding="utf-8")
+    text = path.read_text(encoding="utf-8", errors="replace")
     figures: list[FigureBlock] = []
     for cap, rel in _MD_IMAGE.findall(text):
         # Only a relative link is looked up on disk.
@@ -59,7 +59,7 @@ def _parse_pdf(path: Path) -> ParseResult:
         from pypdf import PdfReader
     except ImportError:
         # ponytail: soft-dep; fall back to raw bytes decode
-        raw = path.read_text(errors="replace", encoding="utf-8")
+        raw = path.read_text(encoding="utf-8", errors="replace")
         return ParseResult(text=raw, pages=[raw], provider="pdf-fallback", low_confidence=True)
 
     reader = PdfReader(str(path))

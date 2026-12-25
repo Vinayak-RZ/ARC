@@ -145,14 +145,16 @@ A workspace is a persistent place for related problems, studio artifacts, simula
 
 | Requirement | Status |
 |-------------|--------|
-| Workspaces entry in the navigation | **Not built** — an empty page exists at `?view=workspaces`, with no link in the sidebar |
-| Create, open, and reopen a workspace | **Not built** |
-| Bind a workspace to a filesystem directory | **Not built** |
-| List and organize artifacts in that directory | **Not built** |
-| Notice files changed outside Arc | **Not built** |
+| Workspaces entry in the navigation | **Built** in the desktop app. A plain browser shows no entry. |
+| Create, open, and reopen a workspace | **Built** — pick a folder; recent folders are remembered |
+| Bind a workspace to a filesystem directory | **Built** |
+| List and organize artifacts in that directory | **Partial** — lists, searches and filters PDFs, notes and Arc results. No moving or renaming. |
+| Notice files changed outside Arc | **Built** — the list and the open file refresh within about two seconds |
+| Read a PDF and send a passage or region to a recipe or studio | **Partial** — ten recipes and two studios. The student confirms every value. No OCR: a scan needs its values typed in. |
+| Save results beside the PDF without changing it | **Built** — `<name>.pdf.arc.json`, and runs under `Arc/runs/` |
 | Templates, version history, and linked projects | **Not built** |
 
-Today the persistent unit is a run under `runs/`. That is not a workspace.
+Only runs started from a PDF in a workspace are saved in its folder. Problems started on Home, and full studio sessions, still go to Arc's own `runs/`. How to run the desktop app: [`desktop/README.md`](../desktop/README.md).
 
 ### 3.8 Agents
 
@@ -175,7 +177,7 @@ The library keeps reusable engineering material: references, notes, saved config
 
 | Requirement | Status |
 |-------------|--------|
-| Inventory and rights-confirmed ingest of a local PDF, Markdown, or text file | **Partial** |
+| Inventory and rights-confirmed ingest of a local PDF, Markdown, or text file | **Partial** — add several files, search inside them, and read them. A document cannot be removed, and a scan cannot be searched. |
 | Reference tables with units, notes and sources | **Built** |
 | Bookmarks, saved visualizations, and reusable studio setups | **Not built** |
 
@@ -206,8 +208,8 @@ Arc runs on the student’s machine. Basic use does not require an account.
 |-------------|--------|
 | Local execution and local storage | **Built** |
 | Offline use of installed engines and saved work | **Partial** — missing engines stay `unchecked` |
-| Open a project directory and let an agent read permitted files there | **Not built** |
-| Native Windows and Linux packaging | **Not built** — there is no installer to download |
+| Open a project directory and let an agent read permitted files there | **Partial** — the student can open one in the desktop app (§3.7). Agents have no access to it. |
+| Native Windows and Linux packaging | **Not built** |
 | Optional cloud sync | **Not built**, and it must not become required |
 
 ---
@@ -231,7 +233,7 @@ The product succeeds when a student can do all of the following on one piece of 
 7. Save it in a project directory they own.
 8. Come back and continue.
 
-Steps 1–5 work today for the covered topics, but not yet as one piece of work. Steps 6–8 are **Not built** as one path. Step 6 exists only for supported MCP workflows, not as workspace collaboration.
+Steps 1–5 are **Partial** today. Step 6 exists only for supported MCP workflows, not as workspace collaboration. Steps 7–8 are **Partial**: they work in the desktop app for runs started from a PDF in a workspace. The eight steps are **Not built** as one path.
 
 ---
 

@@ -1,0 +1,7 @@
+{
+  "identifier": "main",
+  "description": "The Arc page may open the folder picker. It gets no file, shell or dialog access of its own.",
+  "windows": ["main"],
+  "remote": { "urls": ["http://127.0.0.1:*"] },
+  "permissions": ["allow-pick-folder"]
+}
