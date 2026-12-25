@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arc. Take electrical engineering apart</title>
+<meta name="description" content="Arc is a free study app for electrical engineering students.">
+<link rel="icon" href="kit/arc-icon.png">
+<link rel="stylesheet" href="kit/kit.css">
+<style>
+:root { --blue:#285fc5; --blue-d:#1d47a3; --ink:#1b2430; --body:#465568; --line:#d5dde6; --paper:#f4f6f8; }
+html { scroll-behavior:smooth; }
+body { height:auto; overflow:visible; overflow-x:clip; background:var(--paper); color:var(--ink); line-height:1.5; -webkit-font-smoothing:antialiased; }
+h1,h2,h3,p { margin:0; } h1,h2 { letter-spacing:-.035em; line-height:1.02; font-weight:650; text-wrap:balance; }
+a { color:var(--blue-d); } button,input { font:inherit; color:inherit; } button { cursor:pointer; }
+:focus-visible { outline:3px solid var(--blue); outline-offset:3px; border-radius:6px; }
+.wrap { width:min(1240px, 100% - 128px); margin-inline:auto; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* top bar */
+.top { position:fixed; inset:0 0 auto; z-index:20; height:64px; pointer-events:none; }
+.top .wrap { height:100%; display:flex; align-items:center; gap:6px; }
+.top a { pointer-events:auto; text-decoration:none; color:var(--ink); font-weight:550; font-size:15px; padding:10px 14px; border-radius:10px; }
+.top nav a:hover { background:#e3eaf4; }
+.top .brand { display:flex; align-items:center; gap:10px; font-size:19px; font-weight:650; margin-right:auto; padding-left:0; letter-spacing:-.02em; }
+.top .brand svg { width:28px; height:34px; }
+.top nav { display:flex; gap:2px; }
+.top.solid { background:var(--paper); box-shadow:0 1px 0 var(--line); pointer-events:auto; }
+
+/* the scene */
+#track { position:relative; height:970vh; height:970svh; }
+#stage { position:sticky; top:0; height:100vh; height:100svh; overflow:hidden; touch-action:pan-y; cursor:grab; user-select:none; -webkit-user-select:none; background:var(--paper); }
+#stage.held { cursor:grabbing; }
+#tint { position:absolute; inset:0; opacity:.085; transition:background-color .6s; }
+#view { position:absolute; inset:0; z-index:1; perspective:1700px; }
+#world { position:absolute; left:50%; top:50%; width:0; height:0; transform-style:preserve-3d; }
+.part { position:absolute; left:0; top:0; width:0; height:0; transform-style:preserve-3d; will-change:transform; }
+.part > * { position:absolute; left:0; top:0; backface-visibility:hidden; }
+.shadow { border-radius:50%; background:radial-gradient(closest-side, rgba(27,36,48,.30), rgba(27,36,48,.13) 55%, rgba(27,36,48,0)); }
+.face { overflow:hidden; } .sheet > * { will-change:opacity; } .sheet.away > * { opacity:0; }
+.gaze { will-change:transform; }
+.sheet .face { cursor:pointer; } .in { transform-origin:0 0; transform:scale(1.5); display:flex; flex-direction:column; }
+.in > * { pointer-events:none; }
+.sheet.on .face { cursor:default; } .sheet.on .in > * { pointer-events:auto; }
+.strip { flex:none; height:48px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 20px; background:var(--c); color:#fff; font-weight:600; font-size:17px; }
+.strip b { font-weight:600; font-variant-numeric:tabular-nums; }
+.strip button { border:0; background:#fff; color:var(--c); font-weight:650; font-size:15px; height:34px; padding:0 14px; border-radius:9px; }
+.strip button:focus-visible { outline-color:#fff; outline-offset:2px; }
+.bodyy { flex:1; position:relative; min-height:0; }
+.bodyy svg { display:block; position:absolute; inset:0; width:100%; height:100%; overflow:hidden; }
+.sheet text { font-family:Geist,system-ui,sans-serif; }
+.why { position:absolute; left:20px; right:20px; bottom:14px; font-size:16px; color:var(--ink); font-weight:500; }
+.hit { position:absolute; cursor:ew-resize; touch-action:pan-y; border-radius:8px; }
+.knob { position:absolute; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; touch-action:none; display:grid; place-items:center; cursor:grab; }
+.knob::after { content:""; width:24px; height:24px; border-radius:50%; background:var(--c); border:4px solid #fff; box-shadow:0 0 0 2px var(--c); }
+input[type=range] { appearance:none; -webkit-appearance:none; height:40px; background:transparent; margin:0; cursor:ew-resize; accent-color:var(--c); }
+input[type=range]::-webkit-slider-runnable-track { height:6px; border-radius:3px; background:#dde4ec; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-11px; border-radius:50%; background:var(--c); border:4px solid #fff; box-shadow:0 0 0 2px var(--c); }
+input[type=range]::-moz-range-track { height:6px; border-radius:3px; background:#dde4ec; }
+input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%; background:var(--c); border:4px solid #fff; box-shadow:0 0 0 2px var(--c); }
+
+.ask { position:absolute; left:300px; right:20px; top:18px; }
+.ask p { font-size:18px; font-weight:600; line-height:1.3; margin-bottom:12px; }
+.ans { display:grid; gap:8px; }
+.ans button { height:46px; border:2px solid var(--line); background:#fff; border-radius:11px; text-align:left; padding:0 16px; font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+.ans button:hover { border-color:var(--c); }
+.ans .ok { background:#1a6b45; border-color:#1a6b45; color:#fff; } .ans .no { background:#fbe9e8; border-color:#c2413b; color:#8f2a25; }
+
+.solve { position:absolute; inset:0; display:grid; grid-template-columns:230px 1fr; }
+.vals { padding:22px 20px; border-right:1px solid var(--line); display:grid; align-content:start; gap:18px; }
+.vals label { font-weight:600; font-size:16px; display:block; margin-bottom:6px; }
+.num { display:grid; grid-template-columns:44px 1fr 44px; border:2px solid var(--line); border-radius:12px; overflow:hidden; }
+.num button { border:0; background:#f1eff8; font-size:22px; height:46px; color:var(--c); font-weight:600; } .num input { width:100%; min-width:0; border:0; text-align:center; font-size:19px; font-weight:600; background:#fff; user-select:text; -webkit-user-select:text; }
+.num :focus-visible { outline-offset:-3px; }
+.lines { list-style:none; margin:0; padding:20px 24px; display:grid; align-content:start; gap:13px; }
+.lines li { font-size:20px; font-weight:550; font-variant-numeric:tabular-nums; line-height:1.25; } .lines small { display:block; font-size:14px; color:var(--body); font-weight:450; }
+.lines .out { color:var(--c); font-weight:650; font-size:24px; }
+
+/* names on the open stack */
+#names { position:absolute; inset:0; pointer-events:none; z-index:2; transition:opacity .25s; }
+#names button { position:absolute; left:0; top:0; pointer-events:auto; background:none; border:0; padding:4px 0 4px 8px; font-weight:600; font-size:17px; white-space:nowrap; color:var(--ink); will-change:transform; }
+#names button:hover { color:var(--blue-d); text-decoration:underline; text-underline-offset:4px; }
+#names i { position:absolute; left:0; top:0; width:2px; height:100px; transform-origin:0 0; will-change:transform; }
+
+/* words beside the scene */
+#words { position:absolute; inset:0; z-index:3; pointer-events:none; }
+#words .wrap { position:relative; height:100%; }
+.say { position:absolute; left:0; top:50%; width:330px; will-change:transform,opacity; }
+.say h2 { font-size:44px; } .say p { font-size:19px; color:var(--body); margin-top:16px; text-wrap:pretty; }
+.say.hero { width:560px; } .say h1 { font-size:82px; } .hero p { font-size:21px; max-width:25em; margin-top:22px; }
+.say.what { width:430px; } .say.what h2 { font-size:56px; } .say.all { width:330px; } .say.all h2 { font-size:56px; }
+.say a,.say button { pointer-events:auto; }
+.big { display:inline-flex; align-items:center; gap:12px; border:0; text-decoration:none; background:var(--blue); color:#fff; font-size:19px; font-weight:600; height:60px; padding:0 28px; border-radius:15px; transition:transform .15s, background-color .15s; }
+.big:hover { background:var(--blue-d); } .big:active { transform:scale(.97); }
+.big svg { width:20px; height:20px; }
+.get { display:flex; flex-wrap:wrap; align-items:center; gap:14px 20px; margin-top:30px; }
+.alt { display:flex; gap:4px; } .alt button { background:none; border:0; text-decoration:underline; text-underline-offset:4px; color:var(--blue-d); font-weight:550; font-size:16px; min-height:44px; padding:0 8px; }
+.hint { font-size:15px; color:#59697c; margin-top:26px; }
+#parts { position:absolute; left:0; bottom:76px; display:flex; gap:6px; transition:opacity .25s; }
+#parts button { pointer-events:auto; width:44px; height:44px; border:0; background:none; padding:0; display:grid; place-items:center; }
+#parts button::after { content:""; width:36px; height:8px; border-radius:4px; background:var(--c); transition:height .2s; }
+#parts button[aria-current=true]::after { height:24px; border-radius:7px; }
+
+/* download */
+#download { position:relative; z-index:4; margin-top:-100vh; margin-top:-100svh; min-height:100vh; min-height:100svh; display:flex; align-items:center; pointer-events:none; padding:84px 0 70px; }
+.panel { width:470px; } .panel > * { pointer-events:auto; }
+.panel h2 { font-size:68px; }
+.sys { display:grid; grid-template-columns:repeat(3,1fr); margin:26px 0 18px; background:#e3e9f1; padding:4px; border-radius:14px; }
+.sys button { border:0; background:none; height:46px; border-radius:11px; font-weight:600; color:var(--body); font-size:16px; }
+.sys button[aria-pressed=true],.sys button[aria-selected=true] { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(27,36,48,.16); }
+.panel .big { width:100%; justify-content:center; height:66px; font-size:20px; }
+.facts { display:grid; grid-template-columns:auto 1fr; gap:7px 22px; margin:22px 0 0; font-size:16px; } .facts dt { color:#59697c; } .facts dd { margin:0; font-weight:550; }
+.kinds { margin-top:20px; border-top:1px solid var(--line); }
+.kinds button { width:100%; display:flex; justify-content:space-between; gap:12px; align-items:center; min-height:46px; border:0; border-bottom:1px solid var(--line); background:none; padding:0 2px; text-align:left; font-size:16px; font-weight:550; }
+.kinds button:hover { color:var(--blue-d); } .kinds span { color:#59697c; font-weight:450; }
+
+/* install and help */
+.sec { position:relative; z-index:5; padding:104px 0; }
+#install { background:#fff; } .sec h2 { font-size:56px; }
+.headrow { display:flex; justify-content:space-between; align-items:end; gap:32px; flex-wrap:wrap; } .headrow .sys { width:390px; margin:0; }
+#note { min-height:27px; margin-top:16px; font-size:18px; color:var(--body); }
+.steps { list-style:none; margin:28px 0 0; padding:0; display:grid; grid-template-columns:repeat(4,1fr); gap:28px; }
+.steps svg { width:100%; display:block; border-radius:18px; background:#e8efff; }
+.steps b { font-size:44px; letter-spacing:-.03em; font-weight:650; line-height:1; display:block; margin:18px 0 8px; color:var(--blue); }
+.steps p { font-size:18px; line-height:1.4; }
+#help .wrap { display:grid; grid-template-columns:380px 1fr; gap:72px; align-items:start; }
+.find { width:100%; height:54px; border:2px solid #778597; border-radius:14px; background:#fff; padding:0 18px; font-size:17px; margin-top:26px; }
+.find::placeholder { color:#59697c; }
+details { border-bottom:1px solid #bec9d6; } summary { cursor:pointer; list-style:none; font-size:20px; font-weight:600; padding:20px 40px 20px 0; position:relative; } summary::-webkit-details-marker { display:none; }
+summary::after { content:""; position:absolute; right:8px; top:27px; width:10px; height:10px; border:solid var(--blue); border-width:0 3px 3px 0; transform:rotate(45deg); transition:transform .2s; } details[open] summary::after { transform:translateY(5px) rotate(225deg); }
+details p { font-size:18px; color:var(--body); padding:0 40px 24px 0; max-width:36em; }
+#none { font-size:18px; padding:20px 0; }
+footer { position:relative; z-index:5; background:var(--ink); color:#fff; padding:44px 0 84px; } footer .wrap { display:flex; flex-wrap:wrap; gap:12px 28px; align-items:center; } footer a { color:#fff; padding:8px 0; } footer p { margin-right:auto; }
+#tag { position:fixed; z-index:30; left:12px; bottom:10px; background:#fff; border:1px solid var(--line); border-radius:7px; font-size:12.5px; padding:4px 9px; color:var(--body); pointer-events:none; }
+
+@media (max-width:1150px) and (min-width:761px) { .say { width:270px; } .say h2 { font-size:36px; } .say.hero { width:440px; } .say h1 { font-size:62px; } .say.what { width:340px; } .say.what h2,.say.all h2 { font-size:44px; } .steps { grid-template-columns:1fr 1fr; } #help .wrap { grid-template-columns:1fr; gap:28px; } .panel { width:400px; } }
+@media (max-height:740px) and (min-width:761px) { .say h1 { font-size:66px; } .panel h2 { font-size:52px; } .sys { margin:16px 0 12px; } .facts { margin-top:14px; gap:3px 22px; } .kinds { margin-top:12px; } }
+@media (max-width:760px) {
+  .wrap { width:calc(100% - 40px); }
+  .top { height:56px; } .top nav a { font-size:15px; padding:10px; } .top nav a:nth-child(1), .top nav a:nth-child(3) { display:none; }
+  .say, .say.hero, .say.what, .say.all { left:0; right:0; width:auto; top:76px; } .say h2, .say.what h2, .say.all h2 { font-size:34px; } .say p { font-size:17px; margin-top:8px; line-height:1.4; }
+  .say h1 { font-size:46px; } .hero p { font-size:18px; margin-top:12px; } .get { margin-top:18px; gap:6px 14px; } .big { height:56px; font-size:18px; } .hint { display:none; }
+  #parts { bottom:44px; left:50%; margin-left:-147px; } #parts button::after { width:34px; }
+  #names button { font-size:14px; padding:2px 7px 2px 0; }
+  .strip { height:44px; padding:0 14px; font-size:15px; } .strip button { font-size:14px; padding:0 11px; }
+  .why { left:14px; right:14px; bottom:9px; font-size:14px; line-height:1.3; }
+  .ask { left:132px; right:12px; top:10px; } .ask p { font-size:15px; margin-bottom:8px; } .ans { gap:6px; } .ans button { height:44px; font-size:16px; padding:0 12px; }
+  .solve { grid-template-columns:1fr; grid-template-rows:auto 1fr; } .vals { grid-template-columns:1fr 1fr; padding:10px 12px; gap:10px; border-right:0; border-bottom:1px solid var(--line); } .vals label { font-size:14px; margin-bottom:3px; } .num { grid-template-columns:40px 1fr 40px; } .num button { height:42px; } .num input { font-size:16px; } .vals svg { display:none; }
+  .lines { padding:9px 14px; gap:4px; } .lines li { font-size:15px; display:flex; justify-content:space-between; align-items:baseline; } .lines small { font-size:13px; } .lines .out { font-size:17px; }
+  #download { align-items:start; padding-top:352px; } .panel { width:100%; } .panel h2 { font-size:42px; } .sys { margin:16px 0 12px; }
+  .sec { padding:68px 0; } .sec h2 { font-size:40px; } .headrow .sys { width:100%; }
+  .steps { grid-template-columns:1fr; gap:26px; } .steps li { display:grid; grid-template-columns:150px 1fr; gap:0 16px; align-content:center; } .steps svg { grid-row:1 / 3; } .steps b { font-size:30px; margin:4px 0; align-self:end; } .steps p { font-size:16px; }
+  #help .wrap { grid-template-columns:1fr; gap:20px; } summary { font-size:18px; } details p { font-size:17px; } #tag { font-size:11px; bottom:8px; left:8px; }
+}
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } * { transition:none !important; } }
+</style>
+</head>
+<body>
+<header class="top" id="top"><div class="wrap">
+  <a class="brand" href="#start"><svg viewBox="0 0 270 346" aria-hidden="true"><path fill="#285fc5" d="M135 0a19 19 0 0 1 9 36v11L262 113q9 5 9 16v136q0 11-9 16L145 344q-10 5-20 0L9 281q-9-5-9-16V129q0-11 9-16L126 47V36a19 19 0 0 1 9-36Z"/><g fill="#fff" transform="rotate(-12 135 180)"><rect x="70" y="128" width="62" height="105" rx="31"/><rect x="143" y="128" width="62" height="105" rx="31"/></g></svg>Arc</a>
+  <nav aria-label="Page"><a href="#inside">Inside</a><a href="#download">Download</a><a href="#install">Install</a><a href="#help">Help</a></nav>
+</div></header>
+
+<main id="start">
+<section id="track" aria-label="What is inside Arc">
+  <span id="inside" style="position:absolute;top:200vh;top:200svh"></span>
+  <div id="stage">
+    <div id="tint"></div>
+    <div id="names"></div>
+    <div id="words"><div class="wrap">
+      <div class="say hero" data-s="0">
+        <h1>Take electrical engineering apart.</h1>
+        <p>Arc is a free study app. Drag an idea until it makes sense, then practise it and build with it.</p>
+        <div class="get"><button class="big" data-get><span data-getname></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v11M5 9l5 5 5-5M3 18h14"/></svg></button><span class="alt" data-alt></span></div>
+        <p class="hint">Drag the laptop to turn it. Scroll to open it.</p>
+      </div>
+      <div class="say what" data-s="1"><h2>This is Arc.</h2><p>One app for an electrical engineering degree: lessons, practice, working and tools.</p><p>It runs on your own computer. Everything inside it is made to be touched.</p></div>
+      <div class="say all" data-s="2"><h2>Six parts.</h2><p>Pick one, or keep scrolling. Drag to look around.</p></div>
+      <div id="parts" role="group" aria-label="Parts of Arc"></div>
+    </div></div>
+    <div id="view"><div id="world"></div></div>
+  </div>
+</section>
+
+<section id="download" aria-labelledby="dl-h"><div class="wrap"><div class="panel">
+  <h2 id="dl-h">Take it home.</h2>
+  <div class="sys" id="sysA" role="group" aria-label="Your system"></div>
+  <button class="big" data-get><span data-getname></span></button>
+  <dl class="facts" id="facts"></dl>
+  <div class="kinds" id="kinds"></div>
+</div></div></section>
+
+<section class="sec" id="install" aria-labelledby="in-h"><div class="wrap">
+  <div class="headrow"><h2 id="in-h" tabindex="-1" style="outline:0">Put it together.</h2><div class="sys" id="sysB" role="group" aria-label="Show steps for"></div></div>
+  <p id="note" role="status"></p>
+  <ol class="steps" id="steps"></ol>
+</div></section>
+
+<section class="sec" id="help" aria-labelledby="he-h"><div class="wrap">
+  <div><h2 id="he-h">Something stuck?</h2><label class="sr" for="find">Search the fixes</label><input class="find" id="find" type="search" placeholder="Type what you see" autocomplete="off"></div>
+  <div><div id="fixes"></div><p id="none" hidden>Nothing matches. <a data-repo="/issues">Tell us on GitHub</a>.</p></div>
+</div></section>
+</main>
+<footer><div class="wrap"><p>Arc is open source, Apache 2.0.</p><a data-repo>The code on GitHub</a><a href="index.html">All versions</a></div></footer>
+<div id="tag">F · Take it apart · Landing. Preview: nothing to download yet</div>
+
+<script src="kit/data.js"></script><script src="launch.js"></script>
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const L = window.LAUNCH, G = window.ARC.graph, stage = $("#stage"), world = $("#world"), track = $("#track");
+const still = matchMedia("(prefers-reduced-motion:reduce)"), narrow = matchMedia("(max-width:760px)");
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };
+const COL = { learn:"#b9501c", practise:"#94660a", solve:"#6c5ba8", studios:"#b73a35", map:"#17706f", local:"#347640" };
+const FT = L.features; // learn, practise, solve, studios, map, local
+$$("[data-repo]").forEach((a) => (a.href = L.repo + (a.dataset.repo || "")));
+
+/* ---------- small 3D kit: a pose is a place, a turn (quaternion) and a size ---------- */
+const qAxis = (x, y, z, deg) => { const h = (deg * Math.PI) / 360, s = Math.sin(h); return [x * s, y * s, z * s, Math.cos(h)]; };
+const qMul = (a, b) => [a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1], a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0], a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3], a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const qRot = (q, v) => { const [x, y, z, w] = q, tx = 2*(y*v[2]-z*v[1]), ty = 2*(z*v[0]-x*v[2]), tz = 2*(x*v[1]-y*v[0]); return [v[0]+w*tx+y*tz-z*ty, v[1]+w*ty+z*tx-x*tz, v[2]+w*tz+x*ty-y*tx]; };
+const qMix = (a, b, t) => { let d = a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3], g = 1; if (d < 0) { d = -d; g = -1; } let p = 1 - t, r = t; if (d < 0.9995) { const o = Math.acos(d), s = Math.sin(o); p = Math.sin(p * o) / s; r = Math.sin(t * o) / s; } return a.map((v, i) => v * p + b[i] * r * g); };
+const join = (A, B) => { const r = qRot(A.q, B.p); return { p: [A.p[0]+A.s*r[0], A.p[1]+A.s*r[1], A.p[2]+A.s*r[2]], q: qMul(A.q, B.q), s: A.s * B.s }; };
+const css = ({ p, q: [x, y, z, w], s }) => "matrix3d(" + [s*(1-2*(y*y+z*z)), s*2*(x*y+z*w), s*2*(x*z-y*w), 0, s*2*(x*y-z*w), s*(1-2*(x*x+z*z)), s*2*(y*z+x*w), 0, s*2*(x*z+y*w), s*2*(y*z-x*w), s*(1-2*(x*x+y*y)), 0, p[0], p[1], p[2], 1].map((v) => v.toFixed(4)).join() + ")";
+const FLAT = [0, 0, 0, 1], UP = qAxis(1, 0, 0, 90);
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), t = k < 0 ? 0 : 255, a = Math.abs(k); return "rgb(" + [n >> 16, (n >> 8) & 255, n & 255].map((c) => Math.round(mix(c, t, a))).join() + ")"; };
+
+/* a solid slab with round corners: two faces and a ring of flat sides, each lit by the way it points */
+function slab(w, h, t, r, colour, front, back, cls = "") {
+  const el = document.createElement("div"); el.className = "part " + cls;
+  const plate = (inner, bg, turn) => { const d = inner || document.createElement("div"); d.classList.add("face"); Object.assign(d.style, { width: w + "px", height: h + "px", borderRadius: r + "px", background: d.style.background || bg }); d.style.transform = `translate(-50%,-50%) ${turn} translateZ(${t / 2}px)`; el.append(d); return d; };
+  el.front = plate(front, colour, ""); el.back = plate(back, colour, "rotateY(180deg)");
+  const pts = [], n = cls ? 1 : 3; for (const [cx, cy, a0] of [[w/2-r, -h/2+r, -90], [w/2-r, h/2-r, 0], [-w/2+r, h/2-r, 90], [-w/2+r, -h/2+r, 180]]) for (let i = 0; i <= n; i++) { const a = ((a0 + (90 * i) / n) * Math.PI) / 180; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+  pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], dx = b[0]-a[0], dy = b[1]-a[1], len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), ny = -Math.cos(ang), nx = Math.sin(ang), d = document.createElement("div");
+    Object.assign(d.style, { width: len + 0.8 + "px", height: t + "px", background: shade(colour, -ny * 0.16 - 0.06 + nx * -0.05), transform: `translate(-50%,-50%) translate3d(${(a[0]+b[0])/2}px,${(a[1]+b[1])/2}px,0) rotateZ(${ang}rad) rotateX(90deg)` }); el.append(d); });
+  world.append(el); return el;
+}
+const div = (cls, html = "") => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; };
+const n1 = (v) => v.toFixed(1);
+
+/* ---------- the robot's eyes, on the lid and on the screen ---------- */
+const EYES = '<g transform="rotate(-12)" fill="#fff"><rect x="-68" y="-52" width="62" height="105" rx="31"/><rect x="6" y="-52" width="62" height="105" rx="31"/></g>';
+const gaze = (k, dy, t, turn) => { const d = document.createElement("div"); d.className = "gaze"; d.innerHTML = `<svg width="${170 * k}" height="${150 * k}" viewBox="-85 -75 170 150" style="display:block">${EYES}</svg>`; d.pose = (x, y, sh) => { d.style.transform = `translate(-50%,-50%) ${turn} translate3d(${x}px,${y + dy}px,${t}px) scale(1,${sh})`; }; d.pose(0, 0, 1); return d; };
+const HEX = "M10-134 125-70q10 6 10 17V54q0 11-10 17L10 134q-10 5-20 0L-125 71q-10-6-10-17V-53q0-11 10-17L-10-134q10-5 20 0Z";
+
+/* ---------- what is on each sheet. Every one works; draw(t) runs only while it is out ---------- */
+const make = {
+  learn(face, W, H) {
+    const small = W < 500, top = small ? 44 : 48, h = H - top, mid = small ? 88 : 122, amp = small ? 56 : 78; let n = 3;
+    face.innerHTML = `<div class="strip"><span>Building a wave from sines</span><b></b></div><div class="bodyy"><svg viewBox="0 0 ${W} ${h}" aria-hidden="true"><path class="sq" fill="none" stroke="#b6c1ce" stroke-width="2.5" stroke-dasharray="7 7"/><g class="ps" fill="none" stroke="#b9501c" stroke-opacity=".28" stroke-width="2"></g><path class="sum" fill="none" stroke="#b9501c" stroke-width="5" stroke-linejoin="round"/></svg><div class="hit" style="left:0;right:0;top:0;height:${mid * 2 - 20}px"></div><input type="range" min="1" max="12" value="3" aria-label="How many sines" style="position:absolute;left:20px;width:${W - 40}px;bottom:${small ? 48 : 50}px"><p class="why"></p></div>`;
+    const sum = $(".sum", face), sq = $(".sq", face), ps = $(".ps", face), out = $("b", face), why = $(".why", face), r = $("input", face), hit = $(".hit", face); let ph = 0;
+    ps.innerHTML = "<path/>".repeat(12); const paths = $$("path", ps);
+    const set = (v) => { n = clamp(Math.round(v), 1, 12); r.value = n; out.textContent = n === 1 ? "1 sine" : n + " sines"; why.textContent = n === 1 ? "One sine. Smooth, and nothing like a square." : n < 6 ? "Each new sine is faster and smaller." : "The corners sharpen. The small spike at each edge stays."; draw(); };
+    r.oninput = () => set(+r.value); hit.onpointerdown = (e) => { hit.setPointerCapture(e.pointerId); hit.onpointermove(e, 1); };
+    hit.onpointermove = (e, go) => { if (go === 1 || hit.hasPointerCapture(e.pointerId)) set(1 + (e.offsetX / hit.offsetWidth) * 11.5); };
+    function draw(t) { if (t !== undefined) ph = t * 0.9; const P = small ? 230 : 330, N = small ? 130 : 210; let d = "", s = ""; const comp = Array(n).fill("");
+      for (let i = 0; i <= N; i++) { const x = (i / N) * W, a = (2 * Math.PI * x) / P - ph; let y = 0; for (let k = 0; k < n; k++) { const m = 2 * k + 1, c = (4 / (Math.PI * m)) * Math.sin(m * a); y += c; if (k < 5) comp[k] += (i ? "L" : "M") + n1(x) + " " + n1(mid - amp * c); } d += (i ? "L" : "M") + n1(x) + " " + n1(mid - amp * y); }
+      for (let j = -2; j < 6; j++) { const x0 = ((ph / Math.PI + j) * P) / 2 % (P * 3), up = j % 2 === 0 ? 1 : -1; const xs = ((j * Math.PI + (ph % (2 * Math.PI))) / (2 * Math.PI)) * P; s += `M${n1(xs)} ${mid + amp * up}V${mid - amp * up}H${n1(xs + P / 2)}`; }
+      sum.setAttribute("d", d); sq.setAttribute("d", s); paths.forEach((p, k) => p.setAttribute("d", k < n && k < 5 ? comp[k] : "")); }
+    set(3); return draw;
+  },
+  practise(face, W, H) {
+    const small = W < 500; let a, b, right;
+    const cw = small ? 122 : 290, ch = small ? 165 : 250;
+    face.innerHTML = `<div class="strip"><span>One wrong answer, one good hint</span><button type="button">New numbers</button></div><div class="bodyy"><svg viewBox="0 0 ${W} ${H - (small ? 44 : 48)}" aria-hidden="true"></svg><div class="ask"><p>What is the total resistance?</p><div class="ans"></div></div><p class="why" role="status"></p></div>`;
+    if (small) { $(".strip span", face).textContent = "Pick an answer"; $(".ask p", face).textContent = "Total resistance?"; }
+    const svg = $("svg", face), ans = $(".ans", face), why = $(".why", face), pick = [4.7, 6, 8, 10, 12, 15, 18, 20, 24, 30, 36, 40, 47, 60]; const f = (v) => (v < 1 ? v.toFixed(3) : +v.toFixed(2)) + " Ω"; let dots = [];
+    const fresh = (x, y) => { do { a = x || pick[(Math.random() * pick.length) | 0]; b = y || pick[(Math.random() * pick.length) | 0]; } while (a === b); right = (a * b) / (a + b);
+      const x0 = small ? 16 : 40, x1 = small ? 62 : 150, x2 = small ? 108 : 250, y0 = 34, y1 = small ? 148 : 222, m = (y0 + y1) / 2, rw = small ? 11 : 17, rh = small ? 28 : 38;
+      const res = (x, v, i) => `<rect x="${x-rw}" y="${m-rh}" width="${rw*2}" height="${rh*2}" rx="5" fill="#fff" stroke="#1b2430" stroke-width="3"/><text x="${x}" y="${m+5}" text-anchor="middle" font-size="${small ? 13 : 17}" font-weight="650" fill="#1b2430">${v}</text>`;
+      svg.innerHTML = `<g fill="none" stroke="#1b2430" stroke-width="3" stroke-linejoin="round"><path d="M${x0} ${y0}H${x2}V${y1}H${x0}M${x1} ${y0}V${y1}"/></g><g class="d" fill="#94660a"></g><circle cx="${x0}" cy="${y0}" r="5" fill="#1b2430"/><circle cx="${x0}" cy="${y1}" r="5" fill="#1b2430"/>${res(x1, a)}${res(x2, b)}<text x="${(x0+x2)/2}" y="${y1+(small?24:34)}" text-anchor="middle" font-size="${small ? 13 : 16}" fill="#465568">values in Ω</text>`;
+      const g = $(".d", svg); g.innerHTML = '<circle r="5"/>'.repeat(small ? 8 : 12); dots = [...g.children]; dots.geo = { x0, x1, x2, y0, y1 };
+      const opts = [[right, ""], [a + b, "You added them. That is for a row. Side by side, the total is less than either."], [1 / a + 1 / b, "So close. That is 1 divided by R. Turn it over."]].sort(() => Math.random() - 0.5);
+      ans.innerHTML = ""; why.textContent = ""; for (const [v, slip] of opts) { const B = document.createElement("button"); B.type = "button"; B.textContent = f(v); B.onclick = () => { B.className = slip ? "no" : "ok"; why.textContent = slip || `Yes. ${a} × ${b} ÷ (${a} + ${b}) = ${f(v)}`; }; ans.append(B); } draw(0); };
+    $(".strip button", face).onclick = () => fresh();
+    // the dots share out as the current does: more go through the smaller resistor
+    function draw(t = 0) { const { x0, x1, x2, y0, y1 } = dots.geo, share = b / (a + b), n = dots.length; dots.forEach((c, i) => { const viaA = Math.floor((i + 1) * share) > Math.floor(i * share), xb = viaA ? x1 : x2, len = (xb - x0) * 2 + (y1 - y0), longest = (x2 - x0) * 2 + (y1 - y0); let d = ((t * 45 + (i * longest) / n) % longest); let x, y; if (d > len) { c.setAttribute("opacity", 0); return; } c.setAttribute("opacity", 1); if (d < xb - x0) { x = x0 + d; y = y0; } else if (d < xb - x0 + y1 - y0) { x = xb; y = y0 + d - (xb - x0); } else { x = xb - (d - (xb - x0) - (y1 - y0)); y = y1; } c.setAttribute("cx", n1(x)); c.setAttribute("cy", n1(y)); }); }
+    fresh(6, 12); return draw;
+  },
+  solve(face, W, H) {
+    const small = W < 500;
+    face.innerHTML = `<div class="strip"><span>How fast does this capacitor charge?</span></div><div class="bodyy"><div class="solve"><div class="vals">${[["R", "Resistor, kΩ", 10], ["C", "Capacitor, µF", 47]].map(([k, l, v]) => `<div><label for="f-${k}">${l}</label><div class="num"><button type="button" data-k="${k}" data-d="-1" aria-label="Less ${k}">−</button><input id="f-${k}" inputmode="decimal" value="${v}"><button type="button" data-k="${k}" data-d="1" aria-label="More ${k}">+</button></div></div>`).join("")}<svg viewBox="0 0 190 100" style="position:static;height:100px;overflow:visible" aria-hidden="true"><path d="M2 2V88H188" fill="none" stroke="#778597" stroke-width="2"/><path d="M2 14H188" stroke="#b6c1ce" stroke-width="2" stroke-dasharray="5 5"/><path class="cv" fill="none" stroke="#6c5ba8" stroke-width="4"/><circle class="pt" r="6" fill="#6c5ba8"/></svg></div><ol class="lines" aria-live="polite"></ol></div></div>`;
+    const R = $("#f-R", face), C = $("#f-C", face), out = $(".lines", face), cv = $(".cv", face), pt = $(".pt", face), E = [1, 1.5, 2.2, 3.3, 4.7, 6.8]; let tau = 0.47;
+    const num = (v) => (+v.toPrecision(3)).toLocaleString("en", { maximumSignificantDigits: 3, useGrouping: false }), sec = (v) => v >= 1 ? num(v) + " s" : v >= 1e-3 ? num(v * 1e3) + " ms" : num(v * 1e6) + " µs";
+    const full = (v) => v.toLocaleString("en", { maximumFractionDigits: 12 });
+    const work = () => { const r = parseFloat(R.value), c = parseFloat(C.value); if (!(r > 0) || !(c > 0)) { out.innerHTML = "<li>Type two numbers bigger than 0.</li>"; return; } tau = r * 1e3 * c * 1e-6;
+      out.innerHTML = [["Start with the rule", "τ = R × C"], ["Put your numbers in", `${full(+(r * 1e3).toPrecision(6))} Ω × ${full(+(c * 1e-6).toPrecision(6))} F`], ["Time to reach 63%", `τ = ${sec(tau)}`, 1], ["Nearly full, over 99%, after 5τ", sec(5 * tau)]].map(([s, l, o]) => `<li${o ? ' class="out"' : ""}><small>${s}</small>${l}</li>`).join(""); draw(); };
+    const step = (v, d) => { const list = []; for (let e = -3; e < 4; e++) for (const m of E) list.push(+(m * 10 ** e).toPrecision(3)); return d > 0 ? list.find((x) => x > v * 1.001) ?? v : [...list].reverse().find((x) => x < v * 0.999) ?? v; };
+    $$(".num button", face).forEach((b) => (b.onclick = () => { const i = b.dataset.k === "R" ? R : C; i.value = step(parseFloat(i.value) || 1, +b.dataset.d); work(); })); R.oninput = C.oninput = work;
+    // time axis is fixed at 2.5 s, so a bigger tau really looks slower
+    function draw(t = 0) { let d = ""; for (let i = 0; i <= 60; i++) d += (i ? "L" : "M") + n1(2 + i * 3.1) + " " + n1(88 - 74 * (1 - Math.exp((-i / 60) * 2.5 / tau))); cv.setAttribute("d", d); const f = (t / 2.5) % 1; pt.setAttribute("cx", n1(2 + f * 186)); pt.setAttribute("cy", n1(88 - 74 * (1 - Math.exp((-f * 2.5) / tau)))); }
+    work(); return draw;
+  },
+  studios(face, W, H) {
+    const small = W < 500, h = H - (small ? 44 : 48), pw = small ? 140 : 250, ph = small ? 176 : 268, oy = small ? 88 : 134, ox = small ? 108 : 194, u = small ? 26 : 47, uy = small ? 13 : 20, gx = pw + (small ? 16 : 34), gw = W - gx - (small ? 12 : 22), g0 = small ? 150 : 226, gy = small ? 62 : 92;
+    face.innerHTML = `<div class="strip"><span>Drag the pole</span><b></b></div><div class="bodyy"><svg viewBox="0 0 ${W} ${h}" aria-hidden="true"><defs><clipPath id="gc"><rect x="${gx}" y="6" width="${gw}" height="${ph}"/></clipPath></defs><rect x="0" y="0" width="${ox}" height="${ph + 12}" fill="#e8f3ec"/><rect x="${ox}" y="0" width="${pw - ox}" height="${ph + 12}" fill="#fbe9e8"/><path d="M0 ${oy}H${pw}M${ox} 0V${ph + 12}" stroke="#778597" stroke-width="2"/><text x="${small ? 8 : 14}" y="${small ? 18 : 26}" font-size="${small ? 13 : 15}" fill="#1a6b45" font-weight="600">settles</text><g class="x2" stroke="#b73a35" stroke-width="4" stroke-linecap="round"><path d="M-7-7 7 7M7-7-7 7"/></g><path d="M${gx} 10V${g0}H${gx + gw}" fill="none" stroke="#778597" stroke-width="2"/><path d="M${gx} ${g0 - gy}H${gx + gw}" stroke="#9aa8b8" stroke-width="2" stroke-dasharray="7 6"/><g clip-path="url(#gc)"><path class="y" fill="none" stroke="#b73a35" stroke-width="${small ? 4 : 5}" stroke-linejoin="round"/><circle class="pen" r="7" fill="#1b2430"/></g><text x="${gx + gw}" y="${g0 + (small ? 18 : 24)}" text-anchor="end" font-size="${small ? 13 : 15}" fill="#465568" stroke="#fff" stroke-width="5" paint-order="stroke">6 seconds</text></svg><div class="hit" style="left:0;top:0;width:${pw}px;height:${ph + 12}px;cursor:crosshair"><div class="knob" role="slider" tabindex="0" aria-label="Pole. Arrow keys move it"></div></div><p class="why" aria-live="polite"></p></div>`;
+    const hit = $(".hit", face), knob = $(".knob", face), x2 = $(".x2", face), Y = $(".y", face), pen = $(".pen", face), out = $("b", face), why = $(".why", face); let s = 0.8, w = 3.2;
+    const y = (t) => 1 - Math.exp(-s * t) * (Math.cos(w * t) + (s / w) * Math.sin(w * t)), X = (t) => gx + (t / 6) * gw, V = (v) => clamp(g0 - gy * v, -900, 1200);
+    const set = (S, O) => { s = clamp(S, -0.7, 3.8); w = clamp(O, 0.2, 6); if (Math.abs(s) < 0.06) s = 0; const px = ox - s * u, py = oy - w * uy; knob.style.left = px + "px"; knob.style.top = py + "px"; x2.setAttribute("transform", `translate(${n1(px)} ${n1(oy + w * uy)})`);
+      let d = ""; for (let i = 0; i <= 150; i++) d += (i ? "L" : "M") + n1(X(i * 0.04)) + " " + n1(V(y(i * 0.04))); Y.setAttribute("d", d); const os = 100 * Math.exp((-Math.PI * s) / w);
+      out.textContent = s > 0 ? "Overshoot " + (os < 1 ? "under 1" : Math.round(os)) + "%" : s < 0 ? "Unstable" : "Never settles"; why.textContent = s > 0 ? `Settles in about ${(4 / s).toFixed(1)} s. Further left is faster.` : s < 0 ? "Right of the line, every swing is bigger than the last." : "On the line, it rings for ever."; knob.setAttribute("aria-valuetext", `${(-s).toFixed(1)} plus or minus j ${w.toFixed(1)}. ${out.textContent}`); knob.setAttribute("aria-valuenow", (-s).toFixed(1)); knob.setAttribute("aria-valuemin", -3.8); knob.setAttribute("aria-valuemax", 0.7); draw(); };
+    const at = (e) => { if (e.target !== hit) return; set((ox - (e.offsetX / hit.offsetWidth) * pw) / u, Math.abs(oy - (e.offsetY / hit.offsetHeight) * (ph + 12)) / uy); };
+    hit.onpointerdown = (e) => { hit.setPointerCapture(e.pointerId); at(e); }; hit.onpointermove = (e) => { if (hit.hasPointerCapture(e.pointerId)) at(e); };
+    knob.onkeydown = (e) => { const k = { ArrowLeft:[.2,0], ArrowRight:[-.2,0], ArrowUp:[0,.2], ArrowDown:[0,-.2] }[e.key]; if (k) { e.preventDefault(); e.stopPropagation(); set(s + k[0], w + k[1]); } };
+    let now = 2; function draw(t) { if (t !== undefined) now = (t * 1.5) % 6; pen.setAttribute("cx", n1(X(now))); pen.setAttribute("cy", n1(V(y(now)))); }
+    set(0.8, 3.2); return draw;
+  },
+  map(face, W, H) {
+    const small = W < 500, h = H - (small ? 44 : 48), C = G.concepts, by = Object.fromEntries(C.map((c) => [c.id, c])), into = {}; G.edges.forEach((e) => (into[e.to] ??= []).push(e.from));
+    const depth = {}; const dep = (id) => (depth[id] ??= 1 + Math.max(-1, ...(into[id] || []).map(dep))); C.forEach((c) => dep(c.id));
+    const LC = { maths:"#6c5ba8", electronics:"#1f8584", signals:"#d9692f", circuits:"#285fc5", control:"#c2413b", machines:"#3f8a4b", power:"#c08a12", measure:"#59697c", pe:"#8a5a3c" }, ord = window.ARC.areaOrder;
+    const max = Math.max(...Object.values(depth)), pos = {}, top = small ? 14 : 20, bot = h - (small ? 66 : 84), mx = small ? 18 : 30;
+    for (let k = 0; k <= max; k++) { const col = C.filter((c) => depth[c.id] === k).sort((p, q) => ord.indexOf(p.lane) - ord.indexOf(q.lane)), step = Math.min((bot - top) / Math.max(1, col.length - 1), small ? 30 : 44), y0 = (top + bot) / 2 - (step * (col.length - 1)) / 2; col.forEach((c, i) => (pos[c.id] = [mx + (k / max) * (W - 2 * mx), y0 + i * step])); }
+    face.innerHTML = `<div class="strip"><span>What do I need first?</span><b></b></div><div class="bodyy"><svg viewBox="0 0 ${W} ${h}" aria-hidden="true"><g fill="none">${G.edges.map((e) => { const [a, b] = [pos[e.from], pos[e.to]], m = (a[0] + b[0]) / 2; return `<path data-f="${e.from}" data-t="${e.to}" d="M${n1(a[0])} ${n1(a[1])}C${n1(m)} ${n1(a[1])} ${n1(m)} ${n1(b[1])} ${n1(b[0])} ${n1(b[1])}"/>`; }).join("")}</g>${C.map((c) => `<circle data-i="${c.id}" cx="${n1(pos[c.id][0])}" cy="${n1(pos[c.id][1])}"/>`).join("")}</svg><div class="hit" role="slider" tabindex="0" aria-label="Topic. Arrow keys choose" aria-valuemin="1" aria-valuemax="${C.length}" style="left:0;right:0;top:0;height:${bot + 12}px;cursor:pointer"></div><p class="why"></p></div>`;
+    const hit = $(".hit", face), out = $("b", face), why = $(".why", face), E = $$("path", face), N = $$("circle", face); let cur, auto = true, last = 0, k = 0; const tour = ["drives", "relaying", "compensation", "xf", "lfc", "rectifiers"];
+    const show = (id) => { if (id === cur) return; cur = id; const on = new Set([id]), go = (i) => (into[i] || []).forEach((j) => { if (!on.has(j)) { on.add(j); go(j); } }); go(id);
+      N.forEach((c) => { const i = c.dataset.i, is = i === id, y = on.has(i); c.setAttribute("r", is ? (small ? 9 : 13) : y ? (small ? 6 : 8) : (small ? 4 : 5)); c.setAttribute("fill", y ? LC[by[i].lane] : "#c3ccd7"); c.setAttribute("stroke", is ? "#1b2430" : "#fff"); c.setAttribute("stroke-width", is ? 3 : 1.5); });
+      E.forEach((p) => { const y = on.has(p.dataset.f) && on.has(p.dataset.t); p.setAttribute("stroke", y ? "#17706f" : "#e3e8ee"); p.setAttribute("stroke-width", y ? 3 : 1.5); });
+      const first = (into[id] || []).map((i) => by[i].title), n = on.size - 1; out.textContent = n ? n + (n === 1 ? " topic first" : " topics first") : "Start here"; why.innerHTML = `<b style="font-weight:650;font-size:1.15em">${by[id].title}</b><br>${first.length ? "Just before it: " + first.slice(0, small ? 1 : 2).join(", ") + (first.length > (small ? 1 : 2) ? (small ? `, +${first.length - 1}` : ` and ${first.length - 2} more`) : "") : "Needs nothing before it."}`; hit.setAttribute("aria-valuetext", by[id].title + ", " + out.textContent); hit.setAttribute("aria-valuenow", C.indexOf(by[id]) + 1); };
+    const near = (e) => { auto = false; const x = (e.offsetX / hit.offsetWidth) * W, y = (e.offsetY / hit.offsetHeight) * (bot + 12); show(C.reduce((a, c) => { const d = (pos[c.id][0] - x) ** 2 + (pos[c.id][1] - y) ** 2; return d < a[0] ? [d, c.id] : a; }, [1e9, 0])[1]); };
+    hit.onpointerdown = (e) => { hit.setPointerCapture(e.pointerId); near(e); }; hit.onpointermove = (e) => { if (e.pointerType === "mouse" || hit.hasPointerCapture(e.pointerId)) near(e); };
+    hit.onkeydown = (e) => { const d = { ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); auto = false; show(C[(C.indexOf(by[cur]) + d + C.length) % C.length].id); } };
+    show("drives"); return (t) => { if (auto && t !== undefined && t - last > 2.6) { if (last) show(tour[++k % tour.length]); last = t; } };
+  },
+  local(face, W, H) {
+    const small = W < 500, h = H - (small ? 44 : 48), cy = small ? 92 : 146, bx = small ? 12 : 26, bw = small ? 104 : 178, ax = small ? 164 : 282, aw = small ? 72 : 160, ah = small ? 84 : 200, sx = small ? 262 : 494, pull = small ? 34 : 78; let out = 0, want = 0;
+    const file = (i, name, art) => { const fh = small ? 34 : 61, y = cy - fh * 1.5 - 8 + i * (fh + 8); return `<rect x="${bx}" y="${y}" width="${bw}" height="${fh}" rx="9" fill="#fff" stroke="#347640" stroke-width="2.5"/><g transform="translate(${bx + (small ? 8 : 12)} ${y + fh / 2})" fill="none" stroke="#347640" stroke-width="2.5" stroke-linecap="round">${art}</g><text x="${bx + (small ? 34 : 50)}" y="${y + fh / 2 + 5}" font-size="${small ? 13 : 16}" font-weight="600" fill="#1b2430">${name}</text>`; };
+    face.innerHTML = `<div class="strip"><span>Pull the plug on the internet</span><b></b></div><div class="bodyy" style="background:#eaf3ec"><svg viewBox="0 0 ${W} ${h}" aria-hidden="true"><path d="M${bx + bw} ${cy}H${ax}" stroke="#347640" stroke-width="5"/><path d="M${ax + aw} ${cy}H${sx}" stroke="#347640" stroke-width="5"/><g class="dd" fill="#fff" stroke="#347640" stroke-width="2.5">${'<circle r="5"/>'.repeat(3)}</g>${file(0, small ? "Lessons" : "Lessons", '<path d="M0 6V-6L9-3 18-6V6L9 9Z"/>')}${file(1, "Practice", '<path d="M1 0 7 6 17-6"/>')}${file(2, "Circuits", '<path d="M0 0H3L5-5 9 5 13-5 15 0H18"/>')}<rect x="${ax}" y="${cy - ah / 2}" width="${aw}" height="${ah}" rx="14" fill="#285fc5"/><g transform="translate(${ax + aw / 2} ${cy}) scale(${small ? 0.36 : 0.62})" fill="#fff"><g transform="rotate(-12)"><rect class="eye" x="-68" y="-52" width="62" height="105" rx="31"/><rect class="eye" x="6" y="-52" width="62" height="105" rx="31"/></g></g><rect x="${sx - 4}" y="${cy - 22}" width="16" height="44" rx="4" fill="#1b2430"/><g class="pl"><path class="cord" fill="none" stroke="#1b2430" stroke-width="5"/><path d="M${sx + 14} ${cy - 9}h12M${sx + 14} ${cy + 9}h12" stroke="#1b2430" stroke-width="5"/><rect x="${sx + 24}" y="${cy - 18}" width="${small ? 20 : 34}" height="36" rx="7" fill="#1b2430"/></g></svg><div class="hit" role="switch" tabindex="0" aria-checked="true" aria-label="Internet" style="left:${sx - 10}px;width:${W - sx + 10}px;top:${cy - 60}px;height:120px;cursor:grab"></div><p class="why" role="status"></p></div>`;
+    const hit = $(".hit", face), pl = $(".pl", face), cord = $(".cord", face), dd = $$(".dd circle", face), b = $("b", face), why = $(".why", face); let sx0 = null, moved = 0;
+    const say = () => { const off = want > 0.5; hit.setAttribute("aria-checked", !off); b.textContent = off ? "Offline" : "Online"; why.textContent = off ? "Still running. Lessons, practice and your saved work are all on this computer." : "Arc works from your own disk. Try pulling the cable out."; };
+    const put = () => { pl.setAttribute("transform", `translate(${n1(out * pull)} 0)`); const x = sx + (small ? 44 : 58); cord.setAttribute("d", `M${x} ${cy}h200`); };
+    const set = (v) => { want = v; say(); if (still.matches) { out = want; put(); } };
+    hit.onpointerdown = (e) => { hit.setPointerCapture(e.pointerId); sx0 = e.offsetX / hit.offsetWidth; moved = 0; hit.from = out; }; hit.onpointermove = (e) => { if (!hit.hasPointerCapture(e.pointerId)) return; const d = ((e.offsetX / hit.offsetWidth - sx0) * (W - sx + 10)) / pull; moved = Math.max(moved, Math.abs(d)); out = clamp(hit.from + d, 0, 1); want = out; say(); put(); };
+    hit.onpointerup = () => set(moved < 0.08 ? (hit.from > 0.5 ? 0 : 1) : out > 0.4 ? 1 : 0); hit.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); set(want > 0.5 ? 0 : 1); } };
+    say(); put(); return (t = 0) => { if (!(sx0 !== null && hit.matches(":active")) && Math.abs(out - want) > 0.002) { out += (want - out) * 0.2; put(); } const x0 = bx + bw + 6, x1 = ax - 6; dd.forEach((c, i) => { const f = ((t * 0.45 + i / 3) % 1), back = i % 2; c.setAttribute("cx", n1(mix(x0, x1, back ? 1 - f : f))); c.setAttribute("cy", cy); }); };
+  },
+};
+
+/* ---------- build the laptop. Sheets are drawn at 1.5 times and shown at 1, so they stay sharp when tilted ---------- */
+const Z = 1.5; let W, H, LW, LH, parts, sheets, draws, bot, boardWrap, deck, lid, shadow, screenPaint, eyesAll;
+function build() {
+  world.innerHTML = ""; W = narrow.matches ? 344 : 640; H = narrow.matches ? 292 : 400; const m = narrow.matches ? 24 : 40; LW = W + m; LH = H + m; const r = narrow.matches ? 18 : 26;
+  shadow = document.createElement("div"); shadow.className = "part"; shadow.innerHTML = `<div class="shadow" style="width:${LW * 1.7}px;height:${LH * 1.9}px;transform:translate(-50%,-50%);backface-visibility:visible"></div>`; world.append(shadow);
+  const keys = () => { const kw = LW - 70, n = 13, g = 5, k = (kw - g * (n - 1)) / n, kh = (LH * 0.5 - 4 * g) / 5; let s = ""; for (let y = 0; y < 5; y++) { for (let x = 0; x < n; x++) { if (y === 4 && x > 3 && x < 9) { if (x === 4) s += `<rect x="${35 + x * (k + g)}" y="${26 + y * (kh + g)}" width="${5 * k + 4 * g}" height="${kh}" rx="5"/>`; continue; } s += `<rect x="${35 + x * (k + g)}" y="${26 + y * (kh + g)}" width="${k}" height="${kh}" rx="5"/>`; } } return s; };
+  bot = slab(LW, LH, 14, r, "#285fc5", div("", `<svg width="${LW}" height="${LH}"><rect x="14" y="14" width="${LW - 28}" height="${LH - 28}" rx="${r - 8}" fill="#1d47a3"/></svg>`));
+  deck = slab(LW, LH, 8, r, "#3f74d6", div("", `<svg width="${LW}" height="${LH}" style="display:block;background:#cddcf8"><g fill="#fff">${keys()}</g><rect x="${LW * 0.33}" y="${LH * 0.68}" width="${LW * 0.34}" height="${LH * 0.26}" rx="12" fill="#b7cbf2"/></svg>`));
+  const hx = narrow.matches ? 0.72 : 1.08;
+  lid = slab(LW, LH, 14, r, "#285fc5",
+    div("", `<svg width="${LW}" height="${LH}" style="display:block;background:#1b2430"><clipPath id="sc"><rect x="${m / 2}" y="${m / 2}" width="${W}" height="${H}" rx="${r - 12}"/></clipPath><g clip-path="url(#sc)"><rect width="${LW}" height="${LH}" fill="#e8efff"/><path class="cur" fill="none" stroke="#285fc5" stroke-width="6"/><g transform="translate(${LW / 2} ${LH / 2 + 10}) scale(${hx * 0.92})"><rect x="-8" y="-162" width="16" height="40" fill="#285fc5"/><circle cy="-166" r="19" fill="#285fc5"/><path d="${HEX}" fill="#285fc5"/></g></g></svg>`),
+    div("", ` `)); const g1 = gaze(hx * 1.12, 0, 7.8, "rotateY(180deg)"), g2 = gaze(hx * 0.92, 10, 7.8, ""); lid.append(g1, g2);
+  const cur = $(".cur", lid); screenPaint = (t) => { let d = ""; for (let i = 0; i <= 90; i++) { const x = (i / 90) * LW; d += (i ? "L" : "M") + n1(x) + " " + n1(LH / 2 + 10 - H * 0.2 * Math.sin((x / LW) * 4 * Math.PI - t * 1.6)); } cur.setAttribute("d", d); }; screenPaint(0);
+  sheets = []; draws = {}; FT.forEach((f, i) => { const plate = div(""), inner = div("in"); plate.style.background = "#fff"; inner.style.width = W + "px"; inner.style.height = H + "px"; plate.append(inner); const el = slab(W * Z, H * Z, 14 * Z, 16 * Z, COL[f.id], plate, null, "sheet"); el.style.setProperty("--c", COL[f.id]); draws[f.id] = make[f.id](inner, W, H); el.inn = inner; plate.dataset.i = i; [...inner.children].forEach((c) => (c.inert = true)); sheets.push(el); });
+  eyesAll = [g1, g2]; last = {};
+}
+
+/* ---------- where everything stands at each stop ---------- */
+const STOPS = [0, 1, 2, 3, 3.9, 4.8, 5.7, 6.6, 7.5, 8.7]; let vw, vh, K, rigs, focusP;
+function size() {
+  vw = stage.clientWidth; vh = stage.clientHeight; const phone = narrow.matches; K = phone ? Math.min(vw / 390, 1.15) : clamp(Math.min(vw / 1366, vh / 800), 0.62, 1.25);
+  const o = (x, y, s, pitch, yaw, phi, ex, z = 0) => ({ z: z * K, x: x * K, y: y * (phone ? vh / 844 : K), s: s * K, pitch, yaw, phi, ex });
+  rigs = phone
+    ? [o(8, 270, .7, -16, 154, 72, 0), o(0, 160, .8, -14, -20, 108, 0), o(44, 130, .56, -18, -42, 100, 1), ...Array(6).fill(o(34, 285, .45, -20, -44, 100, 1, -420)), o(0, -152, .56, -14, -20, 108, 0)]
+    : [o(300, 185, .8, -15, 152, 72, 0), o(270, 110, .84, -13, -27, 108, 0), o(200, 108, .62, -17, -46, 100, 1), ...Array(6).fill(o(655, 240, .42, -18, -48, 100, 1, -420)), o(320, 110, .76, -13, -24, 108, 0)];
+  focusP = phone ? { p: [0, Math.max((-24 * vh) / 844, 208 + 146 * Math.min((vw - 32) / 344, 1.15) - vh / 2), 0], s: Math.min((vw - 32) / 344, 1.15) / Z } : { p: [96 * K, -24 * K, 0], s: Math.min(K * 1.1, 1.3) / Z };
+}
+const spin = { yaw: 0, pitch: 0, vy: 0, held: false }, look = { x: 0, y: 0, tx: 0, ty: 0 }; let last = {}, u = 0, shown = -1;
+const target = () => { const y = clamp(-track.getBoundingClientRect().top / vh, 0, 8.7); let i = 0; while (i < 8 && y >= STOPS[i + 1]) i++; const f = (y - STOPS[i]) / (STOPS[i + 1] - STOPS[i]); return i + f; };
+const settle = (v) => { const i = Math.min(8, Math.floor(v)); return i + (still.matches ? Math.round(v - i) : ease((v - i - 0.2) / 0.6)); }; // each stop holds still for a while
+const put = (el, pose, key) => { const m = css(pose); if (last[key] !== m) { el.style.transform = m; last[key] = m; } };
+const wordEls = []; let nameEls = [], corner = [], lidTop;
+function pose() {
+  const v = settle(u), i = Math.min(8, Math.floor(v)), f = v - i, A = rigs[i], B = rigs[i + 1], R = {}; for (const k in A) R[k] = mix(A[k], B[k], f);
+  const rig = { p: [R.x, R.y, R.z], q: qMul(qAxis(1, 0, 0, clamp(R.pitch + spin.pitch - look.y * 3, -80, 25)), qAxis(0, 1, 0, R.yaw + spin.yaw + look.x * 5 + (still.matches ? 0 : Math.max(0, 1 - v * 3) * Math.sin(clock * 0.6) * 3))), s: R.s };
+  const at = (x, y, z, q = FLAT) => join(rig, { p: [x, y, z], q, s: 1 }), ex = R.ex, D = LH / 2, U = narrow.matches ? 0.62 : 1, e2 = ease(ex);
+  put(shadow, at(0, 24 + e2 * 190 * U, D, UP), "sh"); put(bot, at(0, 15 + e2 * 150 * U, D, UP), "bo"); put(deck, at(0, 4, D, UP), "de");
+  const calm = still.matches ? 0 : Math.max(0, 1 - v * 3), hello = still.matches ? 1 : Math.min(1, clock / 1.3), pop = 1 - Math.exp(-6 * hello) * Math.cos(7 * hello), tilt = mix(R.phi, R.phi * pop + Math.sin(clock * 1.1) * 3.5, calm) - 90, lq = qAxis(1, 0, 0, tilt), hinge = { p: [0, -2, 0], q: lq, s: 1 }, lidAt = (z) => join(rig, join(hinge, { p: [0, -LH / 2, z], q: FLAT, s: 1 }));
+  put(lid, lidAt(7 - e2 * 70 * U), "li");
+  lidTop = join(lidAt(7 - e2 * 70 * U), { p: [LW * (narrow.matches ? -0.5 : 0.5), -LH * 0.5, 0], q: FLAT, s: 1 }).p;
+  sheets.forEach((el, n) => {
+    const k = n < 5 ? ease(clamp(ex * 1.5 - n * 0.125, 0, 1)) : e2, home = n < 5 ? lidAt(7 + k * (narrow.matches ? 48 + (4 - n) * 72 : 79 + (4 - n) * 125)) : at(0, 12 + k * 67 * U, D, UP); home.s *= mix(0.86, 1, clamp(k * 8, 0, 1)) / Z;
+    const out = 1 - ease(clamp(Math.abs(v - (n + 3)), 0, 1)); let P = home;
+    if (out > 0) { // slide out along its own plane first, then turn to face you
+      const side = qRot(home.q, [n < 5 ? -W * 0.55 * R.s : 0, n < 5 ? -H * 0.75 * R.s : H * 2.3 * R.s, 0]), F = focusP, c = [home.p[0] + side[0], home.p[1] + side[1] + (n < 5 ? 0 : 130 * R.s), home.p[2] + side[2] + 60], a = (1 - out) ** 2, b = 2 * out * (1 - out), d = out * out;
+      const fq = qMul(qAxis(1, 0, 0, 2 - look.y * 3), qAxis(0, 1, 0, -11 + look.x * 5 + spin.yaw * 0.25));
+      P = { p: [0, 1, 2].map((j) => home.p[j] * a + c[j] * b + F.p[j] * d), q: qMix(home.q, fq, ease(clamp(out * 1.7 - 0.7, 0, 1))), s: mix(home.s, F.s, out * out) };
+    }
+    const away = k < 0.004 && out === 0; if (last["a" + n] !== away) { last["a" + n] = away; el.classList.toggle("away", away); } if (!away) put(el, P, "s" + n); if (n < 5 || ex > 0) corner[n] = join(P, { p: n < 5 ? [W * Z * 0.5 - 14, -H * Z * 0.5, 0] : [W * Z * 0.5, (narrow.matches ? 0.35 : -0.42) * H * Z, 0], q: FLAT, s: 1 }).p;
+  });
+  const on = v > 2.94 && v < 8.06 ? Math.round(v) - 3 : -1, live = on >= 0 && Math.abs(v - 3 - on) < 0.06 ? on : -1;
+  if (live !== shown) { sheets.forEach((s, n) => { s.classList.toggle("on", n === live); [...s.inn.children].forEach((c) => (c.inert = n !== live)); }); shown = live; }
+  wordEls.forEach(([el, s]) => { const d = v - s, a = clamp(1 - Math.abs(d) * 2.3, 0, 1), k = "w" + s, q = a.toFixed(3); if (last[k] === q) return; last[k] = q; el.style.opacity = q; el.style.transform = `translateY(calc(${narrow.matches ? "0px" : "-50%"} + ${n1(-d * 90)}px))`; el.style.visibility = a > 0 ? "visible" : "hidden"; el.inert = a < 0.5; });
+  const na = clamp(1 - Math.abs(v - 2) * 5, 0, 1), nq = na.toFixed(2), names = $("#names"); if (last.na !== nq) { last.na = nq; names.style.opacity = nq; names.style.visibility = na ? "visible" : "hidden"; }
+  if (na) nameEls.forEach(([line, btn], n) => { const c = corner[n], g = 1700 / (1700 - c[2]), x = vw / 2 + c[0] * g, y = vh / 2 + c[1] * g; if (n < 5) { const top = names.base - (narrow.matches ? n * 25 : (4 - n) * 31), t = Math.min(top, y - 12); line.style.transform = `translate(${n1(x)}px,${n1(t)}px) scaleY(${(Math.max(0, y - t) / 100).toFixed(3)})`; btn.style.transform = `translate(${n1(x)}px,${n1(t - 6)}px)` + (narrow.matches ? " translateX(-100%)" : ""); } else { btn.style.transform = narrow.matches ? `translate(${n1(x + 60)}px,${n1(y + 44)}px) translateX(-100%)` : `translate(${n1(x + 46)}px,${n1(y - 18)}px)`; line.style.transform = narrow.matches ? "scaleY(0)" : `translate(${n1(x + 44)}px,${n1(y)}px) rotate(90deg) scaleY(.4)`; } });
+  const pn = v > 1.6 && v < 8.5, pc = Math.round(v) - 3; if (last.pn !== pn || last.pc !== pc) { last.pn = pn; last.pc = pc; const P = $("#parts"); P.style.opacity = pn ? 1 : 0; P.style.visibility = pn ? "visible" : "hidden"; $$("button", P).forEach((b, n) => b.setAttribute("aria-current", n === pc)); $("#tint").style.backgroundColor = pc >= 0 && pc < 6 ? COL[FT[pc].id] : "transparent"; }
+  return v;
+}
+function nameBase() { // names climb like stairs above the open stack, so no line crosses a word
+  const names = $("#names"), keep = u, l = last; u = 2; last = {}; const sp = [spin.yaw, spin.pitch]; spin.yaw = spin.pitch = 0; names.base = 0; pose(); const ys = [...corner.slice(0, 5), lidTop].map((c) => vh / 2 + (c[1] * 1700) / (1700 - c[2])); names.base = Math.min(...ys) - (narrow.matches ? 34 : 46); [spin.yaw, spin.pitch] = sp; u = keep; last = {}; shown = -2; }
+
+/* ---------- time ---------- */
+let seen = true, prev = 0, raf = 0, clock = 0, tick = 0, blinkAt = 2, eyeKey = "";
+function frame(now) {
+  raf = 0; const dt = Math.min(0.05, (now - prev) / 1000 || 0.016); prev = now; clock += dt;
+  const go = target(), du = go - u; u = still.matches ? go : Math.abs(du) < 0.0004 ? go : u + du * (1 - Math.exp(-dt * 9));
+  if (!spin.held) { spin.yaw += spin.vy * dt; spin.vy *= Math.exp(-dt * (Math.abs(du) > 0.01 ? 14 : 2.8)); if (Math.abs(spin.vy) < 0.6) spin.vy = 0; const k = Math.exp(-Math.abs(du) * dt * 60); const back = Math.round(spin.yaw / 360) * 360; spin.yaw = back + (spin.yaw - back) * k; spin.pitch *= k; }
+  look.x += (look.tx - look.x) * (1 - Math.exp(-dt * 6)); look.y += (look.ty - look.y) * (1 - Math.exp(-dt * 6)); if (Math.abs(look.tx - look.x) + Math.abs(look.ty - look.y) < 0.004) { look.x = look.tx; look.y = look.ty; }
+  const v = pose();
+  if (!still.matches) {
+    // pictures redraw every frame while a part is held still, and less often while things fly about
+    tick++; const busy = Math.abs(du) > 0.004, n = Math.round(v) - 3, rest = n >= 0 && n < 6 && Math.abs(v - 3 - n) < 0.02;
+    if (rest || (n >= 0 && n < 6 && !busy)) draws[FT[n].id](clock); else if (v > 1.4 && v < 2.6 && !busy && tick % 3 === 0) draws.learn(clock);
+    if (((v > 0.3 && v < 1.5) || v > 8.4) && !busy && tick % 2) screenPaint(clock);
+    if (v < 3 || v > 8) { if (clock > blinkAt + 0.16) blinkAt = clock + 2.2 + Math.random() * 3; const sh = clock > blinkAt ? 0.12 : 1, key = [Math.round(look.x * 14), Math.round(look.y * 10), sh].join(); if (key !== eyeKey) { eyeKey = key; const [x, y] = key.split(","); eyesAll.forEach((g) => g.pose(+x, +y, sh)); } }
+  }
+  if (!still.matches) wake();
+}
+const wake = () => { if (!raf && seen && !document.hidden) raf = requestAnimationFrame(frame); };
+new IntersectionObserver(([e]) => { seen = e.isIntersecting; prev = performance.now(); wake(); }).observe(stage);
+document.addEventListener("visibilitychange", () => { prev = performance.now(); wake(); });
+addEventListener("scroll", () => { wake(); $("#top").classList.toggle("solid", scrollY > track.offsetHeight - vh * 0.98); }, { passive: true });
+const goTo = (i) => scrollTo({ top: track.offsetTop + STOPS[i] * vh, behavior: still.matches ? "auto" : "smooth" });
+
+/* turn it by hand */
+let grab = null;
+stage.addEventListener("pointerdown", (e) => { if (e.button || e.target.closest("button,a,input,.sheet.on .face")) return; const f = e.target.closest(".sheet .face"); grab = { x: e.clientX, y: e.clientY, far: 0, sheet: f && u > 1.6 && u < 8.4 ? +f.dataset.i : -1 }; spin.held = true; spin.vy = 0; stage.classList.add("held"); stage.setPointerCapture(e.pointerId); });
+stage.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { look.tx = (e.clientX / vw) * 2 - 1; look.ty = (e.clientY / vh) * 2 - 1; } if (!grab) return; const dx = e.clientX - grab.x, dy = e.clientY - grab.y; grab.x = e.clientX; grab.y = e.clientY; grab.far += Math.abs(dx) + Math.abs(dy); spin.yaw += dx * 0.42; spin.vy = clamp(mix(spin.vy, dx * 0.42 * 60, 0.4), -200, 200); if (e.pointerType === "mouse") spin.pitch = clamp(spin.pitch - dy * 0.25, -50, 35); wake(); });
+const drop = (e) => { if (!grab) return; const g = grab; grab = null; spin.held = false; stage.classList.remove("held"); if (still.matches) spin.vy = 0; if (e.type === "pointerup" && g.far < 6 && g.sheet >= 0) goTo(g.sheet + 3); };
+stage.addEventListener("pointerup", drop); stage.addEventListener("pointercancel", drop); stage.addEventListener("pointerleave", () => { look.tx = look.ty = 0; });
+const view = $("#view"); view.tabIndex = 0; view.setAttribute("role", "group"); view.setAttribute("aria-label", "Arc's laptop. Left and right arrow keys turn it.");
+view.addEventListener("keydown", (e) => { const d = { ArrowLeft: -14, ArrowRight: 14 }[e.key]; if (d && e.target === view) { e.preventDefault(); spin.yaw += d; wake(); } });
+
+/* words, names and part buttons */
+const wrap = $("#words .wrap");
+FT.forEach((f, i) => { const d = div("say", `<h2>${f.name}</h2><p>${f.line}</p>`); d.dataset.s = i + 3; wrap.insertBefore(d, $("#parts"));
+  const b = document.createElement("button"); b.type = "button"; b.style.setProperty("--c", COL[f.id]); b.setAttribute("aria-label", f.name); b.title = f.name; b.onclick = () => goTo(i + 3); $("#parts").append(b);
+  const l = document.createElement("i"), n = document.createElement("button"); l.style.background = COL[f.id]; n.type = "button"; n.textContent = f.name; n.onclick = () => goTo(i + 3); $("#names").append(l, n); nameEls.push([l, n]); });
+$$(".say").forEach((el) => wordEls.push([el, +el.dataset.s]));
+
+/* ---------- download, install, help ---------- */
+const ua = navigator.userAgent, handheld = /iPhone|iPad|Android/.test(ua); let sys = handheld ? "windows" : /Mac/.test(ua) ? "mac" : /Linux|X11/.test(ua) ? "linux" : "windows";
+const robot = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><circle cy="-166" r="19" fill="#285fc5"/><rect x="-8" y="-160" width="16" height="30" fill="#285fc5"/><path d="${HEX}" fill="#285fc5"/><g transform="rotate(-12)" fill="#fff"><rect x="-68" y="-52" width="62" height="105" rx="31"/><rect x="6" y="-52" width="62" height="105" rx="31"/></g></g>`;
+const tx = (x, y, s, o = "") => `<text x="${x}" y="${y}" font-size="11" font-family="Geist,sans-serif" font-weight="600" fill="#1b2430" ${o}>${s}</text>`, win = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#fff" stroke="#1b2430" stroke-width="2.5"/><path d="M${x} ${y + 20}H${x + w}" stroke="#1b2430" stroke-width="2.5"/>`, hand = (x, y) => `<path transform="translate(${x} ${y})" d="M0 0V19L5 14.5 8.5 22 12 20.5 8.7 13.2H15Z" fill="#1b2430" stroke="#fff" stroke-width="2"/>`, btn = (x, y, w, s, on = 1) => `<rect x="${x}" y="${y}" width="${w}" height="22" rx="6" fill="${on ? "#285fc5" : "#e1e7ee"}"/>${tx(x + w / 2, y + 15, s, `text-anchor="middle" style="fill:${on ? "#fff" : "#1b2430"}"`)}`;
+const PIC = {
+  file: (f) => `${win(40, 26, 160, 104)}${robot(120, 74, 0.13)}${tx(120, 116, f, 'text-anchor="middle"')}${hand(134, 78)}`,
+  warn: () => `${win(34, 28, 172, 98)}${tx(48, 70, "More info", 'text-decoration="underline"')}<path d="M48 84H120" stroke="#bec9d6" stroke-width="4" stroke-linecap="round"/>${btn(114, 94, 82, "Run anyway")}${hand(166, 108)}`,
+  setup: () => `${win(34, 28, 172, 98)}<path d="M50 60h14l5 6h24v22H50Z" fill="#f0c25a" stroke="#1b2430" stroke-width="2.5" stroke-linejoin="round"/><path d="M106 70H190M106 82H160" stroke="#bec9d6" stroke-width="4" stroke-linecap="round"/>${btn(130, 96, 66, "Install")}${hand(170, 110)}`,
+  menu: () => `<rect x="54" y="18" width="132" height="92" rx="11" fill="#fff" stroke="#1b2430" stroke-width="2.5"/>${[0, 1, 2, 3, 4, 5].map((i) => i === 1 ? "" : `<rect x="${72 + (i % 3) * 36}" y="${34 + ((i / 3) | 0) * 34}" width="24" height="24" rx="6" fill="#d5dde6"/>`).join("")}${robot(120, 49, 0.13)}<rect x="20" y="120" width="200" height="18" rx="6" fill="#1b2430"/>${hand(126, 54)}`,
+  drag: () => `${robot(64, 80, 0.2)}<path d="M100 78H136M126 67 138 78 126 89" fill="none" stroke="#1b2430" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M152 50h20l7 9h33v46H152Z" fill="#9dbcf3" stroke="#1b2430" stroke-width="2.5" stroke-linejoin="round"/>${tx(182, 124, "Applications", 'text-anchor="middle"')}`,
+  open: () => `${robot(72, 72, 0.22)}<rect x="104" y="58" width="104" height="70" rx="9" fill="#fff" stroke="#1b2430" stroke-width="2.5"/><rect x="110" y="64" width="92" height="22" rx="5" fill="#285fc5"/>${tx(120, 79, "Open", 'style="fill:#fff"')}<path d="M120 100H176M120 114H160" stroke="#bec9d6" stroke-width="4" stroke-linecap="round"/>${hand(162, 74)}`,
+  dock: () => `<rect x="26" y="84" width="188" height="46" rx="14" fill="#fff" stroke="#1b2430" stroke-width="2.5"/>${[0, 1, 3, 4].map((i) => `<rect x="${40 + i * 34}" y="95" width="24" height="24" rx="7" fill="#d5dde6"/>`).join("")}${robot(120, 76, 0.24)}`,
+  props: () => `${win(34, 26, 172, 102)}<path d="M50 62H128" stroke="#bec9d6" stroke-width="4" stroke-linecap="round"/><rect x="50" y="80" width="20" height="20" rx="5" fill="#285fc5"/><path d="M55 90 59 95 66 85" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${tx(80, 94, "Allow it to run")}${hand(64, 92)}`,
+  pack: () => `${[[62, ".deb"], [146, ".rpm"]].map(([x, s]) => `<path d="M${x - 28} 56 ${x + 4} 42 ${x + 38} 56V104L${x + 4} 120 ${x - 28} 104Z" fill="#fff" stroke="#1b2430" stroke-width="2.5" stroke-linejoin="round"/><path d="M${x - 28} 56 ${x + 4} 70 ${x + 38} 56M${x + 4} 70V120" fill="none" stroke="#1b2430" stroke-width="2.5" stroke-linejoin="round"/>${tx(x + 5, 138, s, 'text-anchor="middle"')}`).join("")}` };
+const ORDER = { windows: ["file", "warn", "setup", "menu"], mac: ["file", "drag", "open", "dock"], linux: ["props", "file", "pack", "menu"] };
+function pickSys(id, note = "") {
+  sys = id; const s = L.systems.find((x) => x.id === id); $$("[data-getname]").forEach((e) => (e.textContent = "Download for " + s.name));
+  $("[data-alt]").innerHTML = ""; L.systems.filter((x) => x.id !== id).forEach((x) => { const b = document.createElement("button"); b.type = "button"; b.textContent = x.name; b.onclick = () => { pickSys(x.id); $("[data-alt] button").focus(); }; $("[data-alt]").append(b); });
+  $$("#sysA button, #sysB button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id));
+  $("#facts").innerHTML = [["File", s.file], ["Size", s.size], ["Needs", s.needs], ["Version", `${L.version}, ${L.date}`]].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
+  $("#kinds").innerHTML = ""; s.other.forEach((o) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = `${o.name}<span>${o.file}, ${o.size}</span>`; b.onclick = () => get(o.file); $("#kinds").append(b); });
+  $("#steps").innerHTML = L.steps[id].map((t, i) => `<li><svg viewBox="0 0 240 150" aria-hidden="true">${PIC[ORDER[id][i]](s.file)}</svg><b>${i + 1}</b><p>${t}</p></li>`).join(""); $("#note").textContent = note || "Four steps for " + s.name + ".";
+}
+const get = (file) => { const s = L.systems.find((x) => x.id === sys), f = file || s.file; if (L.ready && s.link && !file) location.href = s.link; pickSys(sys, L.ready ? `${f} is downloading. Next:` : `Preview: ${f} was not downloaded. This is what you would do next.`); $("#install").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); $("#in-h").focus({ preventScroll: true }); };
+for (const id of ["sysA", "sysB"]) L.systems.forEach((s) => { const b = document.createElement("button"); b.type = "button"; b.dataset.id = s.id; b.textContent = s.name; b.onclick = () => pickSys(s.id); $("#" + id).append(b); });
+if (handheld) { const h = $(".hint"); h.textContent = "Arc runs on a computer. Open this page there to get it."; h.style.display = "block"; h.style.marginTop = "8px"; }
+$$("[data-get]").forEach((b) => (b.onclick = () => get())); pickSys(sys);
+$("#fixes").innerHTML = L.help.map((h) => `<details><summary>${h.q}</summary><p>${h.a}</p></details>`).join(""); $("#fixes details").open = true;
+$("#find").oninput = (e) => { const w = e.target.value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0; $$("#fixes details").forEach((d) => { const ok = w.every((x) => d.textContent.toLowerCase().includes(x)); d.hidden = !ok; if (ok && !n++ ) d.open = true; else d.open = false; }); $("#none").hidden = n > 0; };
+
+/* ---------- start ---------- */
+function start() { build(); size(); nameBase(); u = target(); pose(); wake(); }
+start(); narrow.addEventListener("change", start); still.addEventListener("change", wake);
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { size(); nameBase(); pose(); wake(); }, 80); });
+</script>
+</body>
+</html>
