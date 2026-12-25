@@ -202,7 +202,7 @@ Depth is tonal. Surfaces step from canvas to white to subtle gray. Sections have
 
 ### Navigation
 
-- **Desk:** a 56px icon rail on the left. The crumb bar names Library and each area.
+- **Desk:** a 200px sidebar on the left with an icon and a name for every page. It collapses to a 54px icon rail (button at the top, or Ctrl+B) and remembers the choice. The top bar names the page and holds the repository link and the light/dark switch at its right end.
 - **Phone:** the rail moves to the bottom and gains word labels for Library and each area that has lessons. The crumb keeps Library, the current area, and the page name. It wraps instead of clipping. Targets are at least 44px. The bottom bar clears the home-indicator inset.
 
 ### Lesson outline

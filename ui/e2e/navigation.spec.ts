@@ -32,10 +32,17 @@ test.describe("product navigation", () => {
     await expect(page).toHaveURL(/view=problems/);
   });
 
-  test("sidebar collapsed by default on fresh profile", async ({ page }) => {
+  test("sidebar shows page names, collapses, and remembers it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/?view=home`);
     await page.evaluate(() => localStorage.removeItem("arc-sidebar-collapsed"));
     await page.reload();
-    await expect(page.locator(".product-shell")).toHaveClass(/is-sidebar-collapsed/);
+    const shell = page.locator(".product-shell");
+    await expect(shell).not.toHaveClass(/is-sidebar-collapsed/);
+    await expect(page.locator(".product-sidebar").getByText("Learn", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    await expect(shell).toHaveClass(/is-sidebar-collapsed/);
+    await page.reload();
+    await expect(shell).toHaveClass(/is-sidebar-collapsed/);
   });
 });

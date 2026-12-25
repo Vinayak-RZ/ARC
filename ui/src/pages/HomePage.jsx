@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
-  ArrowRight,
   Cog,
   Cpu,
   Gauge,
@@ -9,13 +8,13 @@ import {
   RadioTower,
   Sigma,
   SlidersHorizontal,
-  Sparkles,
   Waves,
   Zap,
 } from "lucide-react";
-import { Shortcut } from "../components/Shortcut.jsx";
 import { ExampleThumb } from "../components/ExampleThumb.jsx";
 import { MascotState } from "../components/MascotState.jsx";
+import { SetupGuide } from "../components/SetupGuide.jsx";
+import { engineSummary } from "../lib/engineHelp.js";
 import { relativeTime } from "../units/format.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 
@@ -39,20 +38,14 @@ const STUDIO_SHOTS = [
   { tab: "signals", label: "Signals Studio", note: "Convolution, Fourier, s-plane" },
 ];
 
-const COMPOSER_PLACEHOLDER = "Describe a problem, for example: find Vout for a 10 V source across 2k and 3k in series";
+const SETUP_KEY = "arc-setup-done";
 
-function detectSubject(text) {
-  const t = text.toLowerCase();
-  if (t.includes("bode") || t.includes("transfer") || t.includes("compensator") || t.includes("pid")) return "control";
-  if (t.includes("rectifier") || t.includes("converter") || t.includes("inverter") || t.includes("buck")) return "power_electronics";
-  if (t.includes("relay") || t.includes("swing") || t.includes("fault") || t.includes("dispatch")) return "power";
-  if (t.includes("fourier") || t.includes("fft") || t.includes("frequency")) return "signals";
-  if (t.includes("op-amp") || t.includes("opamp") || t.includes("amplifier")) return "electronics";
-  if (t.includes("bridge") || t.includes("wheatstone")) return "measurements";
-  if (t.includes("transmission") || t.includes("line param") || t.includes("smith")) return "em";
-  if (t.includes("laplace") || t.includes("complex")) return "maths";
-  if (t.includes("motor") || t.includes("drive") || t.includes("machine")) return "machines";
-  return "circuits";
+function readSetupDone() {
+  try {
+    return localStorage.getItem(SETUP_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 /** Pack id to a real screen. Learn courses use course codes, not these pack ids. */
@@ -73,10 +66,10 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
   const [examples, setExamples] = useState([]);
   const [packs, setPacks] = useState([]);
   const [engines, setEngines] = useState(null);
-  const [prompt, setPrompt] = useState("");
-  const [subject, setSubject] = useState("circuits");
+  const [checking, setChecking] = useState(false);
+  const [setupDone, setSetupDone] = useState(readSetupDone);
+  const [setupOpen, setSetupOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const areaRef = useRef(null);
 
   const recent = useMemo(() => {
     const sorted = [...runs].sort((a, b) => Number(b.modified_at || 0) - Number(a.modified_at || 0));
@@ -102,23 +95,20 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
   useEffect(() => {
     fetch("/api/examples").then((r) => r.json()).then((d) => setExamples(d.examples || [])).catch(() => setExamples([]));
     fetch("/api/capabilities").then((r) => r.json()).then((d) => setPacks(d.packs || [])).catch(() => setPacks([]));
-    fetch("/api/engines").then((r) => r.json()).then((d) => setEngines(d.engines || [])).catch(() => setEngines([]));
   }, []);
 
-  const resizeArea = useCallback(() => {
-    const el = areaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(180, Math.max(56, el.scrollHeight))}px`;
+  const checkEngines = useCallback(() => {
+    setChecking(true);
+    return fetch("/api/engines")
+      .then((r) => r.json())
+      .then((d) => setEngines(d.engines || []))
+      .catch(() => setEngines([]))
+      .finally(() => setChecking(false));
   }, []);
 
   useEffect(() => {
-    resizeArea();
-  }, [prompt, resizeArea]);
-
-  useEffect(() => {
-    if (prompt.trim()) setSubject(detectSubject(prompt));
-  }, [prompt]);
+    checkEngines();
+  }, [checkEngines]);
 
   async function solveExample(id) {
     setBusy(true);
@@ -135,21 +125,60 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
   }
 
   const topSubjects = [...subjects].sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 5);
-  const subjectLabel = subjects.find((s) => s.id === subject)?.label || "Circuits";
-  const ready = engines ? engines.filter((e) => e.available).length : 0;
-  const missing = engines ? engines.filter((e) => !e.available) : [];
+  const { ready, total } = engineSummary(engines);
+  const engineText = total ? `${ready} of ${total} engines ready on this machine` : "Runs on this machine";
+
+  function finishSetup() {
+    try {
+      localStorage.setItem(SETUP_KEY, "1");
+    } catch {
+      /* private mode: the button simply shows again next time */
+    }
+    setSetupDone(true);
+    setSetupOpen(false);
+  }
+
+  function startWith(choice) {
+    finishSetup();
+    if (choice === "learn") onNavigate?.({ view: "learn" });
+    else if (choice === "build") onNavigate?.({ view: "studio", tab: "circuits" });
+    else if (examples.length) solveExample((examples.find((e) => e.id === "rlc-step") || examples[0]).id);
+    else onNavigate?.({ view: "problems" });
+  }
 
   return (
     <div className="page-column rv-home">
       <header className="rv-hero">
-        <a className="rv-badge" href="?view=settings&tab=engines" onClick={(e) => { e.preventDefault(); onNavigate?.({ view: "settings", tab: "engines" }); }}>
-          <span className="rv-badge-dot" aria-hidden="true" />
-          <span>Runs on this machine</span>
-          <span className="rv-badge-mono">{engines ? `${ready}/${engines.length} engines` : "…"}</span>
-        </a>
+        {setupDone ? (
+          <button type="button" className="rv-badge" onClick={() => setSetupOpen(true)}>
+            <span className="rv-badge-dot" aria-hidden="true" />
+            <span>{engineText}</span>
+            <span className="rv-badge-mono">Setup</span>
+          </button>
+        ) : null}
         <h1>Your engineering workspace.</h1>
         <p className="home-lede">Learn, solve, simulate and build. Every number is checked, or says it is not.</p>
+        {setupDone ? null : (
+          <div className="rv-hero-actions">
+            <button type="button" className="button-primary" onClick={() => setSetupOpen(true)}>
+              Get started
+            </button>
+            <p>{engineText}. Set up the rest, or skip it.</p>
+          </div>
+        )}
       </header>
+
+      {setupOpen ? (
+        <SetupGuide
+          engines={engines}
+          checking={checking}
+          busy={busy}
+          onRecheck={checkEngines}
+          onStart={startWith}
+          onSkip={finishSetup}
+          onClose={() => setSetupOpen(false)}
+        />
+      ) : null}
 
       {examples.length ? (
         <section className="rv-try" aria-label="Example problems">
@@ -184,7 +213,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
             <MascotState kind="loading" size={40} title="Preparing sample problems…" message="Checking a few recipes so this list is not empty." />
           ) : null}
           {!seeding && recent.length === 0 ? (
-            <p className="rv-empty">Nothing yet. Describe a problem above, or open a studio to build something.</p>
+            <p className="rv-empty">Nothing yet. Open a worked example above, or build something in a studio.</p>
           ) : null}
           <ul className="rv-rows">
             {recent.map((run) => (

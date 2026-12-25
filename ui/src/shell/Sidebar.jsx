@@ -4,13 +4,12 @@ import {
   GraduationCap,
   Home,
   ListChecks,
-  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
-  Sun,
   Workflow,
 } from "lucide-react";
 import { useLayout } from "../store.js";
-import { applyTheme, resolveTheme } from "./theme.js";
 import { ArcMascot } from "../mascot/index.js";
 
 const PRIMARY = [
@@ -22,32 +21,47 @@ const PRIMARY = [
   { id: "library", label: "Library", icon: BookOpen },
 ];
 
-/** Permanent desktop icon rail (54px). Recents stay on Home / Cmd+K. */
+/** Named navigation (200px) that collapses to an icon rail (54px). Ctrl/Cmd+B toggles it. */
 export function Sidebar({ onNavigate, settingsTab = "agents" }) {
   const view = useLayout((s) => s.view);
-  const themeMode = useLayout((s) => s.themeMode);
-  const setThemeMode = useLayout((s) => s.setThemeMode);
-  const dark = resolveTheme(themeMode) === "dark";
+  const collapsed = useLayout((s) => s.sidebarCollapsed);
+  const toggleSidebar = useLayout((s) => s.toggleSidebar);
+  const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  // Labels stay in the DOM when collapsed, so names reach screen readers; the tooltip is for sighted users.
+  const tip = (label) => (collapsed ? label : undefined);
 
   return (
     <aside className="product-sidebar product-icon-rail" aria-label="Main navigation">
-      <button
-        type="button"
-        className="sidebar-brand-btn"
-        title="Home"
-        aria-label="Arc home"
-        onClick={() => onNavigate({ view: "home" })}
-      >
-        <ArcMascot className="brand-mark brand-mascot" size={28} label="Arc" mode="ambient" live />
-      </button>
+      <div className="sidebar-head">
+        <button
+          type="button"
+          className="sidebar-brand-btn"
+          title={tip("Home")}
+          aria-label="Arc home"
+          onClick={() => onNavigate({ view: "home" })}
+        >
+          <ArcMascot className="brand-mark brand-mascot" size={28} label="Arc" mode="ambient" live />
+          <span className="sidebar-label sidebar-brand-name">Arc</span>
+        </button>
+        <button
+          type="button"
+          className="sidebar-toggle"
+          title={`${toggleLabel} (Ctrl+B)`}
+          aria-label={toggleLabel}
+          aria-expanded={!collapsed}
+          onClick={toggleSidebar}
+        >
+          <ToggleIcon size={18} strokeWidth={1.5} aria-hidden />
+        </button>
+      </div>
       <nav className="sidebar-primary">
         {PRIMARY.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
-            title={label}
+            title={tip(label)}
             className="sidebar-nav-item"
-            aria-label={label}
             aria-current={
               id === "agents"
                 ? view === "settings" && settingsTab === "agents"
@@ -62,6 +76,7 @@ export function Sidebar({ onNavigate, settingsTab = "agents" }) {
             }
           >
             <Icon size={18} strokeWidth={1.5} aria-hidden />
+            <span className="sidebar-label">{label}</span>
           </button>
         ))}
       </nav>
@@ -69,25 +84,12 @@ export function Sidebar({ onNavigate, settingsTab = "agents" }) {
         <button
           type="button"
           className="sidebar-nav-item"
-          title="Settings"
-          aria-label="Settings"
+          title={tip("Settings")}
           aria-current={view === "settings" && settingsTab !== "agents" ? "page" : undefined}
           onClick={() => onNavigate({ view: "settings", tab: "appearance" })}
         >
           <Settings size={18} strokeWidth={1.5} aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="sidebar-nav-item"
-          title={dark ? "Switch to light" : "Switch to dark"}
-          aria-label={dark ? "Switch to light" : "Switch to dark"}
-          onClick={() => {
-            const next = dark ? "light" : "dark";
-            setThemeMode(next);
-            applyTheme(next);
-          }}
-        >
-          {dark ? <Moon size={18} strokeWidth={1.5} aria-hidden /> : <Sun size={18} strokeWidth={1.5} aria-hidden />}
+          <span className="sidebar-label">Settings</span>
         </button>
       </footer>
     </aside>

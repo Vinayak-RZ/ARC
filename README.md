@@ -22,6 +22,8 @@
 
 <p align="center">
   <a href="#see-it-work"><b>See it work</b></a> ·
+  <a href="#studios"><b>Studios</b></a> ·
+  <a href="#the-revision-map"><b>Revision map</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a> ·
   <a href="#what-you-can-do"><b>What you can do</b></a> ·
   <a href="#verification"><b>Verification</b></a> ·
@@ -57,11 +59,115 @@ That circuits pack check is **31/31**. Full `electrical-engineer eval` (no `--pa
 
 ## See it work
 
-Every number below was produced by the app. The hero and the shared-circuit panels are recordings of a real series-RLC run. The studio stills are the current light UI. Nothing is typed in by hand.
+Every number below was produced by the app. The GIFs are real screen recordings of the local UI with a pointer overlay. The stills are the current light UI (a few dark), captured by `scripts/capture_readme_media.mjs`. Nothing is typed in by hand.
+
+### Studios
+
+Four build studios and a set of syllabus studies live under **Studios**. The three newest, Digital, Control and Signals, are shown first.
+
+<p align="center">
+  <img src="docs/assets/readme/digital-studio-tour.gif" width="900" alt="Digital Studio: a Moore sequence detector switches to its three-state Mealy form, then the view changes to Logic and timing with a static-1 hazard glitch on F, then to Sequential timing with a ripple counter and a setup and hold window">
+</p>
+<p align="center"><sub><b>Digital Studio in one pass.</b> State machine (the 101 detector: Moore, then its 3-state Mealy form), Logic &amp; timing (a static-1 hazard), Sequential timing (a ripple counter, then a setup/hold window). One toolbar, one set of examples per view.</sub></p>
+
+#### Digital Studio
+
+| | |
+|---|---|
+| ![Digital Studio, State machine view: the 101 sequence detector as a Mealy machine with three states S0 to S2, its state table, D flip-flop equations and a simulation waveform](docs/assets/readme/digital-state-machine-mealy-light.png) | ![Digital Studio, Logic and timing view: F = AB' + BC glitches for 2 ns when B falls; critical delay 6 ns, fmax 166.7 MHz](docs/assets/readme/digital-logic-hazard-light.png) |
+| **State machine.** Draw states and transitions. The table, the D-flip-flop equations (rendered maths) and the waveform follow the drawing. Moore and Mealy are one click apart. | **Logic &amp; timing.** F = AB' + BC glitches for 2 ns when B falls. Critical delay 6 ns, f<sub>max</sub> 166.7 MHz. The Hazards tab adds the consensus term that removes it. |
+| ![Digital Studio, Sequential timing: ripple versus synchronous 3-bit counter. Ripple needs 8.5 ns minimum period and glitches the decoder once; synchronous needs 4.5 ns and has no glitch](docs/assets/readme/digital-ripple-vs-sync-light.png) | ![Digital Studio, FSM Timing tab at 250 MHz: the D1 slack bar is red at minus 0.7 ns, hold slack plus 0.6 ns, maximum clock 212.8 MHz](docs/assets/readme/digital-fsm-timing-250mhz-light.png) |
+| **Sequential timing.** Ripple vs synchronous 3-bit counter, same parameters: 8.5 ns vs 4.5 ns minimum period, and one DEC glitch on the ripple side only. | **FSM timing.** Push f<sub>clk</sub> to 250 MHz and the D1 slack bar turns red at &minus;0.7 ns. The detector tops out at 212.8 MHz. |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/readme/digital-setup-hold-drag.gif" alt="Setup and hold window: Reset D clears the X on Q2, then dragging the D2 edge into the red window makes Q2 go X again"></td>
+<td width="50%"><img src="docs/assets/readme/digital-ripple-slow-motion.gif" alt="Slow motion on the 3-bit counters: the clock edge ripples through T0, T1 and T2 one after another while the synchronous counter updates together"></td>
+</tr>
+<tr>
+<td><b>Drag D into the window.</b> Setup slack +4.2 ns, hold +1.5 ns, window &minus;0.8 to +0.5 ns. Put the D2 edge inside it and Q2 goes X. Reset D brings it back.</td>
+<td><b>Slow motion.</b> The ripple counter's flip-flops light one after another; the synchronous one changes on the same edge.</td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/assets/readme/digital-fsm-timing-slack.gif" alt="FSM Timing tab: dragging the clock frequency slider from 100 MHz to 500 MHz turns the D1 slack bar red at minus 2.7 ns"></td>
+</tr>
+<tr>
+<td colspan="2"><b>Slack follows the clock.</b> D1 has +5.3 ns of slack at 100 MHz. Drag f<sub>clk</sub> to 500 MHz (T = 2 ns) and it reads &minus;2.7 ns, and the failing equation turns red.</td>
+</tr>
+</table>
+
+#### Control Studio
+
+<p align="center">
+  <img src="docs/assets/readme/control-studio-tuning.gif" width="900" alt="Control Studio: Kp of a PID around a DC motor changes from 50 to 10 and the loop is simulated again; the step response now overshoots 24 percent, then the Root locus, Nyquist and Bode tabs are shown and Bode is expanded">
+</p>
+<p align="center"><sub><b>Retune and re-read.</b> Kp 50 &rarr; 10 on a PID around a DC motor: phase margin 94.6&deg; &rarr; 46.6&deg;, overshoot 1.6% &rarr; 24%, settling 0.43 s &rarr; 4.34 s. Then Root locus, Nyquist and Bode for the same loop.</sub></p>
+
+| | |
+|---|---|
+| ![Control Studio: a Step, Sum, PID, DC motor, Scope loop; phase margin 94.6 degrees, gain crossover 8.735 rad/s, step settles in 0.43 s with 1.6 percent overshoot](docs/assets/readme/control-pid-dc-motor-light.png) | ![Control Studio expanded Bode plot of a lead-compensated loop: gain crossover 4.78 rad/s, phase margin 53.5 degrees](docs/assets/readme/control-bode-expanded-light.png) |
+| **Wire the loop, read the margins.** Phase margin 94.6&deg;, gain crossover 8.735 rad/s; the step settles in 0.43 s. | **Expand any plot.** Lead compensator: &omega;<sub>gc</sub> = 4.78 rad/s, phase margin 53.5&deg;. |
+
+#### Signals Studio
+
+<p align="center">
+  <img src="docs/assets/readme/signals-studio-tour.gif" width="880" alt="Signals Studio: a rectangular pulse convolves with an exponential as t slides, then the Sampling view shows a 3 hertz tone aliasing at a 4 hertz sample rate and Oversample fixes it, then Fourier series with the harmonic count raised">
+</p>
+<p align="center"><sub><b>Seven views, one idea at a time.</b> Convolution slides; Sampling shows a 3 Hz tone sampled at 4 Hz appearing as 1 Hz until Oversample &times;5 (15 Hz) restores it; Fourier series adds harmonics to a square wave.</sub></p>
+
+| | |
+|---|---|
+| ![Signals Studio convolution: x(t) a unit rectangle and h(t) = e^-t u(t); y(0.776) is about 0.4796](docs/assets/readme/signals-convolution-light.png) | ![Signals Studio sampling: a 3 hertz cosine sampled at 4 hertz does not meet Nyquist; apparent frequency 1 hertz](docs/assets/readme/signals-sampling-aliasing-light.png) |
+| **Convolution.** y(0.776) &asymp; 0.4796 for a unit rectangle and e<sup>&minus;t</sup>u(t). Drag either plot to slide. | **Sampling.** 3 Hz at f<sub>s</sub> = 4 Hz fails Nyquist; the spectral copy lands at 1 Hz. |
+
+Each readout carries a chip: **Verified** when a second solver agrees, **Unchecked** otherwise. Also in this studio: Fourier transform, Laplace / s-plane (drag poles and zeros), Filters, Discrete-time.
+
+#### Circuit Studio and the studio index
+
+| | |
+|---|---|
+| ![Circuit Studio: series RLC with a 10 V step; ngspice capacitor voltage peaks at 11.630 V at 3.628 ms, overshoot 16.30 percent](docs/assets/readme/circuit-studio-rlc-light.png) | ![Studios page: Circuit, Control, Digital and Signals studios under Build, and syllabus topics under Study a topic](docs/assets/readme/studios-home-light.png) |
+| **Circuit Studio.** Place and wire parts, run ngspice, read the waveform: V(c) peaks at 11.630 V at 3.628 ms, overshoot 16.30%. | **Studios.** Four build studios, then syllabus studies for converters, rectifiers, machines, Smith chart and more. |
+
+#### Dark theme
+
+| | |
+|---|---|
+| ![Digital Studio in dark theme: setup and hold window with Q2 at X](docs/assets/readme/digital-setup-hold-dark.png) | ![Control Studio in dark theme: PID around a DC motor with step response and Bode](docs/assets/readme/control-pid-dc-motor-dark.png) |
+
+<details>
+<summary>More studios: DC-DC, machines</summary>
+
+| | |
+|---|---|
+| ![DC-DC buck: duty 0.4, Vo 4.80 V, inductor ripple 0.58 A, continuous conduction](docs/assets/readme/dcdc-buck-light.png) | ![Induction machine torque versus slip: T 83.28 N·m at slip 0.04, maximum 166.2 N·m](docs/assets/readme/machines-induction-light.png) |
+| **DC&ndash;DC.** Buck at duty 0.4: V<sub>o</sub> 4.80 V, &Delta;I<sub>L</sub> 0.58 A, CCM. Boost and buck-boost one tab away. | **Machines.** Induction torque&ndash;slip: 83.28 N&middot;m at slip 0.04, peak 166.2 N&middot;m. |
+
+</details>
+
+### The revision map
+
+<p align="center">
+  <img src="docs/assets/readme/revision-map-path.gif" width="900" alt="Revision map: jump to the Control area, open PID and compensation to see its formulas, then Revise what this needs lists the 11 concepts to review in order">
+</p>
+<p align="center"><sub><b>What do I need to know first?</b> Concepts are nodes, prerequisites are edges. Open <i>PID and compensation</i> for its formulas and its watch-outs, then <i>Revise what this needs</i> gives the 11 concepts to review, earliest first, about 11 minutes.</sub></p>
+
+| | |
+|---|---|
+| ![Revision map overview: foundations at the top (mathematics, electronics, signals, circuits), core ideas below, applied areas by subject](docs/assets/readme/revision-map-overview-light.png) | ![Revision path tray: 11 concepts from differential equations to Bode and Nyquist, with the control column highlighted](docs/assets/readme/revision-map-path-light.png) |
+| **The whole syllabus as a graph.** Foundations, core ideas, then applied areas. Hover a concept to see what it connects to. | **A path, not a list.** The tray orders the prerequisites and labels each with its course. |
+
+### Help where the maths gets dense
+
+Parameter groups and result panels in the Digital, Control, Signals and Circuit studios have a **?** button. It opens a short dialog: what each value is, and what happens when you raise or lower it.
+
+<p align="center">
+  <img src="docs/assets/readme/digital-help-dialog-light.png" width="900" alt="Help dialog over Digital Studio titled Flip-flop timing, explaining clock-to-Q delay, setup time and hold time, each with what raising or lowering it does">
+</p>
 
 ### You and the agent work on the same circuit
 
-The agent builds a 10 Ω, 10 mH, 100 µF series RLC driven by a 10 V step. ngspice gives a capacitor peak of **11.630 V at 3.628 ms**, matching the agent's hand derivation (ζ = 0.5, ωn = 1000 rad/s). Change R1 to 20 Ω and the curve becomes critically damped: **no overshoot, final value 10.00 V, 2% settling 5.83 ms**. The agent's old numbers are marked out of date until it re-derives.
+The recording at the top of this page is this run. The agent builds a 10 &Omega;, 10 mH, 100 &micro;F series RLC driven by a 10 V step. ngspice gives a capacitor peak of **11.630 V at 3.628 ms**, matching the agent's hand derivation (&zeta; = 0.5, &omega;<sub>n</sub> = 1000 rad/s). Change R1 to 20 &Omega; and the curve becomes critically damped: **no overshoot, final value 10.00 V, 2% settling 5.83 ms**. The agent's old numbers are marked out of date until it re-derives.
 
 | Simulated vs derived, all agree | Your edit makes the derivation out of date |
 |---|---|
@@ -74,35 +180,22 @@ The last panel is the point of Arc: an agent that integrates the same circuit wi
 ### Drag the firing angle, watch the rectifier respond
 
 <p align="center">
-  <img src="docs/assets/readme/rectifier-sweep.gif" width="960" alt="Three-phase full-bridge rectifier, R load, 415 V line: the firing angle sweeps from 0 to 120 degrees, the output waveform chops and the average output voltage falls to 0 V">
+  <img src="docs/assets/readme/rectifier-sweep.gif" width="900" alt="Three-phase full-bridge rectifier, R load, 415 V line: the firing angle sweeps from 0 to 120 degrees, the output waveform chops and the average output voltage falls to 0 V">
 </p>
 
-Three-phase full bridge, R load, 415 V line to line. The y axis is held at 0 to 600 V (`?ymax=600`) so you can watch the waveform shrink: sweeping α from 0° to 120° moves the output from continuous six-pulse conduction (560.11 V at 2°) through 280.22 V at 60° into discontinuous pulses and down to 0 V. The capture script checks the lab's Vo readout against the Python closed-form references for each converter and load across a grid of firing angles.
-
-### Studios
-
-Three composition canvases, then syllabus studies that plot as you change a number.
-
-| | |
-|---|---|
-| ![Control Studio: PID around a DC motor, phase margin 94.6 degrees, step settles in 0.43 s](docs/assets/readme/showcase-control-light.png) | ![Digital Studio: state machine S0 to S3 with the transition table underneath](docs/assets/readme/showcase-digital-light.png) |
-| **Control Studio.** Wire the loop, read the margins, watch the step. | **Digital Studio.** Draw the state machine. The table follows the drawing. |
-| ![Circuit Studio: RC low-pass on the canvas, ngspice capacitor voltage charging to 5 V over 20 ms in the waveform dock](docs/assets/readme/showcase-circuit-light.png) | ![DC-DC buck: duty 0.4, Vo 4.80 V, switch, inductor voltage, and inductor current](docs/assets/readme/showcase-dcdc-light.png) |
-| **Circuit Studio.** Place the parts, run ngspice, read Vc(t) in the dock. | **DC–DC.** Duty, L, and C sit on the rail. Vo and the waveforms update together. |
-| ![Induction machine: torque versus slip, T 83.28 N·m at slip 0.04, peak 166.2 N·m](docs/assets/readme/showcase-machines-light.png) | ![Smith chart: ZL 100 + j50 on 50 ohm, magnitude of gamma 0.45, VSWR 2.62](docs/assets/readme/showcase-smith-light.png) |
-| **Machines.** Torque–slip for an induction motor, or efficiency, a phasor, a shunt speed line. | **Smith chart.** Move ZL. The point, \|Γ\|, and VSWR move with it. |
+Three-phase full bridge, R load, 415 V line to line. The y axis is held at 0 to 600 V (`?ymax=600`) so you can watch the waveform shrink: sweeping &alpha; from 0&deg; to 120&deg; moves the output from continuous six-pulse conduction (560.11 V at 2&deg;) through 280.22 V at 60&deg; into discontinuous pulses and down to 0 V. The capture script checks the lab's Vo readout against the Python closed-form references for each converter and load across a grid of firing angles.
 
 ### What you can do
 
-**Learn** concepts and worked examples. **Solve** a problem and keep the engine number next to the derivation. **Build** in Studios — circuits, control, digital logic, converters, machines, Smith chart. **Work with agents** over MCP: the assistant picks a named recipe, the simulator runs when it exists, and anything it did not check stays `unchecked`.
+**Learn** concepts and worked examples. **Solve** a problem and keep the engine number next to the derivation. **Build** in Studios: circuits, control, digital logic, signals, converters, machines. **Work with agents** over MCP: the assistant picks a named recipe, the simulator runs when it exists, and anything it did not check stays `unchecked`.
 
 ### Ask a problem
 
 <p align="center">
-  <img src="docs/assets/readme/showcase-home-light.png" width="960" alt="Home: ask a problem, with worked examples such as Series RLC step and SMIB swing">
+  <img src="docs/assets/readme/home-light.png" width="900" alt="Home: ask a problem in plain words, with worked examples">
 </p>
 
-Ask in plain words, or open a worked example. A checked run keeps the engine number next to the derivation. The series RLC panels at the start of this section are that check.
+Ask in plain words, or open a worked example. A checked run keeps the engine number next to the derivation. The series RLC panels above are that check.
 
 Try it locally:
 
@@ -111,7 +204,7 @@ pip install -e ".[dev]"
 EE_NO_BROWSER=1 electrical-engineer ui    # then open http://127.0.0.1:8765
 ```
 
-The clips are reproducible: `scripts/readme_clips/` records them with Playwright against a running UI and `make_gifs.sh` turns the recordings into the GIFs above.
+The hero and rectifier clips are reproducible with `scripts/readme_clips/` (Playwright plus `make_gifs.sh`). The studio stills and GIFs on this page come from `scripts/capture_readme_media.mjs`, run against a local UI from `ui/`.
 
 ## Verification
 
