@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+
+from electrical_engineer.programs import find_program
 
 
 @dataclass
@@ -25,7 +27,8 @@ class ParseResult:
     provider: str = "text"
 
 
-_MD_IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
+# The lengths keep the search time in step with the size of the file.
+_MD_IMAGE = re.compile(r"!\[([^\]]{0,1000})\]\(([^)]{1,1000})\)")
 
 
 def parse_document(path: Path) -> ParseResult:
@@ -42,13 +45,12 @@ def _parse_text(path: Path) -> ParseResult:
     text = path.read_text(errors="replace", encoding="utf-8")
     figures: list[FigureBlock] = []
     for cap, rel in _MD_IMAGE.findall(text):
-        fig_path = (path.parent / rel).resolve() if not Path(rel).is_absolute() else Path(rel)
-        figures.append(
-            FigureBlock(
-                path=str(fig_path) if fig_path.is_file() else rel,
-                caption=cap.strip(),
-            )
-        )
+        # Only a relative link is looked up on disk.
+        fig = rel
+        if not (PureWindowsPath(rel).anchor or ":" in rel or "\0" in rel):
+            local = (path.parent / rel).resolve()
+            fig = str(local) if local.is_file() else rel
+        figures.append(FigureBlock(path=fig, caption=cap.strip()))
     return ParseResult(text=text, pages=[text], figures=figures, provider="text")
 
 
@@ -76,18 +78,19 @@ def _parse_pdf(path: Path) -> ParseResult:
 def _try_ocr(path: Path) -> ParseResult | None:
     """Optional ocrmypdf → sidecar text. Skip if tooling absent."""
     try:
-        import shutil
         import subprocess
         import tempfile
     except ImportError:
         return None
-    if shutil.which("ocrmypdf") is None:
+    exe = find_program("ocrmypdf")
+    if exe is None:
         return None
     with tempfile.TemporaryDirectory() as td:
         out_pdf = Path(td) / "ocr.pdf"
         try:
             subprocess.run(
-                ["ocrmypdf", "--force-ocr", "--quiet", str(path), str(out_pdf)],
+                [exe, "--force-ocr", "--quiet", str(path.resolve()), str(out_pdf)],
+                cwd=td,
                 check=True,
                 capture_output=True,
                 timeout=120,

@@ -5,7 +5,7 @@ Syllabus studios call the engines already in this repo. A missing engine returns
 | Studio | Engine |
 |---|---|
 | Control | python-control. Lead, lag, and lead-lag are transfer functions. |
-| Circuits | ngspice. Switches, diodes, dependent sources, and mutual inductance compile into the netlist. |
+| Circuits | ngspice, or LTspice when ngspice is not installed. Switches, diodes, dependent sources, and mutual inductance compile into the netlist. |
 | DC-DC | Averaged volt-second models. |
 | Rectifiers | Closed-form controlled-rectifier laws. |
 | Inverters | Six-step and linear SPWM. `ma > 1` is `CD-SPWM-OVERMOD`. |

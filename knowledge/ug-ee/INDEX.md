@@ -1,6 +1,6 @@
 # UG EE tree
 
-Bound: [`docs/curriculum-map.md`](../docs/curriculum-map.md). Manifest: [`COVERAGE.yaml`](../COVERAGE.yaml).
+Bound: [`docs/curriculum-map.md`](../../docs/curriculum-map.md). Manifest: [`COVERAGE.yaml`](../COVERAGE.yaml).
 
 ## Cores
 

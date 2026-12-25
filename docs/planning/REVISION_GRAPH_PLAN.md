@@ -2,7 +2,7 @@
 
 > Nawab **lite** profile. Issue: filed from this plan (see [`ISSUE_BACKLOG.md`](ISSUE_BACKLOG.md)).
 > Authority: [`docs/PRD.md`](../PRD.md) §3 and §7, [`docs/design/DESIGN.md`](../design/DESIGN.md) (Product surfaces), [`docs/product/IA.md`](../product/IA.md), [`docs/curriculum-map.md`](../curriculum-map.md).
-> Status: **plan only.** Nothing here is built. Decisions from the owner are recorded at the bottom.
+> Status: **shipped** in PR #87, and changed a lot since. How it looks today: [`../design/DESIGN.md`](../design/DESIGN.md) §6. What follows is the plan as it was written. Decisions from the owner are recorded at the bottom.
 
 ---
 

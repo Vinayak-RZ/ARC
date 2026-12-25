@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import shutil
 import tempfile
 import tomllib
 from collections.abc import Callable
@@ -13,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from electrical_engineer.hosts_install import BACKUP_MARK, write_keeping_backup
+from electrical_engineer.programs import find_program
+from electrical_engineer.runner.runs import stay_inside
 
 MANIFEST_REL = Path("hosts/pack/manifest.json")
 STATE_NAME = "vertical-pack.json"
@@ -37,12 +38,12 @@ def _mcp_command_block(arc_root: Path, into: Path) -> dict[str, Any]:
     into = into.resolve()
     # Settings in the home folder serve every project, so they cannot name one.
     serve = ["mcp"] if into == Path.home().resolve() else ["mcp", "--project", str(into)]
-    exe = shutil.which("electrical-engineer")
+    exe = find_program("electrical-engineer")
     if exe:
         return {"command": exe, "args": serve}
     # ponytail: homework may only have the checkout + uv
     return {
-        "command": "uv",
+        "command": find_program("uv") or "uv",
         # uv's --project keeps the working folder; --directory would move into Arc's own.
         "args": ["run", "--project", str(arc_root), "electrical-engineer", *serve],
     }
@@ -174,7 +175,7 @@ def _toml_settings(path: Path, text: str, block: dict[str, Any] | None) -> str:
 
 def _merged_mcp(into: Path, host: str, block: dict[str, Any] | None) -> tuple[Path, str]:
     """The settings file of ``host`` and the text it should have. Writes nothing."""
-    path = into / MCP_FILES[host]
+    path = stay_inside(into, into / MCP_FILES[host])
     text = ""
     if path.exists():
         try:
@@ -203,7 +204,7 @@ def install_skills(
         if not src.is_file():
             raise FileNotFoundError(f"pack skill missing: {src}")
         dest = skill_dest(host, into, entry["host_name"])
-        written.extend(write_keeping_backup(dest, src.read_text(encoding="utf-8")))
+        written.extend(write_keeping_backup(dest, src.read_text(encoding="utf-8"), into))
     bench_src = arc_root / "hosts" / "pack" / "BENCHMARKS.md"
     if bench_src.is_file():
         if host == "cursor":
@@ -212,7 +213,7 @@ def install_skills(
             bench_dest = into / ".claude" / "skills" / "arc-ee-benchmarks" / "SKILL.md"
         else:
             bench_dest = into / ".codex" / "skills" / "arc-ee-benchmarks" / "SKILL.md"
-        written.extend(write_keeping_backup(bench_dest, bench_src.read_text(encoding="utf-8")))
+        written.extend(write_keeping_backup(bench_dest, bench_src.read_text(encoding="utf-8"), into))
     return written
 
 
@@ -253,6 +254,8 @@ def install_pack(into: Path, host: str = "all") -> list[Path]:
             raise ValueError(f"unknown host {name!r}")
     arc_root = repo_root()
     manifest = load_manifest()
+    for path in (f"{STATE_DIR}/{STATE_NAME}", *(f".{name}/{sub}" for name in chosen for sub in ("agents", "skills"))):
+        stay_inside(target, target / path)
     # Every settings file is merged before the first write, so a refusal leaves the folder alone.
     settings = [_merged_mcp(target, name, _mcp_command_block(arc_root, target)) for name in chosen]
     written: list[Path] = []
@@ -260,7 +263,7 @@ def install_pack(into: Path, host: str = "all") -> list[Path]:
     for name in chosen:
         written.extend(install_skills(target, name, arc_root, manifest))
     for path, text in settings:
-        written.extend(write_keeping_backup(path, text))
+        written.extend(write_keeping_backup(path, text, target))
     rel_paths = [str(p.relative_to(target)) for p in written if not p.name.endswith(BACKUP_MARK)]
     written.append(write_state(target, arc_root, chosen, rel_paths))
     return written
@@ -292,7 +295,7 @@ def _current_digests(hosts: list[str]) -> dict[str, str]:
 def uninstall_pack(into: Path) -> tuple[list[Path], list[str], list[Path]]:
     """Remove what install added. Returns (removed files, files left alone and why, backups made)."""
     target = Path(into)
-    state = state_path(target)
+    state = stay_inside(target, state_path(target))
     if not state.is_file():
         return [], [], []
     data = _parse_settings(state, state.read_text(encoding="utf-8"), json.loads)
@@ -328,7 +331,7 @@ def uninstall_pack(into: Path) -> tuple[list[Path], list[str], list[Path]]:
             remove.append(path)
     for path, text in settings:
         if text.strip():
-            backups += write_keeping_backup(path, text)[1:]
+            backups += write_keeping_backup(path, text, target)[1:]
         else:
             remove.append(path)
     for path in remove:

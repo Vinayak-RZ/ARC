@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any
 
 from electrical_engineer.digital_studio import seqtiming as seq_mod
@@ -15,6 +13,7 @@ from electrical_engineer.digital_studio.simulate import simulate_sequence
 from electrical_engineer.digital_studio.sync import table_from_fsm
 from electrical_engineer.digital_studio.validate import validate
 from electrical_engineer.studio_kernel.registry import StudioSpec
+from electrical_engineer.studio_kernel.session import export_path, write_export
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
@@ -282,8 +281,8 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             result["waits"] = False
             return result
         if name == "digital_studio_export":
-            path = Path(str(args["path"])) if args.get("path") else Path(f"{sid}.diagram.json")
-            path.write_text(json.dumps(diagram, indent=2), encoding="utf-8")
+            path = export_path(str(args.get("path") or f"{sid}.diagram.json"))
+            path = write_export(path, diagram)
             return {"path": str(path), "revision": payload.get("revision"), "waits": False}
         return {"error": f"unknown digital studio tool {name}", "waits": False}
     except StudioError as exc:

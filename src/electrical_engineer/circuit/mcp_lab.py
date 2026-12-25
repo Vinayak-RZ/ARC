@@ -11,7 +11,7 @@ from electrical_engineer.circuit.run_session import add_part, apply_graph, conne
 from electrical_engineer.circuit.simulate_graph import simulate_graph
 from electrical_engineer.collab import lab_meta
 from electrical_engineer.collab.workflow import finish_circuit_lab
-from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root, safe_join
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
@@ -110,7 +110,7 @@ LEGACY_NAMES = {"arc_circuit_lab_" + n.removeprefix("circuit_studio_"): n for n 
 
 def _run_dir(run_id: str | None, root: Path) -> Path:
     rid = str(run_id or new_run_id())
-    d = root / "runs" / rid
+    d = safe_join(root / "runs", rid)
     if not d.is_dir():
         create_run_dir(root, rid)
     return d

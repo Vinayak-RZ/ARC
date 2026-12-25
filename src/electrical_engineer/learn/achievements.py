@@ -154,7 +154,8 @@ def _eval_one(
     return False, {"value": 0, "target": 1}
 
 
-def evaluate(cwd: Path | None, runs_dir: Path) -> dict[str, Any]:
+def evaluate(cwd: Path | None, runs_dir: Path, *, record: bool = True) -> dict[str, Any]:
+    """Every achievement and which are new. ``record`` saves the unlock dates, so each is new once."""
     rules = load_rules().get("achievements") or []
     items = _expand_templates(rules, cwd)
     summaries = _summaries(runs_dir)
@@ -180,7 +181,7 @@ def evaluate(cwd: Path | None, runs_dir: Path) -> dict[str, Any]:
                 "progress": prog,
             }
         )
-    if newly:
+    if newly and record:
         progress["unlocked"] = unlocked
         progress_mod.save(cwd, progress)
     return {"achievements": achievements, "newly_unlocked": newly}

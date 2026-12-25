@@ -5,8 +5,8 @@ file's own netlist that a simulator can run. Arc's drawing knows resistors, capa
 steady sources, plain diodes and ground. Anything else is reported by name and line, and the netlist
 still carries it.
 
-The file is untrusted. It is never opened by a simulator as it stands: the netlist is rebuilt from
-statements on an allowlist, no other file is read, and no simulator command is passed on.
+The netlist is rebuilt from a list of known statements. No other file is read, and no simulator
+command is passed on.
 """
 
 from __future__ import annotations
@@ -361,7 +361,7 @@ _OUTPUT_DOTS = {"save", "print", "plot", "probe", "meas", "measure", "four", "wa
 _MODEL_KINDS = {
     "r", "c", "l", "d", "npn", "pnp", "lpnp", "nmos", "pmos", "vdmos", "njf", "pjf", "nmf", "pmf", "sw", "csw", "urc", "ltra",
 }  # fmt: skip
-# ngspice's A devices and unlisted model kinds can read files and start programs.
+# A devices (code models) are not supported.
 _KEPT_PARTS = set("rclvidqmjzbefghkswtox")
 # Where each part names its model or subcircuit, counted in words.
 _MODEL_AT = {"d": (3,), "q": (4, 5), "j": (4,), "z": (4,), "m": (5, 4), "s": (5,), "w": (4,), "o": (5,)}

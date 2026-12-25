@@ -14,7 +14,7 @@ from electrical_engineer.engines.circuit_multimodal import (
 )
 from electrical_engineer.engines.circuit_verify import verify_after_derive
 from electrical_engineer.runner.execute import execute
-from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_path, project_root
 from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
@@ -49,18 +49,13 @@ TOOL_DEFS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "path": {"type": "string", "description": "The file to import. Give this or text."},
+                "path": {"type": "string", "description": "The file to import, in the project folder. Give this or text."},
                 "text": {"type": "string", "description": "The file's contents, when there is no file."},
                 "filename": {"type": "string", "description": "With text: a name with the right ending, e.g. rc.cir."},
                 "run_id": {"type": "string", "description": "Put it on this run, replacing its circuit."},
                 "run_original": {"type": "boolean"},
             },
         },
-    },
-    {
-        "name": "circuit_studio_unit_benchmark",
-        "description": "Return frontier B4 contract JSON (circuit_unit_pass_rate, multimodal_path_smoke).",
-        "inputSchema": {"type": "object", "properties": {}},
     },
 ]
 
@@ -109,7 +104,7 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             if args.get("text"):
                 data, filename = str(args["text"]).encode(), str(args.get("filename") or "circuit.cir")
             elif args.get("path"):
-                path = Path(str(args["path"]))
+                path = project_path(str(args["path"]))
                 data, filename = read_file(path), path.name
             else:
                 return {"error": "give path or text", "waits": False}
@@ -124,27 +119,6 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         except CircuitImportError as exc:
             return {"error": str(exc), "waits": False}
         return {**out, "waits": False}
-    if name == "circuit_studio_unit_benchmark":
-        import subprocess
-        import sys
-
-        root = project_root()
-        script = root / "scripts" / "run_circuit_benchmark.py"
-        proc = subprocess.run(
-            [sys.executable, str(script)],
-            capture_output=True,
-            text=True,
-            cwd=root,
-            check=False,
-        )
-        if proc.returncode != 0:
-            return {"error": proc.stderr or proc.stdout, "waits": False}
-        try:
-            contract = json.loads(proc.stdout.strip().splitlines()[-1])
-        except json.JSONDecodeError:
-            contract = {"raw": proc.stdout}
-        contract["waits"] = False
-        return contract
     return {"error": f"unknown tool {name}", "waits": False}
 
 

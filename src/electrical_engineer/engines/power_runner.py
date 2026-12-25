@@ -107,39 +107,21 @@ def _fault_impedances(problem: dict[str, Any], fault_type: str) -> tuple[complex
 
 
 def run_power_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
+    if problem.get("network_json"):
+        # A network is given as plain tables.
+        return {
+            "ok": False,
+            "error": "Arc does not read network_json. Give the buses, lines and loads as plain tables "
+            'under "network", with "solver": "load_flow_json".',
+            "unchecked": True,
+            "tool": "pandapower",
+        }
     run_dir.mkdir(parents=True, exist_ok=True)
     fault_type = str(problem.get("fault_type") or "")
     if not fault_type:
         return {"ok": False, "error": "fault_type is required", "unchecked": True, "tool": "sequence"}
-    use_sequence = problem.get("sequence") is True or problem.get("mode") == "sequence"
 
     table: list[dict[str, Any]] = []
-    vm_pu: float | None = None
-
-    if problem.get("network_json") and pandapower_available() and not use_sequence and problem.get("skip_pp") is not True:
-        import pandapower as pp
-
-        net = pp.from_json(str(problem["network_json"]))
-        try:
-            pp.runpp(net)
-            bus_idx = int(problem.get("bus", 1))
-            vm_pu = float(net.res_bus.vm_pu.at[bus_idx])
-            for i, row in net.bus.iterrows():
-                table.append(
-                    {
-                        "bus": int(i),
-                        "name": str(row.name),
-                        "vm_pu": float(net.res_bus.vm_pu.at[i]),
-                        "va_degree": float(net.res_bus.va_degree.at[i]),
-                    }
-                )
-        except (pp.LoadflowNotConverged, RuntimeError, ValueError, KeyError, OSError) as exc:
-            return {
-                "ok": False,
-                "error": f"pandapower runpp failed: {exc}",
-                "unchecked": True,
-                "tool": "pandapower",
-            }
 
     phases = problem.get("faulted_phases") or problem.get("phases")
     phase_tuple = tuple(phases) if isinstance(phases, (list, tuple)) else None
@@ -186,7 +168,6 @@ def run_power_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
             "<svg xmlns='http://www.w3.org/2000/svg' width='360' height='140'>"
             "<text x='12' y='28' font-size='14'>Power study</text>"
             f"<text x='12' y='56' font-size='13'>Fault {fault_type}: |I|={fault_row['i_fault_pu']:.4f} pu</text>"
-            f"<text x='12' y='84' font-size='13'>V@bus1={vm_pu if vm_pu is not None else '—'} pu</text>"
             "</svg>"
         ),
         encoding="utf-8",
@@ -202,10 +183,9 @@ def run_power_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
         }
     return {
         "ok": True,
-        "tool": "sequence" if vm_pu is None else "pandapower+sequence",
+        "tool": "sequence",
         "unchecked": False,
         "value": fault_row["i_fault_pu"],
-        "vm_pu": vm_pu,
         "fault": fault_row,
         "paths": [str(out_path), str(svg)],
         "tables": table,

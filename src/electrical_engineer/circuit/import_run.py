@@ -37,13 +37,15 @@ def read_file(path: Path) -> bytes:
         raise CircuitImportError(f"Arc could not open {path.name}: {exc.strerror or 'it cannot be read'}.") from exc
 
 
-def _run_ngspice(cir: str, exe: str) -> tuple[list[RawPlot], str | None, str]:
+def _run_ngspice(cir: str, exe: str | None) -> tuple[list[RawPlot], str | None, str]:
+    if exe is None:
+        return [], "ngspice not found", ""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         deck, raw = Path(tmp) / "run.cir", Path(tmp) / "run.raw"
         deck.write_text(cir, encoding="utf-8")
         try:
             proc = subprocess.run(
-                [exe, "-b", "-r", str(raw), str(deck)],
+                [exe, "-n", "-b", "-r", str(raw), str(deck)],
                 capture_output=True, text=True, errors="replace", timeout=TIMEOUT_S, check=False, cwd=tmp,
             )  # fmt: skip
         except subprocess.TimeoutExpired:
@@ -124,7 +126,7 @@ def run_original(report: dict[str, Any]) -> dict[str, Any]:
         cir = report["netlist"].replace("\n.end\n", "\n.options plotwinsize=0 numdgt=7\n.end\n")
         plots, error, log = run_ltspice_batch(cir)
     else:
-        plots, error, log = _run_ngspice(report["netlist"], spice_runner._ngspice_executable() or "ngspice")
+        plots, error, log = _run_ngspice(report["netlist"], spice_runner._ngspice_executable())
     if error:
         return {"ok": False, "unchecked": True, "engine": status["backend"], "error": error, "detail": log[-800:]}
     axis = {"tran": "time", "ac": "frequency"}.get(analysis)
@@ -141,13 +143,13 @@ def import_to_run(
     """Import a file onto a run folder, so the student and the agent open the same circuit."""
     from electrical_engineer.circuit.run_session import apply_graph
     from electrical_engineer.collab import lab_meta
-    from electrical_engineer.runner.runs import create_run_dir, new_run_id
+    from electrical_engineer.runner.runs import create_run_dir, new_run_id, safe_join
 
     if run_id is not None and not re.fullmatch(r"[A-Za-z0-9][\w.-]*", run_id):
         raise CircuitImportError("A run id holds only letters, digits, dots, dashes and underscores.")
     report = import_circuit(data, filename)
     rid = run_id or new_run_id()
-    run_dir = root / "runs" / rid
+    run_dir = safe_join(root / "runs", rid)
     if not run_dir.is_dir():
         create_run_dir(root, rid)
     out: dict[str, Any] = {k: v for k, v in report.items() if k not in {"graph", "netlist"}}

@@ -14,7 +14,7 @@ Ideas worth keeping that nobody has scheduled. An idea moves to an issue or an A
 
 **What is missing**
 
-1. It does not work on Windows. The client calls `select` on a pipe, which Windows does not support (reported by an audit with a stub server, December 2026).
+1. Done on 25 December 2026: the client connects on Windows. It was tested with a stand-in server.
 2. The Engines page always shows MATLAB as not installed, because `/api/engines` never looks for it.
 3. The setup guide has no MATLAB step.
 4. Nobody has tried it against a licensed MATLAB. Tests use a fake server.

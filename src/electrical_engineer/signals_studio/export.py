@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from electrical_engineer.runner.runs import project_root
+from electrical_engineer.runner.runs import project_root, safe_join
 from electrical_engineer.signals_studio import compute as compute_mod
 from electrical_engineer.signals_studio import figures
 from electrical_engineer.signals_studio import state as state_mod
@@ -24,12 +24,9 @@ _NAME = re.compile(r"^[a-z_]+(\.readouts)?\.(json|csv|svg|png)$|^state\.json$")
 def export_dir(state: dict[str, Any], root: Path | None) -> Path:
     base = root or project_root()
     binding = state.get("run_binding") or {}
-    if binding.get("run_id"):
-        d = base / "runs" / str(binding["run_id"]) / "signals_studio"
-    else:
-        d = studio_dir("signals_studio", base) / "exports" / state_mod.workspace_id(state["workspace"])
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    if binding.get("run_id"):  # read back from a file, so checked again here
+        return safe_join(base / "runs", str(binding["run_id"]), "signals_studio")
+    return safe_join(studio_dir("signals_studio", base), "exports", state_mod.workspace_id(state["workspace"]))
 
 
 def export(*, workspace: str | None = None, view: str | None = None, root: Path | None = None, theme: str = "light") -> dict[str, Any]:
@@ -38,6 +35,7 @@ def export(*, workspace: str | None = None, view: str | None = None, root: Path 
         raise SignalsStudioError(f"unknown view {view!r}; use one of {', '.join(VIEWS)}")
     st = state_mod.load_state(root, workspace=workspace)
     d = export_dir(st, root)
+    d.mkdir(parents=True, exist_ok=True)
     paths: list[Path] = []
     state_path = d / "state.json"
     keep = {k: st[k] for k in ("workspace", "title", "revision", "view", "views", "notes", "run_binding")}

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import math
 import re
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from electrical_engineer.engines.ltspice_runner import ltspice_executable, run_ltspice_netlist
+from electrical_engineer.engines.spice_input import SpiceInputError, check_probe, clean_deck
+from electrical_engineer.programs import find_program
 
 
 def _pyspice_installed() -> bool:
@@ -28,10 +29,7 @@ def _ngspice_executable() -> str | None:
     Batch mode on the GUI binary does not write ``print`` to stdout, so a
     finished run looks like it has no probe voltage.
     """
-    console = shutil.which("ngspice_con")
-    if console:
-        return console
-    return shutil.which("ngspice")
+    return find_program("ngspice_con") or find_program("ngspice")
 
 
 def spice_available() -> bool:
@@ -468,12 +466,15 @@ def _write_wave_svg(run_dir: Path, value: float | None, unit: str = "V") -> str 
 
 def _run_ngspice(deck: str) -> tuple[str, str | None]:
     """(output, error)."""
+    exe = _ngspice_executable()
+    if exe is None:
+        return "", "ngspice not found"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         tmp_path = Path(tmp) / "run.cir"
         tmp_path.write_text(deck, encoding="utf-8")
         try:
             proc = subprocess.run(
-                [_ngspice_executable() or "ngspice", "-n", "-b", str(tmp_path)],
+                [exe, "-n", "-b", str(tmp_path)],
                 capture_output=True,
                 text=True,
                 errors="replace",
@@ -550,6 +551,12 @@ def run_spice_netlist(
             raise ValueError(f"{key} must be a positive number.")
         return value
 
+    try:
+        cir = clean_deck(cir)
+        probe = str(problem.get("probe") or _probe_node(problem, cir))
+        check_probe(probe)
+    except SpiceInputError as exc:
+        return failed(str(exc))
     analysis = _analysis_kind(cir, problem)
     cir_body = cir.strip()
     if not cir_body.startswith("*"):
@@ -569,7 +576,6 @@ def run_spice_netlist(
             "t_stop": number("t_stop"),
             "derive_metric": metric or None,
         }
-        probe = str(problem.get("probe") or _probe_node(problem, cir_body))
         if analysis == "ac" and not ask["f_hz"] and not re.search(r"(?im)^[ \t]*\.ac\b", cir_body):
             raise ValueError("An AC analysis needs a frequency: give f_hz.")
         plan = (

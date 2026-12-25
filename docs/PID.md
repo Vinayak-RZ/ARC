@@ -19,7 +19,7 @@ H3, Apache-2.0, UG vs PG, one repo, and the exact token `unchecked` are **not** 
 |-------|--------|
 | Public name | Arc |
 | Public subtitle | AI Electrical Engineer |
-| GitHub repo | `Electrical-Engineer` |
+| GitHub repo | `ARC` (was `Electrical-Engineer`) |
 | CLI (default) | `electrical-engineer` |
 | Public one-liner | Turn your AI coding assistant into an undergraduate electrical engineer |
 | Public category | Undergraduate electrical-engineering **lab** (not the README first line) |

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -156,14 +157,14 @@ def _solve_value(problem: dict[str, Any]) -> float | None:
             return None
         return float(problem["vin"]) * r2 / (r1 + r2)
     if kind == "symbolic":
+        from electrical_engineer.signals_studio.expr import ExprError, compile_expr
+
+        # Arithmetic only, read by Arc's own parser.
         try:
-            import sympy as sp
-        except ImportError:
+            value = compile_expr(str(problem.get("expr") or "").replace("**", "^"), variable="")(0.0)
+        except ExprError:
             return None
-        try:
-            return float(sp.sympify(str(problem.get("expr", "0"))))
-        except (TypeError, ValueError, SyntaxError, AttributeError):
-            return None
+        return value if math.isfinite(value) else None
     return None
 
 

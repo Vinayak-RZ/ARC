@@ -18,21 +18,23 @@ Honest holes. Prefer a row here over fake gold. Expanded by B_NODES and later pa
 | CD-HTTP-MCP | HTTP/SSE MCP | Later graph | stdio MCP now |
 | CD-BYOK | Hosted API keys in-product | Later graph | Host subscription or local OpenAI-compat |
 | CD-CRASH | Resume a dead run from `out.json` | No crash-resume | Start a new run |
-| CD-KICAD | Full schematic editor | UI is a slot viewer | Library SVG/PNG + JSON graph |
-| CD-SPICE-IMPORT | Draw every imported SPICE or LTspice part; read `.include`/`.lib` files; run `.control`/`.shell` | The drawing holds R, L, C, steady V/I, a plain diode and ground; imported files are untrusted | Unsupported parts are listed by line; the cleaned original netlist runs on ngspice or LTspice when it needs no other file |
+| CD-KICAD | Full schematic editor | Circuit Studio places and wires up to 16 parts and 24 wires. It is not a board or drawing tool | KiCad, or import the netlist |
+| CD-SPICE-IMPORT | Draw every imported SPICE or LTspice part; read `.include`/`.lib` files; run `.control`/`.shell` | The drawing holds R, L, C, steady V/I, a plain diode and ground; imported files are untrusted | Unsupported parts are listed by line; the cleaned original netlist runs on ngspice or LTspice when it needs no other file. Running on LTspice is untested with a real copy |
 | CD-IMG-GEN | Image generation of circuits | Forbidden default | schemdraw / matplotlib |
 | CD-SIMULINK-PLANT | MATLAB-only Simulink plant models | Optional MATLAB; CI has none | OSS python-control / cannot-do |
 | CD-TAPEOUT | Analog tape-out / PDK flows | Not UG coursework promise | None |
 | CD-HANDWRITING | Full-page handwritten OCR | Later graph | Photo stub flags low confidence |
 | CD-MNA | Transistors, F/H sources, SIN/PULSE sources, subcircuits, or diodes outside DC in the built-in solver | It models R, L, C, V, I, E, G, and diodes in DC; anything else is an error | ngspice, else unchecked |
 | CD-LCAPY | Symbolic circuit via lcapy | Later graph | sympy check-numeric |
-| CD-WIN-CI | Windows/macOS CI | This graph Ubuntu only | Documented hosts |
-| CD-PYPI | Publish to PyPI | This graph | uv/pip from git |
+| CD-WIN-CI | Windows/macOS CI | CI runs on Ubuntu only | Tests are run by hand on Windows |
+| CD-PYPI | Install from PyPI | Not published yet | uv/pip from a clone |
+| CD-DESKTOP | A desktop app, or an installer to download | Not built yet | Install from a clone, then `electrical-engineer ui` |
+| CD-OWN-SPICE | A circuit simulator written by Arc | Circuit Studio is a screen in front of a real SPICE program | Install ngspice, or use the LTspice you have |
 | CD-RAG-ANYTHING | RAG-Anything as locked **product** engine | Unmaintained risk | Optional multimodal adapter behind facade; default hybrid-graph path |
 | CD-RAG-ENGINE | LightRAG/Docling not installed in CI | Missing deps; no licensed chapter in git | Hybrid BM25+dense+hops facade; BYO ingest |
 | CD-RAG-PARSE | Full commercial-scan OCR / layout fidelity | Text/markdown + optional OCR path are in; heavy MinerU layout not CI-required | `rag add` on licence-clean text; optional `rag-ocr` extra; empty retrieve is visible |
 
-**CD-KICAD interpretation:** the local window may host a capped place-and-wire confirm canvas (16 parts / 24 wires, R L C V I Gnd, orthogonal wires) that writes `graph.json`. That is composition of premade parts, not a KiCad clone, not a schematic editor product, and Confirm does not simulate.
+**CD-KICAD interpretation:** Circuit Studio is a capped place-and-wire canvas (16 parts / 24 wires; R, L, C, voltage and current sources, switch, diode, VCVS, op-amp, mutual inductance, ground; orthogonal wires) that writes `graph.json`. That is composition of premade parts, not a KiCad clone. On a photo run, Confirm does not simulate.
 
 
 | CD-SIGNALS-MATLAB | MATLAB-only DSP toolboxes as checked answers | UG OSS bound | OSS first; else unchecked |

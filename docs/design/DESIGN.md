@@ -246,6 +246,7 @@ One row: search field (flex, up to 420px), a segmented status control, selects, 
 ### Cards and images
 
 - A card is a 12px surface with a hairline and no shadow. Hover changes the border to cobalt and lifts 2px. Reduced motion turns the lift off.
+- Home, top to bottom: the heading with **Practise** and **Solve with your own numbers**, four worked examples, **Continue working** beside four lessons of the day, the subjects in one row, and four studios. Before the first setup, **Get started** is the filled button; afterwards Practise is.
 - Studio cards show a compact thumbnail (184px wide, 16:11) of the real studio on the left. The icon sits in a 26px tinted chip beside the title, one hue per studio. Large images above a card were tried and rejected: they push content down and read as a marketing page.
 - Worked-example cards show the drawing at 2.4:1 over a title and subject.
 - Product screenshots may carry window dots when they stand alone (Home studio row).
@@ -268,6 +269,25 @@ Circuit and Signals Studio are dense tools, so they use studio density: 32px con
 - Results are a flat hairline surface, never a filled cobalt box. Status chips use the product words: Verified, Unchecked, Checking.
 - The canvas is the only place the grid texture may fill the whole region.
 - Control and Digital Studio follow the same rules when they are finalized.
+- **Sidebar:** on a window narrower than 1600px, studios open with the sidebar as icons, so the drawing gets the room. The student's own choice is remembered, separately for studios and for the other pages.
+- **Results first:** Simulate shows the numbers at once and draws a plot when its tab is opened. While it works, the chip says Checking. After an edit, old results are marked out of date.
+- **Live (Control Studio):** a switch in the toolbar, off until chosen and then remembered. It simulates after every change and adds a slider under each gain. A drag is saved once, so one Undo takes it back.
+
+**Small studios** (machines, power, Smith chart, bridges, circuit studies, meters) share one page, `ui/src/studio-engine/bench/`:
+
+- Values on the left (340px), the result on the right. Every value has a plain name, its unit, a field and a slider with real limits. Sliders move in equal ratios when a value spans decades.
+- The result starts with one large number, then a few others, then one sentence about what they mean, then the drawing.
+- While the typing is not a number yet, the last good answer stays.
+- The foot links to the matching lesson and practice question, and says that the numbers were not checked a second way.
+- Names, units, ranges and sentences live in one table, `fields.js`.
+
+### Drawings of solved problems
+
+- Every symbol sits in one table with its terminals (`ui/src/studio-engine/geometry/shapes.js`). A wire ends exactly on a terminal.
+- A router keeps wires out of parts and nets apart. Two nets may cross straight over. They never touch or run on top of each other.
+- The given values stand on the parts, and the unknown is marked.
+- A tab with nothing behind it is not offered: Figures shows only when there is a figure, Diagram only when there is a drawing.
+- `drawings.test.js` checks every drawing Arc can make.
 
 ### Resizable panels
 
@@ -281,9 +301,26 @@ Side-by-side and stacked regions are user-resizable; the layout defaults are unc
 
 ### Graphs and maps (the revision map is the reference)
 
-The Learn revision map is the first graph surface. It went through seven visual rounds with the owner, and what survived is below. A new graph or diagram surface starts from these rules.
+The revision map has four views of the same 53 topics. The choice is remembered, and the open topic stays open when the view changes.
 
-![Revision map, full screen](images/revision-map/revision-map-full-screen.png)
+| View | What it is | Phone |
+|---|---|---|
+| Roadmap (default) | One line down the page with nine numbered stages. A stage's topics branch off to one side. On the other side stand what it builds on and one lesson to try, the first one not finished | yes |
+| Board | All topics on one page in three columns (Foundations, Core, Applied). Selecting one draws its direct links | no |
+| Map | The graph described below | no |
+| Outline | A list by semester and course | yes |
+
+Rules for the Roadmap and the Board:
+
+- **Stages follow need.** No stage needs a later one, and a topic comes after everything it needs. `roadmap.test.js` checks it.
+- **Topics sit side by side** in a stage, so the page stays short.
+- **Selecting a topic** numbers the topics that lead to it, marks the next ones, fades the rest, and opens the details in a panel at the side. The panel comes up from the bottom under 1100px. Esc closes it.
+- **Names are readable:** 14px or more for a topic, 17px for a stage.
+- Below 900px only the Roadmap and the Outline are offered.
+
+The rest of this section is about the **Map**, the first graph surface. It went through seven visual rounds with the owner, and what survived is below. A new graph or diagram surface starts from these rules.
+
+![Revision map, Map view in full screen, December 2026. Topic names are larger now, and the area chips have no counts](../images/revision-map/revision-map-full-screen.png)
 
 **Principles**
 
@@ -293,9 +330,9 @@ The Learn revision map is the first graph surface. It went through seven visual 
    - Top: a shared trunk of full-width stripes (Foundations, Core ideas). Inside a stripe, concepts group by area under a captioned rule.
    - Below: one box per area. All boxes in a row start on one line, rows wrap, each row is centred.
    - Inside any group, rows follow prerequisite depth (a prerequisite is always above what depends on it) and are ordered to keep links short. A wide row wraps at 2 columns in the trunk and 3 in a box.
-4. **Calm by default.** At rest only short links between neighbours of the same area show. Hover draws nothing and shows no text. Selecting a concept traces what it builds on and leads to. "Show all links" is the opt-in for everything. Labels follow zoom: hubs always, the rest from about 58 percent zoom or when an area is focused. A one-time intro card explains the board and stays dismissed.
+4. **Calm by default.** At rest only short links between neighbours of the same area show. Hover draws nothing and shows no text. Selecting a concept traces what it builds on and leads to. "Show all links" is the opt-in for everything. Topic names are 14px in the ink colour, on up to three lines. They follow zoom: hubs always, the rest from about 58 percent zoom or when an area is focused, none below 42 percent. The help button explains the board in one line and lists the keys. There is no intro card.
 5. **Click means go there.** Selecting a concept flies the camera to it at no less than 100 percent zoom and opens its box beside it, clear of the node label. Closing the box, clicking empty board or pressing Esc flies back to where the reader was. Area chips fly to that area's box and dim the others.
-6. **Words a student uses.** No graph jargon on a control. "Jump to area", "All courses", "Show all links", "Full screen". Controls that only matter when something is selected were removed rather than shown.
+6. **Words a student uses.** No graph jargon on a control. "All courses", "Show all links", "Full screen". Controls that only matter when something is selected were removed rather than shown.
 7. **A button looks like a button.** An icon alone was not found. Full screen is a labelled, tinted button.
 8. **Full screen is the board.** It hides the toolbar and keeps only the area chips, with "Exit full screen" at the right end of that row.
 9. **The box leads with the formulas.** Revision means formulas, so the box opens on rendered formulas and key results (KaTeX), then Idea, Remember and Watch out, then actions, then the folded Needs and Unlocks lists.
@@ -308,10 +345,10 @@ The Learn revision map is the first graph surface. It went through seven visual 
 | Stripe | full width, hairline top border, every second one `--ee-color-surface-soft`; label is 11px, 600, 0.06em, uppercase, with a numbered circle |
 | Group caption | 12px, 600, uppercase, area dot, count, and a 2px rule in the area hue at 55 percent |
 | Area box | 12px radius, 1px border and 5 percent fill in the area hue (translucent so links show through), title row 46px, minimum width 280px |
-| Concept node | circle, radius 15 to 29 by number of links (hubs are bigger), filled with the area hue, white line icon per area, label under it |
+| Concept node | circle, radius 15 to 29 by number of links (hubs are bigger), filled with the area hue, white line icon per area, 14px label under it, at most 126px wide |
 | Selected node | 3px surface gap then a 2.5px cobalt ring, scale 1.14 |
 | Link | straight, 1px grey at rest, 2px cobalt when traced, arrowhead on the concept that depends on it. Solid means needs, dashed means also helps |
-| Area chip | 28px pill, dot, name, count; pressed fills with the area hue |
+| Area chip | 28px pill, dot, name; pressed fills with the area hue |
 | Legend | small surface, top right, two lines of text |
 | Box | 12px radius, no visible scrollbar, two columns when 520px or wider, one column below |
 
@@ -330,12 +367,13 @@ Area hues (light): Mathematics `#6c5ba8`, Electronics `#1f8584`, Signals `#d9692
 | 5 | Knowledge-graph look: sized nodes, arrows, area chips, wide rounded popover | This is the look the owner chose to keep |
 | 6 | Vertical tiers, then area territories | Everything was thrown at the reader at once |
 | 7 | Structured grouped layout, design-system colours, plain-word controls, zoom to click | Physics scatter and jargon controls |
+| 8 | Roadmap and Board added, Roadmap first; larger names; intro card and chip counts removed | A graph is hard to read as a plan, and hard to use on a phone |
 
 **Don't, on a graph surface**
 
 - Don't draw anything on hover. Stray lines and reason text on the board were reported as a bug.
 - Don't leave text on the canvas. A link's reason belongs in its popover.
-- Don't use curved links, a horizontal hierarchy, a dark board, or per-user progress marks.
+- Don't use curved links, a horizontal hierarchy, a dark board, or per-user progress marks. (The Roadmap offers the first unfinished lesson of a stage. It shows no mark.)
 - Don't hide the only way to leave a mode. Full screen always shows Exit.
 - Don't put a sticky bar over content without covering the page padding above it.
 
@@ -348,9 +386,9 @@ Area hues (light): Mathematics `#6c5ba8`, Electronics `#1f8584`, Signals `#d9692
 
 ### Honesty rules
 
-- No control implies something that does not work. Home has no free-text problem box: the server maps keywords to canned recipes and ignores the numbers typed, so it would present wrong answers as solved. Add one only when an agent is connected.
-- Status words are only Verified and Unchecked.
-- No workspaces, attachments, agent presence or global search UI until they exist.
+- No control implies something that does not work. Home has no free-text problem box: the server maps keywords to canned recipes and ignores the numbers typed, so it would present wrong answers as solved. Add one only when an agent is connected. Solving with your own numbers uses a form for each kind of problem instead.
+- Status words are only Verified and Unchecked (Checking while a result is on its way).
+- No workspaces, attachments or agent presence until they exist. Search (Ctrl K) finds pages, lessons, formulas, topics, saved problems and kinds of problem.
 
 ## 7. Do's and Don'ts
 

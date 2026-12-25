@@ -9,6 +9,8 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 
+from electrical_engineer.runner.runs import UnsafePathError
+
 
 class JsonBodyRoute(APIRoute):
     """When a route fails on a body that is not a JSON object, say so. Other errors pass through."""
@@ -20,7 +22,8 @@ class JsonBodyRoute(APIRoute):
             try:
                 return await original(request)
             except (ValueError, TypeError, AttributeError, RecursionError) as exc:
-                if request.method not in {"POST", "PUT", "PATCH"}:
+                # The route has read a body when the request holds one. An upload is read as a stream.
+                if isinstance(exc, UnsafePathError) or not hasattr(request, "_body"):
                     raise
                 message = _body_problem(await request.body(), exc)
                 if message is None:

@@ -4,6 +4,8 @@ ADR seeds from the research phase, plus owner-accepted product locks (2026-09-09
 
 Research memo [`research/synthesis/recommendation.md`](research/synthesis/recommendation.md) remains **historical advice**. Product identity is [`docs/PID.md`](docs/PID.md) (Accepted). Requirements: [`docs/PRD.md`](docs/PRD.md).
 
+These records are kept as they were written. Some planning files they link to have since been removed.
+
 ---
 
 ## ADR-0001 — Harness base

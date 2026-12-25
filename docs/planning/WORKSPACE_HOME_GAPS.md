@@ -1,5 +1,7 @@
 # Workspace home — gaps vs the dashboard mockup
 
+> Early December 2026 record. Home has no text box and no attach button any more, and Workspaces is not in the sidebar. The current status is in [`../PRD.md`](../PRD.md) §3.1.
+
 The homepage and sidebar follow `docs/design/refs/home-dashboard-mockup.jpg`. These mockup pieces are not product features yet.
 
 | Mockup | What shipped |

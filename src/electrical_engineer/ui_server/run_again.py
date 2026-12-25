@@ -11,6 +11,8 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
+from electrical_engineer.runner.runs import safe_join
+
 # The problem brings its own netlist or drawing, so changing a number beside it would change nothing.
 _FIXED_BY = ("cir", "netlist", "graph", "diagram")
 # What the answer was expected to be, and how closely. These belong to the old numbers, not to the question.
@@ -55,8 +57,8 @@ def register(app: FastAPI, cwd: Path, runs: Path) -> None:
         from electrical_engineer.catalog import list_workflow_ids
         from electrical_engineer.runner.execute import execute
 
-        known = {p.name: p for p in runs.iterdir() if p.is_dir()} if runs.is_dir() else {}
-        if run_id not in known:
+        run_dir = safe_join(runs, run_id)
+        if not run_dir.is_dir():
             return JSONResponse({"error": "This problem is no longer here."}, status_code=404)
         try:
             body = await request.json()
@@ -64,7 +66,7 @@ def register(app: FastAPI, cwd: Path, runs: Path) -> None:
             body = {}
         changes = body.get("changes") if isinstance(body, dict) else None
         changes = changes if isinstance(changes, dict) else {}
-        info = rerun_info(known[run_id], set(list_workflow_ids(cwd)))
+        info = rerun_info(run_dir, set(list_workflow_ids(cwd)))
         if not info["recipe_id"]:
             return JSONResponse({"error": "This one cannot be run again from here."}, status_code=409)
         for key, value in changes.items():
@@ -72,7 +74,7 @@ def register(app: FastAPI, cwd: Path, runs: Path) -> None:
                 return JSONResponse({"error": f"{key} cannot be changed here."}, status_code=400)
             if not _is_number(value) or not math.isfinite(value):
                 return JSONResponse({"error": f"{key} needs a number."}, status_code=400)
-        problem = {**_load(known[run_id] / "problem.json"), **changes}
+        problem = {**_load(run_dir / "problem.json"), **changes}
         if changes:
             problem.pop("expected", None)  # it was the answer to the old numbers
         try:

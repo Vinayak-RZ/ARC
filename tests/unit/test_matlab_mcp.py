@@ -21,7 +21,7 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fake_matlab_mcp.py
 
 def test_missing_bin_is_none(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("EE_MATLAB_MCP_BIN", raising=False)
-    monkeypatch.setattr("electrical_engineer.matlab_mcp.shutil.which", lambda _n: None)
+    monkeypatch.setattr("electrical_engineer.matlab_mcp.find_program", lambda _n: None)
     assert matlab_bin() is None
     with pytest.raises(MatlabMissing):
         call_tool("evaluate_matlab_code", {"code": "1"})

@@ -25,9 +25,7 @@ ChatGPT **web** is **not** a host.
 4. Completeness of v1 **does** require documenting this host; it does **not**
    require every student to subscribe to Codex. CLI + UI remains complete.
 
-5. As-built tools: `list_workflows`, `run_workflow` (never waits). Target:
-   [`../PRD.md`](../PRD.md) FR17 (`simulate_attachment`,
-   `propose_composition`). Large jobs write `plan.md` first (FR23). Host
+5. Live tools: the core verbs (`list_workflows`, `retrieve`, `open_ui`, `simulate_attachment`, `propose_composition`, `label`, `run_workflow`, and tools for figures, web evidence, reference tables and trap checks) and one group of tools per studio. They never wait. Large jobs write `plan.md` first (FR23). Host
    writes `argument.md`.
 6. Optional pack specialist: `electrical-engineer hosts install --into <homework> --host codex`
    (or copy

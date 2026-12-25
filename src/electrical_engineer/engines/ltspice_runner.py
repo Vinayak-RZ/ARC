@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,6 +16,7 @@ from typing import Any
 import numpy as np
 
 from electrical_engineer.engines.spice_raw import RawFileError, RawPlot, read_raw
+from electrical_engineer.programs import find_program
 
 TIMEOUT_S = 60
 MAX_RAW_BYTES = 200_000_000
@@ -40,7 +40,7 @@ def ltspice_executable() -> str | None:
     for place in _usual_places():
         if place.is_file():
             return str(place)
-    return shutil.which("LTspice") or shutil.which("XVIIx64")
+    return find_program("LTspice") or find_program("XVIIx64")
 
 
 def _read_log(path: Path) -> str:

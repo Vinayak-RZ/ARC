@@ -9,6 +9,7 @@ from typing import Any
 from electrical_engineer.control_studio.compose import compose_closed_loop
 from electrical_engineer.control_studio.library import num_param
 from electrical_engineer.engines.control_runner import control_available
+from electrical_engineer.runner.runs import safe_join
 
 
 def _plot_path(base: Path, theme: str) -> Path:
@@ -238,7 +239,7 @@ def simulate(
     kind = source["type"] if source else "step"
     shape, reference = _source_filter(source)
     driven = sys * shape
-    run_dir = run_dir or Path("runs") / "_control_studio_scratch"
+    run_dir = run_dir or safe_join(Path("runs"), "_control_studio_scratch")
     if t_final == "auto" or t_final is None:
         t_probe = np.linspace(0, 10.0, 500)
         t_p, y_p = control.step_response(driven, T=t_probe)

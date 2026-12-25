@@ -64,3 +64,16 @@ def test_labs_and_api(tmp_path: Path, monkeypatch) -> None:
     body = client.get("/api/learn/achievements").json()
     assert "achievements" in body
     assert "newly_unlocked" in body
+
+
+def test_get_does_not_write_and_post_records(tmp_path: Path) -> None:
+    (tmp_path / ".electrical-engineer").mkdir()
+    _write_run(tmp_path / "runs", "r1", recipe_id="solve-circuit-problem", unchecked=False)
+    client = TestClient(create_app(tmp_path))
+    url = "/api/learn/achievements"
+    for _ in range(2):
+        assert "first-solve" in client.get(url).json()["newly_unlocked"]
+    assert not list((tmp_path / ".electrical-engineer").iterdir())
+    assert "first-solve" in client.post(url).json()["newly_unlocked"]
+    assert "first-solve" not in client.post(url).json()["newly_unlocked"]
+    assert client.post(url, headers={"origin": "https://evil.example"}).status_code == 403

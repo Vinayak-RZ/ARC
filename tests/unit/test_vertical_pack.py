@@ -144,7 +144,7 @@ def _toml(path: Path) -> dict:
 @pytest.fixture
 def windows_exe(monkeypatch: pytest.MonkeyPatch) -> str:
     exe = "C:\\Users\\A Student\\Scripts\\electrical-engineer.exe"
-    monkeypatch.setattr(vertical_pack.shutil, "which", lambda _name: exe)
+    monkeypatch.setattr(vertical_pack, "find_program", lambda _name: exe)
     return exe
 
 
@@ -180,7 +180,7 @@ def test_install_merges_into_existing_settings(tmp_path: Path, windows_exe: str,
 
 
 def test_install_without_the_command_writes_valid_toml(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(vertical_pack.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(vertical_pack, "find_program", lambda _name: None)
     real = vertical_pack._mcp_command_block
     spaced = Path("C:\\Users\\A B\\ARC")
     monkeypatch.setattr(vertical_pack, "_mcp_command_block", lambda _root, into: real(spaced, into))
@@ -334,3 +334,50 @@ def test_smoke_never_deletes_what_it_did_not_create(tmp_path: Path, monkeypatch)
     assert vertical_pack.smoke_contract(into)["pack_install_smoke"] is True
     assert vertical_pack.smoke_contract()["pack_install_smoke"] is True
     assert _files(tmp_path) == before
+
+
+def _link(link: Path, folder: Path) -> None:
+    """A folder link that needs no special rights: a junction on Windows."""
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(folder), str(link))
+    else:
+        link.symlink_to(folder, target_is_directory=True)
+
+
+@pytest.mark.parametrize("folder", [".cursor", ".claude/skills", ".codex", ".electrical-engineer"])
+def test_install_does_not_write_through_a_link_out_of_the_folder(tmp_path: Path, folder: str) -> None:
+    into, other = tmp_path / "hw", tmp_path / "other"
+    other.mkdir()
+    (other / "mcp.json").write_text("{}")
+    _link(into / folder, other)
+    with pytest.raises(ValueError, match="leads out of"):
+        vertical_pack.install_pack(into)
+    assert _files(other) == {"mcp.json": b"{}"}
+    assert {p.name for p in into.rglob("*") if p.is_file()} <= {"mcp.json"}  # refused before the first write
+
+
+def test_uninstall_does_not_follow_a_linked_state_folder(tmp_path: Path) -> None:
+    into, other = tmp_path / "hw", tmp_path / "other"
+    other.mkdir()
+    (other / vertical_pack.STATE_NAME).write_text("{}")
+    _link(into / vertical_pack.STATE_DIR, other)
+    with pytest.raises(ValueError, match="leads out of"):
+        vertical_pack.uninstall_pack(into)
+    assert _files(other) == {vertical_pack.STATE_NAME: b"{}"}
+
+
+def test_links_inside_the_folder_and_to_the_folder_still_work(tmp_path: Path, monkeypatch) -> None:
+    real = tmp_path / "real"
+    (real / "settings").mkdir(parents=True)
+    _link(real / ".cursor", real / "settings")
+    _link(tmp_path / "hw", real)
+    monkeypatch.chdir(tmp_path)
+    for into in (Path("hw"), Path("new"), tmp_path / "hw"):
+        assert vertical_pack.install_pack(into)
+        removed, left, _ = vertical_pack.uninstall_pack(into)
+        assert removed and not left
+        assert into.is_dir()
+        assert not (into / ".mcp.json").exists()

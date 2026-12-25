@@ -309,7 +309,8 @@ def _main(argv: list[str] | None = None) -> int:
         from electrical_engineer.control_studio import session as cs_session
         from electrical_engineer.control_studio import simulate as cs_simulate
         from electrical_engineer.control_studio.validate import validate
-        from electrical_engineer.runner.runs import project_root
+        from electrical_engineer.runner.runs import project_root, safe_join
+        from electrical_engineer.studio_kernel.session import write_export
 
         root = project_root()
         sid = args.session_id
@@ -326,7 +327,7 @@ def _main(argv: list[str] | None = None) -> int:
         if args.action == "validate":
             print(json.dumps(validate(diagram), indent=2))
             return 0
-        run_dir = root / "runs" / sid
+        run_dir = safe_join(root / "runs", sid)
         if args.action == "simulate":
             print(json.dumps(cs_simulate.simulate(diagram, run_dir=run_dir), indent=2))
             return 0
@@ -335,8 +336,7 @@ def _main(argv: list[str] | None = None) -> int:
             return 0
         if args.action == "export":
             dest = Path(args.out) if args.out else Path(f"{sid}.diagram.json")
-            dest.write_text(json.dumps(diagram, indent=2), encoding="utf-8")
-            print(dest)
+            print(write_export(dest, diagram))
             return 0
         return 2
     if args.cmd == "digital-studio":
@@ -345,6 +345,7 @@ def _main(argv: list[str] | None = None) -> int:
         from electrical_engineer.digital_studio.simulate import simulate_sequence
         from electrical_engineer.digital_studio.validate import validate
         from electrical_engineer.runner.runs import project_root
+        from electrical_engineer.studio_kernel.session import write_export
 
         root = project_root()
         sid = args.session_id
@@ -370,19 +371,23 @@ def _main(argv: list[str] | None = None) -> int:
             return 0
         if args.action == "export":
             dest = Path(args.out) if args.out else Path(f"{sid}.diagram.json")
-            dest.write_text(json.dumps(diagram, indent=2), encoding="utf-8")
-            print(dest)
+            print(write_export(dest, diagram))
             return 0
         return 2
     if args.cmd == "lab":
         from electrical_engineer.circuit import mcp_lab
         from electrical_engineer.collab.workflow import finish_circuit_lab
-        from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+        from electrical_engineer.runner.runs import (
+            create_run_dir,
+            new_run_id,
+            project_root,
+            safe_join,
+        )
 
         prob = _json_object(args.problem, "--problem") if args.problem else {}
         root = project_root()
         rid = args.run_id or new_run_id()
-        run_dir = root / "runs" / rid
+        run_dir = safe_join(root / "runs", rid)
         if not run_dir.is_dir():
             create_run_dir(root, rid)
         if args.action == "get":

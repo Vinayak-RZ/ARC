@@ -7,6 +7,8 @@ import re
 import shutil
 from pathlib import Path
 
+from electrical_engineer.runner.runs import stay_inside
+
 PACKS = (
     "circuits",
     "signals",
@@ -46,12 +48,12 @@ def _back_up(path: Path) -> Path:
     return backup
 
 
-def write_keeping_backup(path: Path, text: str) -> list[Path]:
-    """Write ``text`` atomically. A file that would change is backed up first.
+def write_keeping_backup(path: Path, text: str, into: Path) -> list[Path]:
+    """Write ``text`` atomically, never outside ``into``. A file that would change is backed up first.
 
     Returns the paths written: the file, then the backup when one was made.
     """
-    real = path.resolve()  # a linked settings file stays a link
+    real = stay_inside(into, path).resolve()  # a linked settings file stays a link
     data = text.encode("utf-8")
     written = [path]
     if real.exists():
@@ -170,5 +172,5 @@ def install(into: Path, host: str = "all") -> list[Path]:
             else:
                 path = target / ".codex" / "agents" / f"{cursor.replace('-', '_')}.toml"
                 text = _codex_toml(meta, body)
-            written.extend(write_keeping_backup(path, text))
+            written.extend(write_keeping_backup(path, text, target))
     return written

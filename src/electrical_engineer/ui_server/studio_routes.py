@@ -17,6 +17,7 @@ from electrical_engineer.control_studio import simulate as simulate_mod
 from electrical_engineer.control_studio.library import PALETTE, PALETTE_GROUPS
 from electrical_engineer.control_studio.schema import StudioError, parse_diagram
 from electrical_engineer.control_studio.validate import validate
+from electrical_engineer.runner.runs import safe_join
 from electrical_engineer.ui_server.studio_events import sse_stream
 
 # Control analysis draws with pyplot, which keeps global state, so only one may draw at a time.
@@ -141,7 +142,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             payload = session_mod.load_session(session_id, root)
             if unsaved is not None:
                 payload = {**payload, "diagram": unsaved}
-            run_dir = root / "runs" / session_id
+            run_dir = safe_join(root / "runs", session_id)
             # One analysis serves both the simulated time span and the reported margins.
             # The plots are drawn when the page asks for one, from this copy, so they always match these numbers.
             an = analyze_mod.analyze(payload["diagram"], run_dir=run_dir, plots=False)
@@ -181,7 +182,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
     def studio_analyze(session_id: str) -> dict:
         try:
             payload = session_mod.load_session(session_id, root)
-            run_dir = root / "runs" / session_id
+            run_dir = safe_join(root / "runs", session_id)
             return _one_at_a_time(lambda: analyze_mod.analyze(payload["diagram"], run_dir=run_dir))
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
@@ -223,7 +224,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             session_mod.session_path(session_id, root)  # refuses a name that is not a session
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
-        run_dir = root / "runs" / session_id
+        run_dir = safe_join(root / "runs", session_id)
         path = run_dir / f"studio_{name}{'_dark' if shade == 'dark' else ''}.png"
 
         def picture() -> bytes | None:
