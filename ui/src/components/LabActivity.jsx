@@ -27,6 +27,8 @@ function sentenceFor(entry) {
       return entry.author === "agent"
         ? `Agent re-derived (${entry.detail?.value != null ? `${entry.detail.value} V` : "updated derivation"})`
         : `${who} requested a re-derive`;
+    case "accept_simulated":
+      return `${who} accepted the simulated value`;
     case "ui_save":
       return `${who} saved the circuit`;
     case "set":
