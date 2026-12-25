@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { BENCH, asks, brief, fromSlider, inputs, starts, toSlider } from "./fields.js";
+
+const kinds = Object.entries(BENCH).flatMap(([studio, b]) => Object.entries(b.kinds).map(([id, k]) => [`${studio}/${id}`, k, studio]));
+
+test("every value starts inside its slider, and names say what they are", () => {
+  for (const [id, k] of kinds) for (const f of asks(k)) {
+    if (f.options) { assert.ok(f.options.some(([v]) => v === f.start), id); continue; }
+    assert.ok(f.start >= f.min && f.start <= f.max, `${id} ${f.key}`);
+    assert.ok(!/_/.test(f.name), f.name);
+    assert.ok(f.step === "log" ? f.min > 0 : f.step > 0, `${id} ${f.key}`);
+  }
+});
+
+test("a slider goes to both ends and comes back to where it was", () => {
+  for (const [id, k] of kinds) for (const f of asks(k)) {
+    if (f.options) continue;
+    assert.equal(fromSlider(f, toSlider(f, f.min)), f.min, id);
+    assert.equal(fromSlider(f, toSlider(f, f.max)), f.max, id);
+    const back = fromSlider(f, toSlider(f, f.start));
+    assert.ok(Math.abs(back / f.start - 1) < 0.06, `${id} ${f.key}: ${f.start} became ${back}`);
+  }
+});
+
+test("units on the page turn into the model's units", () => {
+  const { kinds: m } = BENCH.meter;
+  assert.equal(inputs(m.ammeter_shunt, { ...starts(m.ammeter_shunt), im_fs: 5 }).im_fs, 0.005);
+  assert.equal(inputs(BENCH.bridge.kinds.maxwell, starts(BENCH.bridge.kinds.maxwell)).c3, 1e-6);
+  assert.equal(inputs(BENCH.machine.kinds.induction, starts(BENCH.machine.kinds.induction)).slip, 0.04);
+  assert.equal(inputs(BENCH.machine.kinds.synchronous, starts(BENCH.machine.kinds.synchronous)).pf_type, "lag");
+});
+
+test("the model knows every input, and every lesson exists", () => {
+  const lessons = new Set(readdirSync(new URL("../../explore/lessons", import.meta.url)));
+  for (const [id, k, studio] of kinds) {
+    assert.ok(lessons.has(k.lesson), `${id}: ${k.lesson}`);
+    const model = readFileSync(new URL(`../../../../src/electrical_engineer/studio_kernel/simulators/${studio}.py`, import.meta.url), "utf8");
+    for (const f of asks(k)) assert.ok(model.includes(`"${f.key}"`), `${id} ${f.key}`);
+  }
+});
+
+test("a value is short and still right", () => {
+  for (const [v, u, words] of [[200, "Ω", "200 Ω"], [9900, "Ω", "9900 Ω"], [47000, "Ω", "47 kΩ"], [0.01, "A", "10 mA"], [16.548, "%", "16.55%"], [1684.39, "rpm", "1684 rpm"], [-4.137, "°", "−4.137°"], [1e-8, "F", "10 nF"], [0.70710678, "", "0.7071"], [0, "V", "0 V"], [Infinity, "", "no limit"], [0.99999999, "A", "1 A"]]) assert.equal(brief(v, u), words);
+});

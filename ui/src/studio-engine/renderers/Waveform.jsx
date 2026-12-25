@@ -10,7 +10,7 @@ const STYLE_COLOR = {
   "muted-dashed": "var(--ee-color-muted)",
 };
 
-const PAD = { l: 58, r: 20, t: 20, b: 38 };
+const PAD = { l: 58, r: 60, t: 20, b: 38 }; // names of curves and lines go in the right margin
 
 function mapX(x, xMin, xMax, w, log) {
   const innerW = w - PAD.l - PAD.r;
@@ -115,6 +115,17 @@ export function Waveform({ panel }) {
   const xt = logX ? logTicks(bounds.xMin, bounds.xMax) : niceTicks(bounds.xMin, bounds.xMax, 5);
   const yt = logY ? logTicks(bounds.yMin, bounds.yMax) : niceTicks(bounds.yMin, bounds.yMax, 5);
   const { w, h } = size;
+  // Each name sits level with the end of its curve, moved down when it would cover the one above.
+  const names = [
+    ...series.filter((s) => s.points?.length).map((s) => ({ id: s.id, label: s.label || s.id, at: s.points[s.points.length - 1][1], color: STYLE_COLOR[s.style || "primary"] })),
+    ...(panel.hlines || []).map((l, i) => ({ id: `line${i}`, label: l.label, at: l.y, color: "var(--ee-color-body)" })),
+  ]
+    .filter((n) => n.label)
+    .map((n) => ({ ...n, y: mapY(n.at, bounds.yMin, bounds.yMax, h, logY) }))
+    .sort((p, q) => p.y - q.y);
+  names.forEach((n, i) => {
+    if (i) n.y = Math.max(n.y, names[i - 1].y + 14);
+  });
   const xTitle = [panel.x?.label, panel.x?.unit].filter(Boolean).join(" (");
   const xAxis = panel.x?.unit ? `${xTitle})` : panel.x?.label || "x";
 
@@ -173,9 +184,6 @@ export function Waveform({ panel }) {
           return (
             <g key={i}>
               <line x1={PAD.l} y1={y} x2={w - PAD.r} y2={y} stroke="var(--ee-color-muted)" strokeDasharray="4 4" />
-              <text x={w - PAD.r} y={y - 4} textAnchor="end" fontSize={11} fill="var(--ee-color-body)">
-                {hl.label}
-              </text>
             </g>
           );
         })}
@@ -202,7 +210,6 @@ export function Waveform({ panel }) {
               })
               .join(" ");
             const style = s.style || "primary";
-            const last = pts[pts.length - 1];
             return (
               <g key={s.id}>
                 <path
@@ -213,18 +220,15 @@ export function Waveform({ panel }) {
                   strokeDasharray={style === "muted-dashed" ? "6 4" : undefined}
                   vectorEffect="non-scaling-stroke"
                 />
-                <text
-                  x={mapX(last[0], bounds.xMin, bounds.xMax, w, logX)}
-                  y={mapY(last[1], bounds.yMin, bounds.yMax, h, logY) - 6}
-                  fontSize={12}
-                  fill={STYLE_COLOR[style]}
-                >
-                  {s.label || s.id}
-                </text>
               </g>
             );
           })}
         </g>
+        {names.map((n) => (
+          <text key={n.id} x={w - PAD.r + 5} y={n.y} dominantBaseline="middle" fontSize={12} fill={n.color}>
+            {n.label}
+          </text>
+        ))}
         <text x={w / 2} y={h - 6} textAnchor="middle" fontSize={12} fill="var(--ee-color-body)">
           {xAxis}
         </text>

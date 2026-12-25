@@ -63,24 +63,27 @@ export function IdmtLab() {
   const controls = (
     <>
       <label>
-        Fault I (A)
+        Fault current (A)
         <div className="lab-slider-row">
           <input type="range" min={100} max={5000} step={10} value={iFault} onChange={(e) => setIFault(+e.target.value)} />
           <input type="number" value={iFault} onChange={(e) => setIFault(+e.target.value)} />
         </div>
       </label>
       <fieldset>
-        <legend>Downstream R1</legend>
+        <legend>Relay near the fault, R1</legend>
         <label>
-          CT primary
+          Current transformer (A)
           <input type="number" value={r1Ct} onChange={(e) => setR1Ct(+e.target.value)} />
         </label>
         <label>
-          Plug
-          <input type="range" min={0.5} max={2} step={0.05} value={r1Plug} onChange={(e) => setR1Plug(+e.target.value)} />
+          Plug setting
+          <div className="lab-slider-row">
+            <input type="range" min={0.5} max={2} step={0.05} value={r1Plug} onChange={(e) => setR1Plug(+e.target.value)} />
+            <output>{r1Plug.toFixed(2)}</output>
+          </div>
         </label>
         <label>
-          TMS
+          Time setting (TMS)
           <div className="lab-slider-row">
             <input type="range" min={0.05} max={1} step={0.01} value={r1Tms} onChange={(e) => setR1Tms(+e.target.value)} />
             <input type="number" step={0.01} min={0.05} max={1} value={r1Tms} onChange={(e) => setR1Tms(+e.target.value)} />
@@ -98,14 +101,17 @@ export function IdmtLab() {
         </label>
       </fieldset>
       <fieldset>
-        <legend>Upstream R2</legend>
+        <legend>Backup relay, R2</legend>
         <label>
-          CT primary
+          Current transformer (A)
           <input type="number" value={r2Ct} onChange={(e) => setR2Ct(+e.target.value)} />
         </label>
         <label>
-          Plug
-          <input type="range" min={0.5} max={2} step={0.05} value={r2Plug} onChange={(e) => setR2Plug(+e.target.value)} />
+          Plug setting
+          <div className="lab-slider-row">
+            <input type="range" min={0.5} max={2} step={0.05} value={r2Plug} onChange={(e) => setR2Plug(+e.target.value)} />
+            <output>{r2Plug.toFixed(2)}</output>
+          </div>
         </label>
         <label>
           Curve
@@ -119,7 +125,7 @@ export function IdmtLab() {
         </label>
       </fieldset>
       <label>
-        CTI target (s)
+        Gap wanted (s)
         <input type="number" step={0.05} value={ctiTarget} onChange={(e) => setCtiTarget(+e.target.value)} />
       </label>
     </>
@@ -139,21 +145,21 @@ export function IdmtLab() {
         ) : (
           <>
             <div className="card">
-              <div className="learn-code-label">t1</div>
+              <div className="learn-code-label">R1 trips after</div>
               <strong>{result.t1.toFixed(3)} s</strong>
             </div>
             <div className="card">
-              <div className="learn-code-label">t2</div>
+              <div className="learn-code-label">R2 trips after</div>
               <strong>{result.t2.toFixed(3)} s</strong>
             </div>
             <div className="card">
-              <div className="learn-code-label">CTI</div>
+              <div className="learn-code-label">Gap between them</div>
               <strong className={ctiOk ? "lab-badge-ok" : "lab-badge-warn"}>
                 {result.cti.toFixed(3)} s · {ctiOk ? "OK" : "Too small"}
               </strong>
             </div>
             <div className="card">
-              <div className="learn-code-label">R2 TMS</div>
+              <div className="learn-code-label">Time setting for R2</div>
               <strong>{result.r2_tms.toFixed(3)}</strong>
             </div>
           </>
@@ -163,8 +169,7 @@ export function IdmtLab() {
       onOpenExample={openMatchingProblem}
       check={
         <p className="hint">
-          IEC IDMT: t = k·TMS / (PSM^a − 1). R2 TMS is sized for CTI ≥ {ctiTarget} s at the fault current.
-          Spot check: PSM 10, TMS 1, standard → {idmtTime({ i_fault_a: 1000, ct_primary_a: 100, plug_setting: 1, tms: 1, curve: "standard" }).toFixed(3)} s.
+          The relay near the fault must act first. R2 is set to wait at least {ctiTarget} s longer at this fault current. Times follow the IEC inverse curves.
         </p>
       }
     >
@@ -178,7 +183,7 @@ export function IdmtLab() {
             { id: "r1", label: "R1", points: r1Pts, style: "primary" },
             { id: "r2", label: "R2", points: r2Pts, style: "secondary" },
           ],
-          markers: [{ x: iFault, label: "If" }],
+          markers: [{ x: iFault, label: "fault" }],
         }}
       />
     </LabShell>

@@ -33,7 +33,7 @@ export function LeadLab() {
   const controls = (
     <>
       <fieldset>
-        <legend>Plant K / (s(s+a)(s+b))</legend>
+        <legend>System: K / (s(s + a)(s + b))</legend>
         <label>
           K
           <div className="lab-slider-row">
@@ -49,7 +49,7 @@ export function LeadLab() {
           </div>
         </label>
         <label>
-          b (0 = omit)
+          b (0 leaves it out)
           <div className="lab-slider-row">
             <input type="range" min={0} max={10} step={0.1} value={b} onChange={(e) => setB(+e.target.value)} />
             <input type="number" value={b} onChange={(e) => setB(+e.target.value)} />
@@ -57,14 +57,14 @@ export function LeadLab() {
         </label>
       </fieldset>
       <label>
-        PM target (°)
+        Phase margin wanted (°)
         <div className="lab-slider-row">
           <input type="range" min={30} max={70} value={pmTarget} onChange={(e) => setPmTarget(+e.target.value)} />
           <input type="number" value={pmTarget} onChange={(e) => setPmTarget(+e.target.value)} />
         </div>
       </label>
       <label>
-        ε (°)
+        A little extra, ε (°)
         <div className="lab-slider-row">
           <input type="range" min={5} max={12} value={epsilon} onChange={(e) => setEpsilon(+e.target.value)} />
           <input type="number" value={epsilon} onChange={(e) => setEpsilon(+e.target.value)} />
@@ -80,11 +80,11 @@ export function LeadLab() {
       readouts={
         <>
           <div className="card">
-            <div className="learn-code-label">PM unc</div>
+            <div className="learn-code-label">Margin before</div>
             <strong>{fmt(design.pmUnc, 2, "°")}</strong>
           </div>
           <div className="card">
-            <div className="learn-code-label">PM comp</div>
+            <div className="learn-code-label">Margin after</div>
             <strong>{fmt(design.pmComp, 2, "°")}</strong>
           </div>
           <div className="card">
@@ -109,8 +109,7 @@ export function LeadLab() {
       onOpenExample={openMatchingProblem}
       check={
         <p className="hint">
-          EET-123 lead design: φm = PMtarget − PMunc + ε → α → ωm at −10 log10(α) → τ = 1/(ωm√α).
-          Default plant K=10, a=1, b=0 uses hard-coded PMunc = 17.96°.
+          The compensator adds the missing phase, plus ε, right where the gain crosses 0 dB: φm = wanted − before + ε. That fixes α, then ωm, then τ = 1/(ωm√α).
           {design.feasible ? "" : ` No design: one lead section adds 0° to 90°, and this needs φm = ${fmt(design.phiM, 1)}°.`}
         </p>
       }
@@ -122,8 +121,8 @@ export function LeadLab() {
           x: { label: "ω", unit: "rad/s", scale: "log" },
           y: { label: "|G|", unit: "dB", scale: "linear" },
           series: [
-            { id: "unc", label: "unc", points: bode.magUnc, style: "secondary" },
-            { id: "comp", label: "comp", points: bode.magComp, style: "primary" },
+            { id: "unc", label: "before", points: bode.magUnc, style: "secondary" },
+            { id: "comp", label: "after", points: bode.magComp, style: "primary" },
           ],
           hlines: [{ y: 0, label: "0 dB" }],
         }}
@@ -135,8 +134,8 @@ export function LeadLab() {
           x: { label: "ω", unit: "rad/s", scale: "log" },
           y: { label: "∠G", unit: "deg", scale: "linear" },
           series: [
-            { id: "unc", label: "unc", points: bode.phUnc, style: "secondary" },
-            { id: "comp", label: "comp", points: bode.phComp, style: "primary" },
+            { id: "unc", label: "before", points: bode.phUnc, style: "secondary" },
+            { id: "comp", label: "after", points: bode.phComp, style: "primary" },
           ],
         }}
       />

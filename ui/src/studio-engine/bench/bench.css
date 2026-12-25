@@ -1,0 +1,45 @@
+.bn { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; height: 100%; min-height: 0; padding: 18px 24px 24px; overflow: auto; align-items: start; align-content: start; }
+.bn-side, .bn-main { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 18px 20px; border: 1px solid var(--ee-color-hairline); border-radius: 12px; background: var(--ee-color-surface-card); }
+.bn-kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.bn-value { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 128px; align-items: center; gap: 2px 12px; font-size: 14px; line-height: 19px; }
+.bn-value > span:first-child, .bn-value > label { color: var(--ee-color-body); }
+.bn-value.is-choice { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.bn-number { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid var(--ee-color-hairline-strong); border-radius: 8px; background: var(--ee-color-surface-card); }
+.bn-number:focus-within { border-color: var(--ee-color-primary); box-shadow: 0 0 0 2px var(--ee-color-primary-tint); }
+.bn-number:has([aria-invalid]) { border-color: var(--ee-semantic-down); }
+.bn-number input { flex: 1; width: 0; min-width: 0; border: 0; padding: 0; background: none; color: var(--ee-color-ink); font: inherit; font-weight: 600; text-align: right; outline: none; font-variant-numeric: tabular-nums; }
+.bn-number i { font-style: normal; font-size: 12.5px; color: var(--ee-color-muted); white-space: nowrap; }
+.bn-value input[type="range"] { grid-column: 1 / -1; width: 100%; height: 24px; margin: 0; accent-color: var(--ee-color-primary); cursor: pointer; }
+/* Out of the flow: if it took a line, the page would jump under a click when it goes. */
+.bn-value small { position: absolute; right: 0; bottom: -13px; font-size: 12px; line-height: 16px; color: var(--ee-semantic-down); }
+.bn-reset { justify-self: start; }
+.bn-tell { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0; }
+.bn-tell dt { font-size: 13px; line-height: 18px; color: var(--ee-color-muted); }
+.bn-tell dd { margin: 0; font-size: 18px; line-height: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bn-tell > div:first-child dd { font-size: 25px; color: var(--ee-color-primary-ink, var(--ee-color-primary)); }
+.bn-say { margin: 0; min-height: 26px; font-size: 16.5px; line-height: 25px; font-weight: 600; }
+.bn-picture { max-width: 720px; width: 100%; justify-self: center; }
+.bn-main.is-stale :is(.bn-tell, .bn-picture) { opacity: 0.35; }
+.bn-problem { margin: 0; padding: 10px 14px; border-radius: 10px; font-weight: 600; color: var(--ee-semantic-down); border: 1px solid currentColor; }
+.bn-foot { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; margin: 0; padding-top: 12px; border-top: 1px solid var(--ee-color-hairline); }
+.bn-foot span { font-size: 13px; color: var(--ee-color-muted); }
+.bn-ink { fill: none; stroke: var(--ee-color-ink); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.bn-ink.is-thick { stroke-width: 4; }
+.bn-bus { stroke: var(--ee-color-ink); stroke-width: 7; }
+.bn-tip, .bn-node { fill: var(--ee-color-ink); }
+.bn-meter { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 2.4; }
+.bn-part { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 2.4; }
+.bn-part.is-unknown { fill: var(--ee-color-primary-tint); stroke: var(--ee-color-primary); }
+.cx-chart .bn-big { font-size: 19px; font-weight: 650; fill: var(--ee-color-ink); font-variant-numeric: tabular-nums; }
+.cx-chart .bn-big.is-low { fill: var(--ee-semantic-down); }
+.bn-grid { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 1; }
+.bn-rim { fill: none; stroke: var(--ee-color-ink); stroke-width: 2; }
+.bn-same { fill: none; stroke: var(--ee-color-primary); stroke-width: 1.8; stroke-dasharray: 5 4; }
+.bn-dot { fill: var(--ee-color-primary); stroke: var(--ee-color-surface-card); stroke-width: 3; cursor: grab; }
+.bn-smith { touch-action: none; cursor: crosshair; }
+.bn-arrow line { stroke-width: 3.4; stroke-linecap: round; }
+.bn-arrow.is-ink line { stroke: var(--ee-color-ink); } .bn-arrow.is-ink path { fill: var(--ee-color-ink); }
+.bn-arrow.is-main line { stroke: var(--ee-color-primary); } .bn-arrow.is-main path { fill: var(--ee-color-primary); }
+.bn-arrow.is-second line { stroke: var(--ee-color-copper, #a8562a); } .bn-arrow.is-second path { fill: var(--ee-color-copper, #a8562a); }
+@media (max-width: 900px) { .bn { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 12px; } .bn-side { order: 1; } .bn-side, .bn-main { padding: 14px; } }
+@media (max-width: 560px) { .bn-picture .cx-chart text, .bn-picture .cx-chart .cx-note.is-strong { font-size: 17px; } .bn-picture .cx-chart .bn-big { font-size: 22px; } }

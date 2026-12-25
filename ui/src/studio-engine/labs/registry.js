@@ -7,3 +7,6 @@ export function registerLab(entry) {
   if (i >= 0) LAB_REGISTRY[i] = entry;
   else LAB_REGISTRY.push(entry);
 }
+
+/** Names for the top bar, which shows before the lab itself has loaded. */
+export const LAB_TITLES = { rectifier: "Rectifiers", converter: "DC–DC converters", idmt: "Protection & relays", lead: "Compensators" };

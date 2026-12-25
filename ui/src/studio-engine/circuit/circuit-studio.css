@@ -963,7 +963,7 @@
 [data-theme="dark"] .cs-studio-v2 .cs-canvas {
   background: var(--ee-color-surface-card);
 }
-[data-theme="dark"] .cs-studio-v2 .part-node.is-schematic.is-selected {
+[data-theme="dark"] :is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic.is-selected {
   background: rgba(40, 95, 197, 0.22);
   border-color: rgba(96, 140, 220, 0.55);
 }
@@ -975,7 +975,7 @@
 }
 
 /* Textbook schematic part chrome — no padding: handles must sit on SVG lead tips. */
-.cs-studio-v2 .part-node.is-schematic {
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic {
   position: relative;
   display: flex;
   align-items: center;
@@ -989,20 +989,20 @@
   color: var(--ee-color-ink);
   box-sizing: border-box;
 }
-.cs-studio-v2 .part-node.is-schematic.is-selected {
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic.is-selected {
   background: rgba(40, 95, 197, 0.09);
   outline: 1px solid rgba(40, 95, 197, 0.35);
   outline-offset: 6px;
   border: none;
   border-radius: 4px;
 }
-.cs-studio-v2 .part-node.is-schematic .part-labels {
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic .part-labels {
   display: flex;
   flex-direction: column;
   gap: 1px;
   pointer-events: none;
 }
-.cs-studio-v2 .part-node.is-schematic.label-above .part-labels {
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic.label-above .part-labels {
   position: absolute;
   left: 50%;
   bottom: calc(100% - 4px);
@@ -1010,7 +1010,7 @@
   align-items: center;
   text-align: center;
 }
-.cs-studio-v2 .part-node.is-schematic.label-right .part-labels {
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic.label-right .part-labels {
   position: absolute;
   left: calc(100% - 2px);
   top: 50%;
@@ -1019,25 +1019,25 @@
   text-align: left;
   padding-left: 8px;
 }
-.cs-studio-v2 .part-node.is-schematic .part-ref {
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic .part-ref {
   font-size: 13px;
   font-weight: 700;
   color: var(--ee-color-ink);
   line-height: 1.2;
 }
-.cs-studio-v2 .part-node.is-schematic .part-value {
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic .part-value {
   font-size: 12px;
   font-weight: 400;
   color: var(--ee-color-body);
   line-height: 1.2;
 }
 /* 1×1 attach handles — RF edges bind to handle corner; larger ports leave a visible gap. */
-.cs-studio-v2 .part-node.is-schematic .circuit-port,
-.cs-studio-v2 .part-node.is-schematic .circuit-port:hover,
-.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port,
-.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port:hover,
-.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port.connectingto,
-.cs-studio-v2 .part-node.is-schematic .react-flow__handle.circuit-port.connectingfrom {
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic .circuit-port,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic .circuit-port:hover,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic .react-flow__handle.circuit-port,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic .react-flow__handle.circuit-port:hover,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic .react-flow__handle.circuit-port.connectingto,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic .react-flow__handle.circuit-port.connectingfrom {
   width: 1px !important;
   height: 1px !important;
   min-width: 1px !important;
@@ -1049,11 +1049,11 @@
   opacity: 0;
   pointer-events: none;
 }
-.cs-studio-v2 .part-node.is-schematic:hover .circuit-port,
-.cs-studio-v2 .part-node.is-schematic.is-selected .circuit-port,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic:hover .circuit-port,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic.is-selected .circuit-port,
 .cs-studio-v2.is-wire-mode .part-node.is-schematic .circuit-port,
-.cs-studio-v2 .part-node.is-schematic:hover .react-flow__handle.circuit-port,
-.cs-studio-v2 .part-node.is-schematic.is-selected .react-flow__handle.circuit-port,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic:hover .react-flow__handle.circuit-port,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic.is-selected .react-flow__handle.circuit-port,
 .cs-studio-v2.is-wire-mode .part-node.is-schematic .react-flow__handle.circuit-port {
   pointer-events: all;
 }
@@ -1089,8 +1089,8 @@
   left: 50%;
   transform: translate(-50%, 50%);
 }
-.cs-studio-v2 .part-node.is-schematic:hover .cs-port-mark,
-.cs-studio-v2 .part-node.is-schematic.is-selected .cs-port-mark,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic:hover .cs-port-mark,
+:is(.cs-studio-v2, .is-pe-study) .part-node.is-schematic.is-selected .cs-port-mark,
 .cs-studio-v2.is-wire-mode .part-node.is-schematic .cs-port-mark {
   opacity: 1;
 }

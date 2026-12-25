@@ -3127,15 +3127,6 @@ a { color: var(--ee-color-primary); }
   height: 100%;
   overflow: hidden;
 }
-.studio-page-workspace .studio-workspace-pane:has(.syllabus-studio) {
-  overflow: auto;
-  scrollbar-width: none;
-}
-.studio-page-workspace .studio-workspace-pane:has(.syllabus-studio.is-instrument) {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
 .studio-page-workspace .studio-workspace-pane .ds-app.digital-studio.studio,
 .studio-page-workspace .studio-workspace-pane .cs-app.control-studio.studio {
   flex: 1;
@@ -3147,69 +3138,7 @@ a { color: var(--ee-color-primary); }
   .studio-showcase-grid,
   .studio-lab-grid { grid-template-columns: 1fr; }
 }
-.syllabus-studio { display: flex; flex-direction: column; gap: 12px; min-height: 0; height: 100%; padding: 16px 24px 28px; overflow: auto; scrollbar-width: none; }
-.syllabus-studio.is-instrument {
-  padding: 0;
-  gap: 0;
-  overflow: hidden;
-  height: 100%;
-  flex: 1;
-}
-.syllabus-studio.is-instrument .syllabus-rail { border-bottom: 1px solid var(--ee-color-hairline); }
-.syllabus-stage {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 14px 12px;
-  overflow: hidden;
-}
-.syllabus-stage .pe-figure-stack { flex: 1; min-height: 0; }
-.pe-diagram { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.pe-diagram figcaption { font-size: 12px; font-weight: 600; color: var(--ee-color-ink); }
-.pe-diagram svg { width: 100%; height: auto; max-height: 100%; flex: 1; }
-.pe-stems { gap: 6px; overflow: auto; }
-.pe-stem-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12px; font-weight: 600; }
-.pe-stem-row svg { height: 48px; }
-.syllabus-studio::-webkit-scrollbar { display: none; }
-.syllabus-lede { margin: 0; max-width: 62ch; }
-.syllabus-studio-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; min-height: 0; }
-@media (min-width: 960px) {
-  .syllabus-studio-body { grid-template-columns: 280px minmax(0, 1fr); gap: 24px; }
-  .syllabus-fields {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    padding: 14px;
-    border: 1px solid var(--ee-color-hairline);
-    border-radius: var(--ee-radius-xl);
-    background: var(--ee-color-surface-card);
-  }
-}
-.syllabus-fields { display: flex; flex-direction: column; gap: 10px; }
-.syllabus-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ee-color-body); }
-.syllabus-fields input,
-.syllabus-fields select {
-  font: inherit;
-  font-weight: 400;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--ee-color-hairline);
-  border-radius: 6px;
-  background: var(--ee-color-canvas);
-  color: var(--ee-color-ink);
-}
-.syllabus-fields input:focus-visible,
-.syllabus-fields select:focus-visible {
-  outline: var(--ee-focus) solid var(--ee-color-primary);
-  outline-offset: 1px;
-}
 .syllabus-error { margin: 0; font-size: var(--ee-type-caption); color: var(--ee-semantic-down); }
-.syllabus-figure { min-height: 360px; border: 1px solid var(--ee-color-hairline); border-radius: var(--ee-radius-xl); background: var(--ee-color-surface-card); padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
-.syllabus-figure svg { width: 100%; height: auto; max-height: 280px; color: var(--ee-color-primary); }
-.syllabus-wave { margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.syllabus-figure figcaption { font-size: 13px; font-weight: 600; color: var(--ee-color-ink); }
 .syllabus-readout { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--ee-color-hairline); }
 .syllabus-readout div { display: flex; flex-direction: column; gap: 2px; }
 .syllabus-readout dt { font-size: 11px; color: var(--ee-color-muted); font-variant-numeric: tabular-nums; }

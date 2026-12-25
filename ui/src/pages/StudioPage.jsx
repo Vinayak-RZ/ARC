@@ -5,7 +5,7 @@ import { PageHeader } from "../components/PageHeader.jsx";
 import { renderSlot } from "../slots/registry.js";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
 import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
-import { SyllabusStudio } from "../studio-engine/SyllabusStudio.jsx";
+import { Bench } from "../studio-engine/bench/Bench.jsx";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
 
@@ -229,7 +229,7 @@ export function StudioPage({ onNavigate }) {
       ) : null}
 
       {["machine", "power", "smith", "bridge", "circuit", "meter"].includes(tab) ? (
-        <SyllabusStudio kind={tab} />
+        <Bench key={tab} studio={tab} onNavigate={onNavigate} />
       ) : null}
     </div>
   );

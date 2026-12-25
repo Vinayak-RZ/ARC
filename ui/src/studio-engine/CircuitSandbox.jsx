@@ -39,9 +39,11 @@ import {
   PE_READOUT_KEYS,
   OUT_LABELS,
   defaultsFor,
-  bodyFromValues,
+  PART_FIELDS,
+  studyBody,
   formatReadout,
 } from "./syllabusFields.js";
+import { parseValue } from "../units/paramFields.js";
 import { StudyFigures } from "./studyFigures.jsx";
 import { CircuitToolbar } from "./circuit/CircuitToolbar.jsx";
 import { CircuitInspector } from "./circuit/CircuitInspector.jsx";
@@ -190,6 +192,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [simError, setSimError] = useState(null);
   const [study, setStudy] = useState(null);
   const [simBusy, setSimBusy] = useState(false);
+  const [railDraft, setRailDraft] = useState(null); // { key, text } while a converter value is being typed
   const [labMeta, setLabMeta] = useState(null);
   const [labVerify, setLabVerify] = useState(null);
   const [linkedRunData, setLinkedRunData] = useState(null);
@@ -710,7 +713,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
           ...node.data,
           stepSource: node.data?.kind === "source_v" && transient,
           displayLabel: m.label,
-          showValue: m.showValue !== false,
+          // In a converter the devices switch all the time, so "open" or "closed" beside them means nothing.
+          showValue: m.showValue !== false && !(studyKind && node.data?.kind === "switch"),
           showUnits: m.showUnits !== false,
         },
       };
@@ -727,14 +731,15 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   );
 
   const patchPart = useCallback(
-    (nodeId, patch) => {
+    // `kind` patches every part of that kind: a three-phase supply is three equal sources.
+    (nodeId, patch, kind) => {
       // Enter commits a value and leaving the field commits it again; the repeat must not cost an undo.
       const cur = nodesRef.current.find((n) => n.id === nodeId)?.data;
       if (cur && Object.entries(patch).every(([k, v]) => cur[k] === v)) return;
       snapshot();
       userTouched.current = true;
       setNodes((ns) => {
-        const next = ns.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, ...patch } } : n));
+        const next = ns.map((n) => (n.id === nodeId || (kind && n.data?.kind === kind) ? { ...n, data: { ...n.data, ...patch } } : n));
         persist(next, edges);
         return next;
       });
@@ -895,26 +900,10 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   }
 
   function buildStudyBody(graph) {
-    const by = (t) => (graph.nodes || []).find((n) => n.type === t);
-    const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-    const base = bodyFromValues(studyKind, studyParams);
-    base.theme = theme;
+    const base = studyBody(studyKind, studyParams, graph.nodes || []);
+    base.theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
     base.skip_svg = true;
-    if (studyKind === "dcdc") {
-      base.topology = presetId || base.topology || "buck";
-      if (by("source_v")) base.vin = Number(by("source_v").value) || base.vin;
-      if (by("inductor")) base.l_h = Number(by("inductor").value) || base.l_h;
-      if (by("capacitor")) base.c_f = Number(by("capacitor").value) || base.c_f;
-      if (by("resistor")) base.r_ohm = Number(by("resistor").value) || base.r_ohm;
-    } else if (studyKind === "rectifier") {
-      base.topology = presetId || base.topology || "full1";
-      if (by("source_v")) base.v_rms = Number(by("source_v").value) || base.v_rms;
-      if (by("resistor")) base.r_ohm = Number(by("resistor").value) || base.r_ohm;
-    } else if (studyKind === "inverter") {
-      base.kind = presetId || base.kind || "six-step";
-      if (by("source_v")) base.vdc = Number(by("source_v").value) || base.vdc;
-      if (by("resistor")) base.r_ohm = Number(by("resistor").value) || base.r_ohm;
-    }
+    if (presetId) base[studyKind === "inverter" ? "kind" : "topology"] = presetId;
     return base;
   }
 
@@ -1130,7 +1119,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       .map((k) => ({ key: k, label: OUT_LABELS[k] || k, value: formatReadout(k, study[k]) }));
   }, [study, studyKind]);
 
-  const railFields = peMode ? PE_RAIL_FIELDS[studyKind] || [] : [];
+  // On a plain resistor the model leaves the supply's inductance out, so its box would do nothing.
+  const railFields = (peMode ? PE_RAIL_FIELDS[studyKind] || [] : []).filter((key) => key !== "ls_h" || studyParams.load !== "R");
   const inspectableParts = nodes.filter(
     (n) => n.data?.kind && n.data.kind !== "junction",
   );
@@ -1242,9 +1232,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             </div>
             <div className="pe-study-rail" role="group" aria-label="Study parameters">
               {railFields.map((key) => {
-                const label = LABELS[key] || key;
+                const threePhase = key === "v_rms" && presetId?.endsWith("3");
+                const label = threePhase ? "Supply, line to line, rms (V)" : LABELS[key] || key;
                 const options = SELECTS[studyKind]?.[key];
-                const value = studyParams[key] ?? "";
+                const part = nodes.find((n) => n.data?.kind === PART_FIELDS[studyKind]?.[key]);
+                const value = railDraft?.key === key ? railDraft.text : part ? String(part.data.value) : studyParams[key] ?? "";
                 return (
                   <label key={key} className="pe-study-field">
                     <span>{label}</span>
@@ -1252,7 +1244,6 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                       <select
                         aria-label={label}
                         value={value}
-                        disabled={simBusy}
                         onChange={(e) => setStudyParams((p) => ({ ...p, [key]: e.target.value }))}
                       >
                         {options.map(([id, text]) => (
@@ -1266,8 +1257,14 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                         aria-label={label}
                         inputMode="decimal"
                         value={value}
-                        disabled={simBusy}
-                        onChange={(e) => setStudyParams((p) => ({ ...p, [key]: e.target.value }))}
+                        onBlur={() => setRailDraft(null)}
+                        onChange={(e) => {
+                          setRailDraft({ key, text: e.target.value });
+                          const typed = parseValue(e.target.value);
+                          if (typed === null) return; // not a number yet, so the last one stands
+                          setStudyParams((p) => ({ ...p, [key]: String(typed) }));
+                          if (part) patchPart(part.id, { value: typed }, part.data.kind);
+                        }}
                       />
                     )}
                   </label>
