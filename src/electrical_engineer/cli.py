@@ -37,7 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("workflow_id", nargs="?")
     run.add_argument("--allow-all", action="store_true")
     sub.add_parser("workflows")
-    sub.add_parser("mcp")
+    mcp = sub.add_parser("mcp")
+    mcp.add_argument("--project", help="Folder to save runs in (default: the working folder)")
     ev = sub.add_parser("eval")
     ev.add_argument("--pack")
     ui = sub.add_parser("ui")
@@ -200,9 +201,14 @@ def _main(argv: list[str] | None = None) -> int:
         print(json.dumps(out["summary"], indent=2))
         return 0
     if args.cmd == "mcp":
-        from electrical_engineer.mcp.server import serve
+        from electrical_engineer.mcp import server
 
-        serve()
+        folder, note = server.working_folder(args.project)
+        os.chdir(folder)
+        if note:
+            print(note, file=sys.stderr)
+        server.folder_note = note
+        server.serve()
         return 0
     if args.cmd == "workflows":
         from electrical_engineer.catalog import list_workflow_ids

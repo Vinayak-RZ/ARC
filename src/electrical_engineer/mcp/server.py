@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -249,6 +250,46 @@ def _graph_recipe(data: dict[str, Any]):
     return parse_recipe({"id": data.get("id", "composed"), "nodes": recipe_nodes})
 
 
+folder_note: str | None = None  # set when runs are not saved where the student would expect
+
+
+def _writable(folder: Path) -> bool:
+    try:
+        with tempfile.TemporaryFile(dir=folder):
+            return True
+    except OSError:
+        return False
+
+
+def working_folder(project: str | None) -> tuple[Path, str | None]:
+    """Where runs go: the named project, else the working folder, else this user's Arc workspace.
+
+    An assistant with no project open starts servers in the home folder, the disk root, a system
+    folder or wherever Arc is installed; none of those is a student's project.
+    """
+    from electrical_engineer.paths import install_root, user_dir
+
+    if project and Path(project).is_dir():
+        return Path(project), None
+    try:
+        cwd: Path | None = Path.cwd().resolve()
+    except OSError:
+        cwd = None
+    if (
+        cwd is not None
+        and cwd not in {Path(cwd.anchor), Path.home().resolve()}
+        and project_root(cwd) != install_root().resolve()
+        and _writable(cwd)
+    ):
+        return cwd, f"{project} is not there any more; runs are saved in {cwd}." if project else None
+    folder = user_dir() / "workspace"
+    (folder / ".electrical-engineer").mkdir(parents=True, exist_ok=True)
+    return folder, (
+        f"No project folder is open, so runs are saved in {folder}. To save them with your work, run "
+        "`electrical-engineer hosts install --into <your folder>` or open that folder in the assistant."
+    )
+
+
 def handle(method: str, params: dict[str, Any] | None) -> Any:
     params = params or {}
     if method == "initialize":
@@ -256,6 +297,7 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             "protocolVersion": "2024-11-05",
             "serverInfo": {"name": "electrical-engineer", "version": "0.1.0"},
             "capabilities": {"tools": {}},
+            **({"instructions": f"Tell the student: {folder_note}"} if folder_note else {}),
         }
     if method == "tools/list":
         return {"tools": TOOLS}

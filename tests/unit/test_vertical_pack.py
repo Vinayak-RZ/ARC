@@ -152,7 +152,7 @@ def test_install_merges_into_existing_settings(tmp_path: Path, windows_exe: str,
     into = _student_folder(tmp_path)
     before = _files(into)
     vertical_pack.install_pack(into, host="all")
-    arc = {"command": windows_exe, "args": ["mcp"]}
+    arc = {"command": windows_exe, "args": ["mcp", "--project", str(into.resolve())]}
     for rel in (".cursor/mcp.json", ".mcp.json"):
         data = json.loads((into / rel).read_text(encoding="utf-8"))
         assert data["other"] == 1
@@ -183,12 +183,13 @@ def test_install_without_the_command_writes_valid_toml(tmp_path: Path, monkeypat
     monkeypatch.setattr(vertical_pack.shutil, "which", lambda _name: None)
     real = vertical_pack._mcp_command_block
     spaced = Path("C:\\Users\\A B\\ARC")
-    monkeypatch.setattr(vertical_pack, "_mcp_command_block", lambda _root: real(spaced))
+    monkeypatch.setattr(vertical_pack, "_mcp_command_block", lambda _root, into: real(spaced, into))
     for path in vertical_pack.install_pack(tmp_path, host="codex"):
         if path.suffix == ".toml":
             _toml(path)
     args = _toml(tmp_path / ".codex/config.toml")["mcp_servers"]["electrical_engineer"]["args"]
-    assert args == ["run", "--directory", str(Path("C:\\Users\\A B\\ARC")), "electrical-engineer", "mcp"]
+    project = str(tmp_path.resolve())
+    assert args == ["run", "--project", str(Path("C:\\Users\\A B\\ARC")), "electrical-engineer", "mcp", "--project", project]
 
 
 def test_install_updates_an_older_arc_entry_and_keeps_its_extras(tmp_path: Path, windows_exe: str) -> None:
@@ -200,7 +201,7 @@ def test_install_updates_an_older_arc_entry_and_keeps_its_extras(tmp_path: Path,
         encoding="utf-8",
     )
     vertical_pack.install_pack(tmp_path, host="codex")
-    args = ["mcp"]
+    args = ["mcp", "--project", str(tmp_path.resolve())]
     want = {"command": windows_exe, "args": args, "startup_timeout_sec": 9, "env": {"K": "v"}}
     assert _toml(path) == {"mcp_servers": {"electrical_engineer": want}, "a": {"b": 1}}
     assert "# next" in path.read_text(encoding="utf-8")
