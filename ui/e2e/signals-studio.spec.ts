@@ -1,4 +1,5 @@
 import { test, expect, Page } from "@playwright/test";
+import { python } from "./python";
 
 const BASE = process.env.STUDIO_BASE ?? "http://127.0.0.1:8765";
 
@@ -17,14 +18,13 @@ test.beforeEach(async ({ request }) => {
 
 /** Change values the way an MCP agent's signals_studio_set does (same state, author "agent"). */
 async function agentSet(view: string, params: object) {
-  const { execFileSync } = await import("node:child_process");
   const code = [
     "import json, sys",
     "from electrical_engineer.signals_studio.mcp_tools import handle_tool",
     "out = handle_tool('signals_studio_set', json.loads(sys.argv[1]))",
     "assert 'error' not in out, out",
   ].join("\n");
-  execFileSync("uv", ["run", "python", "-c", code, JSON.stringify({ view, params })], { cwd: "..", stdio: "pipe" });
+  python(code, JSON.stringify({ view, params }));
 }
 
 const readout = (page: Page, label: string | RegExp) => page.locator(".ss-readout").filter({ has: page.locator("dt", { hasText: label }) });
@@ -389,8 +389,8 @@ test("typed H(s) sets the roots, and moving a root by keyboard shows the new H(s
   const box = page.getByLabel("Type H(s)");
   await box.fill("5/((s+1)(s+3))");
   await box.press("Enter");
-  await expect(readout(page, /Residues/).locator("dd")).toContainText("2.5/(s + 1) − 2.5/(s + 3)");
-  await expect(readout(page, /Residues/).locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
+  await expect(readout(page, /Partial fractions/).locator("dd")).toContainText("2.5/(s + 1) − 2.5/(s + 3)");
+  await expect(readout(page, /Partial fractions/).locator(".ss-chip")).toHaveText("Verified", { timeout: 15_000 });
   await expect(readout(page, "H(0)").locator("dd")).toHaveText("1.667");
   // The server holds the same system.
   await expect

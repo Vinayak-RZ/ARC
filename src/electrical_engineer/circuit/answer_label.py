@@ -52,6 +52,16 @@ KEY_NAMES = {
     "P_max_W": "Maximum power",
     "p11": "First parameter",
     "f0_Hz": "Resonant frequency",
+    "dc_gain": "Gain at zero frequency",
+    "X": "Transform",
+    "X_re": "Transform, real part",
+    "X_mag": "Size of the transform",
+    "y_t": "Output at that time",
+    "h_n": "Impulse response at that sample",
+    "f_max_hz": "Highest frequency",
+    "ripple": "Passband ripple",
+    "gain_db": "Gain",
+    "mag": "Size at that bin",
 }
 # Steps that always report the same thing: engine or tool -> (name, unit)
 STEP_LABELS = {

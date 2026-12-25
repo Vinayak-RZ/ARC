@@ -2,20 +2,19 @@
 // notes, export and a second workspace. Run with the UI server started from the repo root:
 // STUDIO_BASE=http://127.0.0.1:8798 npx playwright test -c e2e/playwright.config.ts signals-workspace
 import { expect, test, type Page } from "@playwright/test";
+import { python } from "./python";
 
 const BASE = process.env.STUDIO_BASE ?? "http://127.0.0.1:8765";
 
-function mcp(tool: string, args: object) {
-  return import("node:child_process").then(({ execFileSync }) => {
-    const code = [
-      "import json, sys",
-      "from electrical_engineer.studio_kernel import registry",
-      "out = registry.call_tool(sys.argv[1], json.loads(sys.argv[2]))",
-      "assert out['ok'], out",
-      "print(json.dumps(out, default=str))",
-    ].join("\n");
-    return JSON.parse(execFileSync("uv", ["run", "python", "-c", code, tool, JSON.stringify(args)], { cwd: "..", stdio: "pipe" }).toString());
-  });
+async function mcp(tool: string, args: object) {
+  const code = [
+    "import json, sys",
+    "from electrical_engineer.studio_kernel import registry",
+    "out = registry.call_tool(sys.argv[1], json.loads(sys.argv[2]))",
+    "assert out['ok'], out",
+    "print(json.dumps(out, default=str))",
+  ].join("\n");
+  return JSON.parse(python(code, tool, JSON.stringify(args)));
 }
 
 async function open(page: Page, query = "") {

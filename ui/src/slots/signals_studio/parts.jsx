@@ -220,7 +220,7 @@ export function Readouts({ readouts }) {
           <div key={r.id} className="ss-readout">
             <dt>{r.label}</dt>
             <dd className="tabular-nums">
-              {r.text ?? (typeof r.value === "boolean" ? (r.value ? "yes" : "no") : fmt(inW ? r.value * k : r.value, 4))}
+              {r.text ?? (typeof r.value === "boolean" ? (r.value ? "yes" : "no") : fmt(r.unit === "dB" && Math.abs(r.value) < 1e-6 ? 0 : inW ? r.value * k : r.value, 4))}
               {unit ? <span className="ss-unit"> {unit}</span> : null}
             </dd>
             <span
@@ -688,7 +688,7 @@ export function CursorSlider({ label, value, min, max, step, unit, onChange, rea
       <p className="ss-cursor-values tabular-nums" aria-live="polite">
         {readings.map((r) => (
           <span key={r.label}>
-            {r.label} = <b>{r.text ?? fmt(r.value, 4)}</b>
+            {r.label} = <b>{r.text ?? fmt(r.unit === "dB" && Math.abs(r.value) < 1e-6 ? 0 : r.value, 4)}</b>
             {r.unit ? ` ${r.unit}` : ""}
           </span>
         ))}

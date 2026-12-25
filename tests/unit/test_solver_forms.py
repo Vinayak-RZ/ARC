@@ -22,7 +22,12 @@ def answer(solver: str, **change: object) -> dict:
 
 
 def test_forms_and_solvers_agree() -> None:
-    assert set(SPECS) - set(FORMS) == {"thevenin_dc", "two_port_convert"}  # these take a netlist and a matrix
+    # These take a netlist, a matrix, or a typed signal. Signals Studio is the place for the last kind.
+    signals = {
+        "rational_tf", "laplace_transform_at", "laplace_response_at", "sampling_alias_tones", "ct_convolution_at", "ct_transform_at", "windowed_filter_response",
+        "analog_filter_response", "fourier_series_numeric", "z_system_response", "dft_bin", "lti_response_at", "dtft_at",
+    }  # fmt: skip
+    assert set(SPECS) - set(FORMS) == {"thevenin_dc", "two_port_convert"} | signals
     workflows = set(list_workflow_ids(None))
     for f in all_forms():
         names = {x["name"] for x in f["fields"]}
