@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import cmath
 import inspect
 import math
 
@@ -174,3 +175,35 @@ def test_every_bridge_is_really_balanced(kind: str) -> None:
     z3 = cap if kind == "schering" else r3
     z4 = {"maxwell": r4 * cap / (r4 + cap), "hay": r4 + cap}.get(kind, r4)
     assert abs(z1 * z4 - r2 * z3) < 1e-9 * abs(r2 * z3)
+
+
+def test_two_bus_voltage_satisfies_the_circuit_at_any_load() -> None:
+    """It once took the load current from the sending voltage, which is only right for a tiny load."""
+    from electrical_engineer.studio_kernel.simulators.power import run
+
+    for v, r, x, p, q in [(11, 1, 2, 1, 0.2), (11, 1, 2, 10, 3), (33, 0, 10, 40, -5), (11, 5, 5, 0, 0), (11, 1, 2, -4, 0)]:
+        out = run({"v_kv": v, "r_ohm": r, "x_ohm": x, "p_mw": p, "q_mvar": q})
+        vr = cmath.rect(out["vr_kv"], math.radians(out["angle_deg"]))
+        current = (complex(p, q) / vr).conjugate()
+        assert abs(vr + current * complex(r, x) - v) < 1e-9 * v
+        assert out["loss_mw"] == pytest.approx(abs(current) ** 2 * r)
+
+
+def test_two_bus_collapses_at_the_known_limit() -> None:
+    """With no resistance and unity power factor the most a line can carry is V^2 / 2X."""
+    from electrical_engineer.studio_kernel.simulators.power import run
+
+    limit = 11**2 / (2 * 2)
+    assert run({"v_kv": 11, "r_ohm": 0, "x_ohm": 2, "p_mw": limit * 0.9999, "q_mvar": 0})["vm_pu"] == pytest.approx(math.sqrt(0.5), rel=0.02)
+    with pytest.raises(ValueError, match="collapses"):
+        run({"v_kv": 11, "r_ohm": 0, "x_ohm": 2, "p_mw": limit * 1.0001, "q_mvar": 0})
+
+
+def test_diode_load_line_has_a_diode_in_it() -> None:
+    from electrical_engineer.studio_kernel.simulators.circuit import run
+
+    out = run({"kind": "load_line", "vin": 5, "r_ohm": 1000})
+    assert 0.6 < out["v_d"] < 0.75
+    assert out["i_a"] == pytest.approx(1e-14 * math.expm1(out["v_d"] / 0.02585), rel=1e-6)
+    assert out["v_d"] + 1000 * out["i_a"] == pytest.approx(5)
+    assert run({"kind": "load_line", "vin": 0.3, "r_ohm": 10})["v_d"] == pytest.approx(0.3, abs=1e-6)  # too little to turn it on
