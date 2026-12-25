@@ -178,8 +178,10 @@ test.describe("Workspaces (desktop)", () => {
 
     await results.getByRole("button", { name: "Open in studio" }).click();
     await expect(page).toHaveURL(/tab=circuit/);
-    await expect(page.getByLabel("Vin")).toHaveValue("24");
-    await expect(page.getByLabel("R2")).toHaveValue("3000");
+    await expect(page.getByLabel("Supply", { exact: true })).toHaveValue("24");
+    await expect(page.getByLabel("Top resistor", { exact: true })).toHaveValue("1000");
+    await expect(page.getByLabel("Bottom resistor", { exact: true })).toHaveValue("3000");
+    await expect(page.getByRole("region", { name: "Result" }).getByText("18 V", { exact: true })).toBeVisible();
     // Going back finds the same PDF still open.
     await page.getByRole("button", { name: "Workspaces", exact: true }).first().click();
     await expect(page.locator('.ws-sheet[data-ready="2"]')).toBeVisible();

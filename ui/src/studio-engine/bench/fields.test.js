@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { BENCH, asks, brief, fromSlider, inputs, starts, toSlider } from "./fields.js";
+import { BENCH, asks, brief, fromSlider, inputs, opening, starts, toSlider } from "./fields.js";
 
 const kinds = Object.entries(BENCH).flatMap(([studio, b]) => Object.entries(b.kinds).map(([id, k]) => [`${studio}/${id}`, k, studio]));
 
@@ -50,4 +50,19 @@ test("the model knows every input, and every lesson exists", () => {
 
 test("a value is short and still right", () => {
   for (const [v, u, words] of [[200, "Ω", "200 Ω"], [9900, "Ω", "9900 Ω"], [47000, "Ω", "47 kΩ"], [0.01, "A", "10 mA"], [16.548, "%", "16.55%"], [1684.39, "rpm", "1684 rpm"], [-4.137, "°", "−4.137°"], [1e-8, "F", "10 nF"], [0.70710678, "", "0.7071"], [0, "V", "0 V"], [Infinity, "", "no limit"], [0.99999999, "A", "1 A"]]) assert.equal(brief(v, u), words);
+});
+
+test("a studio opens with the values sent to it, exactly", () => {
+  const sent = opening("circuit", { kind: "circuit", values: { kind: "thevenin", vin: 230, r1: 1000, r2: "3000" } });
+  assert.equal(sent.kindId, "thevenin");
+  assert.deepEqual(sent.all.thevenin, { vin: 230, r1: 1000, r2: 3000 }); // 230 V is past the slider, and still 230 V
+  assert.equal(opening("smith", { kind: "smith", values: { zl_re: 75, zl_im: -20, z0: 75 } }).all[Object.keys(BENCH.smith.kinds)[0]].zl_im, -20);
+  const meter = opening("meter", { kind: "meter", values: { kind: "ammeter_shunt", im_fs: 0.005 } });
+  assert.equal(meter.all.ammeter_shunt.im_fs, 5); // sent in amps, shown in mA
+});
+
+test("values for another studio, or none, leave the starting values", () => {
+  for (const sent of [null, { kind: "smith", values: { vin: 99 } }, { kind: "circuit", values: { vin: "", r1: null, r2: "abc" } }]) {
+    assert.deepEqual(opening("circuit", sent).all.thevenin, starts(BENCH.circuit.kinds.thevenin));
+  }
 });

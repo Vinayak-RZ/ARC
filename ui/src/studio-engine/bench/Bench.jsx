@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { parseValue } from "../../units/paramFields.js";
-import { BENCH, asks, brief, fromSlider, inputs, starts, toSlider } from "./fields.js";
+import { useLayout } from "../../store.js";
+import { BENCH, asks, brief, fromSlider, inputs, opening, starts, toSlider } from "./fields.js";
 import { Picture } from "./pictures.jsx";
 import "../../explore/kit/explore.css";
 import "./bench.css";
@@ -36,8 +37,11 @@ function Value({ f, value, onChange }) {
 export function Bench({ studio, onNavigate }) {
   const { title, kinds } = BENCH[studio];
   const ids = Object.keys(kinds);
-  const [kindId, setKindId] = useState(ids[0]);
-  const [all, setAll] = useState(() => Object.fromEntries(ids.map((k) => [k, starts(kinds[k])])));
+  const [first] = useState(() => opening(studio, useLayout.getState().studioPrefill));
+  const [kindId, setKindId] = useState(first.kindId);
+  const [all, setAll] = useState(first.all);
+  // Sent values are used once: opening the studio again later starts from its own values.
+  useEffect(() => useLayout.getState().setStudioPrefill(null), []);
   const [answer, setAnswer] = useState(null); // { kindId, p, out } of the last good reply
   const [problem, setProblem] = useState("");
   const kind = kinds[kindId];

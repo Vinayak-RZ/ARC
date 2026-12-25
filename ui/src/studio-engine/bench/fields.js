@@ -141,6 +141,22 @@ export const asks = (kind) => kind.ask.map((row) => {
   return Array.isArray(f.unit) ? { ...f, options: f.unit, unit: "" } : { ...f, factor: f.factor ?? 1 };
 });
 export const starts = (kind) => Object.fromEntries(asks(kind).map((f) => [f.key, f.start]));
+/**
+ * What a studio opens with: its own starting values, plus any sent from another page in the model's units.
+ * A sent value is kept exactly, even past the end of its slider, so the page never shows a different problem.
+ */
+export function opening(studio, sent) {
+  const { kinds } = BENCH[studio];
+  const all = Object.fromEntries(Object.keys(kinds).map((k) => [k, starts(kinds[k])]));
+  const mine = sent?.kind === studio ? sent.values || {} : {};
+  const kindId = Object.hasOwn(kinds, mine.kind) ? mine.kind : Object.keys(kinds)[0];
+  for (const f of asks(kinds[kindId])) {
+    const v = mine[f.key];
+    if (f.options) { if (f.options.some(([o]) => o === v)) all[kindId][f.key] = v; continue; }
+    if (v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v))) all[kindId][f.key] = Number((Number(v) / f.factor).toPrecision(12));
+  }
+  return { kindId, all };
+}
 /** Shown values to the model's own units. */
 export const inputs = (kind, values) => Object.fromEntries(asks(kind).map((f) => [f.key, f.options ? values[f.key] : Number((values[f.key] * f.factor).toPrecision(12))]));
 
