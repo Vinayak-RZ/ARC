@@ -83,9 +83,9 @@ def test_every_shipped_netlist_passes() -> None:
     assert len(decks) > 20
     for p in decks:
         text = p.read_text(encoding="utf-8")
-        cleaned = clean_deck(text)
-        assert ".end" in cleaned
-        assert ".control" not in cleaned.lower() and "shell" not in cleaned.lower()
+        kept = [line.split(";")[0] for line in text.splitlines() if line.strip() and not line.startswith("*")]
+        joined = " ".join(line.removeprefix("+") for line in kept)  # Arc also drops end-of-line comments
+        assert clean_deck(text).split() == joined.split(), p
 
 
 def test_comments_are_stripped_and_the_rest_is_still_checked() -> None:

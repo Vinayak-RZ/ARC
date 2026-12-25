@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from electrical_engineer.engines.ee_v2_solvers import load_flow_json
+from electrical_engineer.engines.ee_v2_solvers import _line_ohm, load_flow_json
 from electrical_engineer.engines.power_runner import run_power_study
 from electrical_engineer.runner.execute import execute
 
@@ -47,7 +47,7 @@ def test_the_workflow_refuses_it_too(network_json: str, tmp_path: Path) -> None:
 def test_a_network_given_as_plain_tables_still_works(tmp_path: Path) -> None:
     out = load_flow_json(
         {
-            "buses": [{"id": 0, "type": "slack"}, {"id": 1}],
+            "buses": [{"id": 0, "type": "slack", "vn_kv": 11.0}, {"id": 1, "vn_kv": 11.0}],
             "lines": [{"from": 0, "to": 1, "r_ohm_per_km": 0.4, "x_ohm_per_km": 0.35}],
             "loads": [{"bus": 1, "p_mw": 1.0}],
         }
@@ -57,3 +57,10 @@ def test_a_network_given_as_plain_tables_still_works(tmp_path: Path) -> None:
         tmp_path / "run",
         {"fault_type": "LG", "z1_pu": 0.1, "z2_pu": 0.1, "z0_pu": 0.3},
     )["ok"] is True
+
+
+@pytest.mark.parametrize("ohm", [{"r_ohm_per_km": 0.4, "x_ohm_per_km": 0.35}, {"x_ohm_per_km": 0.35}, {"x_ohm": 0.35}])
+def test_line_ohms_without_a_bus_voltage_are_refused(ohm: dict) -> None:
+    """Arc must not pick a voltage the student never gave."""
+    with pytest.raises(ValueError, match="vn_kv"):
+        _line_ohm({"from": 0, "to": 1, **ohm}, {0: {"id": 0}, 1: {"id": 1}}, 100.0)
