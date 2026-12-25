@@ -1,0 +1,6 @@
+.oe-ink { fill: none; stroke: var(--ee-color-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.oe-body { fill: var(--ee-color-primary-tint); stroke: var(--ee-color-primary); stroke-width: 2.6; }
+.oe-soft { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 2; stroke-dasharray: 5 5; }
+.oe-bob { fill: var(--ee-color-primary); }
+.oe-head { fill: var(--ee-color-ink); }
+.cx-chart .oe-tex { font-size: 19px; font-weight: 600; fill: var(--ee-color-ink); font-variant-numeric: tabular-nums; }
