@@ -79,7 +79,7 @@ test("add notes with symbols, search inside them, and refuse what cannot be adde
   expect((await new AxeBuilder({ page }).include(".doc-dialog").analyze()).violations).toEqual([]);
   await add.click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status")).toHaveText("Added Active filters.");
+  await expect(page.getByRole("status").filter({ hasText: "Added" })).toHaveText("Added Active filters.");
   await expect(page.getByRole("listitem").filter({ hasText: "Active filters" })).toContainText("Electronics · MD");
 
   const search = page.getByRole("searchbox", { name: "Search inside your documents" });
