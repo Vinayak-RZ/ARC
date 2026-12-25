@@ -25,9 +25,11 @@ export function lessonAreas(find = "") {
   return [...new Set(list.map((l) => l.area))].map((area) => ({ area, lessons: list.filter((l) => l.area === area) }));
 }
 
-/** Two lessons to show on Home. They change each day, and come from different areas. */
-export function todaysLessons(day = Math.floor(Date.now() / 86_400_000)) {
-  const first = LESSONS[(day * 7) % LESSONS.length];
-  const others = LESSONS.filter((l) => l.area !== first.area);
-  return [first, others[(day * 5) % others.length]];
+/** Lessons to show on Home. They change each day, and each comes from a different area. */
+export function todaysLessons(day = Math.floor(Date.now() / 86_400_000), count = 4) {
+  const areas = [...new Set(LESSONS.map((l) => l.area))];
+  return Array.from({ length: Math.min(count, areas.length) }, (_, i) => {
+    const mine = LESSONS.filter((l) => l.area === areas[(day + i * 3) % areas.length]);
+    return mine[day % mine.length];
+  }).filter((l, i, all) => all.indexOf(l) === i);
 }
