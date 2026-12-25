@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big colour starter: a lesson on damping</title>
+<link rel="stylesheet" href="bc.css">
+</head>
+<body class="bc" data-subject="control">
+<header class="bc-top bc-in">
+  <a class="bc-logo" href="#" aria-label="Arc home"><span><img src="assets/arc-icon.png" alt=""></span>Arc</a>
+  <nav class="bc-nav" aria-label="Main"><a href="#" aria-current="page">Learn</a><a href="#">Practise</a><a href="#">Map</a><a href="#">Studios</a></nav>
+</header>
+<main>
+  <section class="bc-stage">
+    <div class="bc-tell bc-in">
+      <h1 class="bc-goal">Stop the bounce without making it slow.</h1>
+      <div class="bc-nums">
+        <div class="bc-num hi"><b id="over"></b><span>past the target</span></div>
+        <div class="bc-num"><b id="time"></b><span>to settle within 2 %</span></div>
+      </div>
+      <p class="bc-say" id="say" aria-live="polite"></p>
+    </div>
+    <div class="bc-pic" id="pic"></div>
+    <div class="bc-drive bc-in"><label for="z">Damping</label><input class="bc-slider" id="z" type="range" min="0.05" max="1.6" step="0.01"></div>
+  </section>
+  <section class="bc-read bc-in">
+    <h2 class="bc-h2">Why some damping is best</h2>
+    <p>Damping takes energy out of the movement. With little of it, the output rushes at the target, runs past, and swings back. With too much, it creeps up and takes a long time to arrive.</p>
+    <p>At a damping ratio of 1 it gets there as fast as it can without going past. At about 0.8 you accept a tiny overshoot, under 2 %, and it settles sooner.</p>
+    <div class="bc-acts"><button class="bc-btn" id="show" aria-expanded="false" aria-controls="maths">Show the maths</button></div>
+    <div class="bc-maths" id="maths" hidden>
+      <p><b>ζ = c / (2√(km))</b>The damping ratio compares the damping you have with the amount that just stops the bounce.</p>
+      <p><b>overshoot = e^(−πζ / √(1 − ζ²))</b>Only for ζ below 1. It depends on nothing else.</p>
+    </div>
+  </section>
+</main>
+<script src="stage.js"></script>
+<script>
+/* Standard second-order step response, natural frequency 1 rad/s. */
+const $ = (id) => document.getElementById(id), T = 20;
+let z = 0.18, W = 0, H = 0, target = 0, floor = 0;
+const y = (t) => {
+  if (Math.abs(z - 1) < 0.005) return 1 - Math.exp(-t) * (1 + t);
+  if (z < 1) { const w = Math.sqrt(1 - z * z); return 1 - Math.exp(-z * t) * (Math.cos(w * t) + (z / w) * Math.sin(w * t)); }
+  const r = Math.sqrt(z * z - 1), a = z - r, b = z + r; return 1 - (b * Math.exp(-a * t) - a * Math.exp(-b * t)) / (b - a);
+};
+const settle = () => { for (let t = 120; t > 0; t -= 0.01) if (Math.abs(y(t) - 1) > 0.02) return t; return 0; };
+const over = () => (z < 1 ? 100 * Math.exp((-Math.PI * z) / Math.sqrt(1 - z * z)) : 0);
+const s = BC.svg("svg", { role: "img", "aria-label": "A weight on a spring next to a graph of its height, with the target as a faint line" }); $("pic").append(s);
+/* The object first: a heavy weight on a spring, big enough to look real. Then its graph, starting from the weight. */
+const beam = BC.svg("rect", { class: "bc-shade", x: 0, y: 0 }, s), aim = BC.svg("path", { class: "bc-soft" }, s), spring = BC.svg("path", { class: "bc-line" }, s);
+const line = BC.svg("path", { class: "bc-hi" }, s), block = BC.svg("rect", { class: "bc-solid", rx: 10 }, s), dot = BC.svg("circle", { class: "bc-lit", r: 11 }, s);
+const word = BC.svg("text", { "text-anchor": "end" }, s); word.textContent = "Target";
+let x0 = 0, side = 0, now = 0;
+/* The handle sits on the first peak, so dragging it down IS adding damping. */
+const peakT = () => (z < 0.98 ? Math.PI / Math.sqrt(1 - z * z) : 5), X = (t) => x0 + (t / T) * (W - x0), Y = (v) => floor - (floor - target) * v;
+const fromPeak = (px, py) => { const o = BC.clamp((floor - py) / (floor - target) - 1, 0.0001, 0.98), l = Math.log(o); return Math.min(1, -l / Math.hypot(Math.PI, l)); };
+const place = BC.grip(s, { label: "Height of the first swing. Lower means more damping", min: 0.05, max: 1.6, step: 0.01, get: () => +z.toFixed(2), set, toValue: fromPeak, text: (v) => `damping ratio ${v}` });
+function set(v) { z = v; $("z").value = v; draw(); }
+function weight() { // the weight hangs at the height the graph shows right now
+  const h = Y(y(now)), cx = x0 - side / 2 - 14, top = h - side / 2, n = 4;
+  block.setAttribute("x", cx - side / 2); block.setAttribute("y", top); block.setAttribute("width", side); block.setAttribute("height", side);
+  let d = `M${cx} 18V34`; for (let i = 0; i < n; i++) { const a = 34 + ((top - 50) * (i + 0.25)) / n, b = 34 + ((top - 50) * (i + 0.75)) / n; d += `L${cx + side * 0.3} ${a.toFixed(1)}L${cx - side * 0.3} ${b.toFixed(1)}`; }
+  spring.setAttribute("d", d + `L${cx} ${(top - 16).toFixed(1)}V${top.toFixed(1)}`); dot.setAttribute("cx", X(now)); dot.setAttribute("cy", h);
+}
+function draw() {
+  const o = over(), t = settle();
+  line.setAttribute("d", BC.curve((x) => Y(y(((x - x0) / (W - x0)) * T)), x0, W, 400)); aim.setAttribute("d", `M0 ${target}H${W}`);
+  word.setAttribute("x", W - 24); word.setAttribute("y", target - 18);
+  const p = peakT(); place(X(p), Y(y(p))); weight();
+  $("over").innerHTML = `${o < 0.5 ? 0 : Math.round(o)}<small> %</small>`; $("time").innerHTML = `${t.toFixed(1)}<small> s</small>`;
+  $("say").textContent = z < 0.4 ? "It runs past the target and swings back. Drag the first swing down." : z < 0.78 ? "Better. It still overshoots, but it calms down sooner." : z <= 0.9 ? "That is the sweet spot: a tiny overshoot and the quickest finish." : z <= 1.05 ? "Hardly any overshoot now, and it takes a little longer." : "Too much. It crawls towards the target.";
+}
+function size() { W = $("pic").clientWidth; H = $("pic").clientHeight; side = BC.clamp(W * 0.15, 84, 190); x0 = side + Math.max(28, W * 0.06); target = H * 0.58; floor = H - side / 2 - 8; beam.setAttribute("width", x0 + 10); beam.setAttribute("height", 18); draw(); }
+$("z").oninput = (e) => set(+e.target.value); $("z").value = z;
+$("show").onclick = () => { const open = $("maths").hidden; $("maths").hidden = !open; $("show").setAttribute("aria-expanded", open); $("show").textContent = open ? "Hide the maths" : "Show the maths"; };
+new ResizeObserver(size).observe($("pic"));
+BC.loop($("pic"), (t) => { now = (t * 2.2) % (T + 3); if (now > T) now = T; if (W) weight(); }, T);
+</script>
+</body>
+</html>

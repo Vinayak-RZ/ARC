@@ -1,0 +1,135 @@
+/* Arc, Big colour. Tokens first, then the parts. Read README.md before using this. */
+@font-face { font-family: Geist; font-weight: 100 900; font-display: swap; src: url("assets/fonts/geist-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 100 900; font-display: swap; src: url("assets/fonts/geist-mono-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: Geist; font-weight: 100 900; font-display: swap; src: url("assets/fonts/inter-greek-wght-normal.woff2") format("woff2"); unicode-range: U+0370-03FF; }
+
+:root {
+  --bc-ink: #1b2430; --bc-body: #465568; --bc-paper: #ffffff; --bc-rule: #d5dde6;
+  --bc-font: Geist, system-ui, sans-serif; --bc-mono: "Geist Mono", ui-monospace, monospace;
+  /* type */
+  --bc-t-hero: clamp(40px, 5.9vw, 84px);     /* one per page, short */
+  --bc-t-goal: clamp(32px, 4.2vw, 60px);     /* the goal on a stage */
+  --bc-t-section: clamp(32px, 4.6vw, 62px);
+  --bc-t-number: clamp(48px, 6.4vw, 92px);   /* live readings */
+  --bc-t-question: clamp(27px, 2.9vw, 40px);
+  --bc-t-lead: 20px; --bc-t-body: 18px; --bc-t-small: 16px;
+  /* space */
+  --bc-edge: 48px; --bc-max: 1240px; --bc-bar: 78px; --bc-gap: 24px;
+  /* drawing, in CSS pixels on screen */
+  --bc-line: 9px; --bc-line-soft: 5px;
+  /* motion */
+  --bc-ease: cubic-bezier(.2, .8, .2, 1); --bc-fast: .15s; --bc-move: .5s;
+}
+/* One set of colours per subject.
+   bg: the stage. on: text and main lines. hi: the ONE line that matters. block: a panel sitting on the stage. */
+[data-subject], :root { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
+[data-subject="circuits"]    { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
+[data-subject="electronics"] { --bg: #17706f; --on: #ffffff; --hi: #ffe08a; --block: #125a59; }
+[data-subject="signals"]     { --bg: #dc6d34; --on: #1b2430; --hi: #ffffff; --block: #e8a07a; }
+[data-subject="control"]     { --bg: #b93832; --on: #ffffff; --hi: #ffd9a0; --block: #942d28; }
+[data-subject="machines"]    { --bg: #2f7340; --on: #ffffff; --hi: #ffe27a; --block: #265c33; }
+[data-subject="power"]       { --bg: #ffc53d; --on: #1b2430; --hi: #8f1f1a; --block: #ffd982; }
+[data-subject="pe"]          { --bg: #80502f; --on: #ffffff; --hi: #ffcf8a; --block: #664026; }
+[data-subject="measure"]     { --bg: #4a596c; --on: #ffffff; --hi: #8fd4ff; --block: #3b4756; }
+[data-subject="maths"]       { --bg: #6c5ba8; --on: #ffffff; --hi: #ffd77a; --block: #564986; }
+[data-subject="comms"]       { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
+[data-subject="ml"]          { --bg: #56671f; --on: #ffffff; --hi: #ffd36b; --block: #455219; }
+
+*, *::before, *::after { box-sizing: border-box; }
+.bc [hidden] { display: none; }
+.bc { margin: 0; overflow-x: clip; background: var(--bc-paper); color: var(--bc-ink); font: 400 var(--bc-t-body)/1.45 var(--bc-font); -webkit-font-smoothing: antialiased; }
+.bc :focus-visible { outline: 4px solid currentColor; outline-offset: 4px; }
+.bc h1, .bc h2, .bc h3, .bc p { margin: 0; }
+.bc button, .bc input { font: inherit; color: inherit; }
+.bc-in { padding-inline: max(var(--bc-edge), calc((100% - var(--bc-max)) / 2)); }
+
+/* header: sits on the stage colour, never on its own white strip */
+.bc-top { display: flex; align-items: center; gap: 20px; min-height: var(--bc-bar); background: var(--bg); color: var(--on); }
+.bc-logo { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-weight: 700; font-size: 24px; letter-spacing: -.02em; }
+.bc-logo span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #fff; }
+.bc-logo img { width: 26px; }
+.bc-nav { display: flex; gap: 6px; margin-left: auto; }
+.bc-nav a { padding: 10px 14px; border-radius: 99px; color: inherit; font-weight: 600; text-decoration: none; }
+.bc-nav a:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.bc-nav a[aria-current] { background: var(--bc-ink); color: #fff; text-decoration: none; }
+
+/* stage: one colour, edge to edge, filling the first screen */
+.bc-stage { display: flex; flex-direction: column; min-height: calc(100svh - var(--bc-bar)); background: var(--bg); color: var(--on); overflow: clip; }
+.bc-tell { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 48px; align-items: end; padding-top: 8px; }
+.bc-hero { font-size: var(--bc-t-hero); font-weight: 700; line-height: .98; letter-spacing: -.045em; text-wrap: balance; }
+.bc-goal { font-size: var(--bc-t-goal); font-weight: 700; line-height: 1; letter-spacing: -.045em; text-wrap: balance; }
+.bc-h2 { font-size: var(--bc-t-section); font-weight: 700; line-height: 1; letter-spacing: -.045em; text-wrap: balance; }
+.bc-say { grid-column: 1 / -1; max-width: 46ch; min-height: 2.9em; font-size: var(--bc-t-lead); }
+.bc-nums { display: flex; gap: 32px; }
+.bc-num b { display: block; font-size: var(--bc-t-number); font-weight: 700; line-height: .95; letter-spacing: -.05em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bc-num small { font-size: .4em; letter-spacing: -.02em; }
+.bc-num span { font-size: var(--bc-t-small); font-weight: 550; }
+.bc-num.hi b { color: var(--hi); }
+
+/* the picture. Real objects are solid shapes: .bc-solid for the body, .bc-shade for the part behind it */
+.bc-pic { flex: 1; min-height: 300px; position: relative; }
+.bc-pic svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bc-line, .bc-hi, .bc-soft { fill: none; stroke: var(--on); stroke-width: var(--bc-line); stroke-linecap: round; stroke-linejoin: round; }
+.bc-hi { stroke: var(--hi); }
+.bc-soft { stroke-width: var(--bc-line-soft); opacity: .45; }
+.bc-solid { fill: var(--on); } .bc-shade { fill: var(--block); } .bc-lit { fill: var(--hi); }
+.bc-pic text { fill: var(--on); font: 600 17px var(--bc-font); }
+.bc-grip { cursor: grab; touch-action: none; outline: none; }
+.bc-grip:active { cursor: grabbing; }
+.bc-grip .hit { fill: transparent; }
+.bc-grip .knob { fill: var(--on); stroke: var(--bg); stroke-width: 8; }
+.bc-grip .ring { fill: none; stroke: transparent; stroke-width: 4; }
+.bc-grip:focus-visible .ring, .bc-grip:hover .ring { stroke: var(--on); }
+
+/* the slider does the same job as dragging the picture */
+.bc-drive { display: flex; align-items: center; gap: 24px; padding-block: 12px 36px; }
+.bc-drive label { font-weight: 650; white-space: nowrap; }
+.bc-slider { flex: 1; min-width: 0; height: 48px; margin: 0; appearance: none; background: none; cursor: pointer; border-radius: 99px; }
+.bc-slider::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--on) 45%, transparent); }
+.bc-slider::-webkit-slider-thumb { appearance: none; width: 42px; height: 42px; margin-top: -17px; border-radius: 50%; border: 0; background: var(--on); }
+.bc-slider::-moz-range-track { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--on) 45%, transparent); }
+.bc-slider::-moz-range-thumb { width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--on); }
+
+/* buttons are pills. Panels, tiles and colour blocks have square corners. Inputs 12px. */
+.bc-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 10px 24px; border: 0; border-radius: 99px; background: var(--bc-ink); color: #fff; font-weight: 650; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; transition: transform var(--bc-fast); }
+.bc button.bc-btn { color: #fff; }
+.bc-btn:hover { transform: scale(1.03); }
+.bc-btn.white, .bc button.bc-btn.white { background: #fff; color: var(--bc-ink); }
+.bc-btn.big { min-height: 60px; padding-inline: 34px; font-size: 20px; }
+.bc-btn:disabled { opacity: .5; cursor: default; transform: none; }
+.bc-link, .bc button.bc-link { padding: 12px 0; border: 0; background: none; color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.bc-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 16px; border-radius: 99px; background: var(--block); color: var(--on); font-weight: 600; text-decoration: none; }
+.bc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2px; }
+.bc-tile { display: flex; align-items: flex-end; min-height: 150px; padding: 20px; background: var(--bg); color: var(--on); font-size: 20px; font-weight: 650; line-height: 1.15; text-decoration: none; }
+.bc-tile:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+.bc-tile:focus-visible { outline-offset: -8px; }
+
+/* an input on white needs an edge, on colour it does not */
+.bc-field { width: 100%; height: 52px; padding: 0 16px; border: 2px solid var(--bc-ink); border-radius: 12px; background: #fff; }
+
+/* a question is a sentence with the answer box in it */
+.bc-ask { font-size: var(--bc-t-question); font-weight: 650; line-height: 1.25; letter-spacing: -.025em; }
+.bc-ask input { width: 5.5ch; min-width: 130px; height: 1.6em; padding: 0 12px; border: 0; border-radius: 12px; background: #fff; color: var(--bc-ink); font-weight: 700; }
+.bc-ask input[aria-invalid="true"] { box-shadow: inset 0 0 0 4px #b93832; }
+.bc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.bc-steps { padding: 24px; background: #fff; color: var(--bc-ink); }
+
+/* reading happens on white, below the stage */
+.bc-read { display: grid; gap: 28px; padding-block: 72px 96px; background: var(--bc-paper); color: var(--bc-ink); }
+.bc-read p { max-width: 62ch; font-size: var(--bc-t-lead); line-height: 1.5; }
+.bc-read .bc-line { stroke: var(--bc-ink); }
+.bc-read .bc-hi { stroke: var(--bg); }
+.bc-maths { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px 48px; font-size: var(--bc-t-lead); }
+.bc-maths b { display: block; font: 500 24px/1.5 var(--bc-mono); }
+
+@media (max-width: 720px) {
+  :root { --bc-edge: 16px; --bc-bar: 62px; --bc-line: 7px; --bc-line-soft: 4px; --bc-t-lead: 18px; --bc-t-body: 17px; }
+  .bc-top { gap: 6px; padding-inline: 12px; }
+  .bc-logo { font-size: 0; } .bc-logo span { width: 36px; height: 36px; } .bc-logo img { width: 22px; }
+  .bc-nav { flex: 1; justify-content: space-between; gap: 0; } .bc-nav a { padding: 12px 8px; font-size: 15px; line-height: 20px; }
+  .bc-tell { grid-template-columns: 1fr; } .bc-nums { gap: 20px; }
+  .bc-pic { min-height: 280px; }
+  .bc-drive { flex-wrap: wrap; gap: 4px 16px; } .bc-slider { flex: 1 0 100%; }
+  .bc-read { padding-block: 40px 64px; }
+}
+@media (prefers-reduced-motion: reduce) { .bc *, .bc *::before { animation: none !important; transition: none !important; } }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" role="img" aria-label="Turn the arrow">
+  <rect width="600" height="320" fill="#6c5ba8"/>
+  <path d="M402.0 109.0L406.8 98.6L410.4 88.9L412.8 80.0L413.9 71.9L413.8 64.8L412.5 58.8L409.9 53.8L406.2 50.1L401.2 47.5L395.2 46.2L388.1 46.1L380.0 47.2L371.1 49.6L361.4 53.2L351.0 58.0L340.1 63.9L328.7 70.8L317.0 78.8L305.1 87.6L293.2 97.2L281.3 107.5L269.6 118.3L258.3 129.6L247.5 141.3L237.2 153.2L227.6 165.1L218.8 177.0L210.8 188.7L203.9 200.1L198.0 211.0L193.2 221.4L189.6 231.1L187.2 240.0L186.1 248.1L186.2 255.2L187.5 261.2L190.1 266.2L193.8 269.9L198.8 272.5L204.8 273.8L211.9 273.9L220.0 272.8L228.9 270.4L238.6 266.8L249.0 262.0L259.9 256.1L271.3 249.2L283.0 241.2L294.9 232.4L306.8 222.8L318.7 212.5L330.4 201.7L341.7 190.4L352.5 178.7L362.8 166.8L372.4 154.9L381.2 143.0L389.2 131.3L396.1 119.9L402.0 109.0" fill="none" stroke="#fff" stroke-width="6" opacity="0.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M300.0 160.0L321.7 113.9M322.9 133.8L321.7 113.9L305.6 125.7" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M300.0 160.0L389.6 46.0M386.3 65.7L389.6 46.0L371.2 53.9" fill="none" stroke="#ffd77a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
