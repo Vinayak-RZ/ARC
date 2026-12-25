@@ -144,7 +144,7 @@
 .studio-showcase-preview { aspect-ratio: 16 / 10; background: var(--ee-color-surface-soft); }
 .studio-showcase-preview img { object-position: top left; }
 .studio-showcase-card { transition: border-color 120ms ease, transform 120ms ease; }
-.studio-showcase-card:hover { transform: translateY(-1px); box-shadow: none; }
+.studio-showcase-card:hover { border-color: var(--ee-color-ink); box-shadow: none; }
 .studio-syllabus-grid {
   gap: 12px;
   border: 0;

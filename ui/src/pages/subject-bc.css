@@ -313,11 +313,16 @@
   background: color-mix(in srgb, var(--deep) 55%, var(--bg));
 }
 
+.bc-subj-tile {
+  transition: filter 140ms ease;
+}
+
 .bc-subj-tile:hover {
-  filter: brightness(1.07);
+  filter: brightness(1.06);
 }
 
 .bc-subj-tile svg {
+  pointer-events: none;
   width: 72px;
   height: 50px;
   fill: none;

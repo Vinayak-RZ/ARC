@@ -948,7 +948,7 @@
   font-size: 13px;
   color: var(--ee-color-ink);
   background: var(--ee-color-surface-soft);
-  border-left: 3px solid var(--ee-color-copper);
+  border: 1.5px solid var(--ee-color-copper);
   padding: 6px 10px;
   border-radius: var(--ee-radius-xl);
 }
@@ -970,7 +970,7 @@
   display: grid;
   gap: 8px;
   padding-left: 10px;
-  border-left: 2px solid var(--ee-color-primary);
+  border: 1px solid var(--ee-color-hairline);
 }
 
 /* A cursor slider and the values the plots take there. */

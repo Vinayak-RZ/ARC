@@ -39,6 +39,12 @@
   letter-spacing: -0.01em;
   cursor: pointer;
 }
+.bc-st-spine {
+  transition: background-color 0.15s ease;
+}
+.bc-st-spine:hover {
+  background: color-mix(in srgb, var(--on) 10%, transparent);
+}
 .bc-st-spine span {
   position: absolute;
   left: 50%;
@@ -46,10 +52,11 @@
   writing-mode: vertical-rl;
   transform: translateX(-50%) rotate(180deg);
   white-space: nowrap;
-  transition: transform 0.25s;
+  pointer-events: none;
+  transition: transform 0.2s ease;
 }
 .bc-st-spine:hover span {
-  transform: translateX(-50%) translateY(-14px) rotate(180deg);
+  transform: translateX(-50%) translateY(-6px) rotate(180deg);
 }
 .bc-st-spine:focus-visible {
   outline: 4px solid currentColor;

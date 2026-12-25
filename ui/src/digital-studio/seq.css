@@ -864,9 +864,8 @@
   color: var(--ee-semantic-down);
 }
 .ds-eq.is-failing {
-  border-left: 3px solid var(--ee-semantic-down);
-  padding-left: 8px;
-  margin-left: -2px;
+  border: 1.5px solid var(--ee-semantic-down);
+  padding: 4px 8px;
 }
 
 /* the sequential section has more to show in its dock (two waveform stacks): a little taller */

@@ -402,7 +402,7 @@
   flex-direction: column;
   align-items: center;
   cursor: pointer;
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.18s ease;
 }
 .rm-orb {
   position: relative;
@@ -449,7 +449,10 @@
 }
 
 .rm-orb-node:hover .rm-orb {
-  transform: scale(1.12);
+  transform: scale(1.09);
+}
+.rm-orb > * {
+  pointer-events: none;
 }
 .rm-orb-node.is-selected .rm-orb {
   transform: scale(1.18);
@@ -834,21 +837,31 @@
 }
 .rm-dock-fx .rm-formulas li {
   border-radius: 0;
-  border: 1px solid #d5dde6;
-  border-left: 4px solid var(--bg, #285fc5);
-  background: #f7f9fc;
-  padding: 7px 10px 6px;
-  gap: 2px;
+  border: 1.5px solid rgba(27, 36, 48, 0.14);
+  background: #f6f7f9;
+  padding: 8px 11px 7px;
+  gap: 3px;
   min-width: 0;
 }
 .rm-dock-fx .rm-formula-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 10.5px;
   font-weight: 700;
-  color: #465568;
+  color: #334155;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.rm-dock-fx .rm-formula-label::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--bg, #285fc5);
 }
 .rm-dock-fx .rm-formula-tex {
   color: #1b2430;
@@ -858,13 +871,17 @@
   overflow-wrap: anywhere;
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.rm-dock-fx .rm-formula-tex::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .rm-dock-fx .rm-formula-tex .katex-display {
   margin: 1px 0;
   text-align: left;
-}
-.rm-dock-fx .rm-formula-tex {
-  scrollbar-width: thin;
 }
 .rm-dock-fx .rm-formula-tex .katex {
   font-size: 0.88em;
@@ -980,9 +997,9 @@
   grid-template-columns: 24px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
-  padding: 6px 8px;
-  border-left: 4px solid var(--bg, #1b2430);
-  background: #f7f9fc;
+  padding: 6px 9px;
+  border: 1.5px solid rgba(27, 36, 48, 0.14);
+  background: #f6f7f9;
 }
 .rm-check {
   width: 22px;
@@ -1018,9 +1035,9 @@
 .rm-flip-head { display: flex; justify-content: space-between; align-items: center; }
 .rm-flip-title { margin: 0; font-size: 17px; font-weight: 720; color: #1b2430; }
 .rm-flip-card {
-  padding: 10px;
-  border-left: 4px solid var(--bg, #285fc5);
-  background: #f7f9fc;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(27, 36, 48, 0.14);
+  background: #f6f7f9;
   display: grid;
   gap: 6px;
 }

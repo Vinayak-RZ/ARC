@@ -515,23 +515,33 @@
 }
 .cw-map-fx .rm-formulas li {
   border-radius: 0;
-  border: 1px solid #d5dde6;
-  border-left: 4px solid var(--bg, #6c5ba8);
-  background: #f7f9fc;
-  padding: 7px 10px 6px;
-  gap: 2px;
+  border: 1.5px solid rgba(27, 36, 48, 0.14);
+  background: #f6f7f9;
+  padding: 8px 11px 7px;
+  gap: 3px;
   min-width: 0;
 }
 .cw-map-fx .rm-formula-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--cw-body);
+  color: #334155;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.cw-map-fx .rm-formula-label::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--bg, #6c5ba8);
 }
 .cw-map-fx .rm-formula-tex {
   color: var(--cw-ink);
@@ -541,13 +551,17 @@
   overflow-wrap: anywhere;
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.cw-map-fx .rm-formula-tex::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .cw-map-fx .rm-formula-tex .katex-display {
   margin: 1px 0;
   text-align: left;
-}
-.cw-map-fx .rm-formula-tex {
-  scrollbar-width: thin;
 }
 .cw-map-fx .rm-formula-tex .katex {
   font-size: 0.88em;

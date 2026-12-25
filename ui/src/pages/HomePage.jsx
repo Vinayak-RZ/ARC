@@ -1114,15 +1114,6 @@ export function HomePage({ onNavigate }) {
       <footer className="cw-end" ref={endRef}>
         <div className="cw-in">
           <p>One wire, from the battery to ground.</p>
-          <button type="button" className="cw-link" onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
-            The map
-          </button>
-          <button type="button" className="cw-link" onClick={() => onNavigate?.({ view: "solve", focus: "practice" })}>
-            All {practiceCount} kinds of question
-          </button>
-          <button type="button" className="cw-link cw-setup-link" onClick={() => onNavigate?.({ view: "settings" })}>
-            Setup &amp; engine check
-          </button>
         </div>
       </footer>
 

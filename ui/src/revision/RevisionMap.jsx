@@ -502,7 +502,16 @@ function MapInner({ index, data, onNavigate, focus, onStageSubject }) {
           panOnScroll
           zoomOnScroll={false}
           onInit={(inst) => {
-            inst.fitView({ padding: { top: "18px", right: "24px", bottom: "18px", left: "24px" }, maxZoom: 0.85, duration: 0 });
+            // Frame only the top 2 sections (01 Foundations & 02 Core ideas) on load for readable nodes & labels.
+            const topTwo = [...lay.nodes.entries()]
+              .filter(([, p]) => p.tier < 2)
+              .map(([id]) => ({ id }));
+            inst.fitView({
+              nodes: topTwo.length ? topTwo : undefined,
+              padding: { top: "112px", right: "44px", bottom: "18px", left: "44px" },
+              maxZoom: 0.95,
+              duration: 0,
+            });
             setReady0(true);
           }}
           onNodeClick={(_, n) => {
