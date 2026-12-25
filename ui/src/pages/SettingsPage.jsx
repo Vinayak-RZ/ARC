@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Bot, Check, Cpu, Database, Info, Keyboard, Palette } from "lucide-react";
 import { AssistantConnect } from "../components/AssistantConnect.jsx";
 import { Command } from "../components/Command.jsx";
-import { PageHeader } from "../components/PageHeader.jsx";
 import { EngineInstall, SystemPicker } from "../components/EngineInstall.jsx";
 import "../components/SetupGuide.css";
 import { detectSystem, engineSummary, helpFor } from "../lib/engineHelp.js";
@@ -135,7 +134,11 @@ export function SettingsPage({ onRunsChange, initialTab = "agents" }) {
 
   return (
     <div className="page-column settings-page rv-settings">
-      <PageHeader title="Settings" />
+            <div className="bc-page-stage" data-subject="circuits">
+        <div className="bc-page-stage-in">
+          <h1 className="bc-page-stage-title">Settings.</h1>
+        </div>
+      </div>
       <div className="rv-settings-layout">
         <nav className="rv-settings-nav" aria-label="Settings sections">
           {GROUPS.map((g) => (

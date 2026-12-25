@@ -283,7 +283,9 @@ export function AppShell() {
   const isSolvePracticeList = view === "solve" && revFocusNow === "practice";
   const isStudioHomeBleed = view === "studio" && (studioTabNow === "home" || studioTabNow === "diagrams");
   const isBenchBleed = view === "studio" && ["dcdc", "rectifier", "inverter", "power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow) && ["power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow);
-  const isAnyBleed = isHomeBleed || isLearnBleed || isSubjectBleed || isSolveListBleed || isSolvePracticeList || isStudioHomeBleed || isBenchBleed;
+  const isWorkspacesBleed = view === "workspaces";
+  const isSettingsBleed = view === "settings";
+  const isAnyBleed = isHomeBleed || isLearnBleed || isSubjectBleed || isSolveListBleed || isSolvePracticeList || isStudioHomeBleed || isBenchBleed || isWorkspacesBleed || isSettingsBleed;
   const stageClass = isHomeBleed
     ? "is-bc-home"
     : isLearnBleed && learnTab === "revision"

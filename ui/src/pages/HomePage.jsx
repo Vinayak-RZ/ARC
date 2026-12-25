@@ -745,11 +745,6 @@ export function HomePage({ runs = [], onRunsChange, onOpenProblem, onNavigate })
         />
         <div className="bc-hero-tell bc-home-in">
           <div>
-            <button type="button" className="bc-hero-status" onClick={() => setSetupOpen((o) => !o)}>
-              <span className="bc-hero-status-dot" aria-hidden="true" />
-              <span>{engineText}</span>
-              <span>{setupDone ? "Setup" : "Get started"}</span>
-            </button>
             <h1 className="bc-hero-title">Electrical engineering you can touch.</h1>
           </div>
           <p className="bc-hero-say" aria-live="polite">
@@ -943,6 +938,21 @@ export function HomePage({ runs = [], onRunsChange, onOpenProblem, onNavigate })
             <button type="button" onClick={() => onNavigate?.({ view: "solve", focus: "practice" })}>Practise</button>
             <button type="button" onClick={() => onNavigate?.({ view: "studio" })}>All studios</button>
             <button type="button" onClick={() => onNavigate?.({ view: "library" })}>Library</button>
+            <button
+              type="button"
+              className="bc-home-setup"
+              aria-label={
+                setupDone
+                  ? total
+                    ? `${ready} of ${total} engines ready on this machine. Open setup`
+                    : "Setup. Check the engines on this machine"
+                  : "Get started"
+              }
+              aria-expanded={setupOpen}
+              onClick={() => setSetupOpen((o) => !o)}
+            >
+              {setupDone ? engineText : "Get started"}
+            </button>
           </div>
           <svg className="bc-home-ground" width="84" height="58" viewBox="0 0 84 58" aria-label="Ground">
             <line x1="42" y1="0" x2="42" y2="26" stroke="#285fc5" strokeWidth="8" strokeLinecap="round" />

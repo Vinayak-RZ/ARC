@@ -619,3 +619,11 @@
   .bc-home-end-inner { flex-direction: column; align-items: flex-start; }
   .bc-home-ground { margin-left: 0; }
 }
+
+/* Setup and engine check live in the footer, so the hero starts with the headline. */
+.bc-home-end-links .bc-home-setup {
+  font-weight: 550;
+  font-size: 15px;
+  color: var(--ee-color-muted);
+  text-decoration-thickness: 1px;
+}

@@ -414,7 +414,7 @@ export function Roadmap({ index, variant, onNavigate, focus }) {
                 ? `${hits.size} ${hits.size === 1 ? "topic" : "topics"} found${hits.size ? ". Press Enter to open." : ""}`
                 : selectedConcept
                   ? `Showing route to ${selectedConcept.title} (${routeCount} ${routeCount === 1 ? "topic" : "topics"}).`
-                  : "Wire starts here and visits every subject left to right."}
+                  : "Wire starts here and runs down through every subject."}
             </span>
           </div>
         </div>
