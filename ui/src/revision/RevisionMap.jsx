@@ -542,7 +542,7 @@ export function RevisionMap({ onNavigate, focus: linkFocus, viewMode }) {
   // Every view keeps the open topic in the URL, so it carries over when the view changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const focus = useMemo(() => new URLSearchParams(window.location.search).get("focus"), [viewMode, linkFocus]);
-  if (loading) return <div className="rm-loading" aria-busy="true" aria-label="Loading revision map" />;
+  if (loading) return <div className="rm-loading" role="status" aria-busy="true" aria-label="Loading revision map" />;
   if (error || !data || !index) {
     return <MascotState kind="error" title="Could not load the revision map" actionLabel="Retry" onAction={reload} />;
   }

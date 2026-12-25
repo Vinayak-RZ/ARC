@@ -47,7 +47,7 @@ function Bone({ className = "" }) {
 
 export function LearnSkeleton() {
   return (
-    <div className="page-column learn-page" aria-busy="true" aria-label="Loading curriculum">
+    <div className="page-column learn-page" role="status" aria-busy="true" aria-label="Loading curriculum">
       <header className="page-header page-header-row learn-header">
         <div className="page-header-copy">
           <Bone className="learn-bone-title" />
@@ -187,13 +187,13 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
 
       <div className="learn-toolbar">
         <div className="rv-segmented" role="tablist" aria-label="Learn sections">
-          <button type="button" role="tab" aria-selected={tab === "semesters"} aria-pressed={tab === "semesters"} onClick={() => onNavigate?.({ view: "learn" })}>
+          <button type="button" role="tab" aria-selected={tab === "semesters"} onClick={() => onNavigate?.({ view: "learn" })}>
             Semesters
           </button>
-          <button type="button" role="tab" aria-selected={tab === "explore"} aria-pressed={tab === "explore"} onClick={() => onNavigate?.({ view: "learn", tab: "explore" })}>
+          <button type="button" role="tab" aria-selected={tab === "explore"} onClick={() => onNavigate?.({ view: "learn", tab: "explore" })}>
             Explore
           </button>
-          <button type="button" role="tab" aria-selected={tab === "revision"} aria-pressed={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
+          <button type="button" role="tab" aria-selected={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
             Revision map
           </button>
         </div>
@@ -225,14 +225,13 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
             type="button"
             role="tab"
             aria-selected={sem === n}
-            aria-label={n === current ? `Semester ${n}, current` : `Semester ${n}`}
             tabIndex={sem === n ? 0 : -1}
             className={sem === n ? "chip is-pressed" : "chip"}
             onClick={() => setSem(n)}
           >
             Sem {n}
             {n === current ? (
-              <span className="learn-now" aria-hidden="true">
+              <span className="learn-now">
                 Now
               </span>
             ) : null}

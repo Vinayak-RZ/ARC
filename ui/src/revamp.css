@@ -599,7 +599,7 @@
 .rv-segmented button { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ee-color-body); cursor: pointer; transition: background 120ms; }
 .rv-segmented button + button { border-left: 1px solid var(--ee-color-hairline); }
 .rv-segmented button:hover { background: var(--ee-color-surface-soft); }
-.rv-segmented button[aria-pressed="true"] { background: var(--ee-color-surface-strong); color: var(--ee-color-ink); font-weight: 600; }
+.rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--ee-color-surface-strong); color: var(--ee-color-ink); font-weight: 600; }
 .rv-segmented button:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: -2px; }
 .rv-count { font-size: 12px; color: var(--ee-color-muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 @media (max-width: 720px) { .rv-toolbar-end { margin-left: 0; } .rv-search { max-width: none; flex-basis: 100%; } }

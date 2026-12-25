@@ -132,7 +132,7 @@ export function Waveform({ panel }) {
   return (
     <div className="se-waveform">
       <div className="se-waveform-head">
-        {panel.title ? <h4 className="se-waveform-title">{panel.title}</h4> : null}
+        {panel.title ? <h4 aria-level={2} className="se-waveform-title">{panel.title}</h4> : null}
         <span className="se-waveform-axes" aria-hidden>
           <AxisLabel axis={panel.y} /> vs <AxisLabel axis={panel.x} />
         </span>

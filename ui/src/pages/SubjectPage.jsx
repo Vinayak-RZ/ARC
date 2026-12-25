@@ -146,7 +146,7 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
 
   if (loading) {
     return (
-      <div className="learn-subject-page" aria-busy="true" aria-label="Loading subject">
+      <div className="learn-subject-page" role="status" aria-busy="true" aria-label="Loading subject">
         <header className="learn-subject-header">
           <div className="learn-bone learn-bone-code" />
           <div className="learn-bone learn-bone-title" />
