@@ -125,11 +125,11 @@ export function SolvePage({ onNavigate, onSaved }) {
   if (!forms) return <div className="rv-loading" aria-busy="true" />;
   const practice = picked?.startsWith("practice");
   const kind = practice ? picked.slice("practice-".length) : picked;
-  const form = forms.find((f) => f.id === kind && (!practice || f.practice));
+  const form = forms.find((f) => f.id === kind && (practice ? f.practice : !f.basic));
   if (practice && (form || kind === "mix")) return <Practice key={picked} forms={forms} kind={form?.id} onNavigate={onNavigate} />;
   if (form) return <Solver key={form.id} form={form} onNavigate={onNavigate} onSaved={onSaved} />;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = forms.filter((f) => (!practice || f.practice) && words.every((w) => `${f.title} ${f.subject} ${f.fields.map((x) => x.label).join(" ")}`.toLowerCase().includes(w)));
+  const hits = forms.filter((f) => (practice ? f.practice : !f.basic) && words.every((w) => `${f.title} ${f.subject} ${f.fields.map((x) => x.label).join(" ")}`.toLowerCase().includes(w)));
   const subjects = [...new Set(hits.map((f) => f.subject))];
   return (
     <div className="page-column sv">

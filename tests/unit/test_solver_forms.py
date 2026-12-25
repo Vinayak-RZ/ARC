@@ -146,7 +146,7 @@ def test_routes(tmp_path) -> None:
     from electrical_engineer.ui_server.app import create_app
 
     client = TestClient(create_app(tmp_path))
-    assert len(client.get("/api/solvers").json()["forms"]) == 36
+    assert len([f for f in client.get("/api/solvers").json()["forms"] if not f.get("basic")]) == 36
     body = {"solver": "resonance", "inputs": FORMS["resonance"]["example"]}
     live = client.post("/api/solve", json=body).json()
     assert (live["quantity"], live["unit"]) == ("Resonant frequency", "Hz")

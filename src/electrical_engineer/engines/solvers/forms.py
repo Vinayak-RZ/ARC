@@ -193,15 +193,26 @@ def _says_nothing(key: str, result: dict[str, Any], problem: dict[str, Any]) -> 
     return key == "trip" and "diameter_ohm" in result and not problem.get("zf_mag_ohm")
 
 
+PREFIXES = [(1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")]
+TAKES_PREFIX = {"V", "A", "W", "VA", "F", "H", "Hz", "Ω", "V/s"}
+
+
+def as_given(value: float, unit: str) -> str:
+    """A given value as a question paper prints it: 47 kΩ, 10 mH, 0.8, 30°. Never rounded in a way that matters."""
+    if value and unit in TAKES_PREFIX and not 0.01 <= abs(value) < (1e3 if unit == "Ω" else 1e4):
+        scale, letter = next(((s, p) for s, p in PREFIXES if abs(value) >= s * (1 - 1e-12)), PREFIXES[-1])
+        return f"{value / scale:.6g} {letter}{unit}"
+    return f"{value:.6g}{'' if unit in {'%', '°'} else ' '}{unit}".strip()
+
+
 def given(solver: str, problem: dict[str, Any]) -> list[dict[str, Any]]:
     """The inputs of a solve, named as on the form."""
     rows = []
     for field in form(solver)["fields"]:
         if field["name"] in problem:
             raw = problem[field["name"]]
-            if isinstance(raw, (int, float)) and (raw == 0 or 0.01 <= abs(raw) < 1e4):
-                shown = f"{raw:g}{'' if field['unit'] in {'%', '°'} else ' '}{field['unit']}".strip()  # as it was typed
-                rows.append({"label": field["label"], "value": shown, "unit": ""})
+            if isinstance(raw, (int, float)):
+                rows.append({"label": field["label"], "value": as_given(raw, field["unit"]), "unit": ""})
                 continue
             value = CHOICES.get(raw, raw) if isinstance(raw, str) else _shown(raw)
             rows.append({"label": field["label"], "value": value, "unit": field["unit"]})

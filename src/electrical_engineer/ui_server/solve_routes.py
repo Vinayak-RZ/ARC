@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from electrical_engineer.circuit.answer_label import KEY_NAMES, shown_unit
 from electrical_engineer.engines.solvers import SPECS
+from electrical_engineer.engines.solvers.basics import BASICS, shown_basic
 from electrical_engineer.engines.solvers.forms import FORMS, all_forms, also, form, given
 from electrical_engineer.engines.solvers.practice import PRACTICE, mark, question
 from electrical_engineer.engines.solvers.working import formulas
@@ -102,13 +103,24 @@ def work_out(problem: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def asked(solver: str, seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Practice question number ``seed``: its values and its answer."""
+    if solver not in BASICS:
+        problem = read_problem(solver, question(solver, seed))
+        return problem, work_out(problem)
+    basic, problem = BASICS[solver], question(solver, seed)
+    return problem, {"quantity": basic.quantity, "value": basic.answer(**problem), "unit": basic.unit, "also": []}
+
+
 def register(app: FastAPI, runs: Path, cwd: Path | None, execute: Callable[..., dict[str, Any]] | None = None) -> None:
     if execute is None:
         from electrical_engineer.runner.execute import execute
 
     @app.get("/api/solvers")
     def solvers() -> dict:
-        return {"forms": [f | {"practice": f["id"] in PRACTICE} for f in all_forms()]}
+        # The fundamentals are only for practising, so they have no fields to fill in.
+        basics = [{"id": k, "title": b.title, "subject": b.subject, "topic": b.topic, "fields": [], "practice": True, "basic": True} for k, b in BASICS.items()]
+        return {"forms": [f | {"practice": f["id"] in PRACTICE} for f in all_forms()] + basics}
 
     @app.post("/api/solve")
     def solve(body: Any = BODY):
@@ -122,19 +134,23 @@ def register(app: FastAPI, runs: Path, cwd: Path | None, execute: Callable[..., 
     @app.get("/api/practice/{solver}")
     def practice(solver: str, seed: int = 0):
         """Question number ``seed``. The answer is not in the reply."""
-        if solver not in PRACTICE:
+        if solver not in PRACTICE and solver not in BASICS:
             return JSONResponse({"error": "There is no practice for this yet."}, status_code=404)
-        problem = read_problem(solver, question(solver, seed))
-        out = work_out(problem)
-        return {"given": given(solver, problem), "quantity": out["quantity"], "unit": out["unit"], "formulas": formulas(solver, problem)}
+        problem, out = asked(solver, seed)
+        if solver in BASICS:
+            about = BASICS[solver].about
+            rows, tex = shown_basic(BASICS[solver], problem), [{"label": a, "tex": t} for a, t in BASICS[solver].formulas]
+        else:
+            about, rows, tex = "", given(solver, problem), formulas(solver, problem)
+        return {"about": about, "given": rows, "quantity": out["quantity"], "unit": out["unit"], "formulas": tex}
 
     @app.post("/api/practice/{solver}")
     def check(solver: str, seed: int = 0, body: Any = BODY):
         """Mark an answer. The right one comes back once it is found, or when the student asks to see it."""
-        if solver not in PRACTICE:
+        if solver not in PRACTICE and solver not in BASICS:
             return JSONResponse({"error": "There is no practice for this yet."}, status_code=404)
         body = body if isinstance(body, dict) else {}
-        out = work_out(read_problem(solver, question(solver, seed)))
+        _, out = asked(solver, seed)
         if body.get("show") is True:
             return {"right": False, "hint": "", "answer": out}
         try:

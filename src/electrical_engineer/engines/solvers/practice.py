@@ -10,6 +10,7 @@ import math
 import random
 from typing import Any
 
+from .basics import BASICS
 from .forms import form
 
 K, M, U = 1e3, 1e-3, 1e-6
@@ -50,6 +51,8 @@ PRACTICE: dict[str, dict[str, list[Any]]] = {
 def question(solver: str, seed: int) -> dict[str, Any]:
     """The inputs of question number ``seed``. The same number always gives the same question."""
     pick = random.Random(f"{solver}:{seed}")
+    if solver in BASICS:
+        return {name: pick.choice(values) for name, (_, _, values) in BASICS[solver].given.items()}
     problem: dict[str, Any] = {}
     for name, values in PRACTICE[solver].items():
         problem[name] = pick.choice(values)

@@ -40,7 +40,7 @@ def test_marking_and_hints() -> None:
 def test_the_answer_is_not_sent_with_the_question(tmp_path) -> None:
     client = TestClient(create_app(tmp_path))
     asked = client.get("/api/practice/idmt_relay_time?seed=4").json()
-    assert set(asked) == {"given", "quantity", "unit", "formulas"}
+    assert set(asked) == {"about", "given", "quantity", "unit", "formulas"}
     right = work_out(read_problem("idmt_relay_time", question("idmt_relay_time", 4)))["value"]
     assert client.post("/api/practice/idmt_relay_time?seed=4", json={"answer": right * 1.5}).json()["answer"] is None
     assert client.post("/api/practice/idmt_relay_time?seed=4", json={"answer": right}).json()["right"] is True

@@ -58,6 +58,7 @@ export function Practice({ forms, kind, onNavigate }) {
       {asked ? (
         <div className="sv-columns">
           <section className="sv-panel" aria-label="Question">
+            {asked.about ? <p className="sv-about">{asked.about}</p> : null}
             <h2>Given</h2>
             <dl className="sv-also sv-given">
               {asked.given.map((r) => <div key={r.label}><dt>{r.label}</dt><dd>{showQuantity(r.value, r.unit)}</dd></div>)}

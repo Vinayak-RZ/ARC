@@ -55,9 +55,9 @@ function SolveItems({ shown, onPick }) {
   return (
     <Command.Group heading="Solve">
       {forms.map((f) => (
-        <Command.Item key={f.id} value={`solve ${f.id}`} keywords={[f.title, f.subject, ...f.fields.map((x) => x.label)]} onSelect={() => onPick(f.id)}>
+        <Command.Item key={f.id} value={`solve ${f.id}`} keywords={[f.title, f.subject, ...f.fields.map((x) => x.label)]} onSelect={() => onPick(f.basic ? `practice-${f.id}` : f.id)}>
           <Calculator size={16} strokeWidth={1.5} className="cmdk-row-icon" aria-hidden />
-          <span>{f.title}</span>
+          <span>{f.title}</span>{f.basic ? <span className="cmdk-row-note">Practise</span> : null}
         </Command.Item>
       ))}
     </Command.Group>
