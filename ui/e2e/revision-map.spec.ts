@@ -108,11 +108,17 @@ test.describe("Revision map", () => {
     await expect(page.getByLabel("Course lens")).toHaveValue("eec-204", { timeout: 20000 });
   });
 
-  test("phone shows the outline", async ({ page }) => {
+  test("a phone offers the roadmap and the outline, and neither scrolls sideways", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
-    await expect(page.getByTestId("rm-outline")).toBeVisible({ timeout: 20000 });
-    await expect(page.getByTestId("rm-root")).toHaveCount(0);
+    const views = page.getByRole("group", { name: "View" });
+    await expect(views.getByRole("button")).toHaveText(["Roadmap", "Outline"]);
+    const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await expect(page.getByTestId("rm-outline")).toBeVisible({ timeout: 20000 }); // the map was remembered, and it needs a wide page
+    expect(await sideways()).toBeLessThanOrEqual(0);
+    await views.getByRole("button", { name: "Roadmap" }).click();
+    await expect(page.getByTestId("rd-roadmap")).toBeVisible();
+    expect(await sideways()).toBeLessThanOrEqual(0);
   });
 });
 
@@ -135,6 +141,15 @@ test.describe("Revision map views", () => {
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(board).toBeVisible({ timeout: 20000 });
+  });
+
+  test("Enter in the search opens the best match, and a link brings its topic on screen", async ({ page }) => {
+    await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
+    await page.getByLabel("Find a topic").fill("per-unit");
+    await page.getByLabel("Find a topic").press("Enter");
+    await expect(page.getByTestId("rm-concept-panel").getByRole("heading", { level: 2 }).first()).toContainText("Per-unit");
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.locator(".rd-topic.is-selected")).toBeInViewport();
   });
 
   test("a course link opens the map even when another view is remembered", async ({ page }) => {

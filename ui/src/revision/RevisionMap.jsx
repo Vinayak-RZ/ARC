@@ -83,13 +83,6 @@ function MapInner({ index, data, onNavigate, focus }) {
   const [hoverNode, setHoverNode] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [area, setArea] = useState("");
-  const [hint, setHint] = useState(() => {
-    try {
-      return localStorage.getItem("arc.revision.hint") !== "1";
-    } catch {
-      return true;
-    }
-  });
   const [full, setFull] = useState(false);
   const [ready0, setReady0] = useState(false);
   const [size, setSize] = useState({ w: 1000, h: 640 });
@@ -419,11 +412,13 @@ function MapInner({ index, data, onNavigate, focus }) {
           {full ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
           {full ? "Exit full screen" : "Full screen"}
         </button>
-        <button type="button" className="rm-icon" aria-label="Keyboard shortcuts" aria-pressed={help} onClick={() => setHelp((h) => !h)}>
+        <button type="button" className="rm-icon" aria-label="How to use the map" aria-pressed={help} onClick={() => setHelp((h) => !h)}>
           <HelpCircle size={16} />
         </button>
       </div>
       {help ? (
+        <>
+        <p className="rm-how">Foundations are at the top, advanced topics below. Point at a topic to see what it connects to, click it for its formulas.</p>
         <dl className="rm-keys" aria-label="Keyboard shortcuts">
           {KEYS.map(([k, d]) => (
             <div key={k}>
@@ -432,14 +427,13 @@ function MapInner({ index, data, onNavigate, focus }) {
             </div>
           ))}
         </dl>
+        </>
       ) : null}
-      <div className="rm-chips" role="group" aria-label="Areas">
-        <span className="rm-chips-label">Jump to area</span>
+      <div className="rm-chips" role="group" aria-label="Jump to an area">
         {areas.map((a) => (
           <button key={a.id} type="button" className={`rm-chip lane-${a.id}`} aria-pressed={area === a.id} onClick={() => focusArea(area === a.id ? "" : a.id)}>
             <i aria-hidden="true" />
             {a.label}
-            <span>{a.count}</span>
           </button>
         ))}
         {full ? (
@@ -486,12 +480,6 @@ function MapInner({ index, data, onNavigate, focus }) {
         </ReactFlow>
 
         <Legend />
-        {hint ? (
-          <div className="rm-hint-card" role="note">
-            <p><strong>Foundations at the top, advanced topics below.</strong> Hover a concept to see what it connects to, click it for its formulas. Use the area chips to focus one subject.</p>
-            <button type="button" className="rm-btn" onClick={() => { setHint(false); try { localStorage.setItem("arc.revision.hint", "1"); } catch { /* ignore */ } }}>Got it</button>
-          </div>
-        ) : null}
 
         {pop && sel ? (
           <div
