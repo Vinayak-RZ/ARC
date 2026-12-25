@@ -268,3 +268,39 @@ def test_source_inductance_lowers_the_output_by_the_notch_that_is_drawn(topology
     assert real["vo_v"] < ideal["vo_v"] - 5
     assert sum(real["figures"][1]["y"][360:720]) / 360 == pytest.approx(real["vo_v"], abs=0.015 * 400 * 2**0.5)
     assert real["figures"][2]["y"][0] * 10 == pytest.approx(real["vo_v"])  # the current is what the load draws
+
+
+@pytest.mark.parametrize("mf", [3, 9, 15, 39, 101])
+@pytest.mark.parametrize("ma", [0.2, 0.8, 1.0])
+def test_inverter_harmonics_match_the_wave_sampled_finely(mf: int, ma: float) -> None:
+    """A coarse sampling once gave 85 V at the default setting, where theory gives ma * Vdc = 80 V."""
+    out = _run("inverter", kind="spwm", vdc=100, ma=ma, mf=mf)
+    n = 400 * mf
+    wave = []
+    for k in range(n):
+        p = ((k + 0.5) / n * mf) % 1
+        carrier = 4 * p - 1 if p < 0.5 else 3 - 4 * p
+        wave.append(100.0 if ma * math.sin(2 * math.pi * (k + 0.5) / n) >= carrier else -100.0)
+    for bar in out["figures"][1]["bars"]:
+        turn = sum(v * cmath.exp(-2j * math.pi * bar["h"] * (k + 0.5) / n) for k, v in enumerate(wave))
+        assert bar["mag"] == pytest.approx(2 * abs(turn) / n, abs=0.6)
+    if mf >= 9:
+        assert out["v1_peak_v"] == pytest.approx(100 * ma, abs=0.2)
+
+
+def test_square_wave_inverter() -> None:
+    out = _run("inverter", kind="six-step", vdc=100, r_ohm=20)
+    assert [b["mag"] for b in out["figures"][1]["bars"]] == pytest.approx([400 / math.pi / h for h in (1, 3, 5, 7)])
+    assert max(out["figures"][2]["y"]) == pytest.approx(5)
+
+
+def test_an_inductor_smooths_the_inverter_current() -> None:
+    """Its fundamental is ma * Vdc / |Z|, and it repeats from one cycle to the next."""
+    out = _run("inverter", kind="spwm", vdc=100, ma=0.8, mf=21, r_ohm=10, l_h=0.02, f_hz=50)
+    fig = out["figures"][2]
+    t, i = fig["x"], fig["y"]
+    assert i[0] == pytest.approx(i[-1])
+    turn = sum((t[n] - t[n - 1]) * (i[n] + i[n - 1]) / 2 * cmath.exp(-2j * math.pi * (t[n] + t[n - 1]) / 2 / 20) for n in range(1, len(t)))
+    assert 2 * abs(turn) / 40 == pytest.approx(80 / abs(10 + 2j * math.pi * 50 * 0.02), rel=0.005)
+    flat = _run("inverter", kind="spwm", vdc=100, ma=0.8, mf=21, r_ohm=10, l_h=1e-7)["figures"][2]["y"]
+    assert max(flat) == pytest.approx(10, rel=1e-3)

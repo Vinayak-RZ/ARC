@@ -39,7 +39,7 @@ export const STUDIO_WORKSPACES = [
   {
     id: "inverter",
     title: "Inverters",
-    blurb: "Make AC from DC with six-step or pulse-width switching, and see the harmonics.",
+    blurb: "Make AC from DC with a square wave or pulse-width switching, and see the harmonics.",
     tab: "inverter",
     preview: "/studio-previews/inverter.png",
   },

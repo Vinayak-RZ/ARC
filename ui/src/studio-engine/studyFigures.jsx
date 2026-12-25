@@ -52,10 +52,12 @@ function HarmonicBars({ title, bars }) {
   const slot = w / bars.length;
   return (
     <figure className="pe-bars">
-      <figcaption>{title}</figcaption>
+      <figcaption>
+        {title} <span>peak volts, by multiple of the output frequency</span>
+      </figcaption>
       <svg viewBox={`0 0 ${w} 128`} role="img" aria-label={title}>
         {bars.map((b, i) => {
-          const h = (Number(b.mag) / max) * 88;
+          const h = (Number(b.mag) / max) * 78;
           return (
             <g key={b.h}>
               <rect
@@ -65,8 +67,11 @@ function HarmonicBars({ title, bars }) {
                 height={h}
                 fill="var(--ee-color-primary)"
               />
+              <text x={i * slot + slot / 2} y={99 - h} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ee-color-ink)">
+                {Number(b.mag).toFixed(1)}
+              </text>
               <text x={i * slot + slot / 2} y={120} textAnchor="middle" fontSize="11" fill="var(--ee-color-body)">
-                {b.h}
+                {b.h}×
               </text>
             </g>
           );

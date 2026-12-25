@@ -181,3 +181,4 @@
 .lab-controls .lab-radios label { margin: 0; flex-wrap: nowrap; }
 .lab-controls output { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 .lab-main > .button-secondary { justify-self: start; align-self: flex-start; padding: 0 16px; }
+.pe-bars figcaption span { font-weight: 400; color: var(--ee-color-muted); }

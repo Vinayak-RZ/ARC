@@ -24,6 +24,7 @@ export const FIELDS = {
     ["ma", "0.8"],
     ["mf", "15"],
     ["r_ohm", "10"],
+    ["l_h", "0"],
     ["f_hz", "50"],
   ],
 };
@@ -73,8 +74,8 @@ export const SELECTS = {
   },
   inverter: {
     kind: [
-      ["six-step", "Six-step"],
-      ["spwm", "SPWM"],
+      ["six-step", "Square wave"],
+      ["spwm", "Pulse width (SPWM)"],
     ],
   },
 };
@@ -94,7 +95,7 @@ export const OUT_LABELS = {
 export const PART_FIELDS = {
   dcdc: { vin: "source_v", l_h: "inductor", c_f: "capacitor", r_ohm: "resistor" },
   rectifier: { v_rms: "source_v", r_ohm: "resistor" },
-  inverter: { vdc: "source_v", r_ohm: "resistor" },
+  inverter: { vdc: "source_v", r_ohm: "resistor", l_h: "inductor" },
 };
 
 /** The model's inputs, with the drawing's part values over the stored ones. `nodes` are { type, value }. */
@@ -104,6 +105,7 @@ export function studyBody(kind, values, nodes) {
     const value = Number(nodes.find((n) => n.type === type)?.value);
     if (value) body[key] = value;
   }
+  if (kind === "inverter" && !nodes.some((n) => n.type === "inductor")) body.l_h = 0;
   return body;
 }
 
@@ -118,7 +120,7 @@ export const PE_READOUT_KEYS = {
 export const PE_RAIL_FIELDS = {
   dcdc: ["duty", "vin", "fs_hz", "l_h", "c_f", "r_ohm"],
   rectifier: ["alpha_deg", "v_rms", "load", "ls_h", "r_ohm"],
-  inverter: ["ma", "mf", "vdc", "f_hz", "r_ohm"],
+  inverter: ["ma", "mf", "vdc", "f_hz", "r_ohm", "l_h"],
 };
 
 export function defaultsFor(kind) {

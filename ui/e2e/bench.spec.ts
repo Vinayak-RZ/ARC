@@ -78,4 +78,11 @@ test("converter studios: a value typed in a box changes the part and the answer"
   await expect(page.locator(".pe-readout-strip dd").first()).toHaveText("467.8");
   await expect(page.locator(".part-value", { hasText: "400 V" })).toHaveCount(3);
   await expect(page.locator(".part-value", { hasText: "closed" })).toHaveCount(0);
+  await page.goto(`${BASE}/?view=studio&tab=inverter`);
+  await expect(page.locator(".pe-readout-strip dd").first()).toHaveText("127.3");
+  await expect(page.getByLabel(/Modulation/)).toHaveCount(0); // a square wave has none
+  await page.getByRole("button", { name: "Pulse width (SPWM)" }).first().click();
+  await expect(page.locator(".pe-readout-strip dd").first()).toHaveText("80.00");
+  await page.getByLabel(/Modulation/).fill("0.5");
+  await expect(page.locator(".pe-readout-strip dd").first()).toHaveText("50.00");
 });

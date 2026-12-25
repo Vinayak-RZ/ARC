@@ -1111,16 +1111,23 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peMode, studyParamKey, presetId, nodes.length]);
 
+  // Left out because they would do nothing: supply inductance on a plain resistor, modulation of a square wave,
+  // an inductor that is not on the drawing.
+  const idle = (key) => {
+    if (key === "ls_h" || key === "overlap_deg") return studyParams.load === "R";
+    if (key === "l_h") return !nodes.some((n) => n.data?.kind === "inductor");
+    return ["ma", "mf"].includes(key) && presetId === "six-step";
+  };
+
   const peReadouts = useMemo(() => {
     if (!study || !studyKind) return [];
     const keys = PE_READOUT_KEYS[studyKind] || [];
     return keys
-      .filter((k) => study[k] != null)
+      .filter((k) => study[k] != null && !idle(k))
       .map((k) => ({ key: k, label: OUT_LABELS[k] || k, value: formatReadout(k, study[k]) }));
-  }, [study, studyKind]);
+  }, [study, studyKind, studyParams.load, presetId]);
 
-  // On a plain resistor the model leaves the supply's inductance out, so its box would do nothing.
-  const railFields = (peMode ? PE_RAIL_FIELDS[studyKind] || [] : []).filter((key) => key !== "ls_h" || studyParams.load !== "R");
+  const railFields = (peMode ? PE_RAIL_FIELDS[studyKind] || [] : []).filter((key) => !idle(key));
   const inspectableParts = nodes.filter(
     (n) => n.data?.kind && n.data.kind !== "junction",
   );
@@ -1204,7 +1211,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
           <div className="cs-app control-studio studio studio-circuit-app is-pe-study">
             <header className="studio-bar" aria-label="Circuit toolbar">
               <div className="studio-bar-title">
-                <span className="pe-engine-label">Averaged model</span>
+                <span className="pe-engine-label">Ideal switches</span>
               </div>
               <div className="studio-bar-actions">
                 <button

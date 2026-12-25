@@ -331,6 +331,6 @@ export const RECT_PRESETS = [
 ];
 
 export const INV_PRESETS = [
-  ["six-step", "Six-step", INVERTER_H],
-  ["spwm", "SPWM", INVERTER_SPWM],
+  ["six-step", "Square wave", INVERTER_H],
+  ["spwm", "Pulse width (SPWM)", INVERTER_SPWM],
 ];
