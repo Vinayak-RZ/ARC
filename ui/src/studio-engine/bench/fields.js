@@ -146,4 +146,11 @@ export const inputs = (kind, values) => Object.fromEntries(asks(kind).map((f) =>
 
 /** Slider position and back. Log sliders have 200 steps, and land on round numbers (three figures). */
 export const toSlider = (f, v) => (f.step === "log" ? Math.round((200 * Math.log(Math.min(f.max, Math.max(f.min, v)) / f.min)) / Math.log(f.max / f.min)) : v);
-export const fromSlider = (f, s) => (f.step === "log" ? Number((f.min * (f.max / f.min) ** (s / 200)).toPrecision(s === 0 || s === 200 ? 6 : 2)) : s);
+/** Round numbers where they fit. A third digit where two would land on the same number, or an arrow key would get stuck. */
+export function fromSlider(f, s) {
+  if (f.step !== "log") return s;
+  const v = f.min * (f.max / f.min) ** (s / 200);
+  if (s === 0 || s === 200) return Number(v.toPrecision(6));
+  const round = [2, 3, 4].map((digits) => Number(v.toPrecision(digits)));
+  return round.find((r) => toSlider(f, r) === s) ?? v;
+}

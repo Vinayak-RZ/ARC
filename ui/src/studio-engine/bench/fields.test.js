@@ -14,6 +14,13 @@ test("every value starts inside its slider, and names say what they are", () => 
   }
 });
 
+test("no slider position is stuck: each gives a value that comes back to it", () => {
+  for (const [id, k] of kinds) for (const f of asks(k)) {
+    if (f.step !== "log") continue;
+    for (let at = 0; at <= 200; at += 1) assert.equal(toSlider(f, fromSlider(f, at)), at, `${id} ${f.name} at ${at}`);
+  }
+});
+
 test("a slider goes to both ends and comes back to where it was", () => {
   for (const [id, k] of kinds) for (const f of asks(k)) {
     if (f.options) continue;
