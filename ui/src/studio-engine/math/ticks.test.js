@@ -11,4 +11,7 @@ describe("ticks", () => {
   it("logTicks decades", () => {
     assert.deepEqual(logTicks(1, 1000), [1, 10, 100, 1000]);
   });
+  it("logTicks within a decade still gives an axis", () => {
+    assert.deepEqual(logTicks(0.3, 6), [0.5, 1, 2, 5]);
+  });
 });

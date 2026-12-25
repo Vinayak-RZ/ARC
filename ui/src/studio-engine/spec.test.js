@@ -10,7 +10,6 @@ describe("validateDiagram", () => {
       panels: [
         {
           kind: "schematic",
-          grid: 40,
           components: [{ id: "r1", type: "resistor", at: [0, 0], rot: 0 }],
           wires: [],
         },

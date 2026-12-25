@@ -36,6 +36,10 @@ export function waveformBounds(series, panel = {}) {
   let yMin = Infinity;
   let yMax = -Infinity;
   for (const s of series || []) {
+    if (s.stems) {
+      yMin = Math.min(yMin, 0);
+      yMax = Math.max(yMax, 0);
+    }
     for (const [x, y] of s.points || []) {
       xMin = Math.min(xMin, x);
       xMax = Math.max(xMax, x);
@@ -58,4 +62,11 @@ export function waveformBounds(series, panel = {}) {
     out.yMax = fixMax;
   }
   return out;
+}
+
+/** Same scale on both axes, so that a circle is round and an angle is true. Widens the axis with room to spare. */
+export function equalBounds({ xMin, xMax, yMin, yMax }, width, height) {
+  const perPixel = Math.max((xMax - xMin) / width, (yMax - yMin) / height);
+  const [dx, dy] = [(perPixel * width - (xMax - xMin)) / 2, (perPixel * height - (yMax - yMin)) / 2];
+  return { xMin: xMin - dx, xMax: xMax + dx, yMin: yMin - dy, yMax: yMax + dy };
 }

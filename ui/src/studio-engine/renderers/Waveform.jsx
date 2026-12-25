@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { MAX_POINTS } from "../spec.js";
 import { niceTicks, logTicks } from "../math/ticks.js";
-import { waveformBounds } from "./waveformBounds.js";
+import { equalBounds, waveformBounds } from "./waveformBounds.js";
 
 const STYLE_COLOR = {
   primary: "var(--ee-color-primary)",
@@ -101,7 +101,7 @@ export function Waveform({ panel }) {
     return () => ro.disconnect();
   }, []);
 
-  const bounds = useMemo(
+  const fitted = useMemo(
     () => waveformBounds(series, panel),
     [series, panel.x?.scale, panel.y?.scale, panel.y?.min, panel.y?.max],
   );
@@ -110,14 +110,15 @@ export function Waveform({ panel }) {
     return <p className="hint">Waveform has too many points (max {MAX_POINTS}).</p>;
   }
 
+  const { w, h } = size;
+  const bounds = panel.equal ? equalBounds(fitted, w - PAD.l - PAD.r, h - PAD.t - PAD.b) : fitted;
   const logX = panel.x?.scale === "log";
   const logY = panel.y?.scale === "log";
   const xt = logX ? logTicks(bounds.xMin, bounds.xMax) : niceTicks(bounds.xMin, bounds.xMax, 5);
   const yt = logY ? logTicks(bounds.yMin, bounds.yMax) : niceTicks(bounds.yMin, bounds.yMax, 5);
-  const { w, h } = size;
   // Each name sits level with the end of its curve, moved down when it would cover the one above.
   const names = [
-    ...series.filter((s) => s.points?.length).map((s) => ({ id: s.id, label: s.label || s.id, at: s.points[s.points.length - 1][1], color: STYLE_COLOR[s.style || "primary"] })),
+    ...series.filter((s) => s.points?.length).map((s) => ({ id: s.id, label: s.label ?? s.id, at: s.points[s.points.length - 1][1], color: STYLE_COLOR[s.style || "primary"] })),
     ...(panel.hlines || []).map((l, i) => ({ id: `line${i}`, label: l.label, at: l.y, color: "var(--ee-color-body)" })),
   ]
     .filter((n) => n.label)
@@ -192,7 +193,7 @@ export function Waveform({ panel }) {
           return (
             <g key={i}>
               <line x1={x} y1={PAD.t} x2={x} y2={h - PAD.b} stroke="var(--ee-color-copper)" strokeDasharray="3 3" />
-              <text x={x + 4} y={PAD.t + 12} fontSize={11} fill="var(--ee-color-copper)">
+              <text x={x + 4} y={PAD.t + 12 + (i % 2) * 14} fontSize={11} fill="var(--ee-color-copper)">
                 {m.label}
               </text>
             </g>
@@ -210,6 +211,22 @@ export function Waveform({ panel }) {
               })
               .join(" ");
             const style = s.style || "primary";
+            if (s.stems || s.dots) {
+              const zero = mapY(logY ? bounds.yMin : 0, bounds.yMin, bounds.yMax, h, logY);
+              return (
+                <g key={s.id} style={{ color: STYLE_COLOR[style] }}>
+                  {pts.map((p) => {
+                    const [x, y] = [mapX(p[0], bounds.xMin, bounds.xMax, w, logX), mapY(p[1], bounds.yMin, bounds.yMax, h, logY)];
+                    return (
+                      <g key={p[0]}>
+                        {s.stems ? <line x1={x} y1={zero} x2={x} y2={y} stroke="currentColor" strokeWidth={1.75} /> : null}
+                        <circle cx={x} cy={y} r={3.5} fill="currentColor" />
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
             return (
               <g key={s.id}>
                 <path
@@ -241,7 +258,7 @@ export function Waveform({ panel }) {
             <tr>
               <th>{panel.x?.label || "x"}</th>
               {series.map((s) => (
-                <th key={s.id}>{s.label || s.id}</th>
+                <th key={s.id}>{s.label || panel.y?.label || s.id}</th>
               ))}
             </tr>
           </thead>

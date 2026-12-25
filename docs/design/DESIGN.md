@@ -339,6 +339,13 @@ Area hues (light): Mathematics `#6c5ba8`, Electronics `#1f8584`, Signals `#d9692
 - Don't hide the only way to leave a mode. Full screen always shows Exit.
 - Don't put a sticky bar over content without covering the page padding above it.
 
+### Drawings and figures of a solved problem
+
+- `visual_kit/drawings.py` lists the parts and the wires; `studio-engine/geometry` places symbols, routes wires and puts the words where they cover nothing. A dot is a joint, a plain crossing is not.
+- Given values stand on the parts ("R1 = 100 Ω"). What the problem asks for is cobalt and reads "Rx = ?". A value the problem does not give is left out.
+- `visual_kit/figures.py` makes curves from the numbers of the problem only. Work and Activity are always offered; Figures and Diagram only when they have something.
+- After a change run `python tests/unit/test_drawings.py`, then `npm run test:unit`: it reads every rendered drawing back and checks that the lines join what they name.
+
 ### Honesty rules
 
 - No control implies something that does not work. Home has no free-text problem box: the server maps keywords to canned recipes and ignores the numbers typed, so it would present wrong answers as solved. Add one only when an agent is connected.

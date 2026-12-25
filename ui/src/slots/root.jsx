@@ -131,10 +131,10 @@ function Result({ id }) {
   );
 }
 
-function CanvasStub({ id }) {
+function CanvasStub({ id, data }) {
   return (
     <Suspense fallback={null}>
-      <Canvas id={id} />
+      <Canvas key={id} id={id} data={data} />
     </Suspense>
   );
 }
