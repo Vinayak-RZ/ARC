@@ -64,7 +64,7 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
             float(body.get("load_frac", 1)),
             float(body.get("pf", 0.8)),
         )
-        loads = [i / 10 for i in range(1, 11)]
+        loads = [i / 20 for i in range(1, 31)]  # up to half as much again as the rating
         etas = []
         for frac in loads:
             row = transformer_oc_sc(

@@ -75,7 +75,11 @@ def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
             "figures": [
                 _wave(
                     xs,
-                    [(vin - u) / r for u in xs],
+                    None,
+                    series=[
+                        {"id": "line", "label": "supply and resistor", "y": [(vin - u) / r for u in xs]},
+                        {"id": "diode", "label": "diode", "y": [min(_diode(u), 1.2 * vin / r) for u in xs]},
+                    ],
                     title="Diode load line",
                     x_label="V",
                     x_unit="V",

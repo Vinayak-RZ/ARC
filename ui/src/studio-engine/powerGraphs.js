@@ -138,15 +138,16 @@ export const RECT_SEMI1 = g(
   ],
 );
 
+/** 1φ full converter: four thyristors. T1 and T2 carry the positive half, T3 and T4 the negative. */
 export const RECT_FULL = g(
   [
     { id: "vac", type: "source_v", refdes: "Vac", value: 230, unit: "V", x: 24, y: 140, rot: 90 },
     { id: "ja", type: "junction", refdes: "", value: 0, unit: "", x: 200, y: 150, rot: 0 },
     { id: "jb", type: "junction", refdes: "", value: 0, unit: "", x: 400, y: 150, rot: 0 },
-    { id: "d1", type: "diode", refdes: "D1", value: 1, unit: "", x: 180, y: 40, rot: 270 },
-    { id: "d2", type: "diode", refdes: "D2", value: 1, unit: "", x: 380, y: 40, rot: 270 },
-    { id: "d3", type: "diode", refdes: "D3", value: 1, unit: "", x: 180, y: 230, rot: 270 },
-    { id: "d4", type: "diode", refdes: "D4", value: 1, unit: "", x: 380, y: 230, rot: 270 },
+    { id: "d1", type: "switch", refdes: "T1", value: 1, unit: "", x: 180, y: 40, rot: 270 },
+    { id: "d2", type: "switch", refdes: "T3", value: 1, unit: "", x: 380, y: 40, rot: 270 },
+    { id: "d3", type: "switch", refdes: "T4", value: 1, unit: "", x: 180, y: 230, rot: 270 },
+    { id: "d4", type: "switch", refdes: "T2", value: 1, unit: "", x: 380, y: 230, rot: 270 },
     { id: "jp", type: "junction", refdes: "", value: 0, unit: "", x: 500, y: 56, rot: 0 },
     { id: "jn", type: "junction", refdes: "", value: 0, unit: "", x: 500, y: 250, rot: 0 },
     { id: "r", type: "resistor", refdes: "R", value: 10, unit: "ohm", x: 620, y: 140, rot: 90 },
@@ -246,7 +247,8 @@ function bridge3(topType, botType, topName, botName) {
 }
 
 export const RECT_SEMI3 = bridge3("switch", "diode", (i) => `T${i + 1}`, (i) => `D${i + 1}`);
-export const RECT_FULL3 = bridge3("diode", "diode", (i) => `D${i + 1}`, (i) => `D${i + 4}`);
+/** Numbered in firing order, so T1 and T4 share a leg. */
+export const RECT_FULL3 = bridge3("switch", "switch", (i) => ["T1", "T3", "T5"][i], (i) => ["T4", "T6", "T2"][i]);
 
 export const INVERTER_H = g(
   [
@@ -320,12 +322,12 @@ export const DCDC_PRESETS = [
 ];
 
 export const RECT_PRESETS = [
-  ["hw1", "1φ half", RECT_HW1],
-  ["semi1", "1φ semi", RECT_SEMI1],
-  ["full1", "1φ full", RECT_FULL],
-  ["hw3", "3φ half", RECT_HW3],
-  ["semi3", "3φ semi", RECT_SEMI3],
-  ["full3", "3φ full", RECT_FULL3],
+  ["hw1", "1-phase half", RECT_HW1],
+  ["semi1", "1-phase semi", RECT_SEMI1],
+  ["full1", "1-phase full", RECT_FULL],
+  ["hw3", "3-phase half", RECT_HW3],
+  ["semi3", "3-phase semi", RECT_SEMI3],
+  ["full3", "3-phase full", RECT_FULL3],
 ];
 
 export const INV_PRESETS = [

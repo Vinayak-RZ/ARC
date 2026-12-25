@@ -207,3 +207,64 @@ def test_diode_load_line_has_a_diode_in_it() -> None:
     assert out["i_a"] == pytest.approx(1e-14 * math.expm1(out["v_d"] / 0.02585), rel=1e-6)
     assert out["v_d"] + 1000 * out["i_a"] == pytest.approx(5)
     assert run({"kind": "load_line", "vin": 0.3, "r_ohm": 10})["v_d"] == pytest.approx(0.3, abs=1e-6)  # too little to turn it on
+
+
+def _switched(topology: str, vin: float, duty: float, l_h: float, c_f: float, fs_hz: float, r_ohm: float) -> tuple[float, float, float]:
+    """Step an ideal converter through time until it repeats. Mean output, current ripple, output ripple."""
+    n, cycles = 1000, 2000  # 40 ms: eight times the longest R*C here, so it has settled
+    h = 1 / fs_hz / n
+    i, v = 0.0, 0.0
+    for cycle in range(cycles):
+        seen_i, seen_v = [], []
+        for k in range(n):
+            on = k < duty * n
+            if topology == "buck":
+                push, feeds = (vin - v if on else -v), True
+            else:
+                push, feeds = (vin if on else (vin if topology == "boost" else 0) - v), not on
+            i = max(0.0, i + h * push / l_h)
+            v += h * ((i if feeds else 0.0) - v / r_ohm) / c_f
+            if cycle == cycles - 1:
+                seen_i.append(i)
+                seen_v.append(v)
+    return sum(seen_v) / n, max(seen_i) - min(seen_i), max(seen_v) - min(seen_v)
+
+
+@pytest.mark.parametrize("topology", ["buck", "boost", "buck-boost"])
+@pytest.mark.parametrize(("l_h", "r_ohm", "flows"), [(1e-5, 50, False), (2e-4, 5, True)])
+def test_converter_agrees_with_a_switched_circuit(topology: str, l_h: float, r_ohm: float, flows: bool) -> None:
+    """When the current stops in each cycle the usual formulas are wrong. They once gave 6 V in place of 11."""
+    from electrical_engineer.studio_kernel.simulators.dcdc import run
+
+    p = {"vin": 12, "duty": 0.5, "l_h": l_h, "c_f": 1e-4, "fs_hz": 5e4, "r_ohm": r_ohm}
+    out = run({"topology": topology, **p, "skip_svg": True})
+    volts, amps, ripple = _switched(topology, **p)
+    assert out["ccm"] is flows
+    assert abs(out["vo_v"]) == pytest.approx(volts, rel=0.01)
+    assert out["delta_il_a"] == pytest.approx(amps, rel=0.01)
+    if topology == "buck" or not flows:
+        assert out["delta_vo_v"] == pytest.approx(ripple, rel=0.03)
+    current = out["figures"][2]["y"]
+    assert max(current) == pytest.approx(out["delta_il_a"] + min(current), rel=0.02)
+
+
+@pytest.mark.parametrize("topology", ["hw1", "semi1", "full1", "hw3", "semi3", "full3"])
+@pytest.mark.parametrize("load", ["R", "RL", "CC"])
+@pytest.mark.parametrize("alpha", [0, 30, 50, 75, 100, 140])
+def test_rectifier_draws_the_converter_that_was_chosen(topology: str, load: str, alpha: float) -> None:
+    """Every choice once drew the single-phase bridge. The curve's own mean must be the stated output."""
+    out = _run("rectifier", topology=topology, load=load, v_rms=400, alpha_deg=alpha, skip_svg=True)
+    curve = out["figures"][1]["y"][360:720]
+    peak = 400 * 2**0.5
+    assert sum(curve) / 360 == pytest.approx(out["vo_v"], abs=0.012 * peak)
+
+
+@pytest.mark.parametrize("topology", ["semi1", "full1", "hw3", "semi3", "full3"])
+@pytest.mark.parametrize("alpha", [0, 40, 75])
+def test_source_inductance_lowers_the_output_by_the_notch_that_is_drawn(topology: str, alpha: float) -> None:
+    args = {"topology": topology, "load": "CC", "v_rms": 400, "alpha_deg": alpha, "r_ohm": 10, "skip_svg": True}
+    ideal, real = _run("rectifier", **args), _run("rectifier", ls_h=0.01, **args)
+    assert real["overlap_deg"] > 1
+    assert real["vo_v"] < ideal["vo_v"] - 5
+    assert sum(real["figures"][1]["y"][360:720]) / 360 == pytest.approx(real["vo_v"], abs=0.015 * 400 * 2**0.5)
+    assert real["figures"][2]["y"][0] * 10 == pytest.approx(real["vo_v"])  # the current is what the load draws

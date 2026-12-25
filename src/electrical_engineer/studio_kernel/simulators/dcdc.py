@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from electrical_engineer.studio_kernel.simulators._figure import (
@@ -135,6 +136,26 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
     else:
         raise ValueError("topology must be buck, boost, or buck-boost")
     ccm = L + 1e-15 >= lcrit
+    if not ccm:
+        # The current stops before the cycle ends, so the diode conducts for d2 < 1 - d and the output rises.
+        # Both follow from volt-seconds on L and the charge delivered to the load in one cycle.
+        k = 2 * L * fs / R
+        if topo == "buck":
+            vo = vin * 2 / (1 + math.sqrt(1 + 4 * k / d**2))
+            delta_il = (vin - vo) * d / (L * fs)
+            d2 = d * (vin - vo) / vo
+            on, off = f"(Vin - Vo)*D = {vin - vo:.4g}*{d:.4g}", f"Vo*D2 = {vo:.4g}*{d2:.4g}"
+        elif topo == "boost":
+            vo = vin * (1 + math.sqrt(1 + 4 * d**2 / k)) / 2
+            d2 = d * vin / (vo - vin)
+            off = f"(Vo - Vin)*D2 = {vo - vin:.4g}*{d2:.4g}"
+        else:
+            vo = -vin * d / math.sqrt(k)
+            d2 = d * vin / abs(vo)
+            off = f"|Vo|*D2 = {abs(vo):.4g}*{d2:.4g}"
+        io = abs(vo) / R
+        fed = d + d2 if topo == "buck" else d2  # share of the cycle in which L feeds the output
+        delta_vo = (delta_il - io) ** 2 / delta_il * fed / (2 * C * fs)
     tr = _dcdc_traces(topo, vin, vo, d, L, fs, R, delta_il, ccm)
     names = {"buck": "Buck", "boost": "Boost", "buck-boost": "Buck-boost"}
     label = names.get(topo, topo)
