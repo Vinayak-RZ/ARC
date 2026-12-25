@@ -1035,7 +1035,7 @@ export function HomePage({ onNavigate }) {
 
       <section className="cw-ring" id="cw-ring" ref={ringRef} data-subject="power">
         <div className="cw-in">
-          <h2>Will it ring?</h2>
+          <h2>Will it oscillate?</h2>
           <div>
             <div className="cw-vals">
               <div><b>{ringQ.R} Ω</b><span>resistor</span></div>
@@ -1045,8 +1045,8 @@ export function HomePage({ onNavigate }) {
             <div className="cw-ring-acts">
               {!ringDone ? (
                 <>
-                  <button type="button" className="cw-btn big" onClick={() => answerRing(true)}>It rings</button>
-                  <button type="button" className="cw-btn big" onClick={() => answerRing(false)}>It just settles</button>
+                  <button type="button" className="cw-btn big" onClick={() => answerRing(true)}>It oscillates</button>
+                  <button type="button" className="cw-btn big" onClick={() => answerRing(false)}>It settles smoothly</button>
                 </>
               ) : (
                 <button type="button" className="cw-btn big" onClick={nextRing}>Another one</button>
@@ -1054,8 +1054,8 @@ export function HomePage({ onNavigate }) {
             </div>
             <p className="cw-ans" aria-live="polite">
               {ringDone
-                ? `${ringOk ? "Yes." : "Not this time."} The line is at 2√(L/C) = ${Math.round(ringQ.edge).toLocaleString("en")} Ω. ${ringQ.R.toLocaleString("en")} Ω is ${ringQ.rings ? "below it, so it rings" : "above it, so it just settles"}.`
-                : "Same circuit, new numbers. Your answer draws the curve."}
+                ? `${ringOk ? "Right." : "Not this time."} Critical damping is 2√(L/C) = ${Math.round(ringQ.edge).toLocaleString("en")} Ω. ${ringQ.R.toLocaleString("en")} Ω is ${ringQ.rings ? "below it (underdamped), so the voltage oscillates" : "above it (overdamped), so it settles smoothly"}.`
+                : "Same RLC circuit, new values. Pick whether the voltage bounces past 5 V or settles smoothly, and see the curve."}
             </p>
           </div>
           <div className="cw-plot" ref={plotRef} />

@@ -159,13 +159,15 @@
 }
 .sidebar-head {
   border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  padding-bottom: 12px !important;
+  margin-bottom: 10px !important;
 }
 .bc-sidebar-logo {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: #ffffff;
   overflow: hidden;
@@ -174,22 +176,30 @@
   flex-shrink: 0;
 }
 .bc-sidebar-logo .arc-mascot-host {
-  width: 28px !important;
-  height: 28px !important;
+  width: 34px !important;
+  height: 34px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transform: translate(2.5px, 3px);
+  transform: translate(2px, 2.5px);
 }
 .bc-sidebar-logo .brand-mascot.arc-mascot,
 .bc-sidebar-logo .arc-mascot {
-  width: 28px !important;
-  height: 28px !important;
+  width: 34px !important;
+  height: 34px !important;
   border-radius: 0 !important;
   overflow: hidden !important;
 }
 .sidebar-brand-btn {
   color: #ffffff !important;
+  height: 38px !important;
+  background: transparent !important;
+  transition: none !important;
+}
+.sidebar-brand-btn:hover,
+.sidebar-brand-btn:active {
+  background: transparent !important;
+  transform: none !important;
 }
 .sidebar-brand-name {
   font-family: var(--bc-font);
