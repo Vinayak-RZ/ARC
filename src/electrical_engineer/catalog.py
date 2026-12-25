@@ -109,9 +109,13 @@ def _id_to_pack(root_s: str) -> dict[str, str]:
     return out
 
 
+def recipe_packs(cwd: Path | None = None) -> dict[str, str]:
+    """Every recipe's subject folder. Take it once when looking up many: finding the workflows folder is slow."""
+    return _id_to_pack(str(workflows_root(cwd).resolve()))
+
+
 def pack_for_recipe(recipe_id: str, cwd: Path | None = None) -> str | None:
-    root = workflows_root(cwd)
-    return _id_to_pack(str(root.resolve())).get(recipe_id)
+    return recipe_packs(cwd).get(recipe_id)
 
 
 def pack_recipe_counts(cwd: Path | None = None) -> list[dict[str, Any]]:

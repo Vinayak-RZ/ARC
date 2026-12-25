@@ -45,10 +45,13 @@ function writeSidebarCollapsed(collapsed, key = SIDEBAR_KEY) {
   }
 }
 
+const VIEWS = ["home", "learn", "problems", "solve", "workspaces", "studio", "gallery", "library", "settings"];
+const OLD_VIEWS = { runs: "problems", "control-studio": "studio", agents: "settings" };
+
+/** A page of Arc. A mistyped address opens Home, not a blank page. */
 export function normalizeView(view) {
-  if (view === "runs") return "problems";
-  if (view === "control-studio") return "studio";
-  return view;
+  const v = OLD_VIEWS[view] || view;
+  return VIEWS.includes(v) ? v : "home";
 }
 
 /** Learn's sections; anything else in the address means the semester list. */

@@ -145,11 +145,11 @@ _SUBJECTS = {
 }
 
 
-def _subject_tag(recipe_id: str, folder_name: str) -> str:
+def _subject_tag(recipe_id: str, folder_name: str, packs: dict[str, str] | None = None) -> str:
     """The subject folder the workflow lives in, not a guess from its name."""
-    from electrical_engineer.catalog import pack_for_recipe
+    from electrical_engineer.catalog import recipe_packs
 
-    pack = pack_for_recipe(recipe_id) if recipe_id else None
+    pack = (recipe_packs() if packs is None else packs).get(recipe_id) if recipe_id else None
     if pack in _SUBJECTS:
         return _SUBJECTS[pack]
     if folder_name.startswith("cs-"):
@@ -216,7 +216,7 @@ def _mark_sample_run(folder: Path) -> None:
         _LOG.warning("could not mark sample run %s: %s", folder, exc)
 
 
-def _run_list_item(folder: Path) -> dict:
+def _run_list_item(folder: Path, packs: dict[str, str] | None = None) -> dict:
     evid = _read_json(folder / "evidentiary.json") or _read_json(folder / "summary.json")
     name = folder.name
     try:
@@ -229,7 +229,7 @@ def _run_list_item(folder: Path) -> dict:
         "id": name,
         "title": display_title,
         "display_title": display_title,
-        "subject": _subject_tag(recipe_id, name),
+        "subject": _subject_tag(recipe_id, name, packs),
         "relative_time": _relative_time_label(folder, evid),
         "unchecked": _unchecked(evid),
         "recipe_id": recipe_id,
@@ -746,10 +746,13 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs")
     def list_runs() -> dict:
+        from electrical_engineer.catalog import recipe_packs
+
         items = []
         if runs.is_dir():
+            packs = recipe_packs()
             items = [
-                _run_list_item(p)
+                _run_list_item(p, packs)
                 for p in sorted(runs.iterdir())
                 if p.is_dir() and not _run_list_hidden(p)
             ]

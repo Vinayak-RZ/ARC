@@ -8243,7 +8243,7 @@ syncUI(); render();
       var p = "M" + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
       for (t = 1; t < pts.length; t++) p += "L" + pts[t][0].toFixed(1) + " " + pts[t][1].toFixed(1);
       d += p + " ";
-      f += "M" + pts[0][0].toFixed(1) + " " + ZERO + p.slice(1) +
+      f += "M" + pts[0][0].toFixed(1) + " " + ZERO + "L" + p.slice(1) +
            "L" + pts[pts.length - 1][0].toFixed(1) + " " + ZERO + "Z ";
     }
     out.setAttribute("d", d.trim());

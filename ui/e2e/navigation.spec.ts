@@ -32,6 +32,13 @@ test.describe("product navigation", () => {
     await expect(page).toHaveURL(/view=problems/);
   });
 
+  test("a mistyped address opens Home, and view=agents opens Agents", async ({ page }) => {
+    await page.goto(`${BASE}/?view=nonsense`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your engineering workspace." })).toBeVisible();
+    await page.goto(`${BASE}/?view=agents`);
+    await expect(page.locator(".product-sidebar [aria-current='page']")).toHaveText("Agents");
+  });
+
   test("a studio starts with the sidebar as icons on a laptop, and remembers when it is opened", async ({ page }) => {
     const shell = page.locator(".product-shell");
     await page.setViewportSize({ width: 1440, height: 900 });
