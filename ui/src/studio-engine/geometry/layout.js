@@ -59,15 +59,15 @@ export function layoutDrawing(panel) {
     });
   }
 
-  const xs = [...taken.flatMap((r) => [r[0], r[2]])];
-  const ys = [...taken.flatMap((r) => [r[1], r[3]])];
-  const [x0, y0] = [Math.min(0, ...xs) - MARGIN, Math.min(...ys, 0) - MARGIN];
+  const xs = taken.flatMap((r) => [r[0], r[2]]);
+  const ys = taken.flatMap((r) => [r[1], r[3]]);
+  const [x0, y0] = [Math.min(...xs) - MARGIN, Math.min(...ys) - MARGIN];
   return {
     parts,
     nets,
     dots,
     labels,
     wires: wires.map((w, n) => ({ ...w, points: routes[n] })),
-    box: { x: x0, y: y0, w: Math.max(...xs, 80) + MARGIN - x0, h: Math.max(...ys, 40) + MARGIN - y0 },
+    box: { x: x0, y: y0, w: Math.max(...xs) + MARGIN - x0, h: Math.max(...ys) + MARGIN - y0 },
   };
 }

@@ -43,6 +43,6 @@ def test_palette_and_inspector_labels() -> None:
     assert "Make vertical" in inspector
     assert "Refdes" in inspector
     assert "Value" in inspector
-    assert "Confirm topology" in canvas
-    assert "Save graph" in canvas
+    assert "Confirm circuit" in canvas
+    assert "Save circuit" in canvas
     assert "16 parts or 24 wires is the cap for this lab." in canvas
