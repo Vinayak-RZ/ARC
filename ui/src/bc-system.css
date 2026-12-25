@@ -274,6 +274,7 @@
 .product-shell.is-bc-bleed.is-bc-solve   { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
 .product-shell.is-bc-bleed.is-bc-practise{ --bc-topbar-bg: #ffc53d; --bc-topbar-on: #1b2430; }
 .product-shell.is-bc-bleed.is-bc-studios { --bc-topbar-bg: #2f7340; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-workspaces { --bc-topbar-bg: #4a596c; --bc-topbar-on: #ffffff; }
 
 .product-workspace.is-bleed {
   padding: 0 !important;
@@ -933,6 +934,9 @@ textarea,
 /* Keep mobile bottom nav active pill neatly inside the 60px dark bar */
 .mobile-bottom-nav {
   align-items: center !important;
+  grid-template-columns: none !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(0, 1fr) !important;
 }
 .mobile-bottom-nav-item {
   height: 46px !important;
@@ -1549,6 +1553,10 @@ textarea,
 
 /* Learn, Semesters: the syllabus-only label becomes a full-width ink strip */
 .learn-muted-group {
+  margin-top: 0 !important;
+  gap: 0 !important;
+}
+.learn-muted-group .learn-subject-grid {
   margin-top: 0 !important;
 }
 .learn-muted-group .learn-group-label {

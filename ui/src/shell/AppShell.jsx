@@ -300,9 +300,11 @@ export function AppShell() {
               ? "is-bc-practise"
               : isStudioHomeBleed
                 ? "is-bc-studios"
-                : isSubjectBleed || isBenchBleed
-                  ? "is-bc-dynamic"
-                  : "";
+                : isWorkspacesBleed
+                  ? "is-bc-workspaces"
+                  : isSubjectBleed || isBenchBleed
+                    ? "is-bc-dynamic"
+                    : "";
   const shellClasses = [
     "product-shell",
     sidebarCollapsed ? "is-sidebar-collapsed" : "",
