@@ -26,5 +26,9 @@ export function logTicks(min, max) {
     const v = 10 ** e;
     if (v >= min * 0.999 && v <= max * 1.001) ticks.push(v);
   }
-  return ticks;
+  if (ticks.length > 1) return ticks;
+  // Less than two decades: 1, 2 and 5 of each, so that the axis can be read.
+  const fine = [];
+  for (let e = lo - 1; e <= hi; e += 1) for (const k of [1, 2, 5]) fine.push(Number(`${k}e${e}`));
+  return fine.filter((v) => v >= min && v <= max);
 }

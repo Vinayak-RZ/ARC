@@ -1,37 +1,23 @@
-import { validateDiagram } from "./spec.js";
+import { drawingsOf, validateDiagram } from "./spec.js";
 import { Schematic } from "./renderers/Schematic.jsx";
-import { BlockDiagram } from "./renderers/BlockDiagram.jsx";
-import { OneLine } from "./renderers/OneLine.jsx";
 import { Waveform } from "./renderers/Waveform.jsx";
 
-export function DiagramView({ diagram }) {
-  const errors = validateDiagram(diagram || {});
-  if (errors.length) {
-    return (
-      <div className="se-error" role="alert">
-        <p>Invalid diagram</p>
-        <ul>
-          {errors.map((e) => (
-            <li key={e}>{e}</li>
-          ))}
-        </ul>
-      </div>
-    );
-  }
-  const panels = diagram.panels || [];
+/** The drawings of a run, or its curves. `panels` picks which: see drawingsOf and figuresOf in spec.js. */
+export function DiagramView({ diagram, panels = drawingsOf(diagram) }) {
+  if (validateDiagram(diagram).length) return <p className="hint">This drawing could not be made.</p>;
   return (
     <div className="se-diagram-view">
-      {diagram.title ? <h3 className="se-diagram-title">{diagram.title}</h3> : null}
-      {!panels.length ? <p className="hint">This run has no diagram panels.</p> : null}
-      {panels.map((panel, i) => (
-        <section key={`${panel.kind}-${panel.title || i}`} className="se-panel">
-          {panel.title ? <h4>{panel.title}</h4> : null}
-          {panel.kind === "schematic" ? <Schematic panel={panel} /> : null}
-          {panel.kind === "block" ? <BlockDiagram panel={panel} /> : null}
-          {panel.kind === "oneline" ? <OneLine panel={panel} /> : null}
-          {panel.kind === "waveform" ? <Waveform panel={panel} /> : null}
-        </section>
-      ))}
+      {panels.map((panel, i) =>
+        panel.kind === "waveform" ? (
+          <Waveform key={panel.title || i} panel={panel} />
+        ) : (
+          <section key={panel.title || i} className="se-panel">
+            <h3>{diagram.title}</h3>
+            {panel.title ? <p className="hint">{panel.title}</p> : null}
+            <Schematic panel={panel} />
+          </section>
+        ),
+      )}
     </div>
   );
 }
