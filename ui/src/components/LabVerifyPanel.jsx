@@ -145,7 +145,7 @@ export function LabVerifyPanel({
     return (
       <section className="lab-verify-panel card-surface is-compact" aria-labelledby="lab-verify-heading">
         <header className="lab-verify-head">
-          <h2 id="lab-verify-heading">Simulated vs derived</h2>
+          <h2 id="lab-verify-heading">Simulation against the hand answer</h2>
           <HelpButton topic={HELP.verify} label="What does this mean?" testId="help-lab-verify" />
         </header>
         {globalStaleBanner}
@@ -223,7 +223,7 @@ export function LabVerifyPanel({
   return (
     <section className="lab-verify-panel card-surface" aria-labelledby="lab-verify-heading">
       <header className="lab-verify-head">
-        <h2 id="lab-verify-heading">Simulated vs derived</h2>
+        <h2 id="lab-verify-heading">Simulation against the hand answer</h2>
         <HelpButton topic={HELP.verify} label="What does this mean?" testId="help-lab-verify" />
       </header>
       {globalStaleBanner}

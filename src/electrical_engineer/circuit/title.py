@@ -28,7 +28,7 @@ RECIPE_HEAD = {
     "simulate-circuit": "Circuit simulation",
     "simulate-after-confirm": "Confirmed simulation",
     "solve-control-problem": "Control step",
-    "smib-swing-study": "SMIB swing",
+    "smib-swing-study": "Generator swing after a fault",
     "solve-drives-problem": "Drive speed",
     "solve-digital-control-problem": "Digital loop",
     "solve-signals-problem": "Signals problem",

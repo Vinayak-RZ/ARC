@@ -16,7 +16,7 @@ export function AnswerLine({ parts, checked }) {
       )}
       <span className="answer-eq"> = </span>
       <span className="answer-num tabular-nums">{value}</span>
-      {unit ? <span className="answer-unit"> {unit}</span> : null}
+      {unit ? <span className="answer-unit">{unit === "%" || unit === "°" ? "" : " "}{unit}</span> : null}
     </p>
   );
 }
