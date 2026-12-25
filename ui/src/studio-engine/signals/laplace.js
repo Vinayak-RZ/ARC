@@ -3,6 +3,8 @@
  * Roots are complex [re, im]; complex roots must come in conjugate pairs.
  */
 import { cDiv, cMul, polyval } from "../math/complex.js";
+import { laplaceOf, pfe, pfeAt } from "./sdomain.js";
+import { exprFn } from "./expr.js";
 
 const cSub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const cExp = ([re, im]) => {
@@ -109,4 +111,65 @@ function separate(poles) {
     out.push(q);
   }
   return out;
+}
+
+// --- Typed inputs and responses (#94); compute.py response_system / convolve_at is the twin. ---
+
+/** A typed x(t) as a function; undefined points count as 0, as on the server. */
+export function typedFn(text) {
+  const { fn } = exprFn(text, "t");
+  if (!fn) return () => 0;
+  return (t) => {
+    const v = fn(t);
+    return Number.isFinite(v) ? v : 0;
+  };
+}
+
+const polymul = (a, b) => {
+  const out = new Array(a.length + b.length - 1).fill(0);
+  a.forEach((x, i) => b.forEach((y, j) => (out[i + j] += x * y)));
+  return out;
+};
+
+/**
+ * What the response needs for the chosen input: exact partial fractions of Y(s) = H(s)·X(s) when
+ * X(s) is a library pair, else h(t)'s partial fractions for a numerical convolution with x(t).
+ */
+export function responseSystem({ input = "step", x = "exp(-t)*u(t)" }, num, poles) {
+  if (input === "impulse") return { kind: "impulse", exact: true, ...pfe(num, poles), num, poles };
+  if (input === "typed") {
+    const X = laplaceOf(x);
+    if (!X.ok) return { kind: "typed", exact: false, ...pfe(num, poles), X };
+    const numY = polymul(num, X.num);
+    const polesY = [...poles, ...X.poles];
+    return { kind: "typed", exact: true, ...pfe(numY, polesY), num: numY, poles: polesY, X };
+  }
+  const polesY = [...poles, [0, 0]];
+  return { kind: "step", exact: true, ...pfe(num, polesY), num, poles: polesY };
+}
+
+/** y(t) = ∫₀^t h(τ)·x(t − τ) dτ + D·x(t), trapezoid on n points. */
+export function convolveAt(terms, direct, x, t, n = 4001) {
+  if (t <= 0) return t === 0 ? direct * x(0) : 0;
+  const dt = t / (n - 1);
+  let s = 0;
+  for (let i = 0; i < n; i += 1) {
+    const tau = i * dt;
+    const v = pfeAt(terms, tau) * x(t - tau);
+    s += i === 0 || i === n - 1 ? v / 2 : v;
+  }
+  return s * dt + direct * x(t);
+}
+
+/** y on a uniform grid starting at t = 0 (trapezoid sums of h[j]·x[i − j]). */
+export function convolveGrid(terms, direct, x, ts) {
+  const h = ts.map((t) => pfeAt(terms, t));
+  const xs = ts.map(x);
+  const dt = ts.length > 1 ? ts[1] - ts[0] : 0;
+  return ts.map((_, i) => {
+    if (!i) return direct * xs[0];
+    let s = 0;
+    for (let j = 0; j <= i; j += 1) s += h[j] * xs[i - j] * (j === 0 || j === i ? 0.5 : 1);
+    return s * dt + direct * xs[i];
+  });
 }

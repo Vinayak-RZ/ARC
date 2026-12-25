@@ -22,7 +22,42 @@ PARAMS: dict[str, dict[str, Any]] = {
 }
 
 
+def _studio_view(body: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """The Signals Studio view and params that answer this request."""
+    kind = str(body.get("kind") or "convolution")
+    if kind == "sampling":
+        return "sampling", {"mode": "tone", "f": float(body.get("f_hz") or 7), "fs": float(body.get("fs_hz") or 10)}
+    if kind == "series":
+        return "series", {"wave": "square", "N": int(body.get("harmonics") or 5)}
+    x = [float(v) for v in body.get("x") or [1, 2, 3]]
+    h = [float(v) for v in body.get("h") or [1, 1]]
+    return "convolution", {"mode": "dt", "x_values": x, "h_values": h, "x_start": 0, "h_start": 0}
+
+
 def signals(body: dict[str, Any]) -> dict[str, Any]:
+    """Old one-shot signals simulator. Forwards to Signals Studio (one implementation): its answer
+    is under ``signals_studio``; the other fields are kept for one release."""
+    out = _legacy(body)
+    if out.get("ok") is False:
+        return out
+    from electrical_engineer.signals_studio.compute import readouts
+    from electrical_engineer.signals_studio.schema import (
+        DEFAULTS,
+        SignalsStudioError,
+        validate_patch,
+    )
+
+    view, patch = _studio_view(body)
+    try:
+        params, _ = validate_patch(view, dict(DEFAULTS[view]), patch)
+        out["signals_studio"] = {"view": view, "params": params, "readouts": readouts(view, params)}
+    except SignalsStudioError as exc:
+        return {"ok": False, "error": str(exc)}
+    out["deprecated"] = "syllabus_simulate(studio='signals') is retired: use signals_studio_compute (same answer, all views)."
+    return out
+
+
+def _legacy(body: dict[str, Any]) -> dict[str, Any]:
     kind = str(body.get("kind") or "convolution")
     if kind == "convolution":
         x = [float(v) for v in body.get("x") or [1, 2, 3]]

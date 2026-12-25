@@ -13,16 +13,69 @@ const ViewContext = createContext(null);
 const POLL_MS = 1000;
 const SAVE_MS = 500;
 
+/** The workspace in the page URL (`sw`), or null for the shared default one. */
+export function currentWorkspace() {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("sw") || null;
+}
+
+/** `/api/signals/<path>` for the current workspace. */
+export function signalsApi(path, extra = {}) {
+  const q = new URLSearchParams();
+  const ws = currentWorkspace();
+  if (ws) q.set("workspace", ws);
+  for (const [k, v] of Object.entries(extra)) if (v !== undefined && v !== null) q.set(k, String(v));
+  const qs = q.toString();
+  return `/api/signals/${path}${qs ? `?${qs}` : ""}`;
+}
+
+/** What an op-log entry did, in a few words (for the recent-changes list). */
+export function describeEntry(e, viewLabel) {
+  if (e.op === "undo" || e.op === "redo") return e.op === "undo" ? "undid a change" : "redid a change";
+  if (e.op === "note") return `added a note${e.view ? ` in ${viewLabel(e.view)}` : ""}`;
+  return describe([e], viewLabel).replace(/^Agent /, "");
+}
+
 export const ViewProvider = ViewContext.Provider;
 const NEVER_DIRTY = () => false;
 export const SharedProvider = SharedContext.Provider;
 
 /** Field names the change notice uses, in students' terms. */
 const FIELD_LABEL = {
+  vars: "formula parameters",
+  H: "H(s)",
+  tones: "tones",
+  design: "filter design",
+  order: "order N",
+  ripple_db: "ripple",
+  by: "set by",
+  Q: "quality factor Q",
+  R_ohm: "R",
+  L_henry: "L",
+  C_farad: "C",
+  input: "input x(t)",
+  f_test: "test frequency",
+  seq: "sequence source",
+  x_expr: "x[n] formula",
+  h_expr: "h[n] formula",
+  k_lo: "first sample",
+  k_hi: "last sample",
+  mode: "analysis",
+  z_source: "H(z) or difference equation",
+  hz: "H(z)",
+  diff_eq: "difference equation",
+  z_n: "n",
+  z_omega: "Ω",
+  dft_L: "signal length L",
+  dft_N: "DFT size N",
+  system: "system",
+  hs: "H(s)",
+  xn: "x[n]",
+  w: "ω",
+  omega: "Ω",
   x: "x(t)",
   h: "h(t)",
   t: "time t",
-  mode: "mode",
   x_values: "x[k]",
   h_values: "h[k]",
   x_start: "x start",
@@ -67,6 +120,8 @@ const FIELD_LABEL = {
 
 function describe(entries, viewLabel) {
   const parts = entries.map((e) => {
+    if (e.op === "undo" || e.op === "redo") return `${e.op === "undo" ? "undid" : "redid"} a change`;
+    if (e.op === "note") return "added a note";
     if (e.op === "reset") return `reset ${e.view === "all" ? "every view" : viewLabel(e.view)}`;
     if (e.op?.startsWith("example:")) return `loaded an example in ${viewLabel(e.view)}`;
     const fields = Object.keys(e.changed || {}).map((k) => FIELD_LABEL[k] || k);
@@ -93,39 +148,56 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
   const timer = useRef(0);
   const online = useRef(false);
   const [revision, setRevision] = useState(0);
+  // Undo/redo availability, the recent op log, notes and the workspace, from the last state seen.
+  const [meta, setMeta] = useState({ can_undo: false, can_redo: false, log: [], notes: [], workspace: "default", title: "" });
 
-  const save = useCallback(() => {
-    const batch = pending.current;
-    pending.current = {};
-    for (const [v, params] of Object.entries(batch)) {
-      fetch("/api/signals/state", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ view: v, params }),
-      })
-        .then((r) => r.json())
-        .then((st) => {
-          if (typeof st.revision === "number" && st.revision > rev.current) {
-            rev.current = st.revision;
-            setRevision(st.revision);
-          }
-        })
-        .catch(() => {});
+  const track = useCallback((st) => {
+    if (!st || typeof st.revision !== "number") return;
+    if ("can_undo" in st) {
+      setMeta({
+        can_undo: Boolean(st.can_undo),
+        can_redo: Boolean(st.can_redo),
+        log: st.log || [],
+        notes: st.notes || [],
+        workspace: st.workspace || "default",
+        title: st.title || "",
+      });
+    }
+    if (st.revision > rev.current) {
+      rev.current = st.revision;
+      setRevision(st.revision);
     }
   }, []);
 
-  const put = useCallback((body) => {
-    if (!online.current) return;
-    fetch("/api/signals/state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      .then((r) => r.json())
-      .then((st) => {
-        if (typeof st.revision === "number" && st.revision > rev.current) {
-          rev.current = st.revision;
-          setRevision(st.revision);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  // Send edits not yet saved; resolves once they are, so undo can wait for them.
+  const save = useCallback(() => {
+    clearTimeout(timer.current);
+    const batch = pending.current;
+    pending.current = {};
+    return Promise.all(
+      Object.entries(batch).map(([v, params]) =>
+        fetch(signalsApi("state"), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ view: v, params }),
+        })
+          .then((r) => r.json())
+          .then(track)
+          .catch(() => {}),
+      ),
+    );
+  }, [track]);
+
+  const put = useCallback(
+    (body) => {
+      if (!online.current) return;
+      fetch(signalsApi("state"), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then((r) => r.json())
+        .then(track)
+        .catch(() => {});
+    },
+    [track],
+  );
 
   // Apply a state document from the server, keeping any edits not yet saved on top.
   const adopt = useCallback((st) => {
@@ -137,12 +209,13 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
     rev.current = st.revision;
     setRevision(st.revision);
     setRemoteRev((n) => n + 1);
-  }, []);
+    track(st);
+  }, [track]);
 
   // First load: take the shared values; the view in the URL (if any) wins and is reported back.
   useEffect(() => {
     let alive = true;
-    fetch("/api/signals/state")
+    fetch(signalsApi("state"))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((st) => {
         if (!alive || !st?.views) return;
@@ -160,35 +233,125 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Poll for changes made elsewhere (an MCP agent, another tab).
-  useEffect(() => {
-    let alive = true;
-    let busy = false;
-    const id = setInterval(() => {
-      if (!online.current || busy) return;
-      busy = true;
-      fetch(`/api/signals/state?since=${rev.current}`)
-        .then((r) => r.json())
-        .then((st) => {
-          if (!alive || st.unchanged || !st.views || st.revision <= rev.current) return;
-          const since = rev.current;
-          adopt(st);
-          if (st.last_author !== "agent") return;
-          const mine = (st.log || []).filter((e) => e.revision > since && e.author === "agent");
-          if (mine.some((e) => e.opened || e.op?.startsWith("example:"))) setView(st.view, { quiet: true });
-          if (mine.some((e) => typeof e.running === "boolean" || e.op === "reset")) setRunning(Boolean(st.running), { quiet: true });
-          if (mine.length) setNotice(describe(mine, viewLabel));
-        })
-        .catch(() => {})
-        .finally(() => {
-          busy = false;
-        });
-    }, POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
+  // Fetch changes made elsewhere (an MCP agent, another tab) and apply them.
+  const busy = useRef(false);
+  const pull = useCallback(() => {
+    if (!online.current || busy.current) return;
+    busy.current = true;
+    fetch(signalsApi("state", { since: rev.current }))
+      .then((r) => r.json())
+      .then((st) => {
+        if (st.unchanged || !st.views || st.revision <= rev.current) return;
+        const since = rev.current;
+        adopt(st);
+        if (st.last_author !== "agent") return;
+        const mine = (st.log || []).filter((e) => e.revision > since && e.author === "agent");
+        if (mine.some((e) => e.opened || e.op?.startsWith("example:"))) setView(st.view, { quiet: true });
+        if (mine.some((e) => typeof e.running === "boolean" || e.op === "reset")) setRunning(Boolean(st.running), { quiet: true });
+        if (mine.length) setNotice(describe(mine, viewLabel));
+      })
+      .catch(() => {})
+      .finally(() => {
+        busy.current = false;
+      });
   }, [adopt, setView, setRunning, viewLabel]);
+
+  // Polling catches agents in another process (MCP); server-sent events make edits through this
+  // server (another tab) show at once.
+  useEffect(() => {
+    const id = setInterval(pull, POLL_MS);
+    let es = null;
+    if (typeof EventSource !== "undefined") {
+      es = new EventSource(signalsApi("events"));
+      es.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (typeof msg.revision === "number" && msg.revision > rev.current) pull();
+        } catch {
+          // a heartbeat or a partial line
+        }
+      };
+    }
+    return () => {
+      clearInterval(id);
+      es?.close();
+    };
+  }, [pull]);
+
+  // Undo or redo one change to the values (anyone's), after any edit still waiting to save.
+  const step = useCallback(
+    async (direction) => {
+      if (!online.current) return;
+      await save();
+      try {
+        const r = await fetch(signalsApi(direction), { method: "POST" });
+        if (r.ok) adopt(await r.json());
+      } catch {
+        // offline: nothing to undo on the server
+      }
+    },
+    [save, adopt],
+  );
+  const undo = useCallback(() => step("undo"), [step]);
+  const redo = useCallback(() => step("redo"), [step]);
+
+  // Send fields the server turns into others (a typed H(s) becomes roots and gain) and take the
+  // result at once. Resolves to { error } when the server refuses the value.
+  const apply = useCallback(
+    async (v, params) => {
+      if (!online.current) return { error: "The studio is offline, so this value can't be read." };
+      await save();
+      try {
+        const r = await fetch(signalsApi("state"), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ view: v, params }),
+        });
+        const st = await r.json();
+        if (!r.ok) return { error: st.error || `HTTP ${r.status}` };
+        adopt(st);
+        return {};
+      } catch {
+        return { error: "Could not reach the studio server." };
+      }
+    },
+    [save, adopt],
+  );
+
+  const addNote = useCallback(
+    async (text, v) => {
+      const r = await fetch(signalsApi("notes"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, view: v }),
+      });
+      const st = await r.json();
+      if (!r.ok) return { error: st.error || `HTTP ${r.status}` };
+      track(st);
+      return {};
+    },
+    [track],
+  );
+
+  // Ctrl/Cmd+Z undo; Ctrl/Cmd+Shift+Z or Ctrl+Y redo. Text fields keep their own undo.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat) return;
+      const el = e.target;
+      const tag = String(el?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || el?.isContentEditable) return;
+      const k = String(e.key || "").toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((k === "z" && e.shiftKey) || (k === "y" && !e.shiftKey)) {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -218,7 +381,7 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
   );
 
   return {
-    value: { views, set, revision, remoteRev, online, put, dirty },
+    value: { views, set, revision, remoteRev, online, put, dirty, apply, meta, undo, redo, addNote, viewLabel },
     notice,
     clearNotice: () => setNotice(""),
     reportView: (v) => put({ view: v, show: true }),
@@ -252,4 +415,19 @@ export function useSharedMeta() {
     view,
     dirty: ctx?.dirty ?? NEVER_DIRTY,
   };
+}
+
+/** Undo/redo, recent changes, notes and the workspace, for the workspace bar. Null with no studio. */
+export function useWorkspace() {
+  const ctx = useContext(SharedContext);
+  const view = useContext(ViewContext);
+  if (!ctx) return null;
+  return { ...ctx.meta, view, online: ctx.online.current, undo: ctx.undo, redo: ctx.redo, addNote: ctx.addNote, viewLabel: ctx.viewLabel };
+}
+
+/** Send fields the server turns into others (e.g. a typed H(s)), and adopt the result. */
+export function useApply() {
+  const ctx = useContext(SharedContext);
+  const view = useContext(ViewContext);
+  return useCallback((params) => (ctx ? ctx.apply(view, params) : Promise.resolve({ error: "offline" })), [ctx, view]);
 }

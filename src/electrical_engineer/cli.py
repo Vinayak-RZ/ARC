@@ -19,6 +19,7 @@ COMMANDS = (
     "hosts",
     "control-studio",
     "digital-studio",
+    "signals-studio",
     "studio",
     "lab",
     "reference",
@@ -115,6 +116,19 @@ def build_parser() -> argparse.ArgumentParser:
     ds.add_argument("--golden", default=None)
     ds.add_argument("--input-string", default="")
     ds.add_argument("--out")
+    ss = sub.add_parser("signals-studio", help="Signals Studio: the same workspaces and readouts as the page and MCP")
+    ss.add_argument(
+        "action",
+        nargs="?",
+        default="get",
+        choices=("get", "set", "example", "compute", "show", "reset", "undo", "redo", "export", "workspaces", "open", "note"),
+    )
+    ss.add_argument("--view", default=None)
+    ss.add_argument("--params", default=None, help='JSON object of fields, e.g. \'{"f": 7, "fs": 10}\'')
+    ss.add_argument("--example", default=None)
+    ss.add_argument("--workspace", default=None, help="workspace name (default: the shared one)")
+    ss.add_argument("--run", dest="run_id", default=None, help="open: a problem run's workspace")
+    ss.add_argument("--text", default=None, help="note: the note's text")
     st = sub.add_parser(
         "studio",
         help="Any registered studio: list them, list a studio's tools, or call a tool (same result as over MCP)",
@@ -259,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "studio":
         return _studio_command(args)
+    if args.cmd == "signals-studio":
+        return _signals_studio_command(args)
     if args.cmd == "syllabus":
         import json
 
@@ -477,5 +493,33 @@ def _studio_command(args) -> int:
         print(f"--args is not JSON: {exc}", file=sys.stderr)
         return 2
     out = registry.call_tool(args.target, call_args)
+    print(json.dumps(out, indent=2, default=str))
+    return 1 if registry.is_error(out) else 0
+
+
+def _signals_studio_command(args) -> int:
+    """`electrical-engineer signals-studio <action>`: the Signals Studio MCP tools from a terminal."""
+    import json
+
+    from electrical_engineer.studio_kernel import registry
+
+    tool = {
+        "get": "get_state",
+        "example": "load_example",
+        "workspaces": "list_workspaces",
+        "open": "open_workspace",
+        "note": "add_note",
+    }.get(args.action, args.action)
+    call: dict = {}
+    for key in ("view", "example", "workspace", "run_id", "text"):
+        if getattr(args, key, None):
+            call[key] = getattr(args, key)
+    if args.params:
+        try:
+            call["params"] = json.loads(args.params)
+        except json.JSONDecodeError as exc:
+            print(f"--params is not JSON: {exc}", file=sys.stderr)
+            return 2
+    out = registry.call_tool(f"signals_studio_{tool}", call)
     print(json.dumps(out, indent=2, default=str))
     return 1 if registry.is_error(out) else 0
