@@ -151,7 +151,7 @@ Each readout carries a chip: **Verified** when a second solver agrees, **Uncheck
   <img src="docs/assets/readme/lesson-rectifier-light.png" width="900" alt="A lesson on controlled rectifiers: drag a dot through the supply cycle and the circuit beside it shows which two thyristors carry the current">
 </p>
 
-**36 short lessons** under **Learn, Explore**, from Kirchhoff's laws to PWM inverters. Each asks three or four questions and gives you one or two things to move and a goal to reach. The maths is one click away when you want it. A lesson leads on to questions for you to work out on paper.
+**44 short lessons** under **Learn, Explore**, from Kirchhoff's laws to PWM inverters. Each asks three or four questions and gives you one or two things to move and a goal to reach. The maths is one click away when you want it. A lesson leads on to questions for you to work out on paper.
 
 | | |
 |---|---|

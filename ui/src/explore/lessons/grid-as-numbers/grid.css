@@ -1,0 +1,11 @@
+.gn-line { stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-linecap: round; }
+.gn-line.is-yours { stroke: var(--ee-color-primary); }
+.gn-line.is-gone { stroke-dasharray: 4 8; }
+.gn-town { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 3; }
+.gn-town.is-empty { fill: var(--ee-color-surface-soft); stroke-dasharray: 4 4; }
+.gn-cell { fill: var(--ee-color-primary); }
+.gn-cell.is-self { fill: var(--ee-color-ink); }
+.gn-frame { fill: var(--ee-color-surface-soft); stroke: var(--ee-color-hairline-strong, #b7c0cc); }
+.gn-mark { fill: var(--ee-color-primary-tint); }
+.cx-chart .gn-num { font-size: 24px; font-weight: 600; fill: var(--ee-color-ink); font-variant-numeric: tabular-nums; }
+.cx-chart .gn-name { font-size: 18px; font-weight: 650; fill: var(--ee-color-ink); stroke: none; }
