@@ -176,17 +176,21 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
 
   const stageSubject = tab === "revision" ? "maths" : tab === "explore" ? "signals" : "circuits";
 
+  if (tab === "explore" && !focus) {
+    return <ExplorePage lessonId={null} onNavigate={onNavigate} />;
+  }
+
   return (
     <div className="page-column learn-page bc-learn-full">
       <div className={`bc-page-stage${tab === "revision" ? " bc-page-stage-tight" : ""}`} data-subject={stageSubject}>
         <div className="bc-page-stage-in">
           <div className="bc-stage-pills">
             <div className="rv-segmented" role="tablist" aria-label="Learn sections">
-              <button type="button" role="tab" aria-selected={tab === "semesters"} onClick={() => onNavigate?.({ view: "learn" })}>
-                Semesters
-              </button>
               <button type="button" role="tab" aria-selected={tab === "explore"} onClick={() => onNavigate?.({ view: "learn", tab: "explore" })}>
-                Explore
+                Lessons
+              </button>
+              <button type="button" role="tab" aria-selected={tab === "semesters"} onClick={() => onNavigate?.({ view: "learn", tab: "semesters" })}>
+                Semesters
               </button>
               <button type="button" role="tab" aria-selected={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
                 Revision map

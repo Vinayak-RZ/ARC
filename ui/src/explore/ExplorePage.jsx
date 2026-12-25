@@ -1,8 +1,9 @@
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { useForms } from "../solve/useForms.js";
 import { isFinished, LessonId, useDone } from "./progress.js";
-import { lessonAreas, lessonById } from "./registry.js";
+import { lessonById } from "./registry.js";
+import { LearnShelf } from "./LearnShelf.jsx";
 import "./kit/explore.css";
 import { bcSubject } from "../bcSubject.js";
 
@@ -44,9 +45,8 @@ function SolveLinks({ topics, onNavigate }) {
   );
 }
 
-/** Learn, Explore: the list of lessons, or one open lesson. */
+/** Learn, Explore: Vaidurya's full-screen 44-lesson shelf, or one open lesson. */
 export function ExplorePage({ lessonId, onNavigate }) {
-  const [find, setFind] = useState("");
   const lesson = lessonById(lessonId);
   const toList = () => onNavigate?.({ view: "learn", tab: "explore" });
   if (lesson) {
@@ -63,20 +63,11 @@ export function ExplorePage({ lessonId, onNavigate }) {
       </div>
     );
   }
-  const areas = lessonAreas(find);
   return (
-    <div className="cx-page">
-      <div className="cx-top">
-        <p className="cx-lede">Short lessons you learn by dragging things. Each one asks a few questions and takes a few minutes.</p>
-        <input type="search" className="rv-field" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a lesson or topic" aria-label="Find a lesson or topic" />
-      </div>
-      {areas.length ? null : <p className="cx-none" role="status">No lesson on “{find}” yet. <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>Look on the revision map</button></p>}
-      {areas.map(({ area, lessons }) => (
-        <section key={area} className="cx-area-list" data-subject={bcSubject(area)} aria-label={area}>
-          <h2>{area}</h2>
-          <div>{lessons.map((l) => <LessonLink key={l.id} lesson={l} onNavigate={onNavigate} />)}</div>
-        </section>
-      ))}
-    </div>
+    <LearnShelf
+      navActive="explore"
+      onOpenLesson={(id) => onNavigate?.({ view: "learn", tab: "explore", focus: id })}
+      onNavigate={onNavigate}
+    />
   );
 }

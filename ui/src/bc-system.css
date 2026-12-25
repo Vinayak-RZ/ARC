@@ -272,7 +272,7 @@
 .product-shell.is-bc-bleed.is-bc-explore { --bc-topbar-bg: #dc6d34; --bc-topbar-on: #1b2430; }
 .product-shell.is-bc-bleed.is-bc-roadmap { --bc-topbar-bg: #6c5ba8; --bc-topbar-on: #ffffff; }
 .product-shell.is-bc-bleed.is-bc-solve   { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
-.product-shell.is-bc-bleed.is-bc-practise{ --bc-topbar-bg: #ffc53d; --bc-topbar-on: #1b2430; }
+.product-shell.is-bc-bleed.is-bc-practise{ --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
 .product-shell.is-bc-bleed.is-bc-studios { --bc-topbar-bg: #2f7340; --bc-topbar-on: #ffffff; }
 .product-shell.is-bc-bleed.is-bc-workspaces { --bc-topbar-bg: #4a596c; --bc-topbar-on: #ffffff; }
 

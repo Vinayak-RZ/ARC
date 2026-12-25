@@ -56,8 +56,8 @@ export function normalizeView(view) {
   return VIEWS.includes(v) ? v : "home";
 }
 
-/** Learn's sections; anything else in the address means the semester list. */
-export const learnTabOf = (view, tab) => (view === "learn" && ["revision", "explore", "formulas", "paper"].includes(tab) ? tab : "semesters");
+/** Learn's sections; anything else in the address opens the 44-lesson shelf. */
+export const learnTabOf = (view, tab) => (view === "learn" && ["semesters", "revision", "explore", "formulas", "paper"].includes(tab) ? tab : "explore");
 
 function bootRouteFromUrl() {
   if (typeof window === "undefined") return {};
@@ -88,7 +88,7 @@ export const useLayout = create((set) => ({
   currentRunId: _bootRoute.currentRunId ?? null,
   view: _bootRoute.view ?? "home",
   learnSubjectId: _bootRoute.learnSubjectId ?? null,
-  learnTab: _bootRoute.learnTab ?? "semesters",
+  learnTab: _bootRoute.learnTab ?? "explore",
   revisionFocus: _bootRoute.revisionFocus ?? null,
   studioTab: _bootRoute.studioTab ?? "home",
   studioRunId: _bootRoute.studioRunId ?? null,

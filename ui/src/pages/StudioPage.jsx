@@ -10,6 +10,7 @@ import { BENCH } from "../studio-engine/bench/fields.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY, LAB_TITLES } from "../studio-engine/labs/registry.js";
 import { bcSubject } from "../bcSubject.js";
+import { StudiosShelf } from "./StudiosShelf.jsx";
 
 const LAB_LOADERS = {
   rectifier: () => import("../studio-engine/labs/RectifierLab.jsx"),
@@ -184,61 +185,11 @@ export function StudioPage({ onNavigate }) {
   return (
     <div className={`studio-page page-column${inWorkspace ? " studio-page-workspace" : " studio-home"}`}>
       {!inWorkspace ? (
-        <PageHeader
-          className="studio-home-header"
-          title="Studios"
-        />
+        <h1 className="visually-hidden">Studios</h1>
       ) : name ? <h1 className="visually-hidden">{name}</h1> : null}
 
       {tab === "home" || tab === "diagrams" ? (
-        <>
-          <div className="bc-page-stage" data-subject="machines">
-            <div className="bc-page-stage-in">
-              <h2 className="bc-page-stage-title">Studios.</h2>
-              <p className="bc-page-stage-lede">Build circuits, tune loops, design logic, and test power systems live on this machine.</p>
-            </div>
-          </div>
-          <div className="bc-page-body rv-studios">
-          <section aria-labelledby="studio-build-heading">
-            <div className="rv-panel-head">
-              <h2 id="studio-build-heading">Build</h2>
-            </div>
-            <div className="rv-studio-list">
-              {PRIMARY.map((w) => (
-                <BuildStudio key={w.id} studio={w} onOpen={() => openWorkspace(w.tab)} />
-              ))}
-            </div>
-          </section>
-          <section aria-labelledby="studio-study-heading">
-            <div className="rv-panel-head">
-              <h2 id="studio-study-heading">Study a topic</h2>
-            </div>
-            <div className="rv-group-grid">
-              {GROUPS.map((g) => (
-                <section key={g.title} className="rv-panel" data-subject={bcSubject(g.title)} aria-label={g.title}>
-                  <h3 className="rv-group-title">{g.title}</h3>
-                  <ul className="rv-rows is-tight">
-                    {g.tabs
-                      .map((t) => STUDIO_WORKSPACES.find((w) => w.tab === t))
-                      .filter(Boolean)
-                      .map((w) => (
-                        <li key={w.id}>
-                          <button type="button" className="rv-row" onClick={() => openWorkspace(w.tab)}>
-                            <span className="rv-row-main">
-                              <span className="rv-row-title">{w.title}</span>
-                              <span className="rv-row-meta">{w.blurb}</span>
-                            </span>
-                            <ArrowRight size={14} aria-hidden className="rv-row-go" />
-                          </button>
-                        </li>
-                      ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          </section>
-          </div>
-        </>
+        <StudiosShelf onOpen={(workspaceTab) => openWorkspace(workspaceTab)} />
       ) : null}
 
       {tab === "control" ? (

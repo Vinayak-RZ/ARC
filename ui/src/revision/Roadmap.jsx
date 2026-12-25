@@ -1,477 +1,721 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Search } from "lucide-react";
-import { LessonArt } from "../explore/ExplorePage.jsx";
-import { isFinished, useDone } from "../explore/progress.js";
-import { lessonsForTopic } from "../explore/registry.js";
-import "./revision.css";
-import "../explore/kit/explore.css";
-import "./roadmap.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LESSONS } from "../explore/registry.js";
+import { FormulaList } from "./Formulas.jsx";
+import { useConfidence } from "./useRevision.js";
+import { useStageTopBar } from "../bcSubject.js";
 import "./roadmap-bc.css";
-import { rescuePath, searchConcepts } from "./graph.js";
-import { buildStages, COLUMNS, highlight, stageLesson } from "./roadmap.js";
-import { ConceptPanel, EdgePanel } from "./RevisionPanel.jsx";
-import { PathTray } from "./PathTray.jsx";
-import { SubjectPicture } from "./SubjectPictures.jsx";
 
-function BoardTopic({ topic, selected, step, next, dim, onSelect }) {
-  const state = selected ? " is-selected" : step ? " is-step" : next ? " is-next" : dim ? " is-dim" : "";
-  return (
-    <li>
-      <button
-        type="button"
-        className={`rd-topic lane-${topic.lane}${state}`}
-        data-topic={topic.id}
-        aria-pressed={selected}
-        onClick={() => onSelect(selected ? null : topic.id)}
-      >
-        {step ? (
-          <span className="rd-step">
-            <span className="visually-hidden">Step </span>
-            {step}
-          </span>
-        ) : null}
-        <span>{topic.title}</span>
-        {next ? <span className="rd-next">next</span> : null}
-      </button>
-    </li>
-  );
+/* Faithful React port of docs/design/colour-and-wire/map.html.
+   Nine stacked full-width subject bands on ONE continuous snaking wire with
+   white circular topic nodes, custom SVG icons, Arc drag token, prerequisite
+   highlighting, and sticky bottom bar. */
+
+const AREA_ORDER = ["maths", "electronics", "signals", "circuits", "control", "machines", "measure", "power", "pe"];
+const SUN = "#ffc53d";
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const svgEl = (tag, attrs = {}, parent) => {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  parent?.append(n);
+  return n;
+};
+
+const sayText = (t = "") =>
+  String(t)
+    .replace(/d2delta\/dt2/g, "d²δ/dt²")
+    .replace(/\(delta\)/g, "(δ)")
+    .replace(/\b(omega|phi|lambda|alpha|pi)\b/g, (w) => ({ omega: "ω", phi: "φ", lambda: "λ", alpha: "α", pi: "π" })[w])
+    .replace(/\bj ω/g, "jω")
+    .replace(/\bk φ/g, "kφ")
+    .replace(/\broot 3\b/g, "√3")
+    .replace(/\b(ω|φ) (?=[ω=LC])/g, "$1");
+
+/* Topics that share a lesson share its picture, so each gets its own crisp icon. */
+const PIC = {
+  "bjt-fet": ["M8 22H26M26 8V36M26 17L44 6M26 27L44 38", "M34 37L44 38L40 29"],
+  laplace: ["M8 22H56M32 4V40", "M14 9l8 8M22 9l-8 8M14 27l8 8M22 27l-8 8"],
+  "three-phase": ["M4 22q7-26 14 0t14 0t14 0t14 0", "M4 10q9 26 18 14t14-14t14 14t10 8"],
+  "magnetic-circuits": ["M14 6H50V38H14ZM24 15H40V29H24Z", "M9 14H19M9 22H19M9 30H19"],
+  twoport: ["M18 6H46V38H18Z", "M4 13H18M4 31H18M46 13H60M46 31H60"],
+  tf: ["M14 6H50V38H14ZM4 22H14M50 22H60", "M22 22H42M32 12V16M27 31H37"],
+  "root-locus": ["M6 22H26M26 22Q30 22 32 14T38 4M26 22Q30 22 32 30T38 40", "M3 19l6 6M9 19l-6 6M46 4V40"],
+  "freq-resp": ["M8 4V38H58", "M8 12H28L52 34"],
+  "short-circuit": ["M4 22H22M42 22H60", "M36 3L24 23H36L28 41"],
+  lfc: ["M6 12H58", "M6 12H18Q22 38 28 30T42 20T58 19"],
+  "dc-machine": ["M32 7a15 15 0 1 0 .1 0M4 22H17M47 22H60", "M25 29V15L32 24L39 15V29"],
+  "p-devices": ["M6 22H22M42 22H58M22 9V35L42 22ZM42 9V35", "M42 26L52 38"],
+  drives: ["M32 7a15 15 0 1 0 .1 0", "M12 34A24 24 0 0 1 12 10M8 14L12 9L17 13M52 10A24 24 0 0 1 52 34M56 30L52 35L47 31"],
+};
+
+function lessonForTopic(id) {
+  return LESSONS.filter((l) => (l.topics || []).includes(id)).sort(
+    (a, b) => a.topics.indexOf(id) - b.topics.indexOf(id) || a.topics.length - b.topics.length,
+  )[0];
 }
 
-function BoardTopics({ stage, selId, lit, hits, onSelect }) {
-  return (
-    <ul className="rd-topics">
-      {stage.topics.map((t) => (
-        <BoardTopic
-          key={t.id}
-          topic={t}
-          selected={t.id === selId}
-          step={lit?.steps.get(t.id)}
-          next={lit?.next.has(t.id)}
-          dim={lit ? true : hits ? !hits.has(t.id) : false}
-          onSelect={onSelect}
-        />
-      ))}
-    </ul>
-  );
-}
+export function Roadmap({ index, onNavigate, focus }) {
+  const { map: conf = {}, set: setLevel } = useConfidence();
+  const pageRef = useRef(null);
+  const lanesRef = useRef(null);
+  const wireRef = useRef(null);
+  const arcRef = useRef(null);
 
-/** Every topic on one page in framed groups. Selecting one draws its direct links. */
-function Board({ stages, index, selId, ...rest }) {
-  const ref = useRef(null);
-  const [lines, setLines] = useState([]);
+  const [query, setQuery] = useState("");
+  const [goal, setGoal] = useState(null);
+  const [at, setAt] = useState(0);
+  const [wide, setWide] = useState(false);
+  const [toured, setToured] = useState(false);
 
-  const measure = useCallback(() => {
-    const root = ref.current;
-    if (!root || !selId) return setLines([]);
-    const box = root.getBoundingClientRect();
-    const scale = root.currentCSSZoom || 1;
-    const at = (id) => root.querySelector(`[data-topic="${id}"]`)?.getBoundingClientRect();
-    const edges = [...(index.inn.get(selId) || []), ...(index.out.get(selId) || [])];
-    return setLines(
-      edges.flatMap((e) => {
-        const a = at(e.from);
-        const b = at(e.to);
-        if (!a || !b) return [];
-        const sameCol = Math.abs(a.left - b.left) < 40;
-        const right = b.left > a.left;
-        const x1 = ((sameCol || !right ? a.left : a.right) - box.left) / scale;
-        const x2 = ((sameCol || right ? b.left : b.right) - box.left) / scale;
-        const y1 = (a.top + a.height / 2 - box.top) / scale;
-        const y2 = (b.top + b.height / 2 - box.top) / scale;
-        const mid = sameCol ? Math.min(x1, x2) - 14 : (x1 + x2) / 2;
-        return [{ key: `${e.from}>${e.to}`, kind: e.kind, d: `M${x1} ${y1}H${mid}V${y2}H${x2}`, x2, y2 }];
-      }),
-    );
-  }, [index, selId]);
+  const syncBar = useStageTopBar("maths");
+  useEffect(() => syncBar(), [syncBar]);
 
-  useLayoutEffect(() => {
-    measure();
-    if (typeof ResizeObserver === "undefined" || !ref.current) return undefined;
-    const ro = new ResizeObserver(measure);
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, [measure]);
+  const model = useMemo(() => {
+    const concepts = [...index.byId.values()];
+    const needsOf = (id) => (index.inn.get(id) || []).filter((e) => e.kind === "needs").map((e) => e.from);
+    const opensOf = (id) => (index.out.get(id) || []).filter((e) => e.kind === "needs").map((e) => e.to);
 
-  return (
-    <div className="rd-board" ref={ref}>
-      {COLUMNS.map((col, i) => (
-        <section key={col.id} className="rd-col" aria-labelledby={`rd-col-${col.id}`}>
-          <h2 id={`rd-col-${col.id}`} className="rd-col-name">
-            <span className="rd-stage-n">{i + 1}</span>
-            {col.label}
-          </h2>
-          {stages
-            .filter((s) => col.lanes.includes(s.lane))
-            .map((s) => (
-              <section key={s.lane} className={`rd-frame lane-${s.lane}`} aria-labelledby={`rd-f-${s.lane}`}>
-                <h3 id={`rd-f-${s.lane}`}>{s.label}</h3>
-                <BoardTopics stage={s} selId={selId} {...rest} />
-              </section>
-            ))}
-        </section>
-      ))}
-      <svg className="rd-lines" aria-hidden="true">
-        {lines.map((l) => (
-          <g key={l.key} className={l.kind === "helps" ? "is-helps" : undefined}>
-            <path d={l.d} />
-            <circle cx={l.x2} cy={l.y2} r="3.5" />
-          </g>
-        ))}
-      </svg>
-    </div>
-  );
-}
+    const left = concepts
+      .map((c, i) => [c, i])
+      .sort((a, b) => (a[0].sem ?? 9) - (b[0].sem ?? 9) || a[1] - b[1])
+      .map((x) => x[0].id);
+    const rank = new Map();
+    while (left.length) {
+      const idx = left.findIndex((id) => needsOf(id).every((n) => rank.has(n)));
+      rank.set(left.splice(Math.max(0, idx), 1)[0], rank.size);
+    }
 
-/** Reworked Big colour + Live wire Roadmap:
- *  - Large live subject pictures (>=200px tall on desktop)
- *  - Plain dots for topics, big circle ONLY for the selected one
- *  - Left-to-right wire returning down the left margin
- *  - Folded lit route on selection (toggleable to show all topics)
- *  - Battery start symbol + unclipped ground ending. */
-function BigColourRoadmap({ index, stages, selId, lit, hits, folded, onToggleFold, labelOf, onSelect, onNavigate }) {
-  const done = useDone();
-  const totalCount = index.byId.size;
-  const routeSet = useMemo(() => {
-    if (!selId || !lit) return null;
-    return new Set([selId, ...lit.steps.keys()]);
-  }, [selId, lit]);
+    const presentLanes = AREA_ORDER.filter((l) => index.lanes.has(l) || concepts.some((c) => c.lane === l));
+    const extraLanes = [...index.lanes.keys()].filter((l) => !presentLanes.includes(l));
+    const allLaneIds = [...presentLanes, ...extraLanes];
 
-  const showFolded = Boolean(selId && folded && routeSet);
+    const lanes = allLaneIds
+      .map((l) => ({
+        id: l,
+        label: index.lanes.get(l)?.label || l,
+        list: concepts
+          .filter((c) => c.lane === l)
+          .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
+          .map((c) => c.id),
+      }))
+      .filter((x) => x.list.length > 0);
 
-  return (
-    <ol className="rd-bc-bands">
-      {stages.map((stage) => {
-        const lesson = stageLesson(stage, lessonsForTopic, (id) => isFinished(done, id));
-        const visibleTopics = showFolded ? stage.topics.filter((t) => routeSet.has(t.id)) : stage.topics;
-        const hiddenInStage = showFolded && visibleTopics.length === 0;
-        return (
-          <li
-            key={stage.lane}
-            className="rd-bc-band"
-            data-subject={stage.lane}
-            aria-labelledby={`rd-${stage.lane}`}
-          >
-            <div className="rd-bc-band-in">
-              <div className="rd-bc-return-wire" aria-hidden="true" />
-              <div className="rd-bc-band-side">
-                <h2 id={`rd-${stage.lane}`} className="rd-bc-stage-head">
-                  <span className="rd-bc-stage-num">{stage.n}</span>
-                  <span>{stage.label}</span>
-                </h2>
-                <p className="rd-bc-builds">
-                  {stage.buildsOn.length
-                    ? `Builds on ${stage.buildsOn.map(labelOf).join(", ")}`
-                    : stage.n === 1
-                      ? "Start here"
-                      : "Needs nothing earlier"}
-                </p>
-                {!hiddenInStage ? <SubjectPicture lane={stage.lane} /> : null}
-                {lesson ? (
-                  <button
-                    type="button"
-                    className="rd-lesson"
-                    onClick={() => onNavigate({ view: "learn", tab: "explore", focus: lesson.id })}
-                  >
-                    <LessonArt art={lesson.art} />
-                    <span>
-                      <strong>{lesson.title}</strong>
-                      <span>
-                        Try it, {lesson.minutes} min <ArrowRight size={14} aria-hidden />
-                      </span>
-                    </span>
-                  </button>
-                ) : null}
-              </div>
-
-              {hiddenInStage ? (
-                <p className="rd-bc-builds" style={{ paddingBlock: 12 }}>
-                  Nothing from {stage.label} is needed for this route.
-                </p>
-              ) : (
-                <ul className="rd-bc-wire-list">
-                  {visibleTopics.map((topic) => {
-                    const selected = topic.id === selId;
-                    const step = lit?.steps.get(topic.id);
-                    const next = lit?.next.has(topic.id);
-                    const onRoute = Boolean(selected || step);
-                    const dim = selId ? !onRoute && !next : hits ? !hits.has(topic.id) : false;
-                    return (
-                      <li
-                        key={topic.id}
-                        className={`rd-bc-topic-li${onRoute ? " is-route" : ""}${dim ? " is-dim" : ""}`}
-                      >
-                        <button
-                          type="button"
-                          className={`rd-topic${selected ? " is-selected" : step ? " is-step" : next ? " is-next" : dim ? " is-dim" : ""}`}
-                          data-topic={topic.id}
-                          aria-pressed={selected}
-                          onClick={() => onSelect(selected ? null : topic.id)}
-                        >
-                          <span className="rd-bc-dot" aria-hidden="true">
-                            {step ? <span className="rd-step">{step}</span> : selected ? "•" : null}
-                          </span>
-                          <span className="rd-bc-topic-label">
-                            {topic.title}
-                            {next ? <span className="rd-next">next</span> : null}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          </li>
-        );
-      })}
-      {showFolded ? (
-        <li className="rd-bc-folded-bar">
-          <span>Showing {routeSet.size} of {totalCount} topics on this route.</span>
-          <button type="button" className="bc-btn is-ghost" onClick={onToggleFold}>
-            Show all {totalCount} topics
-          </button>
-        </li>
-      ) : null}
-    </ol>
-  );
-}
-
-export function Roadmap({ index, variant, onNavigate, focus }) {
-  const initialFromHash = () => {
-    if (typeof window === "undefined") return null;
-    const h = window.location.hash.replace(/^#/, "");
-    return h && index.byId.has(h) ? h : null;
-  };
-  const [selId, setSelId] = useState(() => (focus && index.byId.has(focus) ? focus : initialFromHash()));
-  const [edge, setEdge] = useState(null);
-  const [pathTarget, setPathTarget] = useState(null);
-  const [q, setQ] = useState("");
-  const [folded, setFolded] = useState(true);
-  const rootRef = useRef(null);
-  const asideRef = useRef(null);
-
-  const stages = useMemo(() => buildStages(index), [index]);
-  const lit = useMemo(() => highlight(index, selId), [index, selId]);
-  const hits = useMemo(() => (q.trim() ? new Set(searchConcepts(index, q, 100)) : null), [index, q]);
-  const pathIds = useMemo(() => (pathTarget ? rescuePath(index, pathTarget) : []), [index, pathTarget]);
-  const labelOf = useCallback((lane) => index.lanes.get(lane)?.label || lane, [index]);
-
-  const select = useCallback((id) => {
-    setEdge(null);
-    setSelId(id);
-    if (!id) setPathTarget(null);
-    else setFolded(true);
-  }, []);
-
-  const jump = useCallback(
-    (id) => {
-      select(id);
-      const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      setTimeout(() => {
-        rootRef.current?.querySelector(`[data-topic="${id}"]`)?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
-      }, 30);
-    },
-    [select],
-  );
-
-  const close = useCallback(() => {
-    const id = selId;
-    select(null);
-    rootRef.current?.querySelector(`[data-topic="${id}"]`)?.focus({ preventScroll: true });
-  }, [select, selId]);
-
-  // Design bug fix: respond to hashchange after load!
-  useEffect(() => {
-    const onHash = () => {
-      const h = window.location.hash.replace(/^#/, "");
-      if (h && index.byId.has(h)) jump(h);
+    const study = lanes.flatMap((x) => x.list);
+    const place = new Map(study.map((id, i) => [id, i]));
+    const reach = (id, step) => {
+      const seen = new Set();
+      const walk = (x) =>
+        step(x).forEach((n) => {
+          if (!seen.has(n)) {
+            seen.add(n);
+            walk(n);
+          }
+        });
+      walk(id);
+      return seen;
     };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, [index, jump]);
+    const pathTo = (id) => [...reach(id, needsOf), id].sort((a, b) => (place.get(a) ?? 0) - (place.get(b) ?? 0));
+    return { lanes, study, place, needsOf, opensOf, reach, pathTo };
+  }, [index]);
 
-  useEffect(() => {
-    if (selId) rootRef.current?.querySelector(`[data-topic="${selId}"]`)?.scrollIntoView({ block: "center" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const knownSet = useMemo(() => {
+    const s = new Set();
+    for (const id of model.study) {
+      if (conf[id] === "solid") s.add(id);
+    }
+    return s;
+  }, [conf, model.study]);
 
+  const trip = useMemo(() => (goal ? model.pathTo(goal) : []), [goal, model]);
+
+  const wireStateRef = useRef({
+    full: null,
+    len: 0,
+    spot: [],
+    samples: [],
+    hots: [],
+    place: 0,
+    anim: 0,
+    at: 0,
+    goal: null,
+    trip: [],
+  });
+
+  const updateHot = useCallback(() => {
+    const ws = wireStateRef.current;
+    const g = ws.goal;
+    const tr = ws.trip;
+    if (!ws.hots.length || !ws.spot.length) return;
+    const a0 = g && tr.length ? ws.spot[model.place.get(tr[0])]?.s ?? 0 : 0;
+    const b0 = g ? Math.min(ws.place, ws.spot[model.place.get(g)]?.s ?? 0) : 0;
+    for (const [p, a, b, d] of ws.hots) {
+      const x = Math.max(a, a0);
+      const y = Math.min(b, b0);
+      if (y - x > 1) {
+        p.setAttribute("d", d);
+        p.setAttribute("stroke-dasharray", `0 ${x} ${y - x} ${ws.len}`);
+      } else {
+        p.removeAttribute("d");
+      }
+    }
+  }, [model.place]);
+
+  const putArc = useCallback(
+    (s, skipAt = false) => {
+      const ws = wireStateRef.current;
+      const arc = arcRef.current;
+      if (!ws.full || !arc || !ws.spot.length) return;
+      ws.place = clamp(s, 0, ws.len);
+      const p = ws.full.getPointAtLength(ws.place);
+      arc.style.transform = `translate(${p.x}px,${p.y}px)`;
+      if (!skipAt && !ws.goal) {
+        let best = 0;
+        for (let i = 0; i < ws.spot.length; i++) {
+          if (Math.abs(ws.spot[i].s - ws.place) < Math.abs(ws.spot[best].s - ws.place)) best = i;
+        }
+        if (best !== ws.at) {
+          ws.at = best;
+          setAt(best);
+        }
+      }
+      if (ws.goal) updateHot();
+    },
+    [updateHot],
+  );
+
+  // Build snaking SVG wire across all 9 subject bands
   useEffect(() => {
-    if (!selId) return undefined;
+    const page = pageRef.current;
+    const lanesEl = lanesRef.current;
+    const root = wireRef.current;
+    if (!page || !lanesEl || !root || !model.lanes.length) return undefined;
+
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let lastW = 0;
+    let beads = [];
+    let raf = 0;
+
+    const build = () => {
+      const W = page.clientWidth;
+      if (W < 100) return;
+      lastW = W;
+      const sm = W <= 720;
+      const cols = sm ? 3 : W < 1180 ? 4 : 6;
+      const ROW = sm ? 156 : 158;
+      const dot = sm ? 35 : 44;
+      const R = 24;
+      root.replaceChildren();
+      const ws = wireStateRef.current;
+      ws.hots = [];
+      ws.spot = [];
+
+      let d = "";
+      let back = false;
+      let x0 = sm ? 14 : 40;
+      let x1 = sm ? W - 14 : W - 25;
+      const tops = [];
+      const P = page.getBoundingClientRect().top;
+
+      model.lanes.forEach(({ list }, li) => {
+        const sec = lanesEl.children[li];
+        const area = sec?.querySelector(".cw-map-stops");
+        if (!sec || !area) return;
+        const rows = Math.ceil(list.length / cols);
+        const per = Array.from({ length: rows }, (_, r) => Math.floor(list.length / rows) + (r < list.length % rows ? 1 : 0));
+        area.style.height = `${rows * ROW + (sm ? 26 : 62)}px`;
+        const b = area.getBoundingClientRect();
+        const left = b.left - page.getBoundingClientRect().left;
+        const w = b.width;
+        x0 = sm ? 14 : left - 14;
+        x1 = sm ? W - 14 : W - 25;
+        tops.push(sec.getBoundingClientRect().top - P);
+        let i = 0;
+        per.forEach((n, r) => {
+          const y = b.top - P + (sm ? 4 : 36) + dot + r * ROW;
+          const cw = w / n;
+          const from = back ? x1 : x0;
+          const to = back ? x0 : x1;
+          const s = back ? -1 : 1;
+          if (!d) d = `M${from} ${tops[0] - 10}V${y - R}`;
+          else d += `V${y - R}`;
+          d += `Q${from} ${y} ${from + s * R} ${y}H${to - s * R}Q${to} ${y} ${to} ${y + R}`;
+          for (let k = 0; k < n; k++, i++) {
+            const c = back ? n - 1 - k : k;
+            const x = left + cw * (c + 0.5);
+            const btn = area.children[i];
+            if (btn) {
+              const bw = Math.min(cw - 6, 190);
+              btn.style.left = `${x - left - bw / 2}px`;
+              btn.style.top = `${y - dot - (b.top - P)}px`;
+              btn.style.width = `${bw}px`;
+            }
+            ws.spot.push({ x, y, s: 0 });
+          }
+          back = !back;
+        });
+      });
+
+      const last = lanesEl.getBoundingClientRect().bottom - P;
+      const gy = last - (sm ? 260 : 190);
+      const gx = back ? x1 : x0;
+      const fullPath = svgEl("path", { d: `${d}V${gy}`, fill: "none" }, root);
+      const len = fullPath.getTotalLength();
+      ws.full = fullPath;
+      ws.len = len;
+      root.setAttribute("viewBox", `0 0 ${W} ${page.scrollHeight}`);
+
+      const samples = [];
+      for (let s = 0; s <= len; s += 6) {
+        const pt = fullPath.getPointAtLength(s);
+        samples.push([pt.x, pt.y, s]);
+      }
+      ws.samples = samples;
+      ws.spot.forEach((p) => {
+        let best = 1e9;
+        for (const [x, y, s] of samples) {
+          const q = Math.abs(x - p.x) + Math.abs(y - p.y) * 3;
+          if (q < best) {
+            best = q;
+            p.s = s;
+          }
+        }
+      });
+
+      tops.push(last);
+      const cuts = tops.map((t, i) => (i ? samples.find((p) => p[1] >= t - 3)?.[2] ?? len : 0));
+      const g = svgEl("g", {}, root);
+      const pathD = fullPath.getAttribute("d");
+      model.lanes.forEach((_, i) => {
+        const cs = getComputedStyle(lanesEl.children[i]);
+        const a = cuts[i];
+        const b = cuts[i + 1];
+        svgEl(
+          "path",
+          {
+            class: "w",
+            stroke: cs.getPropertyValue("--on").trim() || "#fff",
+            d: pathD,
+            "stroke-dasharray": `0 ${a} ${b - a} ${len}`,
+            style: "stroke-linecap:butt",
+          },
+          g,
+        );
+        const hotEl = svgEl("path", { class: "hot", stroke: cs.getPropertyValue("--hi").trim() || SUN }, g);
+        ws.hots.push([hotEl, a, b, pathD]);
+      });
+
+      svgEl(
+        "path",
+        {
+          class: "w",
+          stroke: "#fff",
+          d: `M${gx - 26 + (sm ? 16 : 0)} ${gy}h${sm ? 36 : 52}M${gx - (sm ? 5 : 16)} ${gy + 13}h${sm ? 20 : 32}M${gx - (sm ? 0 : 6)} ${gy + 26}h${sm ? 8 : 12}`,
+        },
+        g,
+      );
+
+      beads = model.lanes.map(({ id }, i) => {
+        const clipId = `cw-map-band-${i}`;
+        const y = i ? tops[i] : 0;
+        const cp = svgEl("clipPath", { id: clipId }, g);
+        svgEl("rect", { x: 0, y, width: W, height: Math.max(0, tops[i + 1] - y) }, cp);
+        return svgEl(
+          "path",
+          {
+            class: "beads",
+            "clip-path": `url(#${clipId})`,
+            d: pathD,
+            stroke: id === "power" ? "#fff" : SUN,
+            "stroke-dasharray": `0 ${sm ? 90 : 130}`,
+          },
+          g,
+        );
+      });
+
+      const targetId = ws.goal || model.study[ws.at];
+      const targetIdx = model.place.get(targetId) ?? 0;
+      putArc(ws.spot[targetIdx]?.s ?? 0, true);
+      updateHot();
+    };
+
+    build();
+    const ro = new ResizeObserver(() => {
+      if (page.clientWidth !== lastW) build();
+    });
+    ro.observe(page);
+    document.fonts?.ready?.then(build);
+
+    if (!calm) {
+      const t0 = performance.now();
+      const loop = (now) => {
+        const t = (now - t0) / 1000;
+        beads.forEach((b) => b.setAttribute("stroke-dashoffset", (-t * 36).toFixed(1)));
+        raf = requestAnimationFrame(loop);
+      };
+      raf = requestAnimationFrame(loop);
+    }
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [model, putArc, updateHot]);
+
+  const goTopic = useCallback(
+    (id) => {
+      const ws = wireStateRef.current;
+      cancelAnimationFrame(ws.anim);
+      setQuery("");
+      if (!id) {
+        ws.goal = null;
+        ws.trip = [];
+        setGoal(null);
+        updateHot();
+        return;
+      }
+      const tr = model.pathTo(id);
+      ws.goal = id;
+      ws.trip = tr;
+      const idx = model.place.get(id) ?? 0;
+      ws.at = idx;
+      setGoal(id);
+      setAt(idx);
+      setToured(true);
+
+      const a = ws.spot[model.place.get(tr[0])]?.s ?? 0;
+      const b = ws.spot[idx]?.s ?? 0;
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const seeY = (y, k = 1) => {
+        const page = pageRef.current;
+        if (!page) return;
+        const want = window.innerHeight * 0.42;
+        const d = y + page.getBoundingClientRect().top - want;
+        if (Math.abs(d) > 40) window.scrollBy(0, d * k);
+      };
+      if (calm || !ws.full) {
+        putArc(b, true);
+        if (ws.spot[idx]) seeY(ws.spot[idx].y);
+        return;
+      }
+      const t0 = performance.now();
+      const ms = Math.min(3200, 550 + Math.abs(b - a) * 0.5);
+      putArc(a, true);
+      let free = false;
+      const stop = () => { free = true; };
+      window.addEventListener("wheel", stop, { once: true, passive: true });
+      window.addEventListener("touchstart", stop, { once: true, passive: true });
+      const step = (now) => {
+        const k = clamp((now - t0) / ms, 0, 1);
+        const e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2;
+        putArc(a + (b - a) * e, true);
+        if (!free && ws.full) seeY(ws.full.getPointAtLength(ws.place).y, 0.16);
+        if (k < 1) ws.anim = requestAnimationFrame(step);
+      };
+      ws.anim = requestAnimationFrame(step);
+    },
+    [model, putArc, updateHot],
+  );
+
+  // Respect incoming focus prop (e.g. from SubjectPage topic link)
+  useEffect(() => {
+    if (focus && index.byId.has(focus)) {
+      const id = setTimeout(() => goTopic(focus), 80);
+      return () => clearTimeout(id);
+    }
+    return undefined;
+  }, [focus, index.byId, goTopic]);
+
+  // Drag Arc token along the continuous wire
+  useEffect(() => {
+    const arc = arcRef.current;
+    const page = pageRef.current;
+    if (!arc || !page) return undefined;
+
+    const onDown = (e) => {
+      e.preventDefault();
+      arc.focus({ preventScroll: true });
+      arc.setPointerCapture(e.pointerId);
+      cancelAnimationFrame(wireStateRef.current.anim);
+      if (wireStateRef.current.goal) goTopic(null);
+      setToured(true);
+    };
+    const onMove = (e) => {
+      if (!arc.hasPointerCapture(e.pointerId)) return;
+      const r = page.getBoundingClientRect();
+      const x = e.clientX - r.left - 30;
+      const y = e.clientY - r.top + 34;
+      let best = 1e9;
+      let s = wireStateRef.current.place;
+      for (const p of wireStateRef.current.samples) {
+        const q = (p[0] - x) ** 2 + (p[1] - y) ** 2;
+        if (q < best) {
+          best = q;
+          s = p[2];
+        }
+      }
+      putArc(s);
+      if (e.clientY > window.innerHeight * 0.7) window.scrollBy(0, 10);
+      else if (e.clientY < 110) window.scrollBy(0, -10);
+    };
+    const onUp = () => {
+      const ws = wireStateRef.current;
+      if (ws.spot[ws.at]) putArc(ws.spot[ws.at].s, true);
+    };
     const onKey = (e) => {
-      if (e.key === "Escape" && !e.defaultPrevented) close();
+      const ws = wireStateRef.current;
+      const next = {
+        ArrowRight: ws.at + 1,
+        ArrowDown: ws.at + 1,
+        ArrowLeft: ws.at - 1,
+        ArrowUp: ws.at - 1,
+        Home: 0,
+        End: model.study.length - 1,
+      }[e.key];
+      if (next == null) return;
+      e.preventDefault();
+      if (ws.goal) goTopic(null);
+      const idx = clamp(next, 0, model.study.length - 1);
+      ws.at = idx;
+      setAt(idx);
+      setToured(true);
+      if (ws.spot[idx]) {
+        putArc(ws.spot[idx].s, true);
+        const d = ws.spot[idx].y + page.getBoundingClientRect().top - window.innerHeight * 0.42;
+        if (Math.abs(d) > 40) window.scrollBy(0, d);
+      }
+    };
+    arc.addEventListener("pointerdown", onDown);
+    arc.addEventListener("pointermove", onMove);
+    arc.addEventListener("pointerup", onUp);
+    arc.addEventListener("keydown", onKey);
+    return () => {
+      arc.removeEventListener("pointerdown", onDown);
+      arc.removeEventListener("pointermove", onMove);
+      arc.removeEventListener("pointerup", onUp);
+      arc.removeEventListener("keydown", onKey);
+    };
+  }, [goTopic, model.study.length, putArc]);
+
+  // Escape closes expanded formulas or active route
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        if (wide) setWide(false);
+        else if (goal) goTopic(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selId, close]);
+  }, [wide, goal, goTopic]);
 
-  useEffect(() => {
-    asideRef.current?.querySelector(".rd-aside-scroll")?.scrollTo(0, 0);
-    const url = new URL(window.location.href);
-    if (selId) url.searchParams.set("focus", selId);
-    else url.searchParams.delete("focus");
-    window.history.replaceState({}, "", url);
-  }, [selId]);
+  const activeId = goal || model.study[at] || model.study[0];
+  const active = activeId ? index.byId.get(activeId) : null;
+  const activeLesson = activeId ? lessonForTopic(activeId) : null;
+  const firstCount = activeId ? model.reach(activeId, model.needsOf).size : 0;
+  const qNorm = query.trim().toLowerCase();
 
-  const totalCount = index.byId.size;
-  const routeCount = lit ? lit.steps.size + 1 : 0;
-  const selectedConcept = selId ? index.byId.get(selId) : null;
-
-  const firstNextTopic = useMemo(() => {
-    for (const s of stages) {
-      for (const t of s.topics) {
-        if ((index.inn.get(t.id) || []).filter((e) => e.kind === "needs").length === 0) return t.id;
-      }
+  const toggleKnown = (id, checked) => {
+    if (!id) return;
+    if (checked) {
+      [id, ...model.reach(id, model.needsOf)].forEach((x) => setLevel(x, "solid"));
+    } else {
+      [id, ...model.reach(id, model.opensOf)].forEach((x) => setLevel(x, null));
     }
-    return stages[0]?.topics[0]?.id || null;
-  }, [index, stages]);
+    setToured(true);
+  };
 
-  if (variant === "board") {
-    const shared = { stages, selId, lit, hits, onSelect: select };
-    return (
-      <div className={`rm-root rd-root${selId ? " has-aside" : ""}`} ref={rootRef} data-testid="rd-board">
-        <div className="rm-toolbar">
-          <div className="rm-search">
-            <Search size={14} aria-hidden />
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => { setQ(e.target.value); if (selId) select(null); }}
-              onKeyDown={(e) => { if (e.key === "Enter" && hits?.size) { jump([...hits][0]); setQ(""); } }}
-              placeholder="Find a topic"
-              aria-label="Find a topic"
-            />
-          </div>
-          <p className="rd-hint" role="status">
-            {hits
-              ? `${hits.size} ${hits.size === 1 ? "topic" : "topics"} found${hits.size ? ". Enter opens the best match." : ""}`
-              : lit
-                ? `${lit.steps.size ? "Numbered topics come first, in order" : "Nothing earlier is needed"}. ${lit.next.size ? `${lit.next.size} marked next.` : ""}`
-                : "Read left to right, or pick a topic to see its formulas and what it needs."}
-          </p>
-        </div>
-        <div className="rd-layout">
-          <Board index={index} {...shared} />
-          {selId ? (
-            <aside className="rd-aside" ref={asideRef} aria-label={`${selectedConcept.title} details`}>
-              <div className="rd-aside-scroll">
-                {pathTarget ? (
-                  <PathTray index={index} target={pathTarget} ids={pathIds} onSelect={jump} onClose={() => setPathTarget(null)} />
-                ) : null}
-                {edge ? (
-                  <EdgePanel index={index} edge={edge} onSelect={jump} onClose={() => setEdge(null)} />
-                ) : (
-                  <ConceptPanel key={selId} index={index} id={selId} onSelect={jump} onSelectEdge={setEdge} onRescue={setPathTarget} onNavigate={onNavigate} onClose={close} />
-                )}
-              </div>
-            </aside>
-          ) : null}
-        </div>
-      </div>
-    );
-  }
+  const handleNext = () => {
+    const id = model.study.find((x) => !knownSet.has(x) && model.needsOf(x).every((n) => knownSet.has(n)));
+    if (id) goTopic(id);
+  };
 
   return (
-    <div className={`rd-bc-root${selId ? " has-aside" : ""}`} ref={rootRef} data-testid="rd-roadmap">
-      <header className="rd-bc-hero">
-        <div className="rd-bc-hero-in">
-          <h2 className="rd-bc-hero-title">{totalCount} topics, one wire.</h2>
-          <p className="rd-bc-hero-sub">
-            One good order. Press a topic to see what it really needs.
-          </p>
-          <div className="rd-bc-toolbar">
-            <label className="rd-bc-search">
-              <Search size={18} aria-hidden="true" />
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => { setQ(e.target.value); if (selId) select(null); }}
-                onKeyDown={(e) => { if (e.key === "Enter" && hits?.size) { jump([...hits][0]); setQ(""); } }}
-                placeholder="Find a topic"
-                aria-label="Find a topic"
-              />
-            </label>
-            {firstNextTopic ? (
-              <button type="button" className="bc-btn" onClick={() => jump(firstNextTopic)}>
-                Start at the beginning
-              </button>
-            ) : null}
-            {selId ? (
-              <button type="button" className="bc-btn is-white" onClick={() => setFolded((f) => !f)}>
-                {folded ? `Show all ${totalCount} topics` : `Only what it needs (${routeCount})`}
-              </button>
-            ) : null}
-          </div>
-          {/* Wire explicitly starts at a battery symbol */}
-          <div className="rd-bc-battery-row">
-            <svg width="88" height="44" viewBox="0 0 88 44" aria-label="Wire starts at battery">
-              <line x1="16" y1="22" x2="16" y2="44" stroke="#ffffff" strokeWidth="7" strokeLinecap="round" />
-              <circle cx="16" cy="22" r="18" fill="#ffffff" />
-              <text x="16" y="27" textAnchor="middle" fill="#1b2430" style={{ font: "800 13px Geist, sans-serif" }}>+</text>
-              <line x1="34" y1="22" x2="72" y2="22" stroke="#ffd77a" strokeWidth="7" strokeLinecap="round" />
-            </svg>
-            <span className="rd-bc-battery-note" role="status">
-              {hits
-                ? `${hits.size} ${hits.size === 1 ? "topic" : "topics"} found${hits.size ? ". Press Enter to open." : ""}`
-                : selectedConcept
-                  ? `Showing route to ${selectedConcept.title} (${routeCount} ${routeCount === 1 ? "topic" : "topics"}).`
-                  : "Wire starts here and runs down through every subject."}
-            </span>
+    <div className={`cw-map${goal ? " trip" : ""}${toured || knownSet.size ? " toured" : ""}`} ref={pageRef}>
+      <section className="cw-map-open" data-subject="maths">
+        <div className="cw-map-open-in">
+          <h1>Your whole degree on one wire.</h1>
+          <div className="cw-map-look">
+            <input
+              type="search"
+              value={query}
+              placeholder="Find a topic"
+              aria-label="Find a topic"
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (goal) goTopic(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && qNorm) {
+                  const hit = model.study.find((id) => index.byId.get(id)?.title.toLowerCase().includes(qNorm));
+                  if (hit) goTopic(hit);
+                }
+              }}
+            />
+            <button type="button" className="cw-map-btn" onClick={handleNext}>
+              What next?
+            </button>
           </div>
         </div>
-      </header>
+      </section>
 
-      <div className="rd-bc-layout">
-        <BigColourRoadmap
-          index={index}
-          stages={stages}
-          selId={selId}
-          lit={lit}
-          hits={hits}
-          folded={folded}
-          onToggleFold={() => setFolded((f) => !f)}
-          labelOf={labelOf}
-          onSelect={select}
-          onNavigate={onNavigate}
-        />
-        {selId ? (
-          <aside className="rd-aside" ref={asideRef} aria-label={`${selectedConcept.title} details`}>
-            <div className="rd-aside-scroll">
-              {pathTarget ? (
-                <PathTray index={index} target={pathTarget} ids={pathIds} onSelect={jump} onClose={() => setPathTarget(null)} />
-              ) : null}
-              {edge ? (
-                <EdgePanel index={index} edge={edge} onSelect={jump} onClose={() => setEdge(null)} />
-              ) : (
-                <ConceptPanel key={selId} index={index} id={selId} onSelect={jump} onSelectEdge={setEdge} onRescue={setPathTarget} onNavigate={onNavigate} onClose={close} />
-              )}
+      <div ref={lanesRef}>
+        {model.lanes.map(({ id: laneId, label, list }) => (
+          <section key={laneId} className="cw-map-lane" data-subject={laneId}>
+            <h2>
+              {label}
+              <small>{list.length} topics</small>
+            </h2>
+            <div className="cw-map-stops">
+              {list.map((topicId) => {
+                const t = index.byId.get(topicId);
+                const art = PIC[topicId] || lessonForTopic(topicId)?.art || [];
+                const stepIdx = trip.indexOf(topicId);
+                const isStep = Boolean(goal && stepIdx >= 0);
+                const isGoal = topicId === goal;
+                const isKnown = knownSet.has(topicId);
+                const isMiss = Boolean(!goal && qNorm && !t?.title.toLowerCase().includes(qNorm));
+                const cls = [
+                  "cw-map-stop",
+                  isStep ? "step" : "",
+                  isGoal ? "goal" : "",
+                  isKnown ? "known" : "",
+                  isMiss ? "miss" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                return (
+                  <button
+                    key={topicId}
+                    type="button"
+                    className={cls}
+                    data-id={topicId}
+                    aria-pressed={isGoal}
+                    onClick={() => goTopic(topicId === goal ? null : topicId)}
+                  >
+                    <i>
+                      <svg viewBox="0 0 64 44" aria-hidden="true">
+                        {art.map((p, k) => (
+                          <path key={k} d={p} />
+                        ))}
+                      </svg>
+                    </i>
+                    <span>{t?.title}</span>
+                    {isStep && !isGoal ? <em>{stepIdx + 1}</em> : null}
+                  </button>
+                );
+              })}
             </div>
-          </aside>
-        ) : null}
+          </section>
+        ))}
       </div>
 
-      {/* Unclipped ending ground symbol */}
-      <footer className="rd-bc-end">
-        <p>{totalCount} topics mapped across {stages.length} subjects.</p>
-        <svg width="84" height="58" viewBox="0 0 84 58" aria-label="Ground">
-          <line x1="42" y1="0" x2="42" y2="24" stroke="#285fc5" strokeWidth="8" strokeLinecap="round" />
-          <circle cx="42" cy="9" r="6" fill="#ffd77a" />
-          <line x1="12" y1="24" x2="72" y2="24" stroke="#285fc5" strokeWidth="8" strokeLinecap="round" />
-          <line x1="22" y1="38" x2="62" y2="38" stroke="#285fc5" strokeWidth="8" strokeLinecap="round" />
-          <line x1="33" y1="51" x2="51" y2="51" stroke="#285fc5" strokeWidth="8" strokeLinecap="round" />
-        </svg>
-      </footer>
+      <svg id="cw-map-wire" ref={wireRef} aria-hidden="true" />
+      <div
+        id="cw-map-arc"
+        ref={arcRef}
+        role="slider"
+        tabIndex={0}
+        aria-label="Arc's place on the wire"
+        aria-valuemin={1}
+        aria-valuemax={model.study.length}
+        aria-valuenow={at + 1}
+        aria-valuetext={active?.title || ""}
+      >
+        <b>
+          <img src="/arc-icon.png" alt="" />
+        </b>
+        <span>Drag me</span>
+      </div>
 
-      {/* Compact mobile bar when a topic is selected (<=68px tall, never 170px!) */}
-      {selectedConcept ? (
-        <div className="rd-bc-mobile-bar">
-          <div style={{ minWidth: 0 }}>
-            <strong>{selectedConcept.title}</strong>
-            <span>{routeCount} {routeCount === 1 ? "topic" : "topics"} on route</span>
+      {active ? (
+        <aside className="cw-map-sheet" data-subject={active.lane} aria-live="polite" aria-label="About this stop">
+          <div className="cw-map-sheet-in">
+            <div>
+              <p className="of">
+                {index.lanes.get(active.lane)?.label || active.lane},{" "}
+                {firstCount ? `${firstCount} ${firstCount === 1 ? "topic" : "topics"} first` : "needs nothing earlier"}
+              </p>
+              <h3>{active.title}</h3>
+            </div>
+            <div className="cw-map-sheet-acts">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={knownSet.has(active.id)}
+                  onChange={(e) => toggleKnown(active.id, e.target.checked)}
+                />
+                I know this
+              </label>
+              {goal ? (
+                <button type="button" className="cw-map-link" onClick={() => goTopic(null)}>
+                  Whole wire
+                </button>
+              ) : firstCount ? (
+                <button type="button" className="cw-map-link" onClick={() => goTopic(active.id)}>
+                  Show the way here
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="cw-map-link"
+                aria-expanded={wide}
+                onClick={() => setWide((w) => !w)}
+              >
+                {wide ? "Less" : "Formulas"}
+              </button>
+              {activeLesson ? (
+                <button
+                  type="button"
+                  className="cw-map-btn"
+                  onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: activeLesson.id })}
+                >
+                  Open lesson, {activeLesson.minutes} min
+                </button>
+              ) : null}
+            </div>
+            {wide ? (
+              <div className="cw-map-more">
+                <div>
+                  <h4>Formulas</h4>
+                  {active.formulas?.length ? (
+                    <FormulaList formulas={active.formulas} />
+                  ) : (
+                    <p>No formulas listed for this topic.</p>
+                  )}
+                </div>
+                <div>
+                  <h4>In short</h4>
+                  <p>{sayText(active.idea || active.remember || "")}</p>
+                </div>
+                <div>
+                  {model.needsOf(active.id).length ? (
+                    <>
+                      <h4>Needs first</h4>
+                      <div className="cw-map-chips">
+                        {model.needsOf(active.id).map((id) => (
+                          <button key={id} type="button" className="cw-map-chip" onClick={() => goTopic(id)}>
+                            {index.byId.get(id)?.title || id}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                  {model.opensOf(active.id).length ? (
+                    <>
+                      <h4>Opens up</h4>
+                      <div className="cw-map-chips">
+                        {model.opensOf(active.id).map((id) => (
+                          <button key={id} type="button" className="cw-map-chip" onClick={() => goTopic(id)}>
+                            {index.byId.get(id)?.title || id}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
-          <button type="button" className="bc-btn" style={{ minHeight: 38, paddingInline: 14, fontSize: 13 }} onClick={close}>
-            Clear
-          </button>
-        </div>
+        </aside>
       ) : null}
     </div>
   );

@@ -1,0 +1,293 @@
+/* Exact React port of docs/design/big-colour/references/pages/studios/c.html.
+   Twelve vertical colour-spine blocks, one open with live interactive formula curve. */
+
+.bc-st-shelf {
+  display: flex;
+  width: 100%;
+  height: calc(100dvh - 48px);
+  min-height: 600px;
+  font-family: Geist, system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.bc-st-shelf *,
+.bc-st-shelf *::before,
+.bc-st-shelf *::after {
+  box-sizing: border-box;
+}
+.bc-st-blk {
+  position: relative;
+  flex: 0 0 clamp(36px, 3.3vw, 52px);
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--on);
+  transition: flex 0.55s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.bc-st-blk.on {
+  flex: 1 1 0;
+  min-width: 320px;
+}
+.bc-st-spine {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 clamp(14px, 1.35vw, 19px) Geist, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+.bc-st-spine span {
+  position: absolute;
+  left: 50%;
+  bottom: 58px;
+  writing-mode: vertical-rl;
+  transform: translateX(-50%) rotate(180deg);
+  white-space: nowrap;
+  transition: transform 0.25s;
+}
+.bc-st-spine:hover span {
+  transform: translateX(-50%) translateY(-14px) rotate(180deg);
+}
+.bc-st-spine:focus-visible {
+  outline: 4px solid currentColor;
+  outline-offset: -6px;
+}
+.bc-st-blk.on .bc-st-spine {
+  visibility: hidden;
+}
+
+.bc-st-page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  padding: 0 clamp(22px, 3vw, 40px) 44px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s;
+}
+.bc-st-blk.on .bc-st-page {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0.2s;
+}
+.bc-st-pic {
+  position: relative;
+  min-height: 0;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.bc-st-pic:active {
+  cursor: grabbing;
+}
+.bc-st-pic svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.bc-st-big {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 11;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.bc-st-big.many {
+  stroke-width: 5;
+}
+.bc-st-soft {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  opacity: 0.55;
+}
+.bc-st-ball {
+  fill: currentColor;
+  stroke: var(--bg);
+  stroke-width: 8;
+}
+.bc-st-page h2 {
+  margin: 0 0 0 -0.05em;
+  font-size: clamp(46px, 5.8vw, 108px);
+  line-height: 0.92;
+  letter-spacing: -0.055em;
+  font-weight: 700;
+  white-space: nowrap;
+  color: inherit;
+}
+.bc-st-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 20px 28px;
+  margin-top: 18px;
+}
+.bc-st-row p {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 500;
+  color: inherit;
+}
+.bc-st-pill {
+  display: inline-grid;
+  place-items: center;
+  min-height: 56px;
+  padding: 0 30px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--on);
+  color: var(--bg);
+  font: 650 19px Geist, system-ui, sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.bc-st-pill:hover {
+  transform: scale(1.04);
+}
+.bc-st-pill:focus-visible {
+  outline: 4px solid currentColor;
+  outline-offset: 3px;
+}
+.bc-st-label {
+  display: grid;
+  grid-template-columns: auto minmax(120px, 240px) auto;
+  align-items: center;
+  gap: 16px;
+  font-size: 17px;
+  margin-top: 4px;
+}
+.bc-st-label output {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 4.5em;
+}
+.bc-st-label input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  background: none;
+  cursor: grab;
+  border-radius: 24px;
+}
+.bc-st-label input[type="range"]:active {
+  cursor: grabbing;
+}
+.bc-st-label input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--on) 38%, transparent);
+}
+.bc-st-label input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 38px;
+  height: 38px;
+  margin-top: -15px;
+  border-radius: 50%;
+  background: var(--on);
+}
+.bc-st-label input[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--on) 38%, transparent);
+}
+.bc-st-label input[type="range"]::-moz-range-thumb {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--on);
+}
+
+@media (max-width: 1080px) {
+  .bc-st-blk {
+    flex: 0 0 44px;
+  }
+  .bc-st-blk.on {
+    flex-basis: calc(100% - 484px);
+  }
+  .bc-st-spine {
+    font-size: 16px;
+  }
+  .bc-st-page {
+    padding: 0 28px 40px;
+  }
+  .bc-st-page h2 {
+    font-size: clamp(50px, 7.5vw, 96px);
+  }
+}
+
+@media (max-width: 899px) {
+  .bc-st-shelf {
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    padding-bottom: 84px;
+  }
+  .bc-st-blk,
+  .bc-st-blk.on {
+    flex: 0 0 auto;
+    height: 52px;
+    transition: height 0.5s cubic-bezier(0.6, 0, 0.2, 1);
+  }
+  .bc-st-blk.on {
+    height: 540px;
+  }
+  .bc-st-spine span {
+    writing-mode: horizontal-tb;
+    left: 20px;
+    bottom: 13px;
+    transform: none;
+  }
+  .bc-st-spine:hover span {
+    transform: translateX(8px);
+  }
+  .bc-st-page {
+    width: 100%;
+    height: 540px;
+    inset: 0;
+    padding: 0 20px 24px;
+  }
+  .bc-st-page h2 {
+    font-size: 56px;
+  }
+  .bc-st-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .bc-st-row p {
+    font-size: 18px;
+  }
+  .bc-st-label {
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+    font-size: 16px;
+  }
+  .bc-st-label output {
+    min-width: 3.6em;
+    text-align: right;
+  }
+  .bc-st-big {
+    stroke-width: 8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bc-st-blk,
+  .bc-st-page,
+  .bc-st-spine span,
+  .bc-st-pill {
+    transition: none;
+  }
+}

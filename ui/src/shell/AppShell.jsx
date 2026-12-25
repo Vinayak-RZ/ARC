@@ -127,14 +127,16 @@ export function AppShell() {
           url.searchParams.delete("tab");
           url.searchParams.delete("lab");
         }
-        if (learnTabOf(v, tab) !== "semesters" && !subject) {
-          setLearnTab(tab, focus || null);
-          url.searchParams.set("tab", tab);
+        if (v === "learn" && !subject) {
+          const resolvedTab = learnTabOf(v, tab);
+          setLearnTab(resolvedTab, focus || null);
+          if (tab) url.searchParams.set("tab", resolvedTab);
+          else url.searchParams.delete("tab");
           if (focus) url.searchParams.set("focus", focus);
           else url.searchParams.delete("focus");
         } else {
           const kind = v === "solve" ? focus || null : null; // the kind of problem being solved
-          setLearnTab("semesters", kind);
+          setLearnTab("explore", kind);
           if (kind) url.searchParams.set("focus", kind);
           else url.searchParams.delete("focus");
         }
@@ -156,7 +158,7 @@ export function AppShell() {
     else if (v) {
       setView(v);
       if (v === "learn" && subject) setLearnSubject(subject);
-      if (learnTabOf(v, tab) !== "semesters") setLearnTab(tab, focus || null);
+      if (v === "learn" && !subject) setLearnTab(learnTabOf(v, tab), focus || null);
       if (v === "solve") setLearnTab("semesters", focus || null);
       if (v === "studio") {
         const session = new URLSearchParams(window.location.search).get("session");
@@ -262,6 +264,7 @@ export function AppShell() {
         onOpenProblem={openProblem}
         onTryExample={() => navigate({ view: "home" })}
         onNewProblem={() => navigate({ view: "solve" })}
+        onNavigate={navigate}
         seeding={seeding}
       />
     );
@@ -280,7 +283,7 @@ export function AppShell() {
   const isLearnBleed = view === "learn" && !learnSubjectId;
   const isSubjectBleed = view === "learn" && Boolean(learnSubjectId);
   const isSolveListBleed = view === "solve" && !revFocusNow;
-  const isSolvePracticeList = view === "solve" && revFocusNow === "practice";
+  const isSolvePracticeList = (view === "solve" && revFocusNow === "practice") || (view === "problems" && !id);
   const isStudioHomeBleed = view === "studio" && (studioTabNow === "home" || studioTabNow === "diagrams");
   const isBenchBleed = view === "studio" && ["dcdc", "rectifier", "inverter", "power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow) && ["power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow);
   const isWorkspacesBleed = view === "workspaces";

@@ -1,0 +1,416 @@
+/* Exact React port of docs/design/big-colour/references/pages/learn/c.html.
+   Full-screen featured lesson stage + 44-lesson rainbow colour-bar shelf. */
+
+.bc-ls {
+  --ls-ink: #1b2430;
+  --ls-bg: #dc6d34;
+  --ls-fg: #1b2430;
+  --ls-soft: #ffffff;
+  --ls-ease: cubic-bezier(0.3, 0.8, 0.3, 1);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: calc(100dvh - 48px);
+  min-height: 620px;
+  width: 100%;
+  background: var(--ls-bg);
+  color: var(--ls-fg);
+  font-family: Geist, system-ui, sans-serif;
+  transition: background-color 0.35s, color 0.35s;
+  overflow-x: clip;
+}
+.bc-ls *,
+.bc-ls *::before,
+.bc-ls *::after {
+  box-sizing: border-box;
+}
+.bc-ls h1,
+.bc-ls h3,
+.bc-ls p {
+  margin: 0;
+}
+
+.bc-ls-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 48px 0;
+  flex-wrap: wrap;
+}
+.bc-ls-tab {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 2px solid color-mix(in srgb, var(--ls-fg) 42%, transparent);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--ls-fg);
+  font: 650 15px Geist, system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.bc-ls-tab:hover {
+  border-color: var(--ls-fg);
+}
+.bc-ls-tab[aria-selected="true"] {
+  background: var(--ls-fg);
+  border-color: var(--ls-fg);
+  color: var(--ls-bg);
+}
+.bc-ls-tab:focus-visible {
+  outline: 3px solid var(--ls-fg);
+  outline-offset: 2px;
+}
+
+.bc-ls-page {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  align-items: center;
+  padding: 0 48px;
+  gap: 24px;
+  touch-action: pan-y;
+  min-height: 0;
+}
+.bc-ls-words {
+  animation: bc-ls-in 0.45s var(--ls-ease) both;
+}
+.bc-ls-words.now {
+  animation: none;
+}
+@keyframes bc-ls-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir, 1) * 56px));
+  }
+}
+.bc-ls-sub {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ls-fg);
+}
+.bc-ls-words h1 {
+  font-size: clamp(40px, 4.7vw, 68px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  font-weight: 750;
+  margin: 14px 0 26px;
+  text-wrap: balance;
+  color: var(--ls-fg);
+}
+.bc-ls-big {
+  display: inline-flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 32px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--ls-fg);
+  color: var(--ls-bg);
+  font: 700 20px Geist, system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform 0.2s var(--ls-ease);
+}
+.bc-ls-big:hover {
+  transform: scale(1.04);
+}
+.bc-ls-big:active {
+  transform: scale(0.97);
+}
+.bc-ls-big:focus-visible {
+  outline: 4px solid var(--ls-fg);
+  outline-offset: 4px;
+}
+
+.bc-ls-draw {
+  width: 100%;
+  max-height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: bc-ls-in 0.55s var(--ls-ease) both;
+  pointer-events: none;
+}
+.bc-ls-draw path {
+  stroke: var(--ls-fg);
+  stroke-width: 2;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: bc-ls-dr 0.6s cubic-bezier(0.3, 0.3, 0.2, 1) forwards;
+}
+.bc-ls-draw .two {
+  stroke: var(--ls-soft);
+  animation-delay: 0.15s;
+}
+.bc-ls-draw.now,
+.bc-ls-draw.now path {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+@keyframes bc-ls-dr {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.bc-ls-draw .run {
+  stroke: none;
+  fill: var(--ls-fg);
+}
+
+/* ---- Bottom white tray: 44 rainbow book-spine bars ---- */
+.bc-ls-shelf {
+  background: #ffffff;
+  color: var(--ls-ink);
+  padding: 0 48px 18px;
+  position: relative;
+}
+.bc-ls-books {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 120px;
+  cursor: grab;
+  touch-action: none;
+  border-bottom: 8px solid var(--ls-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bc-ls-books:active {
+  cursor: grabbing;
+}
+.bc-ls-books:focus-visible {
+  outline: 4px solid var(--ls-ink);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.bc-ls-bk {
+  flex: 1;
+  height: 70px;
+  margin-right: 2px;
+  border: 0;
+  padding: 0;
+  border-radius: 4px 4px 0 0;
+  transform-origin: 50% 100%;
+  transition: transform 0.28s var(--ls-ease);
+  cursor: pointer;
+}
+.bc-ls-bk.last {
+  margin-right: 9px;
+}
+.bc-ls-bk:last-child {
+  margin-right: 0;
+}
+.bc-ls-cap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 16px;
+  padding: 12px 0 0;
+}
+.bc-ls-cap b {
+  font-weight: 700;
+  color: var(--ls-ink);
+}
+.bc-ls-cap span {
+  color: #465568;
+}
+.bc-ls-cap button {
+  margin-left: auto;
+  border: 2.5px solid var(--ls-ink);
+  background: none;
+  color: var(--ls-ink);
+  border-radius: 99px;
+  min-height: 46px;
+  padding: 0 22px;
+  font: 650 16px Geist, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.bc-ls-cap button:hover {
+  background: var(--ls-ink);
+  color: #ffffff;
+}
+
+/* ---- All 44 lessons full-screen sheet modal ---- */
+.bc-ls-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #ffffff;
+  color: var(--ls-ink);
+  overflow: auto;
+  font-family: Geist, system-ui, sans-serif;
+}
+.bc-ls-dialog-in {
+  padding: 28px 48px 72px;
+  max-width: 1366px;
+  margin: auto;
+}
+.bc-ls-dialog-bar {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+.bc-ls-dialog-bar input {
+  flex: 1;
+  height: 60px;
+  border: 0;
+  border-bottom: 5px solid var(--ls-ink);
+  font: 650 30px Geist, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ls-ink);
+}
+.bc-ls-dialog-bar input:focus-visible {
+  outline: none;
+  border-color: #285fc5;
+}
+.bc-ls-dialog-bar input::placeholder {
+  color: #59697c;
+}
+.bc-ls-dialog-x {
+  background: var(--ls-ink);
+  color: #ffffff;
+  border: 0;
+  border-radius: 99px;
+  min-height: 48px;
+  padding: 0 24px;
+  font: 650 16px Geist, system-ui, sans-serif;
+  cursor: pointer;
+}
+.bc-ls-cols {
+  columns: 3;
+  column-gap: 18px;
+}
+.bc-ls-group {
+  break-inside: avoid;
+  border-radius: 16px;
+  padding: 18px 20px 14px;
+  margin-bottom: 18px;
+  color: var(--f);
+  background: var(--b);
+}
+.bc-ls-group h3 {
+  font-size: 25px;
+  letter-spacing: -0.025em;
+  margin-bottom: 6px;
+}
+.bc-ls-group button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 6px 0;
+  font: 550 17px Geist, system-ui, sans-serif;
+  cursor: pointer;
+}
+.bc-ls-group button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 1000px) {
+  .bc-ls-cols {
+    columns: 2;
+  }
+}
+@media (max-width: 760px) {
+  .bc-ls {
+    height: auto;
+    min-height: calc(100dvh - 110px);
+  }
+  .bc-ls-nav {
+    padding: 12px 16px 0;
+  }
+  .bc-ls-tab {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  .bc-ls-page {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    padding: 12px 16px 18px;
+    gap: 8px;
+    align-items: start;
+  }
+  .bc-ls-draw {
+    grid-row: 1;
+    height: 220px;
+  }
+  .bc-ls-words {
+    grid-row: 2;
+  }
+  .bc-ls-sub {
+    font-size: 17px;
+  }
+  .bc-ls-words h1 {
+    font-size: 36px;
+    margin: 8px 0 16px;
+  }
+  .bc-ls-big {
+    min-height: 52px;
+    font-size: 18px;
+    padding: 0 26px;
+  }
+  .bc-ls-shelf {
+    padding: 0 14px 86px;
+  }
+  .bc-ls-books {
+    height: 92px;
+  }
+  .bc-ls-bk {
+    height: 52px;
+    margin-right: 1px;
+    border-radius: 2px 2px 0 0;
+  }
+  .bc-ls-bk.last {
+    margin-right: 4px;
+  }
+  .bc-ls-cap {
+    padding: 10px 0 0;
+    font-size: 15px;
+    gap: 4px 12px;
+    flex-wrap: wrap;
+  }
+  .bc-ls-cap span {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .bc-ls-cap button {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+  .bc-ls-dialog-in {
+    padding: 16px 14px 90px;
+  }
+  .bc-ls-dialog-bar input {
+    font-size: 22px;
+  }
+  .bc-ls-cols {
+    columns: 1;
+  }
+  .bc-ls-group button {
+    padding: 9px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bc-ls,
+  .bc-ls-bk,
+  .bc-ls-big,
+  .bc-ls-words,
+  .bc-ls-draw,
+  .bc-ls-draw path {
+    animation: none !important;
+    transition: none !important;
+  }
+  .bc-ls-draw path {
+    stroke-dashoffset: 0;
+  }
+}

@@ -8,7 +8,9 @@ test.describe("Home packs", () => {
     await page.evaluate(() => localStorage.setItem("arc-sidebar-collapsed", "0"));
     await page.reload();
     await expect(page.getByRole("heading", { name: "Electrical engineering you can touch." })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Continue working" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Will it ring?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pick a subject." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Build something." })).toBeVisible();
     await page.goto(`${BASE}/?view=workspaces`);
     await expect(page.getByRole("heading", { name: "Electrical engineering you can touch." })).toBeVisible();
     await expect(page.getByRole("button", { name: "Workspaces", exact: true })).toHaveCount(0);

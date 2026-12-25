@@ -6,6 +6,7 @@ import { useLayout } from "../store.js";
 import { draftFrom, emptyDraft, isUsed, readDraft } from "./inputs.js";
 import { useAgain } from "./again.js";
 import { Practice } from "./Practice.jsx";
+import { PractiseStage } from "./PractiseStage.jsx";
 import { useForms } from "./useForms.js";
 import "./solve.css";
 import { bcSubject } from "../bcSubject.js";
@@ -130,6 +131,26 @@ export function SolvePage({ onNavigate, onSaved }) {
   const kind = practice ? picked.slice("practice-".length) : picked;
   const form = forms.find((f) => f.id === kind && (practice ? f.practice : !f.basic));
   if (practice && (form || kind === "mix" || kind === "again")) return <Practice key={picked} forms={forms} kind={form?.id} only={kind === "again" ? again : []} onNavigate={onNavigate} />;
+  if (practice) {
+    return (
+      <PractiseStage
+        headerPills={
+          <>
+            <button type="button" className="bc-pr-pill is-active" onClick={() => onNavigate({ view: "solve", focus: "practice" })}>
+              Practise
+            </button>
+            <button type="button" className="bc-pr-pill" onClick={() => onNavigate({ view: "solve" })}>
+              Your own numbers
+            </button>
+            <button type="button" className="bc-pr-pill" onClick={() => onNavigate({ view: "problems" })}>
+              Saved runs
+            </button>
+          </>
+        }
+        onPickKind={(id) => onNavigate({ view: "solve", focus: `practice-${id}` })}
+      />
+    );
+  }
   if (form) return <Solver key={form.id} form={form} onNavigate={onNavigate} onSaved={onSaved} />;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = forms.filter((f) => (practice ? f.practice : !f.basic) && words.every((w) => `${f.title} ${f.subject} ${f.fields.map((x) => x.label).join(" ")}`.toLowerCase().includes(w)));
