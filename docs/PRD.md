@@ -163,7 +163,7 @@ The library keeps reusable engineering material: references, notes, saved config
 
 | Requirement | Status |
 |-------------|--------|
-| Inventory and rights-confirmed ingest of a local PDF, Markdown, or text file | **Partial** |
+| Inventory and rights-confirmed ingest of a local PDF, Markdown, or text file | **Partial** — add several files, search inside them, and read them. A document cannot be removed, and a scan cannot be searched. |
 | Bookmarks, saved visualizations, and reusable studio setups | **Not built** |
 
 ---
@@ -192,7 +192,7 @@ Arc runs on the student’s machine. Basic use does not require an account.
 |-------------|--------|
 | Local execution and local storage | **Built** |
 | Offline use of installed engines and saved work | **Partial** — missing engines stay `unchecked` |
-| Open a project directory and let an agent read permitted files there | **Not built** |
+| Open a project directory and let an agent read permitted files there | **Partial** — the student can open one in the desktop app (§3.7). Agents have no access to it. |
 | Native Windows and Linux packaging | **Not built** |
 | Optional cloud sync | **Not built**, and it must not become required |
 
@@ -217,7 +217,7 @@ The product succeeds when a student can do all of the following on one piece of 
 7. Save it in a project directory they own.
 8. Come back and continue.
 
-Steps 1–5 are **Partial** today. Steps 6–8 are **Not built** as one path. Step 6 exists only for supported MCP workflows, not as workspace collaboration.
+Steps 1–5 are **Partial** today. Step 6 exists only for supported MCP workflows, not as workspace collaboration. Steps 7–8 are **Partial**: they work in the desktop app for runs started from a PDF in a workspace. The eight steps are **Not built** as one path.
 
 ---
 
