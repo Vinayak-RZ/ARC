@@ -3,6 +3,7 @@
 **Role:** Product bound analysis for AI-assisted UG EE learning against the IIT Roorkee NEP-style Learn rail.  
 **Authority:** [`../curriculum-map.md`](../curriculum-map.md), [`../../src/electrical_engineer/learn/curriculum.yaml`](../../src/electrical_engineer/learn/curriculum.yaml), [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §0, [`../WORKFLOWS.md`](../WORKFLOWS.md), [`../CANNOT_DO.md`](../CANNOT_DO.md).  
 **Date:** 2026-11-28  
+**Since then:** Signals Studio, the Smith chart, digital timing, and pages for bridges, machines, a power line and converters exist. The `need` marks below are from November.  
 **Not:** eval gold design; not a promise to ship every `need` row in one graph.
 
 ## Legend

@@ -1,5 +1,7 @@
 # Studio progress
 
+> Record of one pass in November and December 2026. For today, read [`../STATE_OF_ARC.md`](../STATE_OF_ARC.md).
+
 Shipped in this pass:
 
 - Shared session op_log helper (`studio_kernel/session.py`).

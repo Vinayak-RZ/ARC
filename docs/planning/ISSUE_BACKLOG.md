@@ -8,11 +8,11 @@ GitHub issues are opened only when the local app is the thing being improved. De
 
 ## Open now
 
-One studio per issue. Grouped studio issues [#72](https://github.com/Vinayak-RZ/ARC/issues/72) and [#73](https://github.com/Vinayak-RZ/ARC/issues/73) are closed.
+None of the studio issues below is open any more (checked 25 December 2026). Grouped studio issues [#72](https://github.com/Vinayak-RZ/ARC/issues/72) and [#73](https://github.com/Vinayak-RZ/ARC/issues/73) are closed too.
 
-| Issue | What |
+| Closed issue | What |
 |-------|------|
-| [#74](https://github.com/Vinayak-RZ/ARC/issues/74) | Signals. Build the studio from scratch. The current page is the shared syllabus shell. |
+| [#74](https://github.com/Vinayak-RZ/ARC/issues/74) | Signals. Build the studio from scratch. |
 | [#75](https://github.com/Vinayak-RZ/ARC/issues/75) | Control Studio. UI, presentation, and how the screen is used. Keep the control behaviour. |
 | [#76](https://github.com/Vinayak-RZ/ARC/issues/76) | Circuit Studio. UI, presentation, and how the screen is used. Keep place-and-wire. |
 
@@ -49,9 +49,9 @@ Do not open these as a batch. File one when its dependency is actually in the co
 | ARC-010 | Engineering exploration catalogue | P1 | A real reference demo | Demonstrations that are not a university lab. The product owner’s shared visualization is the first reference once the file is in the repo. Do not invent it. |
 | ARC-011 | Reusable visualization parts | P1 | #74, #75, #76 | Plots, sliders, diagrams, and readouts that Learn, labs, and studios can share. Numbers come from the computation. |
 | ARC-013 | Subject, chapter, and topic navigation | P1 | — | Replace the semester-only catalogue. Keep existing notes. The model is not IIT Roorkee. |
-| ARC-025 | Revision graph | P1 | — (extends ARC-013) | A student studying a later subject sees what it builds on across earlier semesters as a navigable graph. Plan: [`REVISION_GRAPH_PLAN.md`](REVISION_GRAPH_PLAN.md). Curated edges, no generated content. |
+| ARC-025 | Revision graph (**shipped**, PR #87) | P1 | — (extends ARC-013) | A student studying a later subject sees what it builds on across earlier semesters as a navigable graph. Plan: [`REVISION_GRAPH_PLAN.md`](REVISION_GRAPH_PLAN.md). Curated edges, no generated content. |
 | ARC-014 | Curated chapter explanations | P1 | ARC-013 | Equations, diagrams, references, and links to studios. No generated textbook and no quiz factory. |
-| ARC-015 | Concept to interactive demo | P1 | ARC-013, studios | A topic opens a demonstration. Parameters change the picture. It works with no agent. |
+| ARC-015 | Concept to interactive demo (**shipped** as the 44 lessons) | P1 | ARC-013, studios | A topic opens a demonstration. Parameters change the picture. It works with no agent. |
 | ARC-016 | Laboratory catalogue | P1 | Studios | Experiments with diagrams, parameters, measurements, and a link to the concept. |
 | ARC-017 | Exploration that is not a syllabus | P1 | ARC-010 | A student finds a demonstration without picking a university or a semester. |
 
@@ -64,7 +64,7 @@ Do not open these as a batch. File one when its dependency is actually in the co
 | ARC-020 | In-app assistant | P1 | ARC-018 | Uses the shared operations. Does not call an `unchecked` number verified. |
 | ARC-021 | Agent change history | P1 | ARC-018 | Tool runs, edits, simulations, and failures are visible. Prior states stay recoverable where versions exist. |
 | ARC-022 | Engineering library | P2 | Workspaces | Saved references, notes, bookmarks, studio setups, and workflows. Not a generic file cabinet. |
-| ARC-023 | Search across the workspace | P1 | Indexed resources | Problems, concepts, studios, and workspaces. The command palette already opens areas. Search does not. |
+| ARC-023 | Search across the workspace | P1 | Indexed resources | Problems, concepts, studios, and workspaces. The command palette finds pages, lessons, formulas and kinds of problem. Workspaces do not exist yet. |
 | ARC-024 | Local data controls | P1 | ARC-002 | The student can see where data lives, back it up, and confirm before a wipe. |
 
 ## Order when these get filed

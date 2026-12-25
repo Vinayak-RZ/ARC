@@ -131,7 +131,7 @@ You can bring in a circuit made in LTspice or ngspice (`.asc`, `.cir`, `.net` or
 
 #### Small studios
 
-DC to DC converters, rectifiers, inverters, machines, a power line, the Smith chart, bridges, meters and circuit studies. Each has plain names, units, a slider for every value, a drawing, and links to the matching lesson and practice question. Their numbers come from the usual formulas and are not checked a second way. The page says so.
+Machines, a power line, the Smith chart, bridges, meters and circuit studies share one kind of page: plain names, units, a slider for every value, a drawing, and links to the matching lesson and practice question. Their numbers come from the usual formulas and are not checked a second way. The page says so. DC to DC converters, rectifiers and inverters have a page each, where you type the values and read the waveforms.
 
 #### Dark theme
 
