@@ -23,10 +23,12 @@ PARAMS: dict[str, dict[str, Any]] = {
 
 
 def signals(body: dict[str, Any]) -> dict[str, Any]:
-    kind = str(body.get("kind") or "convolution")
+    kind = str(body.get("kind", "convolution"))
     if kind == "convolution":
-        x = [float(v) for v in body.get("x") or [1, 2, 3]]
-        h = [float(v) for v in body.get("h") or [1, 1]]
+        x = [float(v) for v in body.get("x", [1, 2, 3])]
+        h = [float(v) for v in body.get("h", [1, 1])]
+        if not x or not h:
+            raise ValueError("x and h need at least one sample")
         y = [0.0] * (len(x) + len(h) - 1)
         for i, xv in enumerate(x):
             for j, hv in enumerate(h):
@@ -49,11 +51,13 @@ def signals(body: dict[str, Any]) -> dict[str, Any]:
             ],
         }
     if kind == "sampling":
-        f = float(body.get("f_hz") or 100)
-        fs = float(body.get("fs_hz") or 80)
-        alias = abs(f - fs * round(f / fs)) if fs else f
+        f = float(body.get("f_hz", 100))
+        fs = float(body.get("fs_hz", 80))
+        if fs <= 0:
+            raise ValueError("fs_hz must be positive")
+        alias = abs(f - fs * round(f / fs))
         n = 240
-        xs = [i / fs for i in range(n)] if fs else list(range(n))
+        xs = [i / fs for i in range(n)]
         true = [math.sin(2 * _PI * f * t) for t in xs]
         aliased = [math.sin(2 * _PI * alias * t) for t in xs]
         return {
@@ -78,7 +82,7 @@ def signals(body: dict[str, Any]) -> dict[str, Any]:
             ],
         }
     if kind == "series":
-        k = int(body.get("harmonics") or 5)
+        k = int(body.get("harmonics", 5))
         n = 360
         xs = [360.0 * i / (n - 1) for i in range(n)]
         ys = [0.0] * n

@@ -34,7 +34,7 @@ WORDS: dict[str, tuple[str, str]] = {
     "waveform": ("Wave", ""), "amplitude": ("Amplitude", ""), "f0_hz": ("Frequency", "Hz"), "n_harmonics": ("Harmonics to list", ""),
     "x": ("Samples of x[n]", ""), "h": ("Samples of h[n]", ""), "x_start": ("x[n] starts at n =", ""), "h_start": ("h[n] starts at n =", ""),
     "samples": ("Samples", ""), "fs_hz": ("Sampling rate", "Hz"), "f_signal_hz": ("Signal frequency", "Hz"), "t_eval": ("Time", "s"),
-    "vcc": ("Supply voltage", "V"), "r1": ("R1", "Ω"), "r2": ("R2", "Ω"), "r3": ("R3", "Ω"), "r4": ("R4", "Ω"), "rc": ("Collector resistor", "Ω"), "re": ("Emitter resistor", "Ω"), "beta": ("Current gain β", ""), "vbe": ("Base-emitter drop", "V"),
+    "vcc": ("Supply voltage", "V"), "r1": ("R1", "Ω"), "r2": ("R2", "Ω"), "r3": ("R3", "Ω"), "r4": ("R4", "Ω"), "rc": ("Collector resistor", "Ω"), "re": ("Emitter resistor", "Ω"), "beta": ("Current gain β", ""), "vbe": ("Base-emitter drop", "V"), "vce_sat": ("Collector-emitter voltage when full on", "V"),
     "config": ("Circuit", ""), "rf": ("Feedback resistor", "Ω"), "vsat": ("Supply limit", "V"),
     "n_vars": ("Number of inputs", ""), "minterms": ("Cells that are 1", ""), "dont_cares": ("Cells that never happen", ""),
     "bridge": ("Bridge", ""), "c1": ("C1", "F"), "c2": ("C2", "F"), "c4": ("C4", "F"),

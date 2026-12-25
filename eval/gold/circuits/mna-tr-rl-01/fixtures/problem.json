@@ -1,7 +1,7 @@
 {
   "netlist_path": "fixtures/netlist.cir",
   "analysis": "tran",
-  "probe": "i(v1)",
+  "probe": "i(l1)",
   "unit": "A",
   "tol": 0.005,
   "require_spice": false,

@@ -72,11 +72,17 @@ describe("rectifier closed form", () => {
     }
   });
 
-  it("R-load PF divisors for 1φ and half-wave 3φ", () => {
+  it("R-load PF for 1φ and half-wave 3φ", () => {
+    // PF = P / S. 1φ: S = Vs·Io,rms, so PF = Vo,rms/Vs. Half wave at α: Vo,rms/Vm = sqrt((π−α)/4π + sin2α/8π),
+    // which is 1/2 at α = 0, so PF = 1/√2; the old divisor √2·Vs·Io,rms (0.5 and 0.448) is not the source's VA.
+    // 3φ half wave: each phase carries io a third of the time, S = 3·Vph·Io,rms/√3 = VLL·Io,rms, so PF = Vo,rms/VLL.
+    // At α = 0, Vo,rms = Vm·sqrt(1/2 + 3√3/8π) = 0.8407 Vm and Vm = √(2/3) VLL give 0.6864 (was 0.396).
     const cases = [
       ["full1", 230, 60, 0.897],
-      ["hw3", 415, 60, 0.289],
-      ["hw1", 230, 60, 0.448],
+      ["hw3", 415, 0, 0.6864],
+      ["hw3", 415, 60, 0.5],
+      ["hw1", 230, 0, 0.7071],
+      ["hw1", 230, 60, 0.6342],
     ];
     for (const [topology, v_rms, alpha_deg, expect] of cases) {
       const { PF } = computeRectifier({
@@ -88,7 +94,7 @@ describe("rectifier closed form", () => {
         io_a: 0,
         ls_h: 0,
       });
-      assert.ok(Math.abs(PF - expect) < 0.015, `${topology} α=${alpha_deg}: ${PF} vs ${expect}`);
+      assert.ok(Math.abs(PF - expect) < 0.002, `${topology} α=${alpha_deg}: ${PF} vs ${expect}`);
     }
   });
 

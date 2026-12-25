@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import math
 
 import pytest
 
@@ -66,3 +67,97 @@ def test_http_lists_schemas_and_rejects_bad_params(tmp_path) -> None:
     bad = client.post("/api/syllabus/dcdc", json={"vin": "lots"})
     assert bad.status_code == 400 and "vin" in bad.json()["error"]
     assert client.post("/api/syllabus/meter", json={"skip_svg": True}).json()["ok"] is True
+
+
+def _run(studio: str, **params):
+    out = simulators.run(studio, {"skip_svg": True, **params})
+    assert out.get("ok") is not False, out
+    return out
+
+
+def test_an_explicit_zero_is_not_replaced_by_the_default() -> None:
+    matched = _run("smith", zl_re=50, zl_im=0, z0=50)
+    assert (matched["gamma_mag"], matched["vswr"]) == (0, 1)
+    assert _run("smith", zl_re=0, zl_im=0)["gamma_re"] == -1  # short circuit
+    ac = _run("circuit", kind="ac", v_rms=10, r_ohm=10, x_ohm=0)
+    assert (ac["z_ohm"], ac["pf"], ac["i_rms_a"]) == (10, 1, 1)
+    assert _run("circuit", kind="ac", r_ohm=0, x_ohm=10)["pf"] == 0
+    short = _run("circuit", kind="thevenin", vin=10, r1=1000, r2=0)
+    assert (short["vth_v"], short["rth_ohm"], short["isc_a"]) == (0, 0, pytest.approx(0.01))
+    assert _run("power", p_mw=0, q_mvar=0)["vm_pu"] == pytest.approx(1)
+    dc = _run("machine", kind="dc", v=220, ra=0, kt=1.2, t_load=0)
+    assert (dc["ia_a"], dc["omega_rad_s"]) == (0, pytest.approx(220 / 1.2))
+    assert _run("machine", kind="synchronous", i=0)["regulation_percent"] == pytest.approx(0)
+    assert _run("machine", kind="transformer", load_frac=0)["eta_percent"] == 0
+    assert _run("inverter", kind="spwm", ma=0)["ma"] == 0
+    assert _run("idmt", tms=0)["t_operate_s"] == 0
+    assert _run("digital", delay_ns=0)["path_ns"] == 0
+    assert _run("digital", gates=[])["path_ns"] == 0
+    assert _run("bridge", kind="wheatstone", r3=0)["unknown"] == 0
+
+
+@pytest.mark.parametrize(
+    ("kind", "params"),
+    [
+        ("dcdc", {"duty": 0}),
+        ("dcdc", {"r_ohm": 0}),
+        ("smith", {"z0": 0}),
+        ("circuit", {"kind": "ac", "r_ohm": 0, "x_ohm": 0}),
+        ("circuit", {"kind": "load_line", "r_ohm": 0}),
+        ("bridge", {"r4": 0}),
+        ("signals", {"kind": "sampling", "fs_hz": 0}),
+        ("signals", {"kind": "convolution", "x": []}),
+        ("machine", {"kind": "dc", "kt": 0}),
+        ("machine", {"kind": "induction", "slip": 0}),
+        ("inverter", {"kind": "spwm", "mf": 0}),
+        ("power", {"v_kv": 0}),
+        ("rectifier", {"r_ohm": 0}),
+        ("idmt", {"plug_setting": 0}),
+        ("meter", {"rm": 0}),
+    ],
+)
+def test_a_zero_with_no_answer_is_an_error(kind: str, params: dict) -> None:
+    out = simulators.run(kind, {"skip_svg": True, **params})
+    assert out["ok"] is False and out["error"]
+
+
+def _mean_vo_on_r(topology: str, v_ll: float, alpha_deg: float) -> float:
+    """Average one pulse of the output voltage on a resistor, which cannot go negative."""
+    import numpy as np
+
+    if topology == "full3":  # line voltage; natural commutation at 60 deg, pulse 60 deg long
+        start, width, peak = 60, 60, math.sqrt(2) * v_ll
+    else:  # phase voltage; natural commutation at 30 deg, pulse 120 deg long
+        start, width, peak = 30, 120, math.sqrt(2 / 3) * v_ll
+    n = 20_000
+    theta = np.radians(start + alpha_deg + (np.arange(n) + 0.5) * width / n)
+    return float(np.maximum(peak * np.sin(theta), 0).mean())
+
+
+@pytest.mark.parametrize("topology", ["hw3", "full3"])
+@pytest.mark.parametrize("alpha", [0, 20, 45, 70, 90, 110, 130, 160])
+def test_three_phase_rectifier_on_r_matches_the_waveform_mean(topology: str, alpha: float) -> None:
+    vo = _run("rectifier", topology=topology, load="R", v_rms=400, alpha_deg=alpha)["vo_v"]
+    assert vo == pytest.approx(_mean_vo_on_r(topology, 400, alpha), abs=0.01)
+
+
+def test_rectifier_named_values() -> None:
+    assert _run("rectifier", topology="full3", load="R", v_rms=400, alpha_deg=110)["vo_v"] == pytest.approx(8.207, abs=0.01)
+    # A passive RL load cannot hold a negative mean; a constant-current (inverting) one can.
+    assert _run("rectifier", topology="full3", load="RL", v_rms=400, alpha_deg=110)["vo_v"] == 0
+    assert _run("rectifier", topology="full3", load="CC", v_rms=400, alpha_deg=110)["vo_v"] == pytest.approx(-184.76, abs=0.01)
+    # Overlap: cos(mu) = 1 - 2 w Ls Io / Vm at the given frequency
+    mu = _run("rectifier", topology="full1", load="CC", v_rms=230, alpha_deg=0, ls_h=0.002, io_a=10, f_hz=60)["overlap_deg"]
+    want = math.degrees(math.acos(1 - 2 * 2 * math.pi * 60 * 0.002 * 10 / (math.sqrt(2) * 230)))
+    assert mu == pytest.approx(want)
+
+
+@pytest.mark.parametrize(("topology", "want"), [("buck", 75e-6), ("boost", 14.0625e-6), ("buck-boost", 56.25e-6)])
+def test_dcdc_critical_inductance_is_the_ccm_boundary(topology: str, want: float) -> None:
+    """At L = Lcrit the mean inductor current is half its ripple. Buck: 9 V * 0.25 / (50 kHz * 0.6 A) = 75 uH."""
+    p = {"topology": topology, "vin": 12, "duty": 0.25, "fs_hz": 50e3, "r_ohm": 10}
+    out = _run("dcdc", **p)
+    assert out["lcrit_h"] == pytest.approx(want)
+    edge = _run("dcdc", **p, l_h=want)
+    mean_il = abs(edge["vo_v"]) / 10 / (1 if topology == "buck" else 0.75)
+    assert edge["delta_il_a"] / 2 == pytest.approx(mean_il)

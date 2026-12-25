@@ -1,4 +1,4 @@
-"""Series RLC step response (analytic peak; RK4 tail for settling)."""
+"""Series RLC step response from rest, in closed form."""
 
 from __future__ import annotations
 
@@ -6,64 +6,39 @@ import math
 from typing import Any, Literal
 
 
-def _rk4_vc_tail(
-    r_ohm: float, l_h: float, c_f: float, v_step: float, *, wn: float, t_start: float, t_end: float, h: float
-) -> float | None:
-    """2% settling time after the peak (vc within band of v_step)."""
-    if t_start > 0:
-        # Seed from state at t_start would need full history; integrate from 0 for settling metric.
-        pass
-
-    def deriv(_t: float, state: tuple[float, float]) -> tuple[float, float]:
-        ii, vcc = state
-        di = (v_step - vcc - r_ohm * ii) / l_h
-        dvc = ii / c_f
-        return di, dvc
-
-    def rk4_step(t: float, state: tuple[float, float], step: float) -> tuple[float, float]:
-        di1, dvc1 = deriv(t, state)
-        di2, dvc2 = deriv(t + step / 2, (state[0] + di1 * step / 2, state[1] + dvc1 * step / 2))
-        di3, dvc3 = deriv(t + step / 2, (state[0] + di2 * step / 2, state[1] + dvc2 * step / 2))
-        di4, dvc4 = deriv(t + step, (state[0] + di3 * step, state[1] + dvc3 * step))
-        ii = state[0] + (step / 6) * (di1 + 2 * di2 + 2 * di3 + di4)
-        vcc = state[1] + (step / 6) * (dvc1 + 2 * dvc2 + 2 * dvc3 + dvc4)
-        return ii, vcc
-
-    tol = 0.02 * v_step
-    dwell = 0.05
-    in_band_at: float | None = None
-    t_settle: float | None = None
-    state = (0.0, 0.0)
-    t = 0.0
-    while t < t_end:
-        state = rk4_step(t, state, h)
-        t += h
-        if t < t_start:
-            continue
-        vc = state[1]
-        if abs(vc - v_step) <= tol:
-            if in_band_at is None:
-                in_band_at = t
-            elif t - in_band_at >= dwell and t_settle is None:
-                t_settle = in_band_at
-        else:
-            in_band_at = None
-    return t_settle
+def _step_error(zeta: float, x: float) -> float:
+    """1 - vc/V at x = ωn·t for a series RLC step from rest."""
+    if abs(zeta - 1.0) < 1e-9:
+        return (1.0 + x) * math.exp(-x)
+    if zeta < 1.0:
+        wd = math.sqrt(1.0 - zeta * zeta)
+        return math.exp(-zeta * x) * (math.cos(wd * x) + zeta / wd * math.sin(wd * x))
+    b = math.sqrt(zeta * zeta - 1.0)
+    slow, fast = 1.0 / (zeta + b), zeta + b  # pole magnitudes over ωn
+    return (fast * math.exp(-slow * x) - slow * math.exp(-fast * x)) / (2.0 * b)
 
 
-def _critical_settling_2pct_s(wn: float) -> float:
-    """ζ = 1: (1 + x) e^-x = 0.02 ⇒ x ≈ 5.834, t_s = x/ωn (2% envelope from below)."""
-    lo, hi = 0.0, 50.0
-    target = 0.02
-    for _ in range(72):
-        mid = (lo + hi) * 0.5
-        val = (1.0 + mid) * math.exp(-mid)
-        if val > target:
+def _settling_x(zeta: float, band: float) -> float | None:
+    """ωn·t at which the step enters the ±band for good; None when it never settles (R = 0)."""
+    if zeta <= 0:
+        return None
+    if zeta < 1.0 - 1e-9:
+        # Extrema are at x = kπ/√(1-ζ²) with |error| = e^(-ζx). The last one outside the band is k.
+        half = math.pi / math.sqrt(1.0 - zeta * zeta)
+        k = math.floor(math.log(1.0 / band) / (zeta * half))
+        lo, hi = k * half, (k + 1) * half
+    else:
+        lo, hi = 0.0, 1.0
+        while _step_error(zeta, hi) > band:
+            hi *= 2.0
+    sign = math.copysign(1.0, _step_error(zeta, lo))
+    for _ in range(80):
+        mid = (lo + hi) / 2.0
+        if sign * _step_error(zeta, mid) > band:
             lo = mid
         else:
             hi = mid
-    x = (lo + hi) * 0.5
-    return x / wn
+    return hi
 
 
 def _underdamped_peak(v_step: float, zeta: float, wn: float) -> tuple[float, float]:
@@ -73,38 +48,6 @@ def _underdamped_peak(v_step: float, zeta: float, wn: float) -> tuple[float, flo
     return vc_peak, t_peak
 
 
-def _rk4_integrate_vc(
-    r_ohm: float, l_h: float, c_f: float, v_step: float, *, t_end: float, n: int = 320
-) -> list[list[float]]:
-    """Sample capacitor voltage (V) versus time (ms) for plotting."""
-    n = max(n, 2)
-    h = t_end / (n - 1)
-
-    def deriv(_t: float, state: tuple[float, float]) -> tuple[float, float]:
-        ii, vcc = state
-        return (v_step - vcc - r_ohm * ii) / l_h, ii / c_f
-
-    def rk4_step(t: float, state: tuple[float, float], step: float) -> tuple[float, float]:
-        di1, dvc1 = deriv(t, state)
-        di2, dvc2 = deriv(t + step / 2, (state[0] + di1 * step / 2, state[1] + dvc1 * step / 2))
-        di3, dvc3 = deriv(t + step / 2, (state[0] + di2 * step / 2, state[1] + dvc2 * step / 2))
-        di4, dvc4 = deriv(t + step, (state[0] + di3 * step, state[1] + dvc3 * step))
-        ii = state[0] + (step / 6) * (di1 + 2 * di2 + 2 * di3 + di4)
-        vcc = state[1] + (step / 6) * (dvc1 + 2 * dvc2 + 2 * dvc3 + dvc4)
-        return ii, vcc
-
-    pts: list[list[float]] = []
-    state = (0.0, 0.0)
-    t = 0.0
-    for _ in range(n):
-        pts.append([t * 1000.0, float(state[1])])
-        if t >= t_end - 1e-15:
-            break
-        state = rk4_step(t, state, h)
-        t += h
-    return pts
-
-
 def forward_euler_vc_peak(
     r_ohm: float, l_h: float, c_f: float, v_step: float, *, steps_per_wn: float = 10.0
 ) -> tuple[float, float]:
@@ -112,24 +55,6 @@ def forward_euler_vc_peak(
     wn = 1.0 / math.sqrt(l_h * c_f)
     h = 1.0 / (steps_per_wn * wn)
     t_end = max(5.0 / wn, 3.0 * h)
-    state = (0.0, 0.0)
-    v_peak = 0.0
-    t_peak = 0.0
-    t = 0.0
-    while t < t_end:
-        di = (v_step - state[1] - r_ohm * state[0]) / l_h * h
-        dvc = (state[0] / c_f) * h
-        state = (state[0] + di, state[1] + dvc)
-        t += h
-        if state[1] > v_peak:
-            v_peak = state[1]
-            t_peak = t
-    return v_peak, t_peak
-
-
-def _overdamped_peak(v_step: float, r_ohm: float, l_h: float, c_f: float, zeta: float, wn: float) -> tuple[float, float]:
-    h = 1.0 / (200.0 * wn)
-    t_end = max(8.0 / wn, 3.0)
     state = (0.0, 0.0)
     v_peak = 0.0
     t_peak = 0.0
@@ -164,37 +89,19 @@ def series_rlc_step(
     else:
         damping = "critically_damped"
 
-    h = 1.0 / (200.0 * wn)
     if damping == "underdamped":
         vc_peak, t_peak = _underdamped_peak(v_step, zeta, wn)
     else:
-        vc_peak, t_peak = _overdamped_peak(v_step, r_ohm, l_h, c_f, zeta, wn)
+        # No overshoot: vc rises to V, so report V and the time it is within 1 ppm.
+        vc_peak, t_peak = v_step, _settling_x(zeta, 1e-6) / wn
 
-    t_settle_2pct = _rk4_vc_tail(
-        r_ohm, l_h, c_f, v_step, wn=wn, t_start=t_peak, t_end=max(12.0 / wn, 3.0), h=h
-    )
-    t_ref = t_settle_2pct if t_settle_2pct is not None else max(t_peak * 1.5, 4.0 / wn)
-    t_plot_end = min(max(5.0 * float(t_ref), 12.0 / wn), 0.08)
-    vc_trace_ms = _rk4_integrate_vc(r_ohm, l_h, c_f, v_step, t_end=max(t_plot_end, 0.02), n=480)
+    x_settle = _settling_x(zeta, 0.02)
+    settling_s = None if x_settle is None else x_settle / wn
+    t_plot_end = max(5.0 * (settling_s or 0.0), 12.0 / wn, 0.02)
+    n = 480
+    times = [t_plot_end * k / (n - 1) for k in range(n)]
+    vc_trace_ms = [[t * 1000.0, v_step * (1.0 - _step_error(zeta, wn * t))] for t in times]
     overshoot_pct = max(0.0, (float(vc_peak) - v_step) / v_step * 100.0) if v_step else 0.0
-    if damping == "critically_damped":
-        settling_entry_s = _critical_settling_2pct_s(wn)
-    else:
-        settling_entry_s = None
-        band = 0.02 * v_step
-        in_band = False
-        last_entry_s: float | None = None
-        for t_ms, vc in vc_trace_ms:
-            t_s = float(t_ms) / 1000.0
-            if t_s < float(t_peak) - 1e-9:
-                continue
-            if abs(vc - v_step) <= band:
-                if not in_band:
-                    last_entry_s = t_s
-                in_band = True
-            else:
-                in_band = False
-        settling_entry_s = last_entry_s
 
     return {
         "damping_type": damping,
@@ -202,17 +109,22 @@ def series_rlc_step(
         "omega_n_rad_s": wn,
         "Vc_peak_V": float(vc_peak),
         "t_Vc_peak_s": float(t_peak),
-        "settling_time_2pct_s": float(t_settle_2pct) if t_settle_2pct is not None else None,
-        "settling_2pct_entry_s": settling_entry_s,
+        "settling_time_2pct_s": settling_s,
+        "settling_2pct_entry_s": settling_s,
         "overshoot_pct": overshoot_pct,
         "vc_trace_ms": vc_trace_ms,
         "engine": "rlc_analytic",
     }
 
 
+def given(problem: dict[str, Any], *keys: str, default: float) -> float:
+    """First key that has a value. 0 is a value: R = 0 is a lossless circuit, not a missing one."""
+    return float(next((problem[k] for k in keys if problem.get(k) not in (None, "")), default))
+
+
 def solve_from_problem(problem: dict[str, Any]) -> dict[str, Any]:
-    r = float(problem.get("r_ohm") or problem.get("R") or 4.0)
-    l = float(problem.get("l_h") or problem.get("L") or 0.5)
-    c = float(problem.get("c_f") or problem.get("C") or 0.02)
-    v = float(problem.get("v_step") or problem.get("V") or 12.0)
+    r = given(problem, "r_ohm", "R", default=4.0)
+    l = given(problem, "l_h", "L", default=0.5)
+    c = given(problem, "c_f", "C", default=0.02)
+    v = given(problem, "v_step", "V", default=12.0)
     return series_rlc_step(r, l, c, v)

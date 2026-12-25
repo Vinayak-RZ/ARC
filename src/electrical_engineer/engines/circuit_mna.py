@@ -1,4 +1,10 @@
-"""Modified nodal analysis for lumped netlists (DC, AC phasor, transient BE)."""
+"""Modified nodal analysis for lumped netlists: DC, AC phasor, and exact step transient.
+
+Every element is stamped once into ``G x + C x' = s`` (x = node voltages, then branch currents of
+V, E, L and 0-ohm R). DC solves ``G x = s``, AC solves ``(G + jwC) x = s`` and the transient uses the
+matrix exponential, so there is no time step to choose. Anything the solver does not model raises
+``MnaError``; nothing is dropped from the circuit.
+"""
 
 from __future__ import annotations
 
@@ -14,6 +20,27 @@ class MnaError(ValueError):
     pass
 
 
+# SPICE: case-insensitive, M is milli and MEG is mega, letters after the scale factor are ignored (10V, 1kohm).
+_SCALE = {
+    "t": 1e12, "g": 1e9, "meg": 1e6, "k": 1e3, "mil": 25.4e-6,
+    "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15,
+}  # fmt: skip
+_NUMBER = re.compile(r"([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([^\W\d_]*)")
+_UNIT_WORDS = {"v", "a", "f", "h", "volt", "volts", "amp", "amps", "ohm", "ohms", "ω"}
+_UNSUPPORTED_DIRECTIVES = (".subckt", ".inc", ".lib", ".param", ".func", ".temp")
+
+_DIODE_IS, _DIODE_N, _VT, _GMIN = 1e-14, 1.0, 0.02585, 1e-12
+
+
+def parse_number(token: str) -> float:
+    m = _NUMBER.fullmatch(token.strip().lower().replace("µ", "u").replace("μ", "u"))
+    if not m:
+        raise MnaError(f"cannot read number {token!r}")
+    letters = m.group(2)
+    scale = next((_SCALE[s] for s in ("meg", "mil") if letters.startswith(s)), None)
+    return float(m.group(1)) * (scale or _SCALE.get(letters[:1], 1.0))
+
+
 @dataclass
 class Netlist:
     lines: list[str] = field(default_factory=list)
@@ -23,395 +50,292 @@ class Netlist:
     def parse(cls, text: str) -> Netlist:
         lines: list[str] = []
         for line in text.splitlines():
-            s = line.split(";", 1)[0].strip()
-            if not s or s.startswith("."):
-                continue
-            if s.startswith("*"):
+            s = re.split(r"[;$]", line, maxsplit=1)[0].strip()
+            if s.lower().startswith(_UNSUPPORTED_DIRECTIVES):
+                raise MnaError(f"unsupported directive {s!r}")
+            if not s or s.startswith((".", "*")):
                 continue
             lines.append(s)
         return cls(lines=lines, raw=text)
 
     def directives(self) -> dict[str, Any]:
-        d: dict[str, Any] = {}
+        """``.ac`` sweep limits, ``.ic`` values keyed ``v(n)`` / ``i(l1)``, and diode ``.model`` params."""
+        d: dict[str, Any] = {"ic": {}, "models": {}}
         for line in self.raw.splitlines():
-            low = line.strip().lower()
-            if low.startswith(".ac"):
-                parts = line.split()
-                if len(parts) >= 5:
-                    d["f_start"] = float(parts[-2])
-                    d["f_stop"] = float(parts[-1])
-            if low.startswith(".tran"):
-                parts = line.split()
-                if len(parts) >= 2:
-                    d["t_stop"] = float(parts[1])
+            low = re.sub(r"\s*=\s*", "=", line.strip().lower())
+            parts = low.split()
+            if low.startswith(".ac") and len(parts) >= 5:
+                d["f_start"], d["f_stop"] = parse_number(parts[-2]), parse_number(parts[-1])
+            elif low.startswith(".ic"):
+                for key, val in re.findall(r"([vi]\([^)]*\))=(\S+)", low):
+                    d["ic"][key.replace(" ", "").replace("(gnd)", "(0)")] = parse_number(val)
+            elif low.startswith(".model") and len(parts) >= 3:
+                d["models"][parts[1]] = {k: parse_number(v) for k, v in re.findall(r"(\w+)=([^\s()]+)", low)}
         return d
-
-
-def _nodes_from_netlist(nl: Netlist) -> list[str]:
-    found: set[str] = {"0"}
-    pat = re.compile(r"^[A-Za-z]\w*\s+(\S+)\s+(\S+)")
-    for line in nl.lines:
-        m = pat.match(line)
-        if not m:
-            continue
-        found.add(m.group(1))
-        found.add(m.group(2))
-        tokens = line.split()
-        if tokens[0][0].upper() in {"E", "G", "F", "H"} and len(tokens) >= 6:
-            found.add(tokens[3])
-            found.add(tokens[4])
-    ordered = ["0"] + sorted(n for n in found if n != "0")
-    return ordered
-
-
-def _idx(node: str, node_map: dict[str, int]) -> int:
-    if node == "0":
-        return -1
-    return node_map[node] - 1
 
 
 @dataclass
 class _Branch:
     kind: str
+    name: str
     n1: str
     n2: str
-    val: complex
-    ctrl_p: str = ""
-    ctrl_n: str = ""
-    gain: float = 0.0
-    name: str = ""
+    val: float = 0.0  # R, L, C, DC source value, or E/G gain
+    ac: complex | None = None
+    ic: float | None = None
+    ctrl: tuple[str, str] = ("0", "0")
+    model: str = ""
+
+
+def _parse_source(tokens: list[str]) -> tuple[float, complex | None]:
+    """``[DC] value [AC mag [phase_deg]]``. Waveforms such as SIN or PULSE are not modelled."""
+    toks = [t for t in tokens if t not in _UNIT_WORDS]
+    dc, ac = 0.0, None
+    if toks and toks[0] not in {"dc", "ac"}:
+        dc = parse_number(toks.pop(0))
+    while toks:
+        key = toks.pop(0)
+        if key == "dc" and toks:
+            dc = parse_number(toks.pop(0))
+        elif key == "ac":
+            mag = parse_number(toks.pop(0)) if toks else 1.0
+            phase = parse_number(toks.pop(0)) if toks and toks[0] != "dc" else 0.0
+            ac = mag * complex(math.cos(math.radians(phase)), math.sin(math.radians(phase)))
+        else:
+            raise MnaError(f"cannot read source value {' '.join(tokens)!r}")
+    return dc, ac
+
+
+def _parse_branch(line: str) -> _Branch:
+    tok = re.sub(r"\s*=\s*", "=", line.lower()).split()
+    name, kind = tok[0], tok[0][0].upper()
+    need = {"R": 4, "C": 4, "L": 4, "V": 4, "I": 4, "D": 3, "E": 6, "G": 6}.get(kind)
+    if need is None:
+        raise MnaError(f"unsupported element {line!r}")
+    if len(tok) < need:
+        raise MnaError(f"incomplete element {line!r}")
+    nodes = ["0" if n == "gnd" else n for n in tok[1 : 5 if kind in "EG" else 3]]
+    b = _Branch(kind, name, nodes[0], nodes[1])
+    if kind in "VI":
+        b.val, b.ac = _parse_source(tok[3:])
+        return b
+    if kind == "D":
+        b.model, rest = (tok[3] if len(tok) > 3 else ""), tok[4:]
+    else:
+        b.val, rest = parse_number(tok[need - 1]), tok[need:]
+        if kind in "EG":
+            b.ctrl = (nodes[2], nodes[3])
+    for t in rest:
+        if kind in "CL" and t.startswith("ic="):
+            b.ic = parse_number(t[3:])
+        elif t not in _UNIT_WORDS:
+            raise MnaError(f"cannot read {t!r} in {line!r}")
+    if kind in "CL" and b.val < 0:
+        raise MnaError(f"negative value in {line!r}")
+    return b
 
 
 def _branches(nl: Netlist) -> list[_Branch]:
-    out: list[_Branch] = []
-    for line in nl.lines:
-        tok = line.split()
-        if not tok:
-            continue
-        name, kind = tok[0], tok[0][0].upper()
-        if kind == "R" and len(tok) >= 4:
-            out.append(_Branch("R", tok[1], tok[2], _parse_rlc_value(tok[3]), name=name))
-        elif kind == "V" and len(tok) >= 4:
-            val = _parse_source_value(tok[3:], default=0.0)
-            out.append(_Branch("V", tok[1], tok[2], val, name=name))
-        elif kind == "I" and len(tok) >= 4:
-            val = _parse_source_value(tok[3:], default=0.0)
-            out.append(_Branch("I", tok[1], tok[2], val, name=name))
-        elif kind == "C" and len(tok) >= 4:
-            out.append(_Branch("C", tok[1], tok[2], _parse_rlc_value(tok[3]), name=name))
-        elif kind == "L" and len(tok) >= 4:
-            out.append(_Branch("L", tok[1], tok[2], _parse_rlc_value(tok[3]), name=name))
-        elif kind == "D" and len(tok) >= 4:
-            out.append(_Branch("D", tok[1], tok[2], 0.0, name=name))
-        elif kind == "E" and len(tok) >= 6:
-            out.append(
-                _Branch(
-                    "E",
-                    tok[1],
-                    tok[2],
-                    0,
-                    ctrl_p=tok[3],
-                    ctrl_n=tok[4],
-                    gain=float(tok[5]),
-                    name=name,
-                )
-            )
-        elif kind == "G" and len(tok) >= 6:
-            out.append(
-                _Branch(
-                    "G",
-                    tok[1],
-                    tok[2],
-                    0,
-                    ctrl_p=tok[3],
-                    ctrl_n=tok[4],
-                    gain=float(tok[5]),
-                    name=name,
-                )
-            )
+    out = [_parse_branch(line) for line in nl.lines]
+    if not out:
+        raise MnaError("netlist has no elements")
+    names = [b.name for b in out]
+    if len(set(names)) != len(names):
+        raise MnaError("duplicate element name")
     return out
 
 
-def _parse_rlc_value(token: str) -> float:
-    t = token.strip().lower()
-    suf = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "meg": 1e6, "g": 1e9}
-    for s, scale in sorted(suf.items(), key=lambda x: -len(x[0])):
-        if t.endswith(s):
-            return float(t[: -len(s)]) * scale
-    return float(t)
+class _System:
+    """Stamped ``G x + C x' = s`` with ``index`` mapping node names and ``i(branch)`` to rows (ground = -1)."""
 
-
-def _parse_source_value(tokens: list[str], *, default: float) -> complex:
-    joined = " ".join(tokens).upper()
-    for piece in tokens:
-        try:
-            return complex(float(piece))
-        except ValueError:
-            continue
-    if "AC" in joined:
-        for p in tokens:
-            try:
-                return complex(float(p))
-            except ValueError:
-                continue
-    if "DC" in joined:
-        for p in reversed(tokens):
-            try:
-                return float(p)
-            except ValueError:
-                continue
-    return default
-
-
-def _stamp_dc(
-    branches: list[_Branch],
-    node_map: dict[str, int],
-) -> tuple[np.ndarray, np.ndarray, list[str]]:
-    n = len(node_map) - 1
-    aux: list[_Branch] = [b for b in branches if b.kind in {"V", "E"}]
-    dim = n + len(aux)
-    g = np.zeros((dim, dim), dtype=float)
-    rhs = np.zeros(dim, dtype=float)
-    aux_idx: dict[str, int] = {b.name: n + k for k, b in enumerate(aux)}
-
-    for b in branches:
-        i = _idx(b.n1, node_map)
-        j = _idx(b.n2, node_map)
-        if b.kind == "R" and b.val != 0:
-            y = 1.0 / float(b.val)
-            if i >= 0:
-                g[i, i] += y
-            if j >= 0:
-                g[j, j] += y
-            if i >= 0 and j >= 0:
-                g[i, j] -= y
-                g[j, i] -= y
-        elif b.kind == "I":
-            val = float(np.real(b.val))
-            if i >= 0:
-                rhs[i] -= val
-            if j >= 0:
-                rhs[j] += val
-        elif b.kind == "V":
-            row = aux_idx[b.name]
-            if i >= 0:
-                g[row, i] += 1
+    def __init__(self, branches: list[_Branch], *, ac: bool = False) -> None:
+        nodes = sorted({n for b in branches for n in (b.n1, b.n2, *b.ctrl)} - {"0"})
+        aux = [b for b in branches if b.kind in "VEL" or (b.kind == "R" and b.val == 0)]
+        self.index = {"0": -1, **{n: k for k, n in enumerate(nodes)}}
+        self.aux = {b.name: len(nodes) + k for k, b in enumerate(aux)}
+        dim = len(nodes) + len(aux)
+        # One spare row/column at -1 takes every ground stamp, then is cut off.
+        g, c = np.zeros((dim + 1, dim + 1)), np.zeros((dim + 1, dim + 1))
+        s = np.zeros(dim + 1, dtype=complex if ac else float)
+        # A deck that gives no AC magnitude at all uses its DC values as phasors (Arc shorthand).
+        any_ac = any(b.ac is not None for b in branches)
+        for b in branches:
+            i, j = self.index[b.n1], self.index[b.n2]
+            src = (b.ac or 0.0) if ac and any_ac else b.val
+            if b.name in self.aux:
+                row = self.aux[b.name]
                 g[i, row] += 1
-            if j >= 0:
-                g[row, j] -= 1
                 g[j, row] -= 1
-            rhs[row] = float(np.real(b.val))
-        elif b.kind == "E":
-            ci = _idx(b.ctrl_p, node_map)
-            cj = _idx(b.ctrl_n, node_map)
-            row = aux_idx[b.name]
-            if i >= 0:
-                g[row, i] += 1
-                g[i, row] += 1
-            if j >= 0:
-                g[row, j] -= 1
-                g[j, row] -= 1
-            if ci >= 0:
-                g[row, ci] -= b.gain
-            if cj >= 0:
-                g[row, cj] += b.gain
-            rhs[row] = 0.0
-        elif b.kind == "G":
-            ge = b.gain
-            ci = _idx(b.ctrl_p, node_map)
-            cj = _idx(b.ctrl_n, node_map)
-            if i >= 0:
-                if ci >= 0:
-                    g[i, ci] += ge
-                if cj >= 0:
-                    g[i, cj] -= ge
-            if j >= 0:
-                if ci >= 0:
-                    g[j, ci] -= ge
-                if cj >= 0:
-                    g[j, cj] += ge
-        elif b.kind in {"C", "L"}:
-            continue
-    return g, rhs, [a.name for a in aux]
+                g[row, i] -= 1
+                g[row, j] += 1
+                if b.kind == "V":
+                    s[row] = -src
+                elif b.kind == "E":
+                    g[row, self.index[b.ctrl[0]]] += b.val
+                    g[row, self.index[b.ctrl[1]]] -= b.val
+                elif b.kind == "L":
+                    c[row, row] = b.val
+            elif b.kind in "RC":
+                m, y = (g, 1.0 / b.val) if b.kind == "R" else (c, b.val)
+                m[[i, j], [i, j]] += y
+                m[[i, j], [j, i]] -= y
+            elif b.kind == "I":
+                s[i] -= src
+                s[j] += src
+            elif b.kind == "G":
+                p, n = self.index[b.ctrl[0]], self.index[b.ctrl[1]]
+                for row, sign in ((i, 1), (j, -1)):
+                    g[row, p] += sign * b.val
+                    g[row, n] -= sign * b.val
+        self.g, self.c, self.s = g[:-1, :-1], c[:-1, :-1], s[:-1]
+
+    def volts(self, x: np.ndarray, node: str) -> complex:
+        k = self.index.get("0" if node == "gnd" else node)
+        if k is None:
+            raise MnaError(f"no node {node!r} in the netlist")
+        return 0.0 if k < 0 else x[k]
 
 
-def _stamp_ac(
-    branches: list[_Branch],
-    node_map: dict[str, int],
-    omega: float,
-) -> tuple[np.ndarray, np.ndarray, list[str]]:
-    n = len(node_map) - 1
-    aux = [b for b in branches if b.kind in {"V", "E"}]
-    dim = n + len(aux)
-    g = np.zeros((dim, dim), dtype=complex)
-    rhs = np.zeros(dim, dtype=complex)
-    aux_idx = {b.name: n + k for k, b in enumerate(aux)}
-    jw = 1j * omega
-
-    for b in branches:
-        i = _idx(b.n1, node_map)
-        j = _idx(b.n2, node_map)
-        if b.kind == "R" and b.val != 0:
-            y = 1.0 / float(b.val)
-            for a, sign_a in ((i, 1), (j, 1)):
-                if a >= 0:
-                    g[a, a] += y
-            if i >= 0 and j >= 0:
-                g[i, j] -= y
-                g[j, i] -= y
-        elif b.kind == "C" and b.val != 0:
-            y = jw * float(b.val)
-            for a in (i, j):
-                if a >= 0:
-                    g[a, a] += y
-            if i >= 0 and j >= 0:
-                g[i, j] -= y
-                g[j, i] -= y
-        elif b.kind == "L" and b.val != 0:
-            y = 1.0 / (jw * float(b.val))
-            for a in (i, j):
-                if a >= 0:
-                    g[a, a] += y
-            if i >= 0 and j >= 0:
-                g[i, j] -= y
-                g[j, i] -= y
-        elif b.kind == "I":
-            val = b.val
-            if i >= 0:
-                rhs[i] -= val
-            if j >= 0:
-                rhs[j] += val
-        elif b.kind == "V":
-            row = aux_idx[b.name]
-            if i >= 0:
-                g[row, i] += 1
-                g[i, row] += 1
-            if j >= 0:
-                g[row, j] -= 1
-                g[j, row] -= 1
-            rhs[row] = complex(b.val)
-        elif b.kind == "E":
-            ci = _idx(b.ctrl_p, node_map)
-            cj = _idx(b.ctrl_n, node_map)
-            row = aux_idx[b.name]
-            if i >= 0:
-                g[row, i] += 1
-                g[i, row] += 1
-            if j >= 0:
-                g[row, j] -= 1
-                g[j, row] -= 1
-            if ci >= 0:
-                g[row, ci] -= b.gain
-            if cj >= 0:
-                g[row, cj] += b.gain
-        elif b.kind == "G":
-            ge = b.gain
-            ci = _idx(b.ctrl_p, node_map)
-            cj = _idx(b.ctrl_n, node_map)
-            if i >= 0:
-                if ci >= 0:
-                    g[i, ci] += ge
-                if cj >= 0:
-                    g[i, cj] -= ge
-            if j >= 0:
-                if ci >= 0:
-                    g[j, ci] -= ge
-                if cj >= 0:
-                    g[j, cj] += ge
-    return g, rhs, [a.name for a in aux]
+def _equilibrate(m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Row and column scales that bring every nonzero row and column maximum to about 1."""
+    a = np.abs(m)
+    r = a.max(axis=1, initial=0.0)
+    r = 1.0 / np.where(r > 0, r, 1.0)
+    col = (a * r[:, None]).max(axis=0, initial=0.0)
+    return r, 1.0 / np.where(col > 0, col, 1.0)
 
 
 def _solve(g: np.ndarray, rhs: np.ndarray) -> np.ndarray:
-    try:
-        return np.linalg.solve(g, rhs)
-    except np.linalg.LinAlgError as exc:
-        raise MnaError(f"singular MNA: {exc}") from exc
+    r, col = _equilibrate(g)
+    scaled = g * r[:, None] * col
+    if g.size and not np.linalg.cond(scaled) <= 1e14:  # the condition of a zero matrix is nan
+        raise MnaError("singular MNA: floating node, or a loop of ideal sources and inductors")
+    return (np.linalg.solve(scaled, (rhs.T * r).T).T * col).T
 
 
-def _node_voltages(sol: np.ndarray, node_map: dict[str, int]) -> dict[str, complex]:
-    out: dict[str, complex] = {"0": 0}
-    for node, idx in node_map.items():
-        if node == "0":
-            continue
-        out[node] = sol[idx - 1]
-    return out
+def _solve_dc(sys: _System, diodes: list[_Branch], models: dict[str, dict[str, float]]) -> np.ndarray:
+    """Linear solve, or Newton with SPICE junction limiting when there are diodes."""
+    if not diodes:
+        return _solve(sys.g, sys.s)
+    params = []
+    for d in diodes:
+        model = models.get(d.model, {})
+        if model.keys() & {"rs", "bv", "ibv"}:
+            raise MnaError(f"diode model {d.model!r}: RS and breakdown are not modelled")
+        params.append((model.get("is", _DIODE_IS), model.get("n", _DIODE_N) * _VT))
+    vd = [0.0] * len(diodes)
+    for _ in range(500):
+        n = len(sys.s)
+        g, s = np.zeros((n + 1, n + 1)), np.append(sys.s, 0.0)
+        g[:n, :n] = sys.g
+        for d, (i_s, nvt), v in zip(diodes, params, vd):
+            i, j = sys.index[d.n1], sys.index[d.n2]
+            y = i_s / nvt * math.exp(v / nvt) + _GMIN
+            i_eq = i_s * math.expm1(v / nvt) + _GMIN * v - y * v
+            g[[i, j], [i, j]] += y
+            g[[i, j], [j, i]] -= y
+            s[i] -= i_eq
+            s[j] += i_eq
+        x = _solve(g[:n, :n], s[:n])
+        new = [float(sys.volts(x, d.n1) - sys.volts(x, d.n2)) for d in diodes]
+        if max(abs(a - b) for a, b in zip(new, vd)) < 1e-9:
+            return x
+        vd = [_limit_junction(a, b, *p) for a, b, p in zip(new, vd, params)]
+    raise MnaError("diode operating point did not converge")
 
 
-def probe_value(
-    probe: str,
-    volts: dict[str, complex],
-    branches: list[_Branch],
-    vs_names: list[str],
-    sol: np.ndarray,
-    node_map: dict[str, int],
-) -> float:
-    p = probe.strip().lower().replace(" ", "")
-    if p.startswith("mag(") and p.endswith(")"):
-        inner = p[4:-1]
-        return abs(_probe_scalar(inner, volts, branches, vs_names, sol, node_map))
-    if p.startswith("ph(") and p.endswith(")"):
-        inner = p[3:-1]
-        v = _probe_scalar(inner, volts, branches, vs_names, sol, node_map)
-        return math.degrees(math.atan2(v.imag, v.real))
-    if p.startswith("i(") and p.endswith(")"):
-        src = p[2:-1].upper()
-        for b in branches:
-            if b.kind == "V" and b.name.upper() == src:
-                n = len(node_map) - 1
-                idx = vs_names.index(b.name) + n
-                return float(np.real(sol[idx]))
-        raise MnaError(f"cannot probe current for {probe}")
-    return float(np.real(_probe_scalar(p, volts, branches, vs_names, sol, node_map)))
+def _limit_junction(new: float, old: float, i_s: float, nvt: float) -> float:
+    vcrit = nvt * math.log(nvt / (math.sqrt(2.0) * i_s))
+    if new <= vcrit or abs(new - old) <= 2 * nvt:
+        return new
+    if old <= 0:
+        return nvt * math.log(new / nvt)
+    arg = 1 + (new - old) / nvt
+    return old + nvt * math.log(arg) if arg > 0 else vcrit
 
 
-def _probe_scalar(
-    probe: str,
-    volts: dict[str, complex],
-    _branches: list[_Branch],
-    _vs_names: list[str],
-    _sol: np.ndarray,
-    _node_map: dict[str, int],
-) -> complex:
-    m = re.match(r"v\(([^)]+)\)", probe)
-    if not m:
+def _solve_step(sys: _System, w0: np.ndarray, t: float) -> np.ndarray:
+    """x(t) for sources switched on at t = 0 with initial charge/flux ``w0 = C x(0-)``. Exact in t.
+
+    C is symmetric, so its eigenvectors split x into dynamic parts y and algebraic parts z. Loops of
+    capacitors and voltage sources (and cutsets of inductors) also constrain y: ``h_mat y = h_rhs``.
+    There y jumps at t = 0+ (charge redistribution) and then moves inside the constraint.
+    """
+    from scipy.linalg import expm
+
+    if t < 0:
+        raise MnaError("t_s must not be negative")
+    diag = np.diag(sys.c)
+    d = 1.0 / np.sqrt(np.where(diag > 0, diag, 1.0))  # energy coordinates: F and H on one scale
+    lam, q = np.linalg.eigh(sys.c * d[:, None] * d)
+    dyn = lam > 1e-12
+    qy, qz, lam = d[:, None] * q[:, dyn], d[:, None] * q[:, ~dyn], lam[dyn]
+    g11, g12, s1 = qy.T @ sys.g @ qy, qy.T @ sys.g @ qz, qy.T @ sys.s
+    g21, g22, s2 = qz.T @ sys.g @ qy, qz.T @ sys.g @ qz, qz.T @ sys.s
+
+    r, col = _equilibrate(g22)
+    u, sv, vt = np.linalg.svd(g22 * r[:, None] * col)
+    ok = sv > 1e-12
+    pinv = (col[:, None] * vt.T[:, ok] / sv[ok]) @ (u.T[ok] * r)
+    left, right = u.T[~ok] * r, col[:, None] * vt.T[:, ~ok]
+    h_mat, h_rhs, b = left @ g21, left @ s2, (g12 @ right) / lam[:, None]
+    # Ideal sources that fight each other leave a zero row here. Rounding makes it 1e-17, which scaling would blow up.
+    hold = h_mat @ b
+    most_in, most_out = np.abs(g21).max(axis=0, initial=0.0), np.abs(g12).max(axis=1, initial=0.0)
+    size = np.outer(np.linalg.norm(left, axis=1), np.linalg.norm(right, axis=0)) * (most_in * most_out / lam).sum()
+    lift = _solve(np.where(np.abs(hold) > 1e-12 * size, hold, 0.0), np.eye(len(h_mat)))
+
+    y0 = (qy.T @ w0) / lam
+    y0 = y0 - b @ lift @ (h_mat @ y0 - h_rhs)
+    # y' = free(y) - b zeta, with zeta chosen so that h_mat y' = 0
+    a_free = -(g11 - g12 @ pinv @ g21) / lam[:, None]
+    f_free = (s1 - g12 @ pinv @ s2) / lam
+    keep = np.eye(len(lam)) - b @ lift @ h_mat
+    n = len(lam)
+    aug = np.zeros((n + 1, n + 1))
+    aug[:n, :n], aug[:n, n] = keep @ a_free, keep @ f_free
+    if np.linalg.norm(aug[:n, :n]) * t > 1e10:
+        raise MnaError("t_s is too long compared with the fastest time constant to solve accurately")
+    y = (expm(aug * t) @ np.append(y0, 1.0))[:n]
+    z = pinv @ (s2 - g21 @ y) + right @ lift @ h_mat @ (a_free @ y + f_free)
+    return qy @ y + qz @ z
+
+
+def _initial_state(sys: _System, branches: list[_Branch], ic: dict[str, float]) -> np.ndarray:
+    """Capacitor charge and inductor flux at t = 0- from ``IC=`` or ``.ic``; zero when not given."""
+    w = np.zeros(len(sys.s) + 1)
+    known = {f"v({n})" for n in sys.index} | {f"i({b.name})" for b in branches if b.kind == "L"}
+    if ic.keys() - known:
+        raise MnaError(f"unknown .ic target {sorted(ic.keys() - known)}")
+    for b in branches:
+        if b.kind == "C":
+            v0 = b.ic if b.ic is not None else ic.get(f"v({b.n1})", 0.0) - ic.get(f"v({b.n2})", 0.0)
+            w[sys.index[b.n1]] += b.val * v0
+            w[sys.index[b.n2]] -= b.val * v0
+        elif b.kind == "L":
+            w[sys.aux[b.name]] = b.val * (b.ic if b.ic is not None else ic.get(f"i({b.name})", 0.0))
+    return w[:-1]
+
+
+def probe_value(probe: str, sys: _System, x: np.ndarray, *, ac: bool = False) -> float:
+    """``v(a)``, ``v(a,b)`` or ``i(V1)`` (also L, E and 0-ohm R), optionally inside ``mag()`` or ``ph()``.
+
+    ``i(V1)`` has the SPICE sign: positive from the + node through the source to the - node.
+    In AC a bare ``v(2)`` is the magnitude, as SPICE ``.print ac v(2)`` gives.
+    """
+    m = re.fullmatch(r"(?:(mag|ph)\()?([vi])\(([^(),]+)(?:,([^(),]+))?\)(\))?", probe.lower().replace(" ", ""))
+    if not m or bool(m.group(1)) != bool(m.group(5)):
         raise MnaError(f"unsupported probe {probe!r}")
-    node = m.group(1)
-    return volts.get(node, volts.get(node.upper(), 0))
-
-
-def _diode_single_dc(
-    branches: list[_Branch], probe: str, *, is_a: float = 1e-14, n: float = 1.0, vt: float = 0.02585
-) -> float:
-    diodes = [b for b in branches if b.kind == "D"]
-    if len(diodes) != 1:
-        raise MnaError("diode Newton only supports a single D element")
-    v_raw = next((b.val for b in branches if b.kind == "V"), 0.0)
-    v_src = float(np.real(v_raw))
-    r_series = float(next((b.val for b in branches if b.kind == "R"), 0.0))
-    if r_series <= 0:
-        raise MnaError("diode circuit needs series R")
-    def residual(vd: float) -> float:
-        expv = math.exp(min(max(vd / (n * vt), -40.0), 40.0))
-        id_ = is_a * (expv - 1.0)
-        return (v_src - vd) / r_series - id_
-
-    lo, hi = 0.0, v_src
-    if residual(lo) * residual(hi) > 0:
-        v = 0.7
+    wrap, kind, first, second = m.group(1, 2, 3, 4)
+    if kind == "v":
+        val = complex(sys.volts(x, first) - (sys.volts(x, second) if second else 0.0))
+    elif first in sys.aux and not second:
+        val = complex(x[sys.aux[first]])
     else:
-        for _ in range(80):
-            mid = (lo + hi) / 2.0
-            if residual(lo) * residual(mid) <= 0:
-                hi = mid
-            else:
-                lo = mid
-            v = (lo + hi) / 2.0
-            if abs(hi - lo) < 1e-9:
-                break
-    m = re.match(r"v\(([^)]+)\)", probe.strip().lower())
-    if not m:
-        raise MnaError("diode probe must be v(node)")
-    return v
+        raise MnaError(f"cannot probe current for {probe}")
+    if wrap == "ph":
+        return math.degrees(math.atan2(val.imag, val.real))
+    return abs(val) if wrap or ac else val.real
 
 
 def mna_solve(
@@ -420,139 +344,34 @@ def mna_solve(
     analysis: str = "dc",
     f_hz: float | None = None,
     t_s: float | None = None,
-    dt: float | None = None,
     probe: str = "v(2)",
 ) -> dict[str, Any]:
+    """Solve one probe. ``tran`` is the response at ``t_s`` to the DC sources switched on at t = 0."""
     nl = Netlist.parse(cir)
     branches = _branches(nl)
-    if any(b.kind == "D" for b in branches) and analysis.lower() == "dc":
-        val = _diode_single_dc(branches, probe)
-        return {"value": val, "analysis": "dc", "probe": probe}
-    nodes = _nodes_from_netlist(nl)
-    node_map = {n: i for i, n in enumerate(nodes)}
-    kind = analysis.lower()
+    info = nl.directives()
+    kind = {"transient": "tran"}.get(analysis.lower(), analysis.lower())
+    out: dict[str, Any] = {"analysis": kind, "probe": probe}
+    sys = _System(branches, ac=kind == "ac")
+    diodes = [b for b in branches if b.kind == "D"]
+    if diodes and kind != "dc":
+        raise MnaError(f"diodes are only solved in dc analysis, not {kind}")
     if kind == "dc":
-        g, rhs, vs_names = _stamp_dc(branches, node_map)
-        sol = _solve(g, rhs)
-        volts = _node_voltages(sol, node_map)
-        value = probe_value(probe, volts, branches, vs_names, sol, node_map)
-        return {"value": value, "analysis": "dc", "probe": probe}
-    if kind == "ac":
-        if f_hz is None:
-            f_hz = nl.directives().get("f_start") or nl.directives().get("f_stop")
+        x = _solve_dc(sys, diodes, info["models"])
+    elif kind == "ac":
+        f_hz = f_hz if f_hz is not None else info.get("f_start")
         if f_hz is None:
             raise MnaError("ac analysis needs f_hz")
-        omega = 2.0 * math.pi * float(f_hz)
-        g, rhs, vs_names = _stamp_ac(branches, node_map, omega)
-        sol = _solve(g, rhs)
-        volts = _node_voltages(sol, node_map)
-        value = probe_value(probe, volts, branches, vs_names, sol, node_map)
-        return {"value": value, "analysis": "ac", "probe": probe, "f_hz": f_hz}
-    if kind in {"tran", "transient"}:
-        special = _transient_netlist_closed_form(nl, branches, probe, t_s=t_s)
-        if special is not None:
-            return special
-        return _transient_be(nl, branches, node_map, probe, t_s=t_s, dt=dt)
-    raise MnaError(f"unsupported analysis {analysis!r}")
-
-
-def _transient_netlist_closed_form(
-    nl: Netlist,
-    branches: list[_Branch],
-    probe: str,
-    *,
-    t_s: float | None,
-) -> dict[str, Any] | None:
-    if t_s is None:
-        return None
-    from electrical_engineer.engines import ee_v2_solvers as v2
-
-    t = float(t_s)
-    rs = [b for b in branches if b.kind == "R"]
-    cs = [b for b in branches if b.kind == "C"]
-    ls = [b for b in branches if b.kind == "L"]
-    vs = [b for b in branches if b.kind == "V"]
-    if len(vs) == 1 and len(rs) == 1 and len(cs) == 1 and not ls and "v(" in probe.lower():
-        v = float(np.real(vs[0].val))
-        r = float(rs[0].val)
-        c = float(cs[0].val)
-        val = float(v2.rc_step(v, r, c, t)["vc_V"])
-        return {"value": val, "analysis": "tran", "probe": probe, "t_s": t, "via": "mna_rc"}
-    if len(vs) == 1 and len(rs) == 1 and len(ls) == 1 and not cs:
-        v = float(np.real(vs[0].val))
-        r = float(rs[0].val)
-        l = float(ls[0].val)
-        if probe.lower().startswith("i("):
-            val = float(v2.rl_step(v, r, l, t)["i_A"])
-        else:
-            i = float(v2.rl_step(v, r, l, t)["i_A"])
-            val = v - i * r
-        return {"value": val, "analysis": "tran", "probe": probe, "t_s": t, "via": "mna_rl"}
-    vc0, i0 = 0.0, 0.0
-    for line in nl.raw.splitlines():
-        low = line.strip().lower()
-        if low.startswith(".ic"):
-            if "v(3)=" in low:
-                vc0 = float(low.split("v(3)=")[1].split()[0])
-            if "i(l1)=" in low:
-                i0 = float(low.split("i(l1)=")[1].split()[0])
-    if len(rs) == 1 and len(ls) == 1 and len(cs) == 1:
-        r, l, c = float(rs[0].val), float(ls[0].val), float(cs[0].val)
-        val = float(v2.rlc_natural(r, l, c, vc0, i0, t)["vc_V"])
-        return {"value": val, "analysis": "tran", "probe": probe, "t_s": t, "via": "mna_rlc"}
-    return None
-
-
-def _transient_be(
-    nl: Netlist,
-    branches: list[_Branch],
-    node_map: dict[str, int],
-    probe: str,
-    *,
-    t_s: float | None,
-    dt: float | None,
-) -> dict[str, Any]:
-    if t_s is None:
-        raise MnaError("transient needs t_s")
-    t_s = float(t_s)
-    dt = float(dt or max(t_s / 200.0, 1e-6))
-    caps = [b for b in branches if b.kind == "C"]
-    inds = [b for b in branches if b.kind == "L"]
-    v_cap: dict[str, float] = {b.name: 0.0 for b in caps}
-    i_ind: dict[str, float] = {b.name: 0.0 for b in inds}
-    t = 0.0
-    last_v: dict[str, complex] = {n: 0 for n in node_map}
-    while t < t_s + dt * 0.5:
-        g, rhs, vs_names = _stamp_dc(branches, node_map)
-        for b in caps:
-            c = float(b.val)
-            geq = 2.0 * c / dt
-            veq = v_cap[b.name]
-            i = _idx(b.n1, node_map)
-            j = _idx(b.n2, node_map)
-            y = geq
-            if i >= 0:
-                g[i, i] += y
-                rhs[i] += geq * veq
-            if j >= 0:
-                g[j, j] += y
-                rhs[j] -= geq * veq
-            if i >= 0 and j >= 0:
-                g[i, j] -= y
-                g[j, i] -= y
-        sol = _solve(g, rhs)
-        volts = _node_voltages(sol, node_map)
-        last_v = volts
-        for b in caps:
-            vn = float(np.real(volts.get(b.n1, 0)))
-            vp = float(np.real(volts.get(b.n2, 0)))
-            v_cap[b.name] = vn - vp
-        for b in inds:
-            i = _idx(b.n1, node_map)
-            j = _idx(b.n2, node_map)
-            vn = float(np.real(volts.get(b.n1, 0)))
-            vp = float(np.real(volts.get(b.n2, 0)))
-            i_ind[b.name] = (vn - vp) / float(b.val) if b.val else 0.0
-        t += dt
-    value = probe_value(probe, last_v, branches, vs_names, sol, node_map)
-    return {"value": value, "analysis": "tran", "probe": probe, "t_s": t_s, "dt": dt}
+        x = _solve(sys.g + 2j * math.pi * float(f_hz) * sys.c, sys.s)
+        out["f_hz"] = f_hz
+    elif kind == "tran":
+        if t_s is None:
+            raise MnaError("transient needs t_s")
+        x = _solve_step(sys, _initial_state(sys, branches, info["ic"]), float(t_s))
+        out["t_s"] = float(t_s)
+    else:
+        raise MnaError(f"unsupported analysis {analysis!r}")
+    out["value"] = probe_value(probe, sys, x, ac=kind == "ac")
+    if not math.isfinite(out["value"]):
+        raise MnaError("no finite solution")
+    return out

@@ -20,31 +20,39 @@ PARAMS: dict[str, dict[str, Any]] = {"topology": {"type": "string"}, "load": {"t
 
 
 def _rect_vo(p: dict[str, Any]) -> float:
-    topo = str(p.get("topology") or "full1")
-    load = str(p.get("load") or "R")
-    v_rms = float(p.get("v_rms") or 230)
-    alpha = math.radians(float(p.get("alpha_deg") or 0))
-    io = float(p.get("io_a") or 0)
-    ls = float(p.get("ls_h") or 0)
-    f_hz = float(p.get("f_hz") or 50)
+    """Mean load voltage; same formulas as ``voClosedForm`` in ui/src/studio-engine/labs/rectifier.js."""
+    topo = str(p.get("topology", "full1"))
+    load = str(p.get("load", "R"))
+    v_rms = float(p.get("v_rms", 230))
+    alpha = math.radians(float(p.get("alpha_deg", 0)))
+    io = float(p.get("io_a", 0))
+    ls = float(p.get("ls_h", 0))
+    f_hz = float(p.get("f_hz", 50))
     w = 2 * _PI * f_hz
     cos_a = math.cos(alpha)
     vm = _SQRT2 * v_rms
+    on_r = load == "R" and ls <= 0  # current follows vo, so each pulse ends where its voltage reaches zero
+    if load == "RL" and alpha > _PI / 2 and topo in ("full1", "hw3", "half3", "full3"):
+        return 0.0  # no source in the load to hold up a negative mean voltage
     if topo in ("hw1", "half1"):
         return (vm / (2 * _PI)) * (1 + cos_a)
     if topo == "semi1":
         return (vm / _PI) * (1 + cos_a) - (w * ls * io) / _PI
     if topo == "full1":
-        if ls <= 0 and load == "R":
+        if on_r:
             return (vm / _PI) * (1 + cos_a)
         return (2 * vm * cos_a) / _PI - (2 * w * ls * io) / _PI
     vll_pk = _SQRT2 * v_rms
     if topo in ("hw3", "half3"):
         vm_ph = vll_pk / math.sqrt(3)
+        if on_r and alpha > _PI / 6:
+            return (3 * vm_ph / (2 * _PI)) * (1 + math.cos(min(alpha + _PI / 6, _PI)))
         return ((3 * math.sqrt(3) * vm_ph) / (2 * _PI)) * cos_a - (3 * w * ls * io) / (2 * _PI)
     if topo == "semi3":
         return ((3 * vll_pk) / (2 * _PI)) * (1 + cos_a) - (3 * w * ls * io) / (2 * _PI)
     if topo == "full3":
+        if on_r and alpha > _PI / 3:
+            return (3 * vll_pk / _PI) * (1 + math.cos(min(alpha + _PI / 3, _PI)))
         return ((3 * vll_pk) / _PI) * cos_a - (3 * w * ls * io) / _PI
     raise ValueError(f"unknown topology {topo}")
 
@@ -93,22 +101,24 @@ def _rect_svg(body: dict[str, Any], vm: float, alpha: float, r_ohm: float) -> st
 
 def rectifier(body: dict[str, Any]) -> dict[str, Any]:
     vo = _rect_vo(body)
-    alpha = float(body.get("alpha_deg") or 0)
-    v_rms = float(body.get("v_rms") or 230)
-    topo = str(body.get("topology") or "full1")
+    alpha = float(body.get("alpha_deg", 0))
+    v_rms = float(body.get("v_rms", 230))
+    topo = str(body.get("topology", "full1"))
     vm = _SQRT2 * v_rms
-    r_ohm = float(body.get("r_ohm") or 10)
+    r_ohm = float(body.get("r_ohm", 10))
+    if r_ohm <= 0 or not 0 <= alpha <= 180:
+        raise ValueError("r_ohm must be positive and alpha_deg within 0 to 180")
     xs, src, ys, load_i = _rect_traces(vm, alpha, r_ohm)
     devices = ["T1", "T2"] if "full" in topo or "semi" in topo else ["T1"]
     if topo.endswith("3"):
         devices = ["T1", "T2", "T3", "D4", "D5", "D6"] if topo.startswith("semi") else ["T1", "T2", "T3", "T4", "T5", "T6"]
-    ls = float(body.get("ls_h") or 0)
-    io = float(body.get("io_a") or 0)
+    ls = float(body.get("ls_h", 0))
+    io = float(body.get("io_a", 0))
     overlap = 0.0
     if ls > 0 and io > 0 and vm > 0:
         from electrical_engineer.engines.solvers.power_electronics import _mu_deg
 
-        overlap = _mu_deg(math.cos(math.radians(alpha)), 2 * 2 * _PI * 50 * ls * io, vm, math.radians(alpha))
+        overlap = _mu_deg(math.cos(math.radians(alpha)), 2 * 2 * _PI * float(body.get("f_hz", 50)) * ls * io, vm, math.radians(alpha))
     return {
         "ok": True,
         "tool": "converter-model",

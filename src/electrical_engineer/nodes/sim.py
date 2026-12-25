@@ -131,13 +131,13 @@ def run_circuit_derive(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str
         net = Path(run_dir_s) / "netlist.cir"
         net.write_text(str(out.get("cir") or ""), encoding="utf-8")
         if kind == "series_rlc":
-            from electrical_engineer.engines.rlc_transient import series_rlc_step
+            from electrical_engineer.engines.rlc_transient import given, series_rlc_step
 
             rlc = series_rlc_step(
-                float(problem.get("r_ohm") or problem.get("r") or 10),
-                float(problem.get("l_h") or problem.get("l") or 0.01),
-                float(problem.get("c_f") or problem.get("c") or 100e-6),
-                float(problem.get("v_step") or problem.get("vin") or 10),
+                given(problem, "r_ohm", "r", default=10),
+                given(problem, "l_h", "l", default=0.01),
+                given(problem, "c_f", "c", default=100e-6),
+                given(problem, "v_step", "vin", default=10),
             )
             _write_run_json(Path(run_dir_s), "rlc_transient.json", rlc)
     return {
