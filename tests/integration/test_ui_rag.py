@@ -64,3 +64,45 @@ def test_upload_tag_and_query(tmp_path) -> None:
     assert body["empty"] is False
     miss = client.post("/api/rag/query", json={"query": "ohm", "book_id": "missing-book"})
     assert miss.json()["empty"] is True
+
+
+def test_upload_keeps_greek_and_maths_symbols(tmp_path) -> None:
+    """Windows' default encoding cannot write these, and most EE notes have them."""
+    (tmp_path / "workflows").mkdir()
+    client = TestClient(create_app(tmp_path))
+    text = "Cutoff: \u03c9 = 1/RC, C = 4.7 \u03bcF, gain = \u2212R2/R1, R = 10 k\u03a9"
+    up = client.post(
+        "/api/rag/upload?rights=true&filename=filters.md", content=text.encode("utf-8")
+    )
+    assert up.status_code == 200
+    hit = client.post("/api/rag/query", json={"query": "cutoff gain"}).json()
+    assert text in hit["passages"][0]["text"]
+
+
+def test_file_opens_listed_documents_only(tmp_path) -> None:
+    (tmp_path / "workflows").mkdir()
+    client = TestClient(create_app(tmp_path))
+    text = "R = 10 k\u03a9"
+    up = client.post(
+        "/api/rag/upload?rights=true&filename=notes.md", content=text.encode("utf-8")
+    )
+    source = up.json()["item"]["source"]
+    r = client.get("/api/rag/file", params={"source": source})
+    assert r.status_code == 200
+    assert r.text == text
+    assert r.headers["content-type"].startswith("text/plain")
+    secret = tmp_path / "secret.txt"
+    secret.write_text("private", encoding="utf-8")
+    beside = str(Path(source).parent / ".." / ".." / ".." / "secret.txt")
+    for other in (str(secret), beside, "secret.txt", ""):
+        assert client.get("/api/rag/file", params={"source": other}).status_code == 404
+    Path(source).unlink()
+    gone = client.get("/api/rag/file", params={"source": source})
+    assert gone.status_code == 404
+    assert "no longer" in gone.json()["error"]
+
+
+def test_file_opens_documents_that_come_with_arc() -> None:
+    client = TestClient(create_app())
+    seed = next(r for r in client.get("/api/rag/inventory").json()["items"] if not r.get("source"))
+    assert client.get("/api/rag/file", params={"source": seed["path"]}).status_code == 200

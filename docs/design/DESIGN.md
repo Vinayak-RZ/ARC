@@ -258,7 +258,7 @@ One row: search field (flex, up to 420px), a segmented status control, selects, 
 ### Settings and Library
 
 - Settings: left nav grouped Workspace, Connections, Product. Each section is a 12px card of rows (label and help on the left, control on the right). A copyable command is a 36px row with a Copy button.
-- Library: tabs, then the same toolbar. Books are rows in a 12px panel with an icon chip, kind and subject, and a chapter count. An empty list is a dashed 12px box with one action.
+- Library: tabs, then the same toolbar. Documents are rows in a 12px panel with an icon chip, a title, and subject and file type. A row opens the document in the PDF reader. A dashed 12px box below the list takes dropped files, and it is larger when the list is empty.
 
 ### Studios
 

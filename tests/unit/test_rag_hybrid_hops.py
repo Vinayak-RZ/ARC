@@ -29,3 +29,10 @@ def test_worked_example_and_figure_linked(tmp_path) -> None:
     assert hit["empty"] is False
     assert hit["engine"] == "hybrid-graph"
     assert hit["elapsed_ms"] < 7000
+
+
+def test_ranking_is_the_same_on_every_launch() -> None:
+    """Pinned: Python's own hash() differs per process and picked the wrong chapter about 1 in 100."""
+    from electrical_engineer.rag.hybrid import _hash_embed
+
+    assert [i for i, v in enumerate(_hash_embed("kvl voltage")) if v] == [7, 16]

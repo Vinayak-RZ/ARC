@@ -45,14 +45,14 @@ def load_inventory(cwd: Path | None = None) -> list[dict]:
     path = inventory_path(cwd)
     if not path.is_file():
         return []
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def seed_inventory(cwd: Path | None = None) -> list[dict]:
     man = project_root(cwd) / "eval" / "fixtures" / "oer" / "manifest.json"
     if not man.is_file():
         return []
-    data = json.loads(man.read_text())
+    data = json.loads(man.read_text(encoding="utf-8"))
     return list(data.get("items") or [])
 
 
@@ -60,8 +60,19 @@ def listed_inventory(cwd: Path | None = None) -> list[dict]:
     return [*seed_inventory(cwd), *load_inventory(cwd)]
 
 
+def listed_file(source: str, cwd: Path | None = None) -> Path | None:
+    """The file behind a listed document. Any path that is not in the inventory gives None."""
+    if not any(source == (rec.get("source") or rec.get("path")) for rec in listed_inventory(cwd)):
+        return None
+    for base in (project_root(cwd), rag_root(cwd), corpus_dir(cwd)):
+        path = base / source
+        if path.is_file():
+            return path
+    return None
+
+
 def save_inventory(items: list[dict], cwd: Path | None = None) -> None:
-    inventory_path(cwd).write_text(json.dumps(items, indent=2))
+    inventory_path(cwd).write_text(json.dumps(items, indent=2), encoding="utf-8")
 
 
 def _stable_id(*parts: object) -> str:
@@ -112,7 +123,7 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
     chunk_ids: list[str] = []
     for i, body in enumerate(bodies):
         dest = chunk_dir / f"{src.stem}-{i}.txt"
-        dest.write_text(body)
+        dest.write_text(body, encoding="utf-8")
         cid = _stable_id(path, i, body[:64])
         node_id = f"chunk:{cid}"
         kind = "prose"
@@ -151,7 +162,7 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
             sol_cid = _stable_id(path, i, "sol")
             sol_node = f"chunk:{sol_cid}"
             sol_dest = chunk_dir / f"{src.stem}-{i}-sol.txt"
-            sol_dest.write_text(sol)
+            sol_dest.write_text(sol, encoding="utf-8")
             upsert_node(
                 graph,
                 sol_node,
@@ -204,7 +215,7 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
         if fig.caption:
             cap_id = f"chunk:{_stable_id(path, 'cap', fi)}"
             cap_dest = chunk_dir / f"{src.stem}-cap-{fi}.txt"
-            cap_dest.write_text(fig.caption)
+            cap_dest.write_text(fig.caption, encoding="utf-8")
             upsert_node(graph, cap_id, "caption", path=str(cap_dest), figure_id=fid)
             add_edge(graph, edge_type="caption_of", src=cap_id, dst=fid)
             items.append(

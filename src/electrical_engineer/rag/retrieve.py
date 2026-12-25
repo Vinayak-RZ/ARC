@@ -31,7 +31,7 @@ def _read_text(rec: dict, cwd: Path | None) -> str:
                 p = cand
                 break
     if p.is_file():
-        return p.read_text(errors="replace")
+        return p.read_text(encoding="utf-8", errors="replace")
     return ""
 
 
