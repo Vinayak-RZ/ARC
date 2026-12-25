@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ClockContext, FreqContext } from "./parts.jsx";
 import { SharedProvider, ViewProvider, useSharedStudio } from "./shared.jsx";
 import { ConvolutionView } from "./ConvolutionView.jsx";
@@ -46,6 +46,11 @@ export function SignalsStudio() {
       // private mode: the choice just isn't remembered
     }
   };
+  // The first draw of a lazily loaded page is thrown away whenever anything else on the page updates, and the
+  // mascot does so every frame: a view that takes longer than that to draw would never open. So the frame of
+  // the studio mounts first, and the view follows from a layout effect, which React always finishes.
+  const [mounted, setMounted] = useState(false);
+  useLayoutEffect(() => setMounted(true), []);
   const current = VIEWS.find((v) => v.id === view) || VIEWS[0];
 
   // `quiet` marks changes that came from the shared state, so they aren't reported straight back.
@@ -111,7 +116,7 @@ export function SignalsStudio() {
         <ViewProvider value={current.id}>
           <ClockContext.Provider value={running}>
             <FreqContext.Provider value={freqUnit}>
-              <current.Component key={current.id} />
+              {mounted ? <current.Component key={current.id} /> : null}
             </FreqContext.Provider>
           </ClockContext.Provider>
         </ViewProvider>
