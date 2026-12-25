@@ -193,6 +193,9 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         <section className="rv-try" aria-label="Example problems">
           <div className="rv-panel-head">
             <h2>Try a worked example</h2>
+            <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "solve" })}>
+              Solve with your own numbers
+            </button>
           </div>
           <ul className="rv-shots">
             {examples.slice(0, 4).map((ex) => (

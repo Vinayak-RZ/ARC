@@ -48,10 +48,10 @@ def execute(
     run_id = new_run_id()
     run_dir = create_run_dir(run_root or root, run_id)
     if problem:
-        (run_dir / "problem.json").write_text(json.dumps(problem))
+        (run_dir / "problem.json").write_text(json.dumps(problem), encoding="utf-8")
     elif (Path.cwd() / "problem.json").is_file():
-        problem = json.loads((Path.cwd() / "problem.json").read_text())
-        (run_dir / "problem.json").write_text(json.dumps(problem))
+        problem = json.loads((Path.cwd() / "problem.json").read_text(encoding="utf-8"))
+        (run_dir / "problem.json").write_text(json.dumps(problem), encoding="utf-8")
 
     tracer = TraceWriter(run_dir, run_id)
     run_span = tracer.run_start(recipe_id=recipe.id)
@@ -93,7 +93,7 @@ def execute(
                 )
                 raise
             nd = node_dir(run_dir, spec["id"])
-            (nd / "out.json").write_text(json.dumps(out, default=str))
+            (nd / "out.json").write_text(json.dumps(out, default=str), encoding="utf-8")
             tracer.node_end(
                 node_id=node_id,
                 activity=activity,
@@ -163,9 +163,9 @@ def execute(
         "retrieve": _retrieve_seed(completed),
     }
     blob = json.dumps(payload, indent=2)
-    (run_dir / "evidentiary.json").write_text(blob)
-    (run_dir / "summary.json").write_text(blob)
-    (run_dir / "observation.json").write_text(json.dumps(observation, indent=2))
+    (run_dir / "evidentiary.json").write_text(blob, encoding="utf-8")
+    (run_dir / "summary.json").write_text(blob, encoding="utf-8")
+    (run_dir / "observation.json").write_text(json.dumps(observation, indent=2), encoding="utf-8")
     tracer.run_end(
         recipe_id=recipe.id,
         unchecked=bool(payload["unchecked"]),

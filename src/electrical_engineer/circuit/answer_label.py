@@ -21,6 +21,7 @@ KEY_NAMES = {
     "ess_selected": "Steady-state error",
     "Vo_V": "Vo",
     "V_LL1_rms_V": "Fundamental line voltage, rms",
+    "V1_rms_V": "Fundamental voltage, rms",
     "t_op_s": "Relay time t",
     "r2_tms": "Time setting of the upstream relay",
     "i_operate_A": "Operating current",

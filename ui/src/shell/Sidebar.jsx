@@ -67,7 +67,7 @@ export function Sidebar({ onNavigate, settingsTab = "agents" }) {
                 ? view === "settings" && settingsTab === "agents"
                   ? "page"
                   : undefined
-                : view === id
+                : view === id || (view === "solve" && id === "problems")
                   ? "page"
                   : undefined
             }

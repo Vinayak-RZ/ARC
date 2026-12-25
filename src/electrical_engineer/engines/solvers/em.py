@@ -14,7 +14,7 @@ _MU0 = 4e-7 * math.pi
 def line_parameters(
     config: str,
     r_m: float,
-    d_m: float,
+    d_m: float = 0.0,  # not used by the transposed line, which has three spacings
     d_ab_m: float = 0.0,
     d_bc_m: float = 0.0,
     d_ca_m: float = 0.0,
@@ -100,7 +100,7 @@ SPECS: dict[str, SolverSpec] = {
                 choices=("single_phase", "three_phase_equilateral", "three_phase_transposed"),
             ),
             Param("r_m"),
-            Param("d_m"),
+            Param("d_m", default=0.0),
             Param("d_ab_m", default=0.0),
             Param("d_bc_m", default=0.0),
             Param("d_ca_m", default=0.0),

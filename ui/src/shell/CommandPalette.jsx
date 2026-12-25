@@ -4,6 +4,7 @@ import {
   BookOpen,
   Compass,
   Bot,
+  Calculator,
   FlaskConical,
   FolderOpen,
   GraduationCap,
@@ -21,6 +22,7 @@ import { useLayout } from "../store.js";
 import { displayTitle } from "../runDisplay.js";
 import { applyTheme, resolveTheme } from "./theme.js";
 import { LESSONS } from "../explore/registry.js";
+import { useForms } from "../solve/useForms.js";
 import { useRevisionGraph } from "../revision/useRevision.js";
 
 const SIDEBAR_TRANSITION_MS = 180;
@@ -37,7 +39,7 @@ const NAV = [
 ];
 
 const ACTIONS = [
-  { id: "new", label: "New problem", Icon: Plus },
+  { id: "new", label: "Solve with your own numbers", Icon: Plus },
   { id: "lab-rectifier", label: "Open rectifiers lab", Icon: FlaskConical },
   { id: "lab-converter", label: "Open DC–DC converters lab", Icon: FlaskConical },
   { id: "lab-idmt", label: "Open protection & relays lab", Icon: FlaskConical },
@@ -45,6 +47,22 @@ const ACTIONS = [
   { id: "sidebar", label: "Toggle sidebar", keys: "Ctrl B", Icon: PanelLeft },
   { id: "theme", label: "Toggle theme", Icon: Moon },
 ];
+
+/** Every kind of problem Arc can solve, found by its name or by what it asks for. */
+function SolveItems({ shown, onPick }) {
+  const { forms } = useForms();
+  if (!forms || !shown) return null;
+  return (
+    <Command.Group heading="Solve">
+      {forms.map((f) => (
+        <Command.Item key={f.id} value={`solve ${f.id}`} keywords={[f.title, f.subject, ...f.fields.map((x) => x.label)]} onSelect={() => onPick(f.id)}>
+          <Calculator size={16} strokeWidth={1.5} className="cmdk-row-icon" aria-hidden />
+          <span>{f.title}</span>
+        </Command.Item>
+      ))}
+    </Command.Group>
+  );
+}
 
 /** Topics from the revision map. Mounted while the palette is open, so the map is ready by the time a word is typed. */
 function TopicItems({ shown, onPick }) {
@@ -172,6 +190,7 @@ export function CommandPalette({ runs, onNavigate }) {
                   ))}
                 </Command.Group>
             ) : null}
+            <SolveItems shown={Boolean(query.trim())} onPick={(id) => go({ view: "solve", focus: id })} />
             <TopicItems shown={Boolean(query.trim())} onPick={(id) => go({ view: "learn", tab: "revision", focus: id })} />
             {problems.length > 0 ? (
               <Command.Group heading="Problems">
@@ -207,7 +226,7 @@ export function CommandPalette({ runs, onNavigate }) {
                       const lab = item.id.slice(4);
                       onNavigate({ view: "studio", tab: "labs", lab });
                     } else if (item.id === "new") {
-                      onNavigate({ view: "home" });
+                      onNavigate({ view: "solve" });
                     }
                     setOpen(false);
                   }}

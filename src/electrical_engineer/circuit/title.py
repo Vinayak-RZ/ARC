@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from electrical_engineer.circuit.answer_label import format_answer
+from electrical_engineer.engines.solvers.forms import FORMS
+
+FORM_TITLES = {f["recipe"]: f["title"] for f in FORMS.values()}  # one name for a kind of problem, everywhere
 
 KIND_HEAD = {
     "voltage_divider": "Voltage divider",
@@ -124,7 +127,7 @@ def run_title(recipe_id: str, problem: dict[str, Any] | None = None) -> str:
         if prompt:
             return prompt
         return "Series RLC step"
-    head = KIND_HEAD.get(kind) or RECIPE_HEAD.get(recipe_id) or _words(recipe_id)
+    head = KIND_HEAD.get(kind) or RECIPE_HEAD.get(recipe_id) or FORM_TITLES.get(recipe_id) or _words(recipe_id)
     find = str(problem.get("find") or KIND_FIND.get(kind) or "")
     if find:
         return f"{head} · {find}"

@@ -29,3 +29,11 @@ test("search finds a lesson and a formula, and Esc gives the focus back", async 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/focus=matrices/);
 });
+
+test("search finds a kind of problem to solve", async ({ page }) => {
+  await page.goto(`${BASE}/?view=home`);
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").fill("op-amp circuit");
+  await page.getByRole("option", { name: "Op-amp circuit" }).click();
+  await expect(page.getByRole("heading", { name: "Op-amp circuit" })).toBeVisible();
+});

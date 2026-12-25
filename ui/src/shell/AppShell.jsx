@@ -17,6 +17,7 @@ const ProblemsPage = lazy(() => import("../pages/ProblemsPage.jsx").then((m) => 
 const ProblemDetailPage = lazy(() => import("../pages/ProblemDetailPage.jsx").then((m) => ({ default: m.ProblemDetailPage })));
 const SettingsPage = lazy(() => import("../pages/SettingsPage.jsx").then((m) => ({ default: m.SettingsPage })));
 const StudioPage = lazy(() => import("../pages/StudioPage.jsx").then((m) => ({ default: m.StudioPage })));
+const SolvePage = lazy(() => import("../solve/SolvePage.jsx").then((m) => ({ default: m.SolvePage })));
 const WorkspacesPage = lazy(() => import("../pages/WorkspacesPage.jsx").then((m) => ({ default: m.WorkspacesPage })));
 import { AchievementsPanel } from "../components/AchievementsPanel.jsx";
 import { UnlockToast } from "../components/UnlockToast.jsx";
@@ -132,8 +133,10 @@ export function AppShell() {
           if (focus) url.searchParams.set("focus", focus);
           else url.searchParams.delete("focus");
         } else {
-          setLearnTab("semesters", null);
-          url.searchParams.delete("focus");
+          const kind = v === "solve" ? focus || null : null; // the kind of problem being solved
+          setLearnTab("semesters", kind);
+          if (kind) url.searchParams.set("focus", kind);
+          else url.searchParams.delete("focus");
         }
       }
       if (push) window.history.pushState({}, "", url);
@@ -154,6 +157,7 @@ export function AppShell() {
       setView(v);
       if (v === "learn" && subject) setLearnSubject(subject);
       if (learnTabOf(v, tab) !== "semesters") setLearnTab(tab, focus || null);
+      if (v === "solve") setLearnTab("semesters", focus || null);
       if (v === "studio") {
         const session = new URLSearchParams(window.location.search).get("session");
         setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });
@@ -204,7 +208,7 @@ export function AppShell() {
         clearRun();
         setView(v || "home");
         setLearnSubject(v === "learn" ? subject || null : null);
-        setLearnTab(learnTabOf(v, tab), v === "learn" ? focus || null : null);
+        setLearnTab(learnTabOf(v, tab), v === "learn" || v === "solve" ? focus || null : null);
         if (v === "studio") {
           const session = new URLSearchParams(window.location.search).get("session");
           setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });
@@ -257,13 +261,14 @@ export function AppShell() {
         onReload={reload}
         onOpenProblem={openProblem}
         onTryExample={() => navigate({ view: "home" })}
-        
+        onNewProblem={() => navigate({ view: "solve" })}
         seeding={seeding}
       />
     );
   } else if (view === "problems" && id) {
     workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} onNavigate={navigate} onRunsChange={reload} />;
-  } else if (view === "workspaces") workspace = <WorkspacesPage onNavigate={navigate} />;
+  } else if (view === "solve") workspace = <SolvePage onNavigate={navigate} onSaved={reload} />;
+  else if (view === "workspaces") workspace = <WorkspacesPage onNavigate={navigate} />;
   else if (view === "studio") workspace = <StudioPage onNavigate={navigate} />;
   else if (view === "gallery") workspace = renderSlot("visual.gallery");
   else if (view === "library") workspace = renderSlot("rag.inventory");

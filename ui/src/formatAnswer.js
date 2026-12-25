@@ -15,6 +15,13 @@ export function formatQuantity(value, unit = "", digits = 2) {
   return { value: !unit && Number.isInteger(n) && size < 1e6 ? String(n) : places(n, digits), unit };
 }
 
+/** "1.20 mA", "45.00°", or the text itself when it is not a number. */
+export function showQuantity(value, unit = "") {
+  if (typeof value !== "number") return value;
+  const q = formatQuantity(value, unit);
+  return `${q.value}${q.unit === "%" || q.unit === "°" ? "" : " "}${q.unit}`.trim();
+}
+
 /** Units of the few names older runs use. Newer runs save their own unit, so nothing else is guessed. */
 const KNOWN_UNITS = { vo: "V", vout: "V", vc: "V", "vc,peak": "V", i: "A", "relay time t": "s", rpm: "rpm" };
 const unitForLabel = (label) => KNOWN_UNITS[String(label || "").trim().toLowerCase()] || "";

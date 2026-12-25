@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from electrical_engineer.ui_server.run_again import register as register_run_again
 from electrical_engineer.ui_server.run_again import rerun_info
+from electrical_engineer.ui_server.solve_routes import register as register_solve
 
 _LOG = logging.getLogger(__name__)
 
@@ -125,23 +126,30 @@ def _human_run_title(folder: Path, evid: dict) -> str:
     return "Untitled run"
 
 
+_SUBJECTS = {
+    "circuits": "Circuits",
+    "control": "Control",
+    "electronics": "Electronics",
+    "em": "Electromagnetics",
+    "machines": "Machines",
+    "maths": "Maths",
+    "measurements": "Measurements",
+    "power": "Power",
+    "power_electronics": "Power electronics",
+    "signals": "Signals",
+}
+
+
 def _subject_tag(recipe_id: str, folder_name: str) -> str:
-    rid = recipe_id or ""
-    if "power-electronic" in rid or "electronics" in rid:
-        return "Power electronics"
-    if "drive" in rid or "machine" in rid:
-        return "Machines"
-    if rid.startswith("solve-circuit") or "circuit" in rid or "spice" in rid:
-        return "Circuits"
-    if "control" in rid or folder_name.startswith("cs-"):
+    """The subject folder the workflow lives in, not a guess from its name."""
+    from electrical_engineer.catalog import pack_for_recipe
+
+    pack = pack_for_recipe(recipe_id) if recipe_id else None
+    if pack in _SUBJECTS:
+        return _SUBJECTS[pack]
+    if folder_name.startswith("cs-"):
         return "Control"
-    if "power" in rid or "swing" in rid or rid.startswith("ed-") or "fault" in rid:
-        return "Power"
-    if "signal" in rid:
-        return "Signals"
-    if rid:
-        return rid.replace("-", " ").title()
-    return "General"
+    return "Circuits" if recipe_id == "photo-to-netlist" else "General"
 
 
 def _dedupe_run_items(items: list[dict]) -> list[dict]:
@@ -838,6 +846,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         return {"run_id": out.get("run_id"), "unchecked": bool((out.get("summary") or {}).get("unchecked"))}
 
     register_run_again(app, cwd, runs)
+    register_solve(app, runs, cwd)
 
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str) -> dict:
@@ -982,9 +991,9 @@ def create_app(root: Path | None = None) -> FastAPI:
         d = runs / run_id
         named = d / "artifact.svg"
         if named.is_file():
-            return Response(named.read_text(), media_type="image/svg+xml")
+            return Response(named.read_text(encoding="utf-8"), media_type="image/svg+xml")
         for path in sorted(d.glob("*.svg")):
-            return Response(path.read_text(), media_type="image/svg+xml")
+            return Response(path.read_text(encoding="utf-8"), media_type="image/svg+xml")
         return Response(_SVG, media_type="image/svg+xml")
 
     @app.get("/api/runs/{run_id}/artifact.png")

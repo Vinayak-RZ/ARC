@@ -4136,3 +4136,12 @@ a { color: var(--ee-color-primary); }
   .home-mid { grid-template-columns: 1fr; }
   .home-subjects { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+
+.step-rows, .step-formulas { margin: 8px 0 4px; max-width: 760px; }
+.step-rows > div { display: flex; justify-content: space-between; gap: 20px; padding: 7px 0; border-top: 1px solid var(--ee-color-hairline); font-size: 14.5px; line-height: 20px; }
+.step-rows dt, .step-formulas dt { color: var(--ee-color-body); }
+.step-rows dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.step-formulas > div { padding: 8px 0; border-top: 1px solid var(--ee-color-hairline); font-size: 14px; }
+.step-formulas dd { margin: 4px 0 0; overflow-x: auto; overflow-y: hidden; }
+.step-formulas .katex-display { margin: 4px 0; text-align: left; }
+.step-formulas .katex-display > .katex { text-align: left; }

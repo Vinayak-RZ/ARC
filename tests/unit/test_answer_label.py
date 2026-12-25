@@ -54,7 +54,8 @@ def test_an_unchecked_run_has_no_answer_to_name(tmp_path) -> None:
 
 def test_workflow_titles_read_as_words() -> None:
     titles = {w: run_title(w) for w in list_workflow_ids(None)}
+    assert titles["study-machines-v2"] == "Study machines"
     assert titles["agc-two-area-study"] == "AGC two area"
-    assert titles["pid-zn-ultimate-study"] == "PID Ziegler-Nichols ultimate"
-    assert titles["rectifier-1ph-study"] == "Rectifier single-phase"
+    assert titles["pid-zn-ultimate-study"] == "PID tuning from steady swings"
+    assert titles["rectifier-1ph-study"] == "Single-phase rectifier"
     assert not any(t.lower().endswith("study") or "  " in t for t in titles.values())

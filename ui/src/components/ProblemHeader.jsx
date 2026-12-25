@@ -20,7 +20,7 @@ export function ProblemHeader({ runMeta, data, onNavigate, onRunAgain, busy }) {
           <p className="problem-eyebrow">{String(subject).toUpperCase()}</p>
           <h1 className="problem-display-title">{title}</h1>
           <p className="problem-meta">
-            Made by Agent · Updated {updated}
+            Updated {updated}
             {agentEditing ? (
               <span className="presence-inline">
                 <ArcMascot className="topbar-mascot" size={22} mode="thinking" label="Agent busy" />

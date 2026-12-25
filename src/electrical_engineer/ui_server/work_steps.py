@@ -24,6 +24,9 @@ def work_steps(run_dir: Path) -> list[dict[str, str]]:
         return [{"title": "Inputs missing", "result": str(evid.get("message") or ""), "author": "Engine"}]
     recipe = str(evid.get("recipe_id") or "")
     kind = str(problem.get("kind") or "")
+    solved = _solver_steps(problem, _load(run_dir / "ee_v2_result.json"), evid)
+    if solved:
+        return solved
     if kind == "voltage_divider" or {"vin", "r1", "r2"} <= set(problem):
         return _divider(problem, evid)
     if kind == "series_rlc" or recipe == "simulate-circuit":
@@ -256,6 +259,24 @@ def _drive(problem: dict[str, Any], result: dict[str, Any], evid: dict[str, Any]
             "equation": "Ia = Tload / K,  ω = (Va − Ia Ra) / K",
         },
         _check_step(evid, "Drive steady state was checked."),
+    ]
+
+
+def _solver_steps(problem: dict[str, Any], payload: dict[str, Any], evid: dict[str, Any]) -> list[dict[str, Any]]:
+    """Given, formulas, results: for every solver that has a form. Empty when this run used none of them."""
+    from electrical_engineer.engines.solvers.forms import FORMS, also, given
+    from electrical_engineer.engines.solvers.working import formulas
+
+    solver = str(payload.get("solver") or "")
+    if solver not in FORMS or not isinstance(payload.get("result"), dict):
+        return []
+    answer = {"label": evid.get("quantity") or "Answer", "value": evid.get("value"), "unit": evid.get("unit") or ""}
+    rows = [answer] if isinstance(answer["value"], (int, float)) else []
+    return [
+        {"title": "What was given", "result": "", "author": "", "rows": given(solver, problem)},
+        {"title": "Formulas", "result": "", "author": "", "formulas": formulas(solver, problem)},
+        {"title": "Results", "result": "", "author": "", "rows": rows + also(payload["result"], problem)},
+        _check_step(evid, "Arc ran the solver a second time and got the same value."),
     ]
 
 

@@ -105,6 +105,14 @@ export function AppTopBar({ onNavigate, runMeta }) {
         <span className="breadcrumb-current">{displayTitle(runMeta || { id: currentRunId })}</span>
       </Crumb>
     );
+  } else if (view === "solve") {
+    crumb = (
+      <Crumb>
+        <CrumbLink onClick={() => onNavigate({ view: "problems" })}>Problems</CrumbLink>
+        <CrumbSep />
+        <span className="breadcrumb-current">Solve</span>
+      </Crumb>
+    );
   } else if (view === "problems") {
     crumb = (
       <Crumb>

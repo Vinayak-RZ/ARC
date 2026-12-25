@@ -50,7 +50,7 @@ def list_workflow_ids(cwd: Path | None = None) -> list[str]:
         return []
     ids: list[str] = []
     for path in sorted(root.glob("**/*.yaml")):
-        data = yaml.safe_load(path.read_text()) or {}
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         ids.append(str(data.get("id") or path.stem))
     return ids
 
@@ -58,7 +58,7 @@ def list_workflow_ids(cwd: Path | None = None) -> list[str]:
 def load_recipe(recipe_id: str, cwd: Path | None = None) -> Recipe:
     root = workflows_root(cwd)
     for path in root.glob("**/*.yaml"):
-        data = yaml.safe_load(path.read_text()) or {}
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if str(data.get("id") or path.stem) == recipe_id:
             return parse_recipe(data)
     raise FileNotFoundError(recipe_id)
