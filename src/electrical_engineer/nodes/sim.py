@@ -157,14 +157,17 @@ def verify_circuit_spice(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[s
     from electrical_engineer.engines.circuit_verify import verify_after_derive
 
     problem = dict(_problem(spec))
+    given_answer: dict[str, Any] | None = None
     for v in inputs.values():
-        if isinstance(v, dict) and v.get("derived"):
-            problem = {**problem, **(v["derived"] if isinstance(v["derived"], dict) else {})}
+        if isinstance(v, dict) and isinstance(v.get("derived"), dict) and v["derived"].get("value") is not None:
+            given_answer = v["derived"]
+            # an expected value in the problem stays what the answer is compared with
+            problem.update({k: x for k, x in given_answer.items() if k != "value"})
         if isinstance(v, dict) and v.get("value") is not None and "kind" not in problem:
             problem.update({k: v[k] for k in ("kind", "vin", "r1", "r2", "resistors") if k in v})
     run_dir_s = spec.get("run_dir")
     run_dir = Path(run_dir_s) if run_dir_s else None
-    out = verify_after_derive(problem, run_dir=run_dir, rel_tol=float(problem.get("rel_tol", 1e-3)))
+    out = verify_after_derive(problem, run_dir=run_dir, rel_tol=float(problem.get("rel_tol", 1e-3)), derived=given_answer)
     if run_dir and out.get("spice"):
         _write_run_json(run_dir, "circuit_verify.json", out)
     if out.get("mismatch"):

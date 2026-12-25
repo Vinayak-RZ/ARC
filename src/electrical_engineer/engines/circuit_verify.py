@@ -16,10 +16,16 @@ def verify_after_derive(
     run_dir: Path | None = None,
     rel_tol: float = 1e-3,
     abs_tol: float = 1e-9,
+    derived: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Derive analytically, simulate when a backend exists, flag mismatches."""
+    """Derive analytically, simulate when a backend exists, flag mismatches.
+
+    ``derived`` is an answer somebody already gave. It is judged as it stands: deriving it again here
+    would replace a wrong answer with a right one, and then report that they agree.
+    """
     try:
-        derived = derive(problem, item_root=item_root)
+        if derived is None:
+            derived = derive(problem, item_root=item_root)
     except DeriveError as exc:
         return {
             "ok": False,
