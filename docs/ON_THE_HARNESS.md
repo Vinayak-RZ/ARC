@@ -57,7 +57,7 @@ flowchart TB
   subgraph arc["Arc already ships, on this machine"]
     Method[Course method]
     Tools[Tools the assistant can call]
-    Recipes[80 named lab recipes]
+    Recipes[81 named lab recipes]
     Runner[Deterministic recipe runner]
     Sims[Simulators]
     Gates[Gates: auto, ask, or refuse]
@@ -102,7 +102,7 @@ Arc does not make the assistant's prose deterministic. The viva can still vary. 
 | Need | What the chat loop does | What Arc does |
 |------|-------------------------|---------------|
 | Determinism | Samples a next token | The recipe runner has no model inside it. Same YAML plus same netlist, same path |
-| Accuracy | Sounds confident | ngspice, python-control, pandapower, or algebra compute the number. Gold `divider-dc-01` expects `Vout = 5.0` |
+| Accuracy | Sounds confident | ngspice, python-control, pandapower, or algebra compute the number. Gold `mna-ladder-01` expects `v(2) = 8.0 V` |
 | Reliability | A wrong ohm can vanish into the transcript | Gates, an observation log, a saved run you can reopen, and an unverified label when the check did not run |
 
 ```mermaid
@@ -126,7 +126,7 @@ Limit: Arc is an undergraduate lab, not a plant controller. It does not make eve
 
 A general assistant in a loop invents the next step as it goes. That is a poor fit when the next step is "run SPICE, then label anything that did not compute." The model can skip the simulator, reorder the work, or call a tool that does not exist.
 
-A **named lab recipe** is a saved path the runner will not improvise. This checkout has **42** of them across **10** packs (circuits, control, signals, machines, power, and the rest). `simulate-circuit` is four steps: load the netlist, simulate, label unverified leftovers, write the summary. Ask twice, get the same path.
+A **named lab recipe** is a saved path the runner will not improvise. This checkout has **81** of them, across **10** packs (circuits, control, signals, machines, power, and the rest) and a few shared ones. `simulate-circuit` is four steps: load the netlist, simulate, label unverified leftovers, write the summary. Ask twice, get the same path.
 
 The combination is the product: the assistant **selects** a recipe (or proposes an allowed graph). Arc **runs** it. The assistant does not learn Kirchhoff by trial and error inside the loop.
 
@@ -151,7 +151,7 @@ flowchart LR
 
 **When no saved recipe fits: compose.** The assistant names a graph of *already allowed* kinds of check (simulate this circuit, then check this algebra). Arc validates first: known ids only, at most 16 steps and 24 edges, no cycles, photos still need the local window. Record the plan without physics, or apply and run. On the command line the same job is `compose-from-parts` (asks you first). Invalid graphs fail before a simulator starts.
 
-A generic command line runs one flag. A generic MCP dumps tools into the chat. Neither ships 80 named lab recipes plus a validator that will only run allowed checks.
+A generic command line runs one flag. A generic MCP dumps tools into the chat. Neither ships 81 named lab recipes plus a validator that will only run allowed checks.
 
 Limit: the catalog is not the whole subject. A signals question with no YAML row is still in-bound: compose allowed checks, or unmatched plus an unverified label. Long `solve-*` recipes that include an essay step are the command-line / test path, not the assistant's chat brain. Full list: [`WORKFLOWS.md`](WORKFLOWS.md).
 
@@ -212,14 +212,16 @@ Your coding assistant talks to Arc through a local MCP connection (`electrical-e
 | Propose a combination of allowed checks | Record a plan, then run it if you said so |
 | Read the labeled result | What was verified vs unverified |
 | Replay a named recipe | The command-line / test path |
+| Look up a reference table | Conductors, limits, standard test systems, with their source |
+| Work in a studio | Build and simulate in the same circuit, control, digital or signals session that you see |
 
-You can do the same jobs without an assistant: `electrical-engineer run`, `workflows`, `eval`, `ui`, `rag`, `memory`, `hosts install`.
+You can do the same jobs without an assistant: `electrical-engineer run`, `workflows`, `eval`, `ui`, `rag`, `memory`, `hosts install`, and one command per studio.
 
 Limit: Arc does not wrap each simulator as its own MCP tool. Confirming a photo happens in the local window, not inside the chat.
 
 ### Simulators
 
-When they are installed, Arc can run ngspice (circuits), python-control (Bode, step, root locus), pandapower (study-level load flow), and algebra / last-line checks. MATLAB is optional. The product works with none of it: then the number is labeled unverified.
+When they are installed, Arc can run ngspice (circuits; LTspice when ngspice is not installed), python-control (Bode, step, root locus), pandapower (study-level load flow), and algebra / last-line checks. MATLAB is optional. The product works with none of it: then the number is labeled unverified.
 
 Limit: a missing simulator is not a fake SPICE pass.
 
@@ -301,7 +303,7 @@ Limit: commercial-scan **layout** fidelity is still `CD-RAG-PARSE` (MinerU/RAG-A
 
 A checked number comes from a simulator or a numeric check Arc ran. If that did not happen, Arc still answers the assignment as far as method goes, and it **labels the number unverified**.
 
-In the run folder that label is the word `unchecked`. Gold test `eval/gold/circuits/divider-dc-01` expects divider `Vout = 5.0` from `Vin=10`, `R1=R2=1k` when the check actually ran. That eval is the product check.
+In the run folder that label is the word `unchecked`. Gold test `eval/gold/circuits/mna-ladder-01` expects 8.0 V at node 2 of a resistor ladder, and only when ngspice actually ran. That eval is the product check.
 
 A paragraph that sounds confident is not a check. A MATLAB Copilot scalar is not a check until Arc recomputes it.
 
@@ -387,10 +389,10 @@ Counts you can reproduce from the files.
 |------|-------|-------------------|
 | Undergraduate packs | 10 | Circuits, signals, electronics, machines, power, control, power electronics, measurements, electromagnetic fields, maths-for-EE |
 | Spawnable EE specialists | 12 | Host Task/subagent cards in `hosts/agents/` (11 packs + `ee-simulink`). Install into homework; never this product `.cursor/` |
-| Named lab recipes | 27 | Saved workflows under `workflows/` |
+| Named lab recipes | 81 | Saved workflows under `workflows/` |
 | Kinds of check | 14 | Algebra, lumped-circuit sim, LTI, power network, machines, converters, signals, fields, measurements, citations, figures, photo ingest, unverified label, ask you |
-| Tools the assistant can call | 7 | List, look up, open window, simulate, propose checks, read result, replay recipe |
-| Commands you can type | 8 | `run`, `workflows`, `mcp`, `eval`, `ui`, `rag`, `memory`, `hosts` |
+| Tools the assistant can call | 62 | 14 core tools (list, look up, open window, simulate, propose checks, read result, replay recipe, figures, web evidence, reference tables, trap check) and 48 studio tools |
+| Commands you can type | 17 | `run`, `workflows`, `mcp`, `eval`, `ui`, `rag`, `memory`, `reference`, `provenance`, `hosts`, `control-studio`, `digital-studio`, `signals-studio`, `studio`, `syllabus`, `lab`, `circuit` |
 | Supported assistants | 4 | Cursor, Claude Code, Codex, ChatGPT desktop |
 
 Every pack covers seven homework shapes: solve, derive, design, simulate, review, explain, report. Known-answer tests are still deepest on circuits. Other packs may finish with an unverified label. That is a legal outcome.

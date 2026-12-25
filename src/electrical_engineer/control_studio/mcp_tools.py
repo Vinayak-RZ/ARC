@@ -254,7 +254,7 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 "waits": False,
             }
     except StudioError as exc:
-        return {"error": str(exc), "waits": False}
+        return {"error": str(exc), "unchecked": True, "waits": False}
     return {"error": f"unknown control studio tool {name}", "waits": False}
 
 

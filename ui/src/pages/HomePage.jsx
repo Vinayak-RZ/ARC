@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Cog,
@@ -15,6 +15,12 @@ import { ExampleThumb } from "../components/ExampleThumb.jsx";
 import { MascotState } from "../components/MascotState.jsx";
 import { SetupGuide } from "../components/SetupGuide.jsx";
 import { engineSummary } from "../lib/engineHelp.js";
+import { useResizable } from "../shell/useResizable.js";
+import { Splitter } from "../shell/Splitter.jsx";
+import { LessonArt } from "../explore/ExplorePage.jsx";
+import { startedLessons, stepsDone, useDone } from "../explore/progress.js";
+import { lessonById, todaysLessons } from "../explore/registry.js";
+import { useAgain } from "../solve/again.js";
 import { relativeTime } from "../units/format.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 
@@ -63,6 +69,11 @@ const SUBJECT_ROUTE = {
 };
 
 export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seeding = false }) {
+  const gridRef = useRef(null);
+  const railSplit = useResizable({
+    key: "home.rail", cssVar: "--rv-rail-w", axis: "x", defaultPx: 320, minPx: 260, maxPx: 560,
+    side: "end", containerRef: gridRef, minOtherPx: 480,
+  });
   const [examples, setExamples] = useState([]);
   const [packs, setPacks] = useState([]);
   const [engines, setEngines] = useState(null);
@@ -84,6 +95,11 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
     }
     return out;
   }, [runs]);
+
+  const lessonsDone = useDone();
+  const started = startedLessons(lessonsDone).map(lessonById).filter(Boolean).slice(0, 2);
+  const again = useAgain();
+  const waiting = started.length > 0 || again.length > 0;
 
   const subjects = useMemo(() => {
     const base = packs.length
@@ -158,14 +174,20 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         ) : null}
         <h1>Your engineering workspace.</h1>
         <p className="home-lede">Learn, solve, simulate and build. Every number is checked, or says it is not.</p>
-        {setupDone ? null : (
-          <div className="rv-hero-actions">
+        <div className="rv-hero-actions">
+          {setupDone ? null : (
             <button type="button" className="button-primary" onClick={() => setSetupOpen(true)}>
               Get started
             </button>
-            <p>{engineText}. Set up the rest, or skip it.</p>
-          </div>
-        )}
+          )}
+          <button type="button" className={setupDone ? "button-primary" : "button-secondary"} onClick={() => onNavigate?.({ view: "solve", focus: "practice" })}>
+            Practise
+          </button>
+          <button type="button" className="button-secondary" onClick={() => onNavigate?.({ view: "solve" })}>
+            Solve with your own numbers
+          </button>
+          {setupDone ? null : <p>{engineText}. Set up the rest, or skip it.</p>}
+        </div>
       </header>
 
       {setupOpen ? (
@@ -201,7 +223,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         </section>
       ) : null}
 
-      <div className="rv-grid">
+      <div className="rv-grid" ref={gridRef}>
         <section className="rv-panel" aria-labelledby="continue-heading">
           <div className="rv-panel-head">
             <h2 id="continue-heading">Continue working</h2>
@@ -209,14 +231,36 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
               All problems
             </button>
           </div>
-          {seeding && recent.length === 0 ? (
+          {seeding && recent.length === 0 && !waiting ? (
             <MascotState kind="loading" size={40} title="Preparing sample problems…" message="Checking a few recipes so this list is not empty." />
           ) : null}
-          {!seeding && recent.length === 0 ? (
+          {!seeding && recent.length === 0 && !waiting ? (
             <p className="rv-empty">Nothing yet. Open a worked example above, or build something in a studio.</p>
           ) : null}
           <ul className="rv-rows">
-            {recent.map((run) => (
+            {started.map((l) => (
+              <li key={l.id}>
+                <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: l.id })}>
+                  <span className="rv-row-main">
+                    <span className="rv-row-title">{l.title}</span>
+                    <span className="rv-row-meta">Lesson · {stepsDone(lessonsDone, l.id).length} of {lessonsDone[l.id].total} steps</span>
+                  </span>
+                  <span className="rv-link">Go on</span>
+                </button>
+              </li>
+            ))}
+            {again.length ? (
+              <li>
+                <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "solve", focus: again.length > 1 ? "practice-again" : `practice-${again[0]}` })}>
+                  <span className="rv-row-main">
+                    <span className="rv-row-title">Questions to try again</span>
+                    <span className="rv-row-meta">Practise · {again.length === 1 ? "one kind" : `${again.length} kinds`} went wrong last time</span>
+                  </span>
+                  <span className="rv-link">Try</span>
+                </button>
+              </li>
+            ) : null}
+            {recent.slice(0, waiting ? 4 : 5).map((run) => (
               <li key={run.id}>
                 <button type="button" className="rv-row" onClick={() => onOpenProblem(run.id)}>
                   <span className="rv-row-main">
@@ -238,30 +282,55 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
         </section>
 
         <aside className="rv-rail" aria-label="Quick access">
-          <section className="rv-panel" aria-labelledby="subjects-heading">
+          <section className="rv-panel" aria-labelledby="lessons-heading">
             <div className="rv-panel-head">
-              <h2 id="subjects-heading">Subjects</h2>
-              <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn" })}>
-                All subjects
+              <h2 id="lessons-heading">Learn by dragging</h2>
+              <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "explore" })}>
+                All lessons
               </button>
             </div>
             <ul className="rv-rows is-tight">
-              {topSubjects.map(({ id, label, count, Icon }) => (
-                <li key={id}>
-                  <button type="button" className="rv-row" onClick={() => onNavigate?.(SUBJECT_ROUTE[id] || { view: "learn" })}>
-                    <Icon size={16} strokeWidth={1.5} aria-hidden className="rv-row-icon" />
+              {todaysLessons().map((l) => (
+                <li key={l.id}>
+                  <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: l.id })}>
+                    <LessonArt art={l.art} />
                     <span className="rv-row-main">
-                      <span className="rv-row-title">{label}</span>
+                      <span className="rv-row-title">{l.title}</span>
+                      <span className="rv-row-meta">{l.area}</span>
                     </span>
-                    {count ? <span className="rv-row-meta">{count} workflows</span> : null}
                   </button>
                 </li>
               ))}
             </ul>
           </section>
-
         </aside>
+        <Splitter
+          resizable={railSplit}
+          label="Resize quick access column"
+          media="(min-width: 960px)"
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--rv-rail-w, 320px)" }}
+        />
       </div>
+
+      <section className="rv-subjects" aria-labelledby="subjects-heading">
+        <div className="rv-panel-head">
+          <h2 id="subjects-heading">Subjects</h2>
+          <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn" })}>
+            All subjects
+          </button>
+        </div>
+        <ul className="rv-subject-list">
+          {topSubjects.map(({ id, label, count, Icon }) => (
+            <li key={id}>
+              <button type="button" className="rv-subject" onClick={() => onNavigate?.(SUBJECT_ROUTE[id] || { view: "learn" })}>
+                <Icon size={18} strokeWidth={1.5} aria-hidden />
+                <span className="rv-subject-name">{label}</span>
+                {count ? <span className="rv-subject-count">{count} problems</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section aria-labelledby="studios-heading">
         <div className="rv-panel-head">
@@ -275,7 +344,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
             <li key={st.tab}>
               <button type="button" className="rv-shot" onClick={() => onNavigate?.({ view: "studio", tab: st.tab })}>
                 <span className="rv-shot-img is-window">
-                  <img src={`/studio-previews/${st.tab}.png`} alt="" decoding="async" />
+                  <img src={`/studio-previews/home-${st.tab}.png`} alt="" decoding="async" />
                 </span>
                 <span className="rv-shot-title">{st.label}</span>
                 <span className="rv-shot-meta">{st.note}</span>

@@ -143,6 +143,19 @@ test.describe("Revision map views", () => {
     await expect(board).toBeVisible({ timeout: 20000 });
   });
 
+  test("each stage offers a lesson, and a finished one makes way for the next", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
+    const lessons = page.locator(".rd-lesson");
+    await expect(lessons).toHaveCount(9, { timeout: 20000 });
+    const first = await lessons.first().locator("strong").innerText();
+    await lessons.first().click();
+    await expect(page).toHaveURL(/tab=explore&focus=/);
+    const id = new URL(page.url()).searchParams.get("focus")!;
+    await page.evaluate((x) => localStorage.setItem("arc-lessons-done", JSON.stringify({ [x]: { steps: [0], total: 1 } })), id);
+    await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
+    await expect(lessons.first().locator("strong")).not.toHaveText(first);
+  });
   test("Enter in the search opens the best match, and a link brings its topic on screen", async ({ page }) => {
     await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
     await page.getByLabel("Find a topic").fill("per-unit");

@@ -1,0 +1,5 @@
+.cx-arrow line { stroke-width: 4; stroke-linecap: round; }
+.cx-arrow.is-good :is(line) { stroke: var(--ee-color-primary); } .cx-arrow.is-good :is(path, circle) { fill: var(--ee-color-primary); }
+.cx-arrow.is-second :is(line) { stroke: var(--ee-color-copper, #a8562a); } .cx-arrow.is-second :is(path, circle) { fill: var(--ee-color-copper, #a8562a); }
+.cx-arrow.is-ghost :is(line) { stroke: var(--ee-color-hairline-strong, #b7c0cc); } .cx-arrow.is-ghost :is(path, circle) { fill: var(--ee-color-hairline-strong, #b7c0cc); }
+.cx-arrow.is-sum :is(line) { stroke: var(--ee-color-ink); } .cx-arrow.is-sum :is(path, circle) { fill: var(--ee-color-ink); }

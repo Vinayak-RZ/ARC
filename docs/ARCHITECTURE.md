@@ -58,7 +58,7 @@ Allowlist. Host and CLI may name these ids. Session-defined ids (`lookup_vout_gu
 | Capability | What it checks or produces | Typical packs | This-pass default provider | Other legal providers (examples, not a promise) |
 |------------|----------------------------|---------------|----------------------------|--------------------------------------------------|
 | `algebraic-check` | Laws, identities, last-line numeric/symbolic | all | `check-numeric` (sympy/hand) | MATLAB symbolic if present |
-| `lumped-circuit-sim` | DC / AC / transient of a **netlist artifact** | circuits, electronics, power_electronics | `run-spice` (ngspice) | LTspice, MATLAB Simscape if present |
+| `lumped-circuit-sim` | DC / AC / transient of a **netlist artifact** | circuits, electronics, power_electronics | `run-spice` (ngspice; LTspice when ngspice is not installed) | MATLAB Simscape if present |
 | `lti-analysis` | TF/SS, step, Bode, Nyquist, root locus | control, signals | `run-python-control` | MATLAB Control Toolbox if present |
 | `power-network-study` | Study-level load flow / fault / per-unit | power | `run-load-flow` (pandapower) | MATPOWER / MATLAB if present |
 | `machine-model` | Transformer and rotating-machine eq. circuits, phasors, tests | machines | `check-numeric` (+ optional numeric) | MATLAB if present |
@@ -206,7 +206,7 @@ Always-on ACI, **5–7 verb kinds** (names illustrative). As-built, the core ver
 | `list_workflows` | read | Catalog. Host-path rows are **short attachments**; mega `solve-*`/`explain-*` marked rollback |
 | `retrieve` | read | Tagged RAG; citations evidentiary |
 | `open_ui` / `clarify` | read (+ questions) | MCP **never waits**. Returns `ui_url` |
-| `simulate_attachment` | write | Named **short** physics id only (`simulate-circuit`, `photo-to-netlist`, …). Those ids are **bindings** of capabilities to this-pass providers. Never `solve-explain` inside |
+| `simulate_attachment` | write | Named **short** physics id only (`simulate-circuit`, `photo-to-netlist`, …). `simulate-circuit` takes the student's circuit as `netlist` (plus `probe`, `analysis`, `f_hz`, `t_s`, `t_stop`) and fails without one. Those ids are **bindings** of capabilities to this-pass providers. Never `solve-explain` inside |
 | `propose_composition` | write | Graph of **capability ids and/or registered provider ids** + typed ports. `apply: false` **validates and records** the plan (no physics run). `apply: true` (default after a plan exists) **validates then runs**. Not a 45-tool dump |
 | `label` / `summary` | write | Gate over child EE artifacts only (FR20) |
 | `eval_run` | write | Gold replay. **CLI** on Chat/Work |
@@ -225,11 +225,13 @@ Studios (Control, Digital, Signals, Circuit, syllabus simulators, lab collab) ar
 
 - **Contract (enforced at import and by `tests/unit/test_studio_registry_contract.py`):** unique studio id; unique, non-overlapping `tool_prefix`; every tool name carries its prefix; every `inputSchema` is a JSON Schema object whose `required` names are declared; `state` is one of `session` | `singleton` | `run` | `stateless`.
 - **Envelope:** the registry only adds fields: every studio result gains `ok` and `waits` if missing, and any result with an `error` is marked `isError`. Existing keys are never removed or renamed. A handler that raises returns an error result; it never takes the stdio server down.
-- **Sessions:** studios with `state: session` (Control, Digital) keep sessions in one `studio_kernel.session.SessionStore`: a file per session, op log, undo/redo stacks, presence and the SSE publish. The contract test round-trips create → edit → undo → redo for each.
+- **Sessions:** studios with `state: session` (Control, Digital, Signals) keep sessions in one `studio_kernel.session.SessionStore`: a file per session, op log, undo/redo stacks, presence and the SSE publish. The contract test round-trips create → edit → undo → redo for each.
 - **Routes, CLI, UI:** the UI server mounts each studio's `routes` from the registry and serves `GET /api/studios`; `electrical-engineer studio list|tools|call` drives any registered tool; a contract test keeps `ui/src/studio-engine/catalog.js` cards matched to registered studios or syllabus kinds.
 - **Names:** every studio tool starts with its studio's prefix (`<id>_studio_`, `syllabus_`, `lab_collab_`). Renamed tools keep their old name as a routed, unlisted alias for one release, and the result says `renamed`. The stdio loop answers a bad line or a failing call with a JSON-RPC error and keeps serving.
 - **Syllabus simulators:** one module per kind in `studio_kernel/simulators/` (`KIND`, `PARAMS`, `run`), with a JSON Schema per kind served at `GET /api/syllabus`; `studio_kernel/syllabus.py` only re-exports them. Overlap decisions are in [`studios/ADDING_A_STUDIO.md`](studios/ADDING_A_STUDIO.md).
 - **Verbs are the studio's own.** Shared names (`create`, `get_state`, `validate`, `simulate`, `analyze`, `export`, `show`) are conventions used when a studio has that concept, not a required set.
+- **Circuit direction:** Circuit Studio is a screen in front of a real SPICE program (ngspice, or LTspice when ngspice is not installed). Arc does not grow a simulator of its own. `engines/circuit_mna.py` works out the textbook answer that SPICE is compared with; its limits are `CD-MNA`.
+- **Circuit import:** `circuit_studio_import`, `electrical-engineer circuit import FILE` and Circuit Studio's Import item share `circuit/spice_import.py`. They bring a `.cir`, `.net`, `.sp` or `.asc` file into `arc.circuit.v1` and may run the file's own cleaned netlist through `lumped-circuit-sim`'s providers. The caller never picks the program (`CD-SPICE-IMPORT`).
 - Studio tools edit a studio's own state. They are not provider wrappers: the rule above against `run_ngspice`-style tools still holds.
 
 How to add one: [`docs/studios/ADDING_A_STUDIO.md`](studios/ADDING_A_STUDIO.md).
@@ -519,7 +521,9 @@ The UI is a **first-class product surface**, not a fine-diagram gadget.
 - After photo confirm: **still no sim** in the stub (C4 sim remains later).
 - MCP does not wait; fail payload points at this UI (`ui_url` includes `run_id`).
 
-**As-built vs target.** As-built UI is a single-band viewer of `summary.json` (slots: `root`, `sidebar`, `workspace`, `run.detail`, `run.artifacts`, `photo.confirm`). That **cannot** stop `argument.md` looking like SPICE — FR18 has no UI enforcement point until `run.bands` ships. This docs pass specifies the target; filling slots is a later UI plan. Do not swap FastAPI+React for a static viewer (photo confirm and gates need HTTP). Do not grow an in-UI agent loop (H5).
+**As built, December 2026.** The page is a full workspace (Home, Learn, Problems, Studios, Library, Settings). Its map is [`ui-ia.md`](ui-ia.md), and its tokens are in [`design/DESIGN.md`](design/DESIGN.md), not DESIGN-coinbase. The paragraph below is the record from September 2026.
+
+**As-built vs target (September 2026).** As-built UI is a single-band viewer of `summary.json` (slots: `root`, `sidebar`, `workspace`, `run.detail`, `run.artifacts`, `photo.confirm`). That **cannot** stop `argument.md` looking like SPICE — FR18 has no UI enforcement point until `run.bands` ships. This docs pass specifies the target; filling slots is a later UI plan. Do not swap FastAPI+React for a static viewer (photo confirm and gates need HTTP). Do not grow an in-UI agent loop (H5).
 
 This remains **H3 glue** (a viewer/workspace). If the UI grows its own agent loop, that is the H5 falsifier.
 

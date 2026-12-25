@@ -10,7 +10,7 @@ import {
   Settings,
   Workflow,
 } from "lucide-react";
-import { useLayout } from "../store.js";
+import { sidebarShut, useLayout } from "../store.js";
 import { ArcMascot } from "../mascot/index.js";
 import { isDesktop } from "../workspaces/desktop.js";
 
@@ -27,7 +27,7 @@ const PRIMARY = [
 /** Named navigation (200px) that collapses to an icon rail (54px). Ctrl/Cmd+B toggles it. */
 export function Sidebar({ onNavigate, settingsTab = "agents" }) {
   const view = useLayout((s) => s.view);
-  const collapsed = useLayout((s) => s.sidebarCollapsed);
+  const collapsed = useLayout(sidebarShut);
   const toggleSidebar = useLayout((s) => s.toggleSidebar);
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
@@ -70,7 +70,7 @@ export function Sidebar({ onNavigate, settingsTab = "agents" }) {
                 ? view === "settings" && settingsTab === "agents"
                   ? "page"
                   : undefined
-                : view === id
+                : view === id || (view === "solve" && id === "problems")
                   ? "page"
                   : undefined
             }

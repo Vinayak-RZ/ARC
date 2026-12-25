@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from electrical_engineer.control_studio.schema import parse_diagram
+from electrical_engineer.control_studio.schema import SOURCE_TYPES, parse_diagram
 
 
 def validate(diagram: dict[str, Any]) -> dict[str, Any]:
@@ -14,7 +14,7 @@ def validate(diagram: dict[str, Any]) -> dict[str, Any]:
     for b in d["blocks"]:
         bid = b["id"]
         btype = b["type"]
-        if btype in ("step", "ramp", "sine"):
+        if btype in SOURCE_TYPES:
             if not any(w["from"].startswith(f"{bid}:") for w in d["wires"]):
                 issues.append({"code": "unconnected_source", "block_id": bid, "message": "source has no output wire"})
         elif btype == "scope":
@@ -42,6 +42,10 @@ def validate(diagram: dict[str, Any]) -> dict[str, Any]:
                 warnings.append({"code": "gain_units", "block_id": bid, "message": f"gain unit {unit} not verified"})
             if float(p.get("k") or p.get("gain") or 1.0) < 0:
                 warnings.append({"code": "negative_gain", "block_id": bid, "message": "negative gain (check sensor polarity)"})
+        elif btype in ("saturation", "zoh", "discrete_tf", "plant_agc_area", "library"):
+            warnings.append(
+                {"code": "not_linear", "block_id": bid, "message": f"{btype} has no linear model: results are unchecked"}
+            )
 
     has_dynamic = any(
         b["type"] in ("transfer_function", "plant_first_order", "plant_dc_motor", "integrator", "pid", "delay", "state_space")
@@ -51,7 +55,7 @@ def validate(diagram: dict[str, Any]) -> dict[str, Any]:
         issues.append({"code": "algebraic_loop", "block_id": "", "message": "algebraic loop detected (add delay or break path)"})
 
     scopes = [b for b in d["blocks"] if b["type"] == "scope"]
-    sources = [b for b in d["blocks"] if b["type"] in ("step", "ramp", "sine")]
+    sources = [b for b in d["blocks"] if b["type"] in SOURCE_TYPES]
     if sources and not scopes:
         issues.append({"code": "no_scope", "block_id": "", "message": "diagram has sources but no scope"})
 

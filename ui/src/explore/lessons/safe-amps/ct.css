@@ -1,0 +1,8 @@
+.ct-bar { fill: var(--ee-color-copper, #a8562a); }
+.ct-iron { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 24; }
+.ct-turn { stroke: var(--ee-color-primary); stroke-width: 4; stroke-linecap: round; }
+.ct-lead { fill: none; stroke: var(--ee-color-primary); stroke-width: 3; stroke-linejoin: round; }
+.ct-meter { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 3; }
+.ct-end { fill: var(--ee-color-primary); }
+.ct-spark { fill: none; stroke: var(--ee-semantic-down); stroke-width: 3; stroke-linejoin: round; }
+.cx-chart .ct-big { font-size: 18px; font-weight: 650; fill: var(--ee-color-ink); font-variant-numeric: tabular-nums; }

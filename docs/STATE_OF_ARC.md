@@ -1,98 +1,100 @@
 # State of Arc
 
-Last updated: 2026-11-16 (commit `a437f4e` on `main`, plus collaboration-loop work on branch `cursor/collab-loop-f29f`).
+Last updated: 25 December 2026. What changed that day: [`updates/2026-12-25.md`](updates/2026-12-25.md).
 
-This report is based on repository layout, source inspection, and commands run in the Cloud Agent environment (`uv sync --extra dev --extra engines --extra control`, `find`, `uv run pytest`).
+This page says what works, what is partly done and what is missing. The counts come from the files. Commands to repeat them are at the end.
 
-## Product snapshot
+## In one paragraph
 
-Arc is a local EE co-solver: named YAML workflows, deterministic engine nodes (ngspice, python-control, MNA derive, reference library), MCP and CLI for coding agents, and a localhost Learning Lab UI (`electrical-engineer ui` on `127.0.0.1:8765`).
+Arc is a local workspace for undergraduate electrical engineering. It has a page in the browser (`electrical-engineer ui`, on `127.0.0.1:8765` only), a command line, and an MCP server for coding assistants. All three use the same engines and the same saved runs. You install it from a clone. There is no desktop installer and no PyPI release yet.
 
-Headline on `main` (PR #61): Learn curriculum, Studio workspaces, 80 workflow recipes, circuit canvas with junctions.
+## What works
 
-## What works end to end
+| Part | What is there |
+|------|---------------|
+| Lessons | 44, each learned by dragging, in `ui/src/explore/lessons/` |
+| Revision map | 53 topics in nine areas, with four views (Roadmap, Board, Map, Outline). Every topic has a lesson and a practice question |
+| Practice | 71 kinds of question with new numbers each time, a hint about the slip, and a list of questions to try again |
+| Before an exam | A formula sheet per course with a self-test, and a numbered practice paper with answers on the last page |
+| Solve with your own numbers | 36 kinds of problem, answered as you type, saved with the working |
+| Problems | Saved runs. Values can be changed and run again. Circuits are drawn with their values |
+| Circuit Studio | Place and wire, then simulate with ngspice, or with LTspice when ngspice is not installed. Imports `.asc`, `.cir`, `.net` and `.sp` |
+| Control Studio | Block diagrams, step, Bode, root locus, Nyquist, Routh. Answers in about 0.1 s. A Live switch with sliders for the gains |
+| Digital Studio | State machines, K-maps, hazards, counters, setup and hold |
+| Signals Studio | Eight views, typed signals, workspaces with undo, readouts checked by a second solver |
+| Small studios | DC to DC, rectifiers, inverters, machines, power line, Smith chart, bridges, circuit studies, meters |
+| Search | Ctrl K finds pages, lessons, formulas, topics and kinds of problem |
+| Library | Reference tables with units, notes and sources, and your own books |
+| Recipes | 81 YAML workflows, run by `electrical-engineer run <id>` |
+| MCP | 62 tools: 14 core and 48 from the studio registry |
+| Shared work with an assistant | The student and the assistant edit the same circuit or diagram. A derived number is compared with the simulated one, and goes out of date after an edit |
+| Known-answer tests | 60 tasks in `eval/gold/`, 31 of them circuits |
 
-| Path | Evidence |
-|------|----------|
-| CLI `electrical-engineer run <recipe>` | `src/electrical_engineer/cli.py`, `runner/execute.py`; integration tests under `tests/integration/test_circuits_wf.py`, `test_derive_circuit.py` |
-| Workflow catalog | `find workflows -name '*.yaml' \| wc -l` → **80** recipes |
-| Derive + SPICE verify (circuits) | `workflows/circuits/derive-circuit.yaml`, nodes `run-circuit-derive`, `verify-circuit-spice` |
-| Control Studio (UI + MCP + CLI) | `control_studio/*`, `ui_server/studio_routes.py`, `control_studio/mcp_tools.py`, SSE via `studio_events.py` |
-| Circuit graph on runs (problem Diagram tab) | `arc.circuit.v1` in `circuit/graph.py`, `PUT /api/runs/{id}/graph` in `ui_server/app.py`, React Flow in `ui/src/slots/canvas/` |
-| Studio circuit sandbox (local) | `ui/src/studio-engine/CircuitSandbox.jsx` |
-| Teaching sim labs | Rectifier, converter, IDMT, lead in `ui/src/studio-engine/labs/` |
-| Learn page | `learn/curriculum.yaml`, `ui_server/learn_routes.py`, Playwright `learn.spec.ts` |
-| MCP core verbs | `mcp/server.py`: `list_workflows`, `retrieve`, `open_ui`, `simulate_attachment`, `propose_composition`, `label`, `run_workflow`, reference and trap tools |
-| Circuit MCP | `circuit_studio_derive_verify`, image-to-netlist (confirm path), unit benchmark |
-| Reference library | `reference/data/`, CLI `reference search|get|engine`, MCP `arc_reference_*` |
-| Eval / benchmark | `eval/gold/` (48 `task.md` files on disk per `find eval/gold -name task.md \| wc -l`), `scripts/check_circuit_evals.py`, `benchmark_v01/` |
+## Partly done
 
-## Stubbed or partial
+| Part | What is missing |
+|------|-----------------|
+| "Verified" on a saved problem | It means Arc ran the same solver again. That catches a changed file, not a wrong formula |
+| LTspice | Import works on files. Running circuits on LTspice has not been tried with a real copy |
+| MATLAB and Simulink | Optional, called by Arc itself. Tested with a stand-in, not with a licensed MATLAB. The Engines page does not detect it |
+| Control Studio | A diagram with two sources simulates only the first, and the result is marked unchecked. Saturation runs as a gain of 1. Other nonlinear or sampled blocks give an error |
+| Small studios | Numbers come from the usual formulas and are not checked a second way. The page says so |
+| Lessons | They use simple models. Each says what it left out under "Show the maths" |
+| Photo to netlist | A stub. You confirm the circuit, and nothing is simulated |
+| Book search with figures and scans | Text and Markdown work. Page layout of scans does not |
+| Progress memory | Lessons done and questions to try again are kept in the browser, not in the project |
 
-| Area | Status |
-|------|--------|
-| `photo-to-netlist` | Fixture/stub vision path; confirm without silent sim (`workflows/_cross/photo-to-netlist.yaml`, `nodes/photo.py`) |
-| `control-diagram-to-model` | Documented stub-class; compose path exists but not full host photo loop |
-| MATLAB / Simulink plant | Optional `matlab_mcp.py`; OSS providers remain primary |
-| RAG multimodal | `rag/parse.py` stub adapter |
-| ngspice in this VM | `simulator_status()` may report unavailable when `ngspice` is not on `PATH` (verify marks unchecked, not a fake pass) |
+## Not built
+
+- A desktop app or installer
+- Workspaces as folders you choose. The page exists and is empty
+- Attaching a file to a problem
+- An assistant inside Arc, and any sign of whether an outside one is connected
+- A box on Home for typing a problem in words
+
+The full list of limits is [`CANNOT_DO.md`](CANNOT_DO.md). The requirements with their status are in [`PRD.md`](PRD.md).
+
+## Direction
+
+Circuit Studio stays Arc's own screen in front of a real SPICE program: ngspice, or a copy of LTspice the student already has. Arc will not grow a circuit simulator of its own. The small built-in solver works out the textbook answer that SPICE is compared with (`CD-MNA`).
+
+## How the parts connect
+
+```text
+Browser page, command line, MCP server
+       → runner/execute.py and the recipes in workflows/
+       → engines (ngspice or LTspice, python-control, pandapower, engines/solvers)
+       → runs/<id>/ (numbers, plots, circuit, observations)
+       → ui_server (127.0.0.1) → the page
+
+Studios: studio_kernel/registry.py lists them once
+       → the same tools for MCP, HTTP and the command line
+       → sessions in .electrical-engineer/<studio>/
+```
 
 ## Tests and CI
 
-| Item | Count / note |
-|------|----------------|
-| Pytest modules | `find tests -name 'test_*.py' \| wc -l` → **173** (before new collab tests) |
-| CI job | `.github/workflows/ci.yml`: `ruff`, `pytest -q`, hosts smoke, PSA/circuit eval scripts, RLVR smoke, visual tests, UI build + Playwright against live `electrical-engineer ui` |
-| Local pytest (2026-11-16 VM, `main` + ui/dist) | **575 passed**, **18 failed**, **2 skipped** (failures included visual regression goldens, `test_ui_runs`, `test_studio_layout_css`, `test_t1_trials`) |
-| New collaboration tests | `tests/integration/test_collab_loop.py`, `tests/unit/test_collab_lab_meta.py`, `ui/e2e/collab-lab.spec.ts` |
+| Item | Count |
+|------|-------|
+| Python test files | 247 |
+| UI unit test files | 50 |
+| Browser test files | 47 |
 
-## How pieces connect today
+CI (`.github/workflows/ci.yml`) is a quick check on Ubuntu: lint, an import, the UI build and the UI unit tests. The full Python tests, ngspice and the browser tests run on a developer's machine. The circuit tasks of `eval` need ngspice.
 
-```text
-Agent (MCP/CLI) → mcp/server.py / cli.py
-       → runner/execute.py → nodes/* (derive, spice, control, …)
-       → runs/<id>/* artifacts (graph.json, evidentiary.json, plots)
-       → ui_server/app.py REST → React UI (problem page, Studio, Learn)
+## Repeat the counts
 
-Control Studio: MCP/CLI/UI → session JSON under .electrical-engineer/control_studio/
-                → simulate/analyze → python-control → plots in runs/<session_id>/
-```
-
-## Gaps vs human–agent shared lab direction (before this branch)
-
-1. No unified **lab artifact + provenance** on workflow runs for circuits (only `graph.json` without revision/op_log).
-2. Derive workflow did **not** require seeding a Studio-visible circuit or control diagram tied to the run.
-3. Problem page **Open in lab** pointed at teaching labs (`openExample.js`), not the agent-built model on the run.
-4. Circuit side had **no MCP CRUD + simulate** parity with Control Studio.
-5. **Live co-edit**: Control Studio had SSE; run graph edits did not publish events to the UI.
-6. No **five-example** collab integration suite with verify-after-derive on the shared graph.
-
-## Collaboration loop delivered on `cursor/collab-loop-f29f`
-
-| Piece | Location |
-|-------|----------|
-| `lab_meta.json` + op_log on runs | `collab/lab_meta.py`, `circuit/run_session.py` |
-| Verify-after-derive (flag mismatch only when sim runs) | `collab/workflow.py`, node `seed-circuit-lab`, `derive-circuit.yaml` |
-| Circuit MCP lab tools | `circuit_studio_*` in `circuit/mcp_lab.py` |
-| Control finish on run | MCP `lab_collab_finish_control` |
-| CLI | `electrical-engineer lab get|finish|simulate|open` |
-| API | `GET /api/runs/{id}/lab`, `GET /api/runs/{id}/events` (SSE), enriched run detail `lab` |
-| UI | Problem **Open in lab**; Studio `circuits` with `?run=` shared save + SSE; Diagram tab SSE refresh |
-
-## Remaining gaps
-
-- AC/tran probes on **compiled graphs** need tolerant golds when ngspice node numbering differs from hand templates.
-- `solve-control-problem` ends with `seed-control-lab` (`finish_control_lab`) in the YAML DAG; other control recipes still need the same hook where they produce studio artifacts.
-- Full activity-feed UI for per-op human vs agent provenance (data is in `lab_meta.op_log`; minimal UI surfacing only).
-- Visual regression failures on `main` in this VM (unrelated fonts/assets); CI on GitHub may differ.
-
-## Commands reference
+Run these from the clone, in a POSIX shell.
 
 ```bash
-uv sync --extra dev --extra engines --extra control
-uv run ruff check .
-uv run pytest -q
-cd ui && npm ci && npm run build
-EE_NO_BROWSER=1 uv run electrical-engineer ui &
-cd ui && STUDIO_URL=http://127.0.0.1:8765 npm run test:e2e
+electrical-engineer workflows | wc -l
+electrical-engineer studio list
+electrical-engineer hosts doctor
+electrical-engineer eval
+ls ui/src/explore/lessons | wc -l
+find tests -name 'test_*.py' | wc -l
+find ui/src -name '*.test.js' | wc -l
+ls ui/e2e/*.spec.ts | wc -l
 ```
+
+The report of 16 November 2026 that used to be here is in the Git history. Test results of that time are in [`TEST_REPORT.md`](TEST_REPORT.md).

@@ -81,37 +81,24 @@ def test_run_detail_includes_work_and_activity(tmp_path, monkeypatch) -> None:
     assert body["activity_feed"][0]["duration_ms"] == 12
 
 
-def test_seed_writes_missing_figures(tmp_path) -> None:
+def test_seed_writes_drawing_and_curve(tmp_path) -> None:
     from electrical_engineer.runner.seed_visuals import seed_run_visuals
 
-    rlc = tmp_path / "rlc"
-    rlc.mkdir()
-    seed_run_visuals(
-        rlc,
-        "simulate-circuit",
-        {"kind": "series_rlc", "r_ohm": 10, "l_h": 0.01, "c_f": 100e-6, "v_step": 10},
-    )
-    assert (rlc / "step.png").is_file()
-    assert (rlc / "graph.json").is_file()
-
-    divider = tmp_path / "div"
-    divider.mkdir()
-    seed_run_visuals(
-        divider,
-        "solve-circuit-problem",
-        {"kind": "voltage_divider", "vin": 10, "r1": 1000, "r2": 1000},
-    )
-    assert "Vout = 5.00 V" in (divider / "artifact.svg").read_text(encoding="utf-8")
-
-    buck = tmp_path / "buck"
-    buck.mkdir()
-    seed_run_visuals(
-        buck,
-        "study-power-electronics-v2",
-        {"solver": "ccm_buck", "vin": 12, "vout": 5, "i_out": 1},
-    )
-    assert (buck / "buck.png").is_file()
-    assert json.loads((buck / "control_diagram.json").read_text(encoding="utf-8"))["diagramKind"] == "buck_ccm"
+    problems = {
+        "simulate-circuit": {"kind": "series_rlc", "r_ohm": 10, "l_h": 0.01, "c_f": 100e-6, "v_step": 10},
+        "solve-circuit-problem": {"kind": "voltage_divider", "vin": 10, "r1": 1000, "r2": 1000},
+        "study-power-electronics-v2": {"solver": "ccm_buck", "vin": 12, "vout": 5, "l": 47e-6, "fs": 1e5, "i_out": 1},
+    }
+    kinds = {}
+    for recipe, problem in problems.items():
+        run = tmp_path / recipe
+        run.mkdir()
+        seed_run_visuals(run, recipe, problem)
+        kinds[recipe] = [p["kind"] for p in json.loads((run / "diagram.json").read_text(encoding="utf-8"))["panels"]]
+    assert list(kinds.values()) == [["schematic", "waveform"], ["schematic"], ["schematic", "waveform"]]
+    assert (tmp_path / "simulate-circuit" / "graph.json").is_file()
+    buck = json.loads((tmp_path / "study-power-electronics-v2" / "control_diagram.json").read_text(encoding="utf-8"))
+    assert buck["diagramKind"] == "buck_ccm"
 
 
 def test_study_diagrams_pass_checker() -> None:

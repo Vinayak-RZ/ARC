@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -16,20 +18,28 @@ _REPO = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture(scope="module")
-def inproc_ui_server():
+def inproc_ui_server(tmp_path_factory):
+    """A server of its own: free port, empty folder. Never the Arc someone is using on this machine."""
+    folder = tmp_path_factory.mktemp("sse")
+    (folder / ".electrical-engineer").mkdir()
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
     env = {
         **os.environ,
+        "PYTHONPATH": str(_REPO / "src"),
+        "EE_UI_PORT": str(port),
         "EE_NO_BROWSER": "1",
         "EE_NO_SEED": "1",
     }
     proc = subprocess.Popen(
-        ["uv", "run", "electrical-engineer", "ui"],
-        cwd=_REPO,
+        [sys.executable, "-m", "uvicorn", "electrical_engineer.ui_server.app:create_app", "--factory", "--host", "127.0.0.1", "--port", str(port)],
+        cwd=folder,
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    base = "http://127.0.0.1:8765"
+    base = f"http://127.0.0.1:{port}"
     for _ in range(90):
         try:
             r = httpx.get(f"{base}/api/health", timeout=2.0)

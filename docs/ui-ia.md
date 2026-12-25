@@ -1,57 +1,58 @@
-# UI information architecture
+# Pages and addresses
 
-Persistent localhost workspace. Not KiCad. Not a second agent. WCAG AA.
+The map of Arc's page, as built in December 2026. How it looks is in [`design/DESIGN.md`](design/DESIGN.md). What should exist is in [`PRD.md`](PRD.md).
 
-## Slots
+The page is a local workspace at `http://127.0.0.1:8765`. It is not a second agent and not a KiCad clone. It works without an assistant.
 
-| Slot | Role |
-|------|------|
-| `root` | Shell: skip-link, header with **Arc icon** (`/arc-icon.png`), engines chips (Numeric / SPICE / MATLAB · via Arc) |
-| `sidebar` | Runs / Books switch. Named runs (`asset-row`) or library hint. Collapses under 640px |
-| `workspace` | Selected run lab, or Books (`?view=library`) |
-| `run.result` | Coinbase asset-row: title, mono value or token `unchecked`, verifier caption. Not a hero metric |
-| `run.canvas` | **Agent construction:** write `graph.json` (RLC sheet ids → `SeriesRlcSchematic`) or `control_diagram.json` (`diagramKind` → `StaticStudyDiagram`). Skill: `skills/ui-diagrams/SKILL.md`. Editable path: `@xyflow/react` palette, step wires, 16px snap. Caps 16/24. Confirm does not simulate |
-| `digital.studio` | **Digital Studio** (Studio tab `digital`): FSM + transition table + truth/K-map + sequence simulate. Sessions under `.electrical-engineer/digital_studio/`. Skill: `skills/ui-digital/SKILL.md`. Caps 16 states / 32 transitions |
-| `run.inspector` | Bottom-right overlay on editable circuit runs only (hidden when study diagram present). Keyboard path for refdes/value/orientation |
-| `run.argument` | Host `argument.md` as readable prose (~75ch). Must not flip `unchecked` |
-| `run.more` | Closed-by-default disclosures: evidentiary JSON, plan, observation, raw graph, artifacts |
-| `photo.confirm` | Confirm topology (merged into the canvas Confirm). `simulate: false` |
-| `rag.inventory` | Books: ingest, tags, retrieve. `?view=library` |
-| `memory.excerpt` | ≤800 char excerpt + path |
-| `gates.prompt` | Ask payload; MCP never waits here |
+## Frame
 
-## States
+- **Sidebar:** Home, Learn, Problems, Studios, Agents, Library, and Settings at the bottom. It folds to icons (Ctrl+B). On a phone it is a bar at the bottom.
+- **Top bar:** the page's name, search, the repository link and the light/dark switch.
+- **Search (Ctrl K):** pages, lessons, formulas and topics, saved problems, kinds of problem.
+- **Strip at the top** when the local server stops. The page recovers by itself when it is back.
 
-`empty` · `running` · `waiting-human` · `failed` · `done`
+## Pages
 
-| State | Slot behaviour |
-|-------|----------------|
-| `empty` | Run list and bands show an honest empty message; no fake numbers |
-| `running` | Live region announces progress; bands stay previous-or-empty |
-| `failed` | Result strip uses semantic-down text; canvas stays editable |
-| `waiting-human` | Live region "Waiting for topology confirm"; Confirm enabled; no modal |
-| `done` | Result strip + canvas + argument; JSON/plan/observation stay in disclosures |
+| Page | Address | What is there |
+|------|---------|---------------|
+| Home | `?view=home` | Practise, Solve, worked examples, Continue working, lessons of the day, subjects, studios |
+| Learn, semesters | `?view=learn` | Courses by semester |
+| A course | `?view=learn&subject=<id>` | Notes, topics, lessons, practice, labs, links to its formula sheet and practice paper |
+| Lessons | `?view=learn&tab=explore&focus=<lesson>` | The list, or one lesson |
+| Revision map | `?view=learn&tab=revision&focus=<topic>` | Roadmap, Board, Map, Outline |
+| Formula sheet | `?view=learn&tab=formulas&focus=<course>` | Prints, with a self-test |
+| Practice paper | `?view=learn&tab=paper&focus=<course>:<number>` | Six questions; the number gives the same paper again |
+| Problems | `?view=problems` | Every saved run |
+| One problem | `?problem=<run id>` | Answer, then Work, Figures, Diagram, Activity; Parameters to change values and run again |
+| Solve | `?view=solve&focus=<kind>` | One form per kind of problem, live answer |
+| Practise | `?view=solve&focus=practice-<kind>` | A question with new numbers; `practice-again` for the ones that went wrong |
+| Studios | `?view=studio&tab=<tab>` | `circuits`, `control`, `digital`, `signals`, and the small ones; `session=` or `run=` opens saved work |
+| Library | `?view=library` | Reference tables, and your own books |
+| Settings, Agents | `?view=settings&tab=<section>` | Appearance, shortcuts, agents, engines, data, about |
+| Gallery | `?view=gallery` | Figures made by the engines; opened from search |
 
-The canvas is **confirm only**: 16 parts / 24 wires, allowlisted R L C V I Gnd. Students place premade parts; the kernel compiles `netlist.cir`. Wires are orthogonal segments (not bezier). This window is not a schematic editor (CD-KICAD). Engines chip: MATLAB is **optional, via Arc** when the MCP binary is installed. Do not tell students to add MATLAB MCP in the host.
+An address Arc does not know opens Home. `?view=workspaces` is an empty page with no link to it.
 
-## Token map (DESIGN-coinbase)
+## A problem's page
 
-| Token | CSS variable | Use |
-|-------|----------------|-----|
-| canvas | `--ee-color-canvas: #ffffff` | page |
-| ink | `--ee-color-ink: #0a0b0d` | text |
-| primary | `--ee-color-primary: #0052ff` | pills, 2px focus, links |
-| unchecked | `--ee-color-surface-strong` + ink | exact token, never primary fill |
-| checked | `--ee-semantic-up` | text only |
-| failed number | `--ee-semantic-down` | text only |
-| radius card | `--ee-radius-xl: 24px` | cards |
-| radius CTA | `--ee-radius-pill` | 44px-tall CTAs |
-| fonts | Inter, JetBrains Mono | never Coinbase fonts |
+- **Figures** and **Diagram** are offered only when they have something to show.
+- Agents put a circuit on the page by writing `graph.json`, or a block diagram with `control_diagram.json`. Method: [`../skills/ui-diagrams/SKILL.md`](../skills/ui-diagrams/SKILL.md).
+- The parts editor appears only while a circuit from a photo or a file waits to be confirmed. Confirm does not simulate.
+- The assistant's `argument.md` is shown as text. It cannot turn `unchecked` into Verified.
 
-## A11y
+## Limits of the canvas
 
-Keyboard operable (tab order: skip-link → Runs/Books → run list → result → palette → inspector → Save graph → Confirm topology → disclosures). Visible focus (2px primary). Skip link. `aria-live` for run state including `waiting-human`. Contrast **WCAG AA** on blue-on-white and white-on-blue. Logo `alt` is “Arc”. Empty and failed states are text, not colour-only. Inspector is the keyboard path for topology; the XYFlow pane may be pointer-first.
+Circuit Studio places up to 16 parts and 24 wires, on a 16px grid, with wires at right angles. It is not a schematic editor (`CD-KICAD`). Digital Studio holds up to 16 states and 32 transitions ([`../skills/ui-digital/SKILL.md`](../skills/ui-digital/SKILL.md)).
+
+MATLAB is optional and reached through Arc. Do not tell students to add MATLAB MCP in the assistant.
+
+## Accessibility
+
+- Everything works from the keyboard, with a skip link and a visible 2px focus ring.
+- Contrast is WCAG AA in light and dark. A word stands beside every status colour.
+- Changes are announced in live regions. Each page has one `h1`.
+- Reduced motion, text size and font are in Settings.
 
 ## Must not
 
-Cordis/DSH dependency, `0.0.0.0`, image generation, LLM client in the browser, Coinbase wordmark, plaintext-only product identity in the header.
+Bind to `0.0.0.0`, call a language model from the browser, generate images of circuits, or show a control for something that does not exist.

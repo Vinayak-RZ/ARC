@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -71,10 +72,22 @@ CORE_TOOLS = [
     },
     {
         "name": "simulate_attachment",
-        "description": "Run a short host-path attachment id. Never waits.",
+        "description": (
+            "Run a short host-path attachment id. Never waits. simulate-circuit needs the student's circuit as "
+            "netlist, and returns the value of the probe or the reason there is none."
+        ),
         "inputSchema": {
             "type": "object",
-            "properties": {"attachment_id": {"type": "string"}, "workflow_id": {"type": "string"}},
+            "properties": {
+                "attachment_id": {"type": "string"},
+                "workflow_id": {"type": "string"},
+                "netlist": {"type": "string", "description": "simulate-circuit: SPICE netlist, ground is node 0"},
+                "probe": {"type": "string", "description": "What to read, e.g. v(out), v(1,2) or i(V1)"},
+                "analysis": {"type": "string", "enum": ["dc", "ac", "tran"]},
+                "f_hz": {"type": "number", "description": "ac: the frequency"},
+                "t_s": {"type": "number", "description": "tran: read the probe at this time"},
+                "t_stop": {"type": "number", "description": "tran: how long to run"},
+            },
             "required": ["attachment_id"],
         },
     },
@@ -243,6 +256,46 @@ def _graph_recipe(data: dict[str, Any]):
     return parse_recipe({"id": data.get("id", "composed"), "nodes": recipe_nodes})
 
 
+folder_note: str | None = None  # set when runs are not saved where the student would expect
+
+
+def _writable(folder: Path) -> bool:
+    try:
+        with tempfile.TemporaryFile(dir=folder):
+            return True
+    except OSError:
+        return False
+
+
+def working_folder(project: str | None) -> tuple[Path, str | None]:
+    """Where runs go: the named project, else the working folder, else this user's Arc workspace.
+
+    An assistant with no project open starts servers in the home folder, the disk root, a system
+    folder or wherever Arc is installed; none of those is a student's project.
+    """
+    from electrical_engineer.paths import install_root, user_dir
+
+    if project and Path(project).is_dir():
+        return Path(project), None
+    try:
+        cwd: Path | None = Path.cwd().resolve()
+    except OSError:
+        cwd = None
+    if (
+        cwd is not None
+        and cwd not in {Path(cwd.anchor), Path.home().resolve()}
+        and project_root(cwd) != install_root().resolve()
+        and _writable(cwd)
+    ):
+        return cwd, f"{project} is not there any more; runs are saved in {cwd}." if project else None
+    folder = user_dir() / "workspace"
+    (folder / ".electrical-engineer").mkdir(parents=True, exist_ok=True)
+    return folder, (
+        f"No project folder is open, so runs are saved in {folder}. To save them with your work, run "
+        "`electrical-engineer hosts install --into <your folder>` or open that folder in the assistant."
+    )
+
+
 def handle(method: str, params: dict[str, Any] | None) -> Any:
     try:
         return _handle(method, params)
@@ -257,6 +310,7 @@ def _handle(method: str, params: dict[str, Any] | None) -> Any:
             "protocolVersion": "2024-11-05",
             "serverInfo": {"name": "electrical-engineer", "version": "0.1.0"},
             "capabilities": {"tools": {}},
+            **({"instructions": f"Tell the student: {folder_note}"} if folder_note else {}),
         }
     if method == "tools/list":
         return {"tools": TOOLS}
@@ -300,18 +354,31 @@ def _handle(method: str, params: dict[str, Any] | None) -> Any:
                 )
             from electrical_engineer.runner.execute import execute
 
-            result = execute(wid)
-            return _ok(
-                {
-                    "run_id": result["run_id"],
-                    "paths": [
-                        str(Path(result["run_dir"]) / "evidentiary.json"),
-                        str(Path(result["run_dir"]) / "observation.json"),
-                    ],
-                    "waits": False,
-                    "status": "started",
-                }
-            )
+            problem = None
+            if wid == "simulate-circuit":
+                netlist = str(args.get("netlist") or "")
+                if not netlist.strip():
+                    return _ok(
+                        {"error": "simulate-circuit needs the circuit: send it as netlist.", "waits": False},
+                        error=True,
+                    )
+                given = ("probe", "analysis", "f_hz", "t_s", "t_stop")
+                problem = {"cir": netlist, **{k: args[k] for k in given if args.get(k) is not None}}
+            result = execute(wid, problem=problem)
+            run_dir = Path(result["run_dir"])
+            body = {
+                "run_id": result["run_id"],
+                "paths": [str(run_dir / "evidentiary.json"), str(run_dir / "observation.json")],
+                "waits": False,
+                "status": "started",
+            }
+            failed = False
+            if problem is not None:
+                spice = json.loads((run_dir / "nodes" / "spice" / "out.json").read_text(encoding="utf-8"))
+                shown = ("ok", "unchecked", "value", "unit", "probe", "at_s", "start", "error")
+                body |= {k: spice[k] for k in shown if spice.get(k) is not None}
+                failed = not spice.get("ok") and not spice.get("cannot_do")
+            return _ok(body, error=failed)
         if name == "propose_composition":
             apply = bool(args.get("apply"))
             graph = {
@@ -327,7 +394,7 @@ def _handle(method: str, params: dict[str, Any] | None) -> Any:
                 run_id = new_run_id()
                 run_dir = create_run_dir(project_root(), run_id)
                 plan_path = run_dir / "plan.md"
-                plan_path.write_text(_plan_md(graph))
+                plan_path.write_text(_plan_md(graph), encoding="utf-8")
                 return _ok(
                     {
                         "run_id": run_id,
@@ -340,7 +407,7 @@ def _handle(method: str, params: dict[str, Any] | None) -> Any:
 
             result = execute(str(graph.get("id") or "composed"), recipe=_graph_recipe(graph))
             plan_path = Path(result["run_dir"]) / "plan.md"
-            plan_path.write_text(_plan_md(graph))
+            plan_path.write_text(_plan_md(graph), encoding="utf-8")
             evid = Path(result["run_dir"]) / "evidentiary.json"
             return _ok(
                 {
@@ -358,7 +425,7 @@ def _handle(method: str, params: dict[str, Any] | None) -> Any:
             target = path if path.is_file() else alias
             if not target.is_file():
                 return _ok({"error": "missing", "token": UNCHECKED, "waits": False}, error=True)
-            data = json.loads(target.read_text())
+            data = json.loads(target.read_text(encoding="utf-8"))
             data["waits"] = False
             return _ok(data)
         if name == "run_workflow":
@@ -404,7 +471,7 @@ def _handle(method: str, params: dict[str, Any] | None) -> Any:
             req = safe_join(project_root() / "runs", rid) / "evidence" / "host_request.json"
             if not req.is_file():
                 return _ok({"error": "no_pending_request", "waits": False}, error=True)
-            data = json.loads(req.read_text())
+            data = json.loads(req.read_text(encoding="utf-8"))
             data["waits"] = False
             return _ok(data)
         if name == "arc_web_evidence_submit":
@@ -427,7 +494,7 @@ def _handle(method: str, params: dict[str, Any] | None) -> Any:
             evid = run_dir / "evidence"
             evid.mkdir(parents=True, exist_ok=True)
             submit_path = evid / "host_submit.json"
-            submit_path.write_text(json.dumps(payload, indent=2))
+            submit_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
             return _ok(
                 {
                     "run_id": rid,

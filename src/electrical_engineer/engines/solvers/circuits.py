@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 from electrical_engineer.engines.circuit_mna import MnaError, mna_solve
 from electrical_engineer.engines.solvers.spec import Param, SolverSpec
@@ -30,6 +31,8 @@ def _port_v(netlist: str, node: str) -> float:
 
 
 def thevenin_dc(netlist: str, port_a: str, port_b: str = "0") -> dict:
+    if re.search(r"^\s*d", netlist, re.IGNORECASE | re.MULTILINE):
+        raise MnaError("a circuit with diodes has no Thevenin equivalent")
     va = _port_v(netlist, port_a)
     vb = _port_v(netlist, port_b) if port_b != "0" else 0.0
     voc = va - vb
@@ -92,7 +95,7 @@ def _to_z(mat: list[list[float]], kind: str) -> list[list[float]]:
         if abs(c) < 1e-15:
             raise ValueError("C is zero")
         det_ab = a * d - b * c
-        return [[d / c, det_ab / c], [1.0 / c, a / c]]
+        return [[a / c, det_ab / c], [1.0 / c, d / c]]
     raise ValueError("unknown two-port set")
 
 

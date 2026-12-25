@@ -14,7 +14,7 @@ from electrical_engineer.engines.circuit_multimodal import (
 )
 from electrical_engineer.engines.circuit_verify import verify_after_derive
 from electrical_engineer.runner.execute import execute
-from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_path, project_root
 from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
@@ -41,6 +41,22 @@ TOOL_DEFS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "circuit_studio_import",
+        "description": "Bring a SPICE netlist (.cir, .net, .sp) or LTspice schematic (.asc) onto a run as a "
+        "Circuit Studio drawing. `issues` names every part the drawing cannot hold, by line; `complete` is "
+        "true only when there are none. Set run_original to also simulate the file's own circuit.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "The file to import, in the project folder. Give this or text."},
+                "text": {"type": "string", "description": "The file's contents, when there is no file."},
+                "filename": {"type": "string", "description": "With text: a name with the right ending, e.g. rc.cir."},
+                "run_id": {"type": "string", "description": "Put it on this run, replacing its circuit."},
+                "run_original": {"type": "boolean"},
+            },
+        },
+    },
 ]
 
 
@@ -53,7 +69,7 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         out = execute("derive-circuit", cwd=root, problem=problem)
         run_dir = Path(out["run_dir"])
         verify_path = run_dir / "circuit_verify.json"
-        verify = json.loads(verify_path.read_text()) if verify_path.is_file() else {}
+        verify = json.loads(verify_path.read_text(encoding="utf-8")) if verify_path.is_file() else {}
         return {
             "run_id": out["run_id"],
             "summary": out["summary"],
@@ -80,6 +96,29 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         prop["paths"] = [str(run_dir / "draft.cir"), str(run_dir / "confirmed.json")]
         prop["waits"] = not bool(args.get("confirm"))
         return prop
+    if name == "circuit_studio_import":
+        from electrical_engineer.circuit.import_run import import_to_run, read_file
+        from electrical_engineer.circuit.spice_import import CircuitImportError
+
+        try:
+            if args.get("text"):
+                data, filename = str(args["text"]).encode(), str(args.get("filename") or "circuit.cir")
+            elif args.get("path"):
+                path = project_path(str(args["path"]))
+                data, filename = read_file(path), path.name
+            else:
+                return {"error": "give path or text", "waits": False}
+            out = import_to_run(
+                data,
+                filename,
+                root=project_root(),
+                author="agent",
+                run_id=args.get("run_id"),
+                run=bool(args.get("run_original")),
+            )
+        except CircuitImportError as exc:
+            return {"error": str(exc), "waits": False}
+        return {**out, "waits": False}
     return {"error": f"unknown tool {name}", "waits": False}
 
 
@@ -99,5 +138,6 @@ STUDIO = StudioSpec(
     handle=handle_tool,
     aliases=LEGACY_NAMES,
     ui_tab="circuits",
+    routes="electrical_engineer.ui_server.circuit_import_routes:register",
     summary="Circuit graphs on a run: parts, wiring, simulate, derive-then-verify, schematic ingest.",
 )

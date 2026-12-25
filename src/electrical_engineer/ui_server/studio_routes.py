@@ -2,19 +2,32 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from pathlib import Path
+from threading import Lock
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from electrical_engineer.control_studio import analyze as analyze_mod
 from electrical_engineer.control_studio import session as session_mod
 from electrical_engineer.control_studio import simulate as simulate_mod
 from electrical_engineer.control_studio.library import PALETTE, PALETTE_GROUPS
-from electrical_engineer.control_studio.schema import StudioError
+from electrical_engineer.control_studio.schema import StudioError, parse_diagram
 from electrical_engineer.control_studio.validate import validate
-from electrical_engineer.runner.runs import safe_join
+from electrical_engineer.runner.runs import UnsafePathError, safe_join
 from electrical_engineer.ui_server.studio_events import sse_stream
+
+# Control analysis draws with pyplot, which keeps global state, so only one may draw at a time.
+_DRAWING = Lock()
+SIMULATED = "simulated_diagram.json"  # the diagram the shown numbers belong to
+
+
+def _one_at_a_time(work: Callable[[], dict]) -> dict:
+    with _DRAWING:
+        return work()
 
 
 def register_studio_routes(app: FastAPI, *, root: Path) -> None:
@@ -92,8 +105,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
 
-    def _write_studio_run_summary(run_dir: Path, diagram: dict, updated_at_ms: int | None) -> None:
-        import json
+    def _write_studio_run_summary(run_dir: Path, diagram: dict, updated_at_ms: int | None, unchecked: bool) -> None:
         import time
 
         title = str(diagram.get("title") or "Control Studio").strip()
@@ -103,7 +115,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
                 {
                     "title": title,
                     "recipe_id": "control-studio",
-                    "unchecked": False,
+                    "unchecked": unchecked,
                     "updated_at_ms": updated_at_ms or int(time.time() * 1000),
                 },
                 indent=2,
@@ -114,27 +126,40 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
     @app.post("/api/control-studio/sessions/{session_id}/simulate")
     async def studio_sim(session_id: str, request: Request) -> dict:
         try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
             body = {}
-            try:
-                body = await request.json()
-            except Exception:  # noqa: BLE001
-                body = {}
-            if not isinstance(body, dict):
-                body = {}
+        body = body if isinstance(body, dict) else {}
+        t_final = body.get("t_final", "auto")
+        # Live tuning sends the diagram as it stands on the page. It is simulated, not saved.
+        unsaved = body.get("diagram")
+        try:
+            unsaved = parse_diagram(unsaved) if unsaved is not None else None
+        except StudioError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+        def work() -> dict:
             payload = session_mod.load_session(session_id, root)
+            if unsaved is not None:
+                payload = {**payload, "diagram": unsaved}
             run_dir = safe_join(root / "runs", session_id)
-            _write_studio_run_summary(run_dir, payload.get("diagram") or {}, payload.get("updated_at_ms"))
-            t_final = body.get("t_final", "auto")
-            an_pre = analyze_mod.analyze(payload["diagram"], run_dir=run_dir) if t_final == "auto" else {}
+            # One analysis serves both the simulated time span and the reported margins.
+            # The plots are drawn when the page asks for one, from this copy, so they always match these numbers.
+            an = analyze_mod.analyze(payload["diagram"], run_dir=run_dir, plots=False)
             sim = simulate_mod.simulate(
                 payload["diagram"],
                 run_dir=run_dir,
                 t_final=t_final,
-                margins=an_pre if an_pre.get("ok") else None,
+                margins=an if an.get("ok") and t_final == "auto" else None,
+                plots=False,
             )
+            for old in run_dir.glob("studio_*.png"):
+                old.unlink(missing_ok=True)
+            (run_dir / SIMULATED).write_text(json.dumps(payload["diagram"]), encoding="utf-8")
+            unchecked = not (sim.get("ok") and sim.get("unchecked") is False)
+            _write_studio_run_summary(run_dir, payload.get("diagram") or {}, payload.get("updated_at_ms"), unchecked)
             if not sim.get("ok"):
                 return sim
-            an = analyze_mod.analyze(payload["diagram"], run_dir=run_dir)
             out = {**sim, "analyze": an}
             if an.get("ok"):
                 for key in (
@@ -147,6 +172,9 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
                     if key in an:
                         out[key] = an[key]
             return out
+
+        try:
+            return await run_in_threadpool(_one_at_a_time, work)
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
 
@@ -155,7 +183,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         try:
             payload = session_mod.load_session(session_id, root)
             run_dir = safe_join(root / "runs", session_id)
-            return analyze_mod.analyze(payload["diagram"], run_dir=run_dir)
+            return _one_at_a_time(lambda: analyze_mod.analyze(payload["diagram"], run_dir=run_dir))
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
 
@@ -189,36 +217,69 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
 
     @app.get("/api/control-studio/sessions/{session_id}/plot/{name}")
     def studio_plot(session_id: str, name: str, theme: str = "light") -> Response:
-        suffix = "_dark" if (theme or "light").strip().lower() == "dark" else ""
-        path = safe_join(root / "runs", session_id, f"studio_{name}{suffix}.png")
-        if not path.is_file() and suffix:
-            path = safe_join(root / "runs", session_id, f"studio_{name}.png")
-        if not path.is_file():
+        try:
+            safe_join(root / "runs", session_id, f"studio_{name}.png")
+        except UnsafePathError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        if name not in (*analyze_mod.PLOTS, "step", "impulse"):
             return JSONResponse({"error": "missing"}, status_code=404)
-        return FileResponse(
-            path,
-            media_type="image/png",
-            headers={"Cache-Control": "no-store"},
-        )
+        shade = "dark" if (theme or "light").strip().lower() == "dark" else "light"
+        try:
+            session_mod.session_path(session_id, root)  # refuses a name that is not a session
+        except StudioError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=404)
+        run_dir = safe_join(root / "runs", session_id)
+        path = run_dir / f"studio_{name}{'_dark' if shade == 'dark' else ''}.png"
+
+        def picture() -> bytes | None:
+            with _DRAWING:
+                simulated = run_dir / SIMULATED
+                if not path.is_file() and simulated.is_file():
+                    diagram = json.loads(simulated.read_text(encoding="utf-8"))
+                    if name in analyze_mod.PLOTS:
+                        analyze_mod.draw_plot(diagram, name, shade, run_dir)
+                    else:
+                        simulate_mod.simulate(diagram, run_dir=run_dir, t_final="auto")
+                return path.read_bytes() if path.is_file() else None
+
+        png = picture()
+        if png is None:
+            return JSONResponse({"error": "missing"}, status_code=404)
+        return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     def _graph_series_rlc(graph: dict) -> dict | None:
-        by_type: dict[str, list] = {}
-        for node in graph.get("nodes") or []:
-            t = str(node.get("type") or "")
-            by_type.setdefault(t, []).append(node)
-        need = {"source_v", "resistor", "inductor", "capacitor"}
-        if not need <= set(by_type):
-            return None
-        try:
-            return {
-                "kind": "series_rlc",
-                "v_step": float(by_type["source_v"][0].get("value") or 10),
-                "r_ohm": float(by_type["resistor"][0].get("value") or 10),
-                "l_h": float(by_type["inductor"][0].get("value") or 0.01),
-                "c_f": float(by_type["capacitor"][0].get("value") or 1e-6),
-            }
-        except (TypeError, ValueError):
-            return None
+        from electrical_engineer.circuit.graph import series_rlc_params_from_graph
+
+        params = series_rlc_params_from_graph(graph)
+        return {"kind": "series_rlc", **params} if params else None
+
+    def _circuit_measurements(sim: dict, label: str) -> dict:
+        """What the simulated curve shows. A curve still moving at the end has no final value to report."""
+        from electrical_engineer.engines.spice_runner import _settled_value
+
+        curve = (sim.get("trace") or {}).get("vc_trace_ms") or []
+        peak, t_peak_s, settling_s = (sim.get(k) for k in ("simulated", "t_peak_s", "settling_2pct_entry_s"))
+        final = _settled_value(curve)
+        return {
+            "probe_label": label,
+            "vc_peak_v": peak,
+            "t_peak_ms": t_peak_s * 1000.0 if t_peak_s is not None else None,
+            "final_v": final,
+            "settling_2pct_ms": settling_s * 1000.0 if settling_s is not None else None,
+            "overshoot_pct": max(0.0, (peak - final) / final * 100.0)
+            if final and peak is not None and abs(final) > 1e-3 * abs(peak)
+            else None,
+        }
+
+    def _circuit_headline(m: dict) -> str:
+        label, final, settling = m["probe_label"], m["final_v"], m["settling_2pct_ms"]
+        if m["vc_peak_v"] is not None and (m["overshoot_pct"] or 0.0) >= 0.5:
+            name = "Vc,peak" if label == "V(c)" else f"{label}, peak"
+            return f"{name} = {m['vc_peak_v']:.3f} V at {m['t_peak_ms'] or 0:.2f} ms"
+        if final is None:
+            return f"{label} has not settled in this time"
+        settled = f" · Settling (2%) {settling:.2f} ms" if settling else ""
+        return f"No overshoot · Final value {final:.2f} V{settled}"
 
     @app.post("/api/circuit-sandbox/simulate")
     async def circuit_sandbox_simulate(request: Request) -> dict:
@@ -229,9 +290,9 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             format_series_rlc_param_strip,
             graph_port_errors,
             parse_graph,
-            probe_for_capacitor,
         )
-        from electrical_engineer.circuit.simulate_graph import simulate_graph
+        from electrical_engineer.circuit.netlist import CompileError
+        from electrical_engineer.circuit.simulate_graph import simulate_graph, studio_probe
         from electrical_engineer.engines.rlc_transient import solve_from_problem
 
         body = await request.json()
@@ -245,34 +306,31 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         port_errs = graph_port_errors(parsed)
         if port_errs:
             return JSONResponse({"ok": False, "error": "; ".join(port_errs[:3])}, status_code=400)
-        problem = _graph_series_rlc(parsed)
+        try:
+            problem = _graph_series_rlc(parsed)
+            probe, probe_label = studio_probe(parsed)
+        except (CompileError, KeyError) as exc:
+            return JSONResponse({"ok": False, "error": f"Cannot read this circuit: {exc}"}, status_code=400)
         if problem is None:
             # Circuit Studio dock always expects named traces — not a DC stub.
             from electrical_engineer.circuit.sandbox_traces import extract_sandbox_traces
 
             analysis = str((body.get("analysis") if isinstance(body, dict) else None) or "tran").lower()
-            probe = str(
-                (body.get("probe") if isinstance(body, dict) else None)
-                or probe_for_capacitor(parsed)
-                or "v(1)"
-            )
-            t_stop = float((body.get("t_stop") if isinstance(body, dict) else None) or 0.02)
+            if body.get("probe"):
+                probe = probe_label = str(body["probe"])
+            try:
+                t_stop = float((body.get("t_stop") if isinstance(body, dict) else None) or 0.02)
+            except (TypeError, ValueError):
+                return JSONResponse({"ok": False, "error": "t_stop must be a number"}, status_code=400)
             gen_problem = {
                 "analysis": analysis,
                 "probe": probe,
                 "t_stop": t_stop,
                 "t_s": t_stop,
-                "v_step": next(
-                    (
-                        float(n.get("value") or 10)
-                        for n in parsed.get("nodes") or []
-                        if n.get("type") == "source_v"
-                    ),
-                    10.0,
-                ),
+                "f_hz": body.get("f_hz"),
             }
             if analysis == "tran":
-                gen_problem["derive_metric"] = "Vc_peak" if probe_for_capacitor(parsed) else "peak"
+                gen_problem["derive_metric"] = "Vc_peak" if probe_label == "V(c)" else "peak"
             with tempfile.TemporaryDirectory() as tmp:
                 sim = simulate_graph(parsed, gen_problem, run_dir=Path(tmp))
             if not sim.get("ok") and sim.get("skipped"):
@@ -291,42 +349,33 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
                     status_code=200,
                 )
             named = extract_sandbox_traces(parsed, sim.get("vectors") or {}, cap_probe=probe)
-            vc = next((t for t in named if t.get("id") == "vc"), None)
-            peak = float(sim["simulated"]) if sim.get("simulated") is not None else None
-            t_peak_s = sim.get("t_peak_s")
-            if peak is None and vc and vc.get("points"):
-                peak_idx = max(range(len(vc["points"])), key=lambda i: vc["points"][i][1])
-                peak = float(vc["points"][peak_idx][1])
-                t_peak_s = float(vc["points"][peak_idx][0]) / 1000.0
-            final_v = float(vc["points"][-1][1]) if vc and vc.get("points") else float(gen_problem["v_step"])
-            backend = (sim.get("simulator") or {}).get("backend") or sim.get("engine") or "ngspice"
+            measured = _circuit_measurements(sim, probe_label)
+            backend = sim.get("tool") or (sim.get("simulator") or {}).get("backend")
             return {
                 "ok": True,
                 "engine": backend,
                 "problem": gen_problem,
                 "result": {
-                    "Vc_peak_V": peak,
-                    "simulated_Vc_peak_V": peak,
-                    "t_Vc_peak_s": t_peak_s,
+                    "value": sim.get("simulated"),
+                    "Vc_peak_V": measured["vc_peak_v"] if analysis == "tran" else None,
+                    "simulated_Vc_peak_V": measured["vc_peak_v"] if analysis == "tran" else None,
+                    "t_Vc_peak_s": sim.get("t_peak_s"),
                     "vc_trace_ms": (sim.get("trace") or {}).get("vc_trace_ms"),
                 },
                 "sim": sim,
                 "cir": sim.get("cir") or "",
                 "traces": named,
-                "measurements": {
-                    "vc_peak_v": peak,
-                    "t_peak_ms": float(t_peak_s or 0) * 1000.0 if t_peak_s is not None else None,
-                    "final_v": final_v,
-                    "settling_2pct_ms": None,
-                    "overshoot_pct": None,
-                },
+                "measurements": measured if analysis == "tran" else {},
+                "headline": _circuit_headline(measured)
+                if analysis == "tran"
+                else f"{probe_label} = {sim.get('simulated'):.6g} {sim.get('unit') or 'V'}",
                 "t_end_ms": t_stop * 1000.0,
             }
         problem |= {
             "analysis": "tran",
             "t_s": body.get("t_s") if isinstance(body, dict) else None,
             "derive_metric": "Vc_peak",
-            "probe": probe_for_capacitor(parsed) or "v(3)",
+            "probe": probe,
             "tol": 0.02,
         }
         meta: dict = {}
@@ -359,22 +408,18 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             trace = {**trace, "settling_2pct_entry_s": sim_trace["settling_2pct_entry_s"]}
         if sim_trace.get("vc_trace_ms"):
             trace = {**trace, "vc_trace_ms": sim_trace["vc_trace_ms"]}
-        peak = float(sim.get("simulated") if sim.get("simulated") is not None else trace.get("Vc_peak_V"))
+        measured = _circuit_measurements(sim, probe_label)
+        peak = float(measured["vc_peak_v"])
         trace = {**trace, "Vc_peak_V": peak}
-        backend = (sim.get("simulator") or {}).get("backend") or sim.get("engine") or "ngspice"
+        backend = sim.get("tool") or (sim.get("simulator") or {}).get("backend")
         param_strip = format_series_rlc_param_strip(parsed)
-        overshoot_pct = float(trace.get("overshoot_pct") or 0.0)
         step_v = float(problem.get("v_step") or 10.0)
-        final_v = step_v
-        if overshoot_pct < 0.5 and sim_trace.get("vc_trace_ms"):
-            final_v = float(sim_trace["vc_trace_ms"][-1][1])
-        headline = None
-        if overshoot_pct < 0.5:
-            t_set_ms = float(trace.get("settling_2pct_entry_s") or trace.get("settling_time_2pct_s") or 0) * 1000
-            headline = f"No overshoot · Final value {final_v:.2f} V · Settling (2%) {t_set_ms:.2f} ms"
-        else:
-            t_pk_ms = float(trace.get("t_Vc_peak_s") or 0) * 1000
-            headline = f"Vc,peak = {peak:.3f} V at {t_pk_ms:.2f} ms"
+        # From the simulated peak: the dock credits this number to the simulator.
+        overshoot_pct = measured["overshoot_pct"]
+        if overshoot_pct is None:
+            overshoot_pct = max(0.0, (peak - step_v) / step_v * 100.0) if step_v else 0.0
+        trace["overshoot_pct"] = overshoot_pct
+        headline = _circuit_headline({**measured, "overshoot_pct": overshoot_pct})
         from electrical_engineer.circuit.sandbox_traces import extract_sandbox_traces
 
         named = extract_sandbox_traces(
@@ -383,13 +428,8 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             cap_probe=str(problem.get("probe") or ""),
         )
         measurements = {
-            "vc_peak_v": float(peak),
-            "t_peak_ms": float(trace.get("t_Vc_peak_s") or 0) * 1000,
-            "final_v": float(final_v),
-            "settling_2pct_ms": float(
-                trace.get("settling_2pct_entry_s") or trace.get("settling_time_2pct_s") or 0
-            )
-            * 1000,
+            **measured,
+            "settling_2pct_ms": measured["settling_2pct_ms"] or 0,
             "overshoot_pct": overshoot_pct,
             "zeta": trace.get("zeta"),
             "omega_n_rad_s": trace.get("omega_n_rad_s"),

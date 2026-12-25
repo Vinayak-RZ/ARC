@@ -13,10 +13,11 @@ def phase_shift_deg(*, group_id: str) -> dict:
     return {
         "group_id": group_id,
         "phase_shift_hv_to_lv_deg": shift,
+        "lv_leads_hv_deg": -shift,
         "label": rec["title"],
         "source_id": group_id,
         "trap_note": rec["values"].get(
             "trap_note",
-            "Dyn11 is -30 deg HV-to-LV; do not flip sign vs lecture convention.",
+            "phase_shift_hv_to_lv_deg is the lag of LV behind HV: Dyn11 is -30, so its LV leads by 30 deg.",
         ),
     }

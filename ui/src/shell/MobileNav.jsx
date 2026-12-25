@@ -29,7 +29,7 @@ export function MobileNav({ onNavigate }) {
           key={id}
           type="button"
           className="mobile-bottom-nav-item"
-          aria-current={view === id ? "page" : undefined}
+          aria-current={view === id || (view === "solve" && id === "problems") ? "page" : undefined}
           onClick={() => onNavigate({ view: id })}
         >
           <Icon size={20} strokeWidth={1.5} aria-hidden />

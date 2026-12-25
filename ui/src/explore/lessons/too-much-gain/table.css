@@ -1,0 +1,7 @@
+.ro-table { width: 100%; margin: 14px 0 10px; border-collapse: separate; border-spacing: 6px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.ro-table thead th { font-size: 13px; font-weight: 500; color: var(--ee-color-muted); }
+.ro-table tbody th { width: 48px; font-weight: 500; color: var(--ee-color-body); }
+.ro-table tbody td { height: 54px; text-align: center; border-radius: 8px; background: var(--ee-color-surface-soft); }
+.ro-table tbody td.is-up { width: 56%; font-weight: 650; color: var(--ee-color-primary); }
+.ro-table tbody td.is-down { font-weight: 650; color: #fff; background: var(--ee-semantic-down); }
+.ro-table small { display: block; font-size: 12.5px; font-weight: 400; color: inherit; }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -52,11 +51,11 @@ def test_extreme_component_values_simulate_or_fail_cleanly(tmp_path: Path, monke
     assert "verify" in out or "error" in out
 
 
-def test_cli_invalid_json_problem_exit_nonzero(tmp_path: Path, monkeypatch) -> None:
+def test_cli_invalid_json_problem_exit_nonzero(tmp_path: Path, monkeypatch, capsys) -> None:
     from electrical_engineer.cli import main
 
     monkeypatch.chdir(tmp_path)
     rid = "bad-json"
     (tmp_path / "runs" / rid).mkdir(parents=True)
-    with pytest.raises(json.JSONDecodeError):
-        main(["lab", "finish", "--run", rid, "--problem", "{not-json"])
+    assert main(["lab", "finish", "--run", rid, "--problem", "{not-json"]) != 0
+    assert "--problem is not valid JSON" in capsys.readouterr().err

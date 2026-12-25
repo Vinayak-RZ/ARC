@@ -2,7 +2,7 @@
 
 Gold tasks for `electrical-engineer eval` and `eval --pack <pack>`. See [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) and [`docs/WORKFLOWS.md`](../../docs/WORKFLOWS.md).
 
-The catalog ships **80** named workflow recipes (`list_workflow_ids()` in `src/electrical_engineer/catalog.py`). Eval packs score a subset with checked-in `expect.json` files: **60** tasks total (`electrical-engineer eval` with no `--pack`), including **31** in `circuits`.
+The catalog ships **81** named workflow recipes (`list_workflow_ids()` in `src/electrical_engineer/catalog.py`). Eval packs score a subset with checked-in `expect.json` files: **60** tasks total (`electrical-engineer eval` with no `--pack`), including **31** in `circuits`.
 
 ## Layout
 
@@ -24,7 +24,7 @@ eval/gold/
 Each item is a directory:
 
 ```text
-divider-dc-01/
+mna-ladder-01/
   task.md
   expect.json     # recipe_id and/or engine (v2 PSA)
   fixtures/       # optional problem.json, case.json, figures

@@ -32,6 +32,28 @@ test.describe("product navigation", () => {
     await expect(page).toHaveURL(/view=problems/);
   });
 
+  test("a mistyped address opens Home, and view=agents opens Agents", async ({ page }) => {
+    await page.goto(`${BASE}/?view=nonsense`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your engineering workspace." })).toBeVisible();
+    await page.goto(`${BASE}/?view=agents`);
+    await expect(page.locator(".product-sidebar [aria-current='page']")).toHaveText("Agents");
+  });
+
+  test("a studio starts with the sidebar as icons on a laptop, and remembers when it is opened", async ({ page }) => {
+    const shell = page.locator(".product-shell");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${BASE}/`);
+    await page.evaluate(() => { localStorage.removeItem("arc-sidebar-collapsed"); localStorage.removeItem("arc-sidebar-collapsed-studio"); });
+    await page.goto(`${BASE}/?view=studio&tab=machine`);
+    await expect(shell).toHaveClass(/is-sidebar-collapsed/);
+    await page.locator(".product-sidebar").getByRole("button", { name: "Learn", exact: true }).click();
+    await expect(shell).not.toHaveClass(/is-sidebar-collapsed/);
+    await page.goto(`${BASE}/?view=studio&tab=machine`);
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
+    await page.reload();
+    await expect(shell).not.toHaveClass(/is-sidebar-collapsed/);
+  });
+
   test("sidebar shows page names, collapses, and remembers it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/?view=home`);

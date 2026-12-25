@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from electrical_engineer.studio_kernel.simulators._figure import (
@@ -100,20 +101,20 @@ def _dcdc_svg(body: dict[str, Any], topo: str, vin: float, vo: float, d: float, 
 
 
 def dcdc(body: dict[str, Any]) -> dict[str, Any]:
-    topo = str(body.get("topology") or "buck")
-    vin = float(body.get("vin") or 12)
-    d = float(body.get("duty") or 0.4)
-    L = float(body.get("l_h") or 100e-6)
-    C = float(body.get("c_f") or 100e-6)
-    fs = float(body.get("fs_hz") or 50e3)
-    R = float(body.get("r_ohm") or 10)
+    topo = str(body.get("topology", "buck"))
+    vin = float(body.get("vin", 12))
+    d = float(body.get("duty", 0.4))
+    L = float(body.get("l_h", 100e-6))
+    C = float(body.get("c_f", 100e-6))
+    fs = float(body.get("fs_hz", 50e3))
+    R = float(body.get("r_ohm", 10))
     if not 0 < d < 1 or min(vin, L, C, fs, R) <= 0:
         raise ValueError("duty in (0,1) and positive L, C, f, R, Vin")
     if topo == "buck":
         vo = d * vin
         delta_il = ((vin - vo) * d) / (L * fs)
         delta_vo = delta_il / (8 * C * fs)
-        lcrit = ((vin - vo) * (1 - d)) / (2 * fs * (vo / R))
+        lcrit = ((1 - d) * R) / (2 * fs)
         on = f"(Vin - Vo)*D = {vin - vo:.4g}*{d:.4g}"
         off = f"Vo*(1-D) = {vo:.4g}*{1 - d:.4g}"
     elif topo == "boost":
@@ -135,6 +136,26 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
     else:
         raise ValueError("topology must be buck, boost, or buck-boost")
     ccm = L + 1e-15 >= lcrit
+    if not ccm:
+        # The current stops before the cycle ends, so the diode conducts for d2 < 1 - d and the output rises.
+        # Both follow from volt-seconds on L and the charge delivered to the load in one cycle.
+        k = 2 * L * fs / R
+        if topo == "buck":
+            vo = vin * 2 / (1 + math.sqrt(1 + 4 * k / d**2))
+            delta_il = (vin - vo) * d / (L * fs)
+            d2 = d * (vin - vo) / vo
+            on, off = f"(Vin - Vo)*D = {vin - vo:.4g}*{d:.4g}", f"Vo*D2 = {vo:.4g}*{d2:.4g}"
+        elif topo == "boost":
+            vo = vin * (1 + math.sqrt(1 + 4 * d**2 / k)) / 2
+            d2 = d * vin / (vo - vin)
+            off = f"(Vo - Vin)*D2 = {vo - vin:.4g}*{d2:.4g}"
+        else:
+            vo = -vin * d / math.sqrt(k)
+            d2 = d * vin / abs(vo)
+            off = f"|Vo|*D2 = {abs(vo):.4g}*{d2:.4g}"
+        io = abs(vo) / R
+        fed = d + d2 if topo == "buck" else d2  # share of the cycle in which L feeds the output
+        delta_vo = (delta_il - io) ** 2 / delta_il * fed / (2 * C * fs)
     tr = _dcdc_traces(topo, vin, vo, d, L, fs, R, delta_il, ccm)
     names = {"buck": "Buck", "boost": "Boost", "buck-boost": "Buck-boost"}
     label = names.get(topo, topo)

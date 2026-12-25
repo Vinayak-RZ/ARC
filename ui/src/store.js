@@ -17,20 +17,47 @@ function readSidebarCollapsed() {
   return false;
 }
 
-function writeSidebarCollapsed(collapsed) {
+// A studio needs the width, so on a laptop its sidebar starts as icons. That choice is remembered on its own.
+const STUDIO_SIDEBAR_KEY = "arc-sidebar-collapsed-studio";
+const roomy = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(min-width: 1600px)") : null;
+
+function readStudioSidebar() {
   try {
-    localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+    const v = localStorage.getItem(STUDIO_SIDEBAR_KEY);
+    return v === "0" || v === "1" ? v === "1" : null;
+  } catch {
+    return null;
+  }
+}
+
+const inStudio = (s) => s.view === "studio" && s.studioTab !== "home" && s.studioTab !== "diagrams";
+
+/** Is the sidebar down to icons on the page that is open now? */
+export function sidebarShut(s) {
+  if (!inStudio(s)) return s.sidebarCollapsed;
+  return s.studioSidebarCollapsed ?? (s.sidebarCollapsed || !s.roomy);
+}
+
+function writeSidebarCollapsed(collapsed, key = SIDEBAR_KEY) {
+  try {
+    localStorage.setItem(key, collapsed ? "1" : "0");
   } catch {
     /* ignore */
   }
 }
 
+const VIEWS = ["home", "learn", "problems", "solve", "workspaces", "studio", "gallery", "library", "settings"];
+const OLD_VIEWS = { runs: "problems", "control-studio": "studio", agents: "settings" };
+
+/** A page of Arc. A mistyped address opens Home, not a blank page. */
 export function normalizeView(view) {
-  if (view === "runs") return "problems";
-  if (view === "control-studio") return "studio";
-  if (view === "workspaces" && !isDesktop) return "home";
-  return view;
+  const v = OLD_VIEWS[view] || view;
+  if (v === "workspaces" && !isDesktop) return "home";
+  return VIEWS.includes(v) ? v : "home";
 }
+
+/** Learn's sections; anything else in the address means the semester list. */
+export const learnTabOf = (view, tab) => (view === "learn" && ["revision", "explore", "formulas", "paper"].includes(tab) ? tab : "semesters");
 
 function bootRouteFromUrl() {
   if (typeof window === "undefined") return {};
@@ -47,7 +74,7 @@ function bootRouteFromUrl() {
   return {
     view: normalizeView(view),
     learnSubjectId: view === "learn" ? q.get("subject") : null,
-    learnTab: view === "learn" && tab === "revision" ? "revision" : "semesters",
+    learnTab: learnTabOf(view, tab),
     revisionFocus: view === "learn" ? q.get("focus") : null,
     studioTab,
     studioRunId: view === "studio" ? q.get("run") : null,
@@ -67,6 +94,8 @@ export const useLayout = create((set) => ({
   studioRunId: _bootRoute.studioRunId ?? null,
   studioLab: _bootRoute.studioLab ?? null,
   sidebarCollapsed: readSidebarCollapsed(),
+  studioSidebarCollapsed: readStudioSidebar(),
+  roomy: roomy ? roomy.matches : true,
   sidebarLastToggledAt: 0,
   agentEditing: false,
   themeMode: "light",
@@ -119,9 +148,10 @@ export const useLayout = create((set) => ({
   setAgentEditing: (agentEditing) => set({ agentEditing }),
   toggleSidebar: () =>
     set((s) => {
-      const sidebarCollapsed = !s.sidebarCollapsed;
-      writeSidebarCollapsed(sidebarCollapsed);
-      return { sidebarCollapsed, sidebarLastToggledAt: Date.now() };
+      const shut = !sidebarShut(s);
+      const studio = inStudio(s);
+      writeSidebarCollapsed(shut, studio ? STUDIO_SIDEBAR_KEY : SIDEBAR_KEY);
+      return { [studio ? "studioSidebarCollapsed" : "sidebarCollapsed"]: shut, sidebarLastToggledAt: Date.now() };
     }),
   setSidebarCollapsed: (sidebarCollapsed) => {
     writeSidebarCollapsed(sidebarCollapsed);
@@ -146,3 +176,5 @@ export const useLayout = create((set) => ({
       inspectorEpoch: s.inspectorEpoch + 1,
     })),
 }));
+
+roomy?.addEventListener?.("change", (e) => useLayout.setState({ roomy: e.matches }));

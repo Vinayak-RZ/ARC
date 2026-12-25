@@ -81,3 +81,11 @@ def test_units_mismatch_not_silent(tmp_path: Path) -> None:
     verify = finish_circuit_lab(run_dir, problem, derived=derived)
     assert verify.get("unit") in ("V", "A", None)
     assert "derived" in verify
+
+
+def test_a_given_answer_is_judged_and_never_replaced(tmp_path) -> None:
+    """The check once derived the answer again, got it right, and said the wrong one agreed."""
+    problem = {"kind": "voltage_divider", "vin": 10, "r1": 1000, "r2": 1000, "value": 5.0, "tol": 1e-3, "allow_template_fallback": True}
+    cir = "* d\nV1 1 0 DC 10\nR1 1 2 1000\nR2 2 0 1000\n.end\n"
+    out = verify_after_derive(problem, derived={"value": 6.0, "cir": cir, "probe": "v(2)", "analysis": "dc"})
+    assert out["derived"] == 6.0 and out["unchecked"] is True

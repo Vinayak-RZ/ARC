@@ -18,7 +18,9 @@ export function plantGainPhase(K, a, b, w) {
   }
   const g = cDiv([K, 0], den);
   const mag = Math.hypot(g[0], g[1]);
-  const phase = (Math.atan2(g[1], g[0]) * 180) / Math.PI;
+  // Sum the pole angles: atan2 of the product wraps past -180° and turns a negative margin into 331°.
+  const lag = Math.PI / 2 + Math.atan2(w, a) + (b > 0 ? Math.atan2(w, b) : 0);
+  const phase = (-lag * 180) / Math.PI;
   return { mag, phase, magDb: 20 * Math.log10(Math.max(mag, 1e-30)) };
 }
 
@@ -32,41 +34,43 @@ export function leadGainPhase(alpha, tau, w) {
   return { mag, phase, magDb: 20 * Math.log10(Math.max(mag, 1e-30)) };
 }
 
-export function findPhaseMargin(K, a, b, alpha = 1, tau = 0) {
-  let wgc = null;
-  for (let w = 0.01; w < 1e4; w *= 1.02) {
-    const p = plantGainPhase(K, a, b, w);
-    let magDb = p.magDb;
-    let phase = p.phase;
-    if (tau > 0 && alpha !== 1) {
-      const d = leadGainPhase(alpha, tau, w);
-      magDb += d.magDb;
-      phase += d.phase;
-    }
-    if (magDb <= 0 && wgc == null) {
-      wgc = w;
-      return { pm: 180 + phase, wgc };
-    }
+/** Frequency where a falling magnitude curve (dB) reaches targetDb, by bisection on log ω; null if it never does. */
+function crossover(magDbAt, targetDb) {
+  let lo = -9;
+  let hi = 9;
+  if (!(magDbAt(10 ** lo) > targetDb && magDbAt(10 ** hi) <= targetDb)) return null;
+  for (let i = 0; i < 60; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (magDbAt(10 ** mid) > targetDb) lo = mid;
+    else hi = mid;
   }
-  return { pm: null, wgc: null };
+  return 10 ** hi;
 }
 
+export function findPhaseMargin(K, a, b, alpha = 1, tau = 0) {
+  const at = (w) => {
+    const p = plantGainPhase(K, a, b, w);
+    if (!(tau > 0 && alpha !== 1)) return p;
+    const d = leadGainPhase(alpha, tau, w);
+    return { magDb: p.magDb + d.magDb, phase: p.phase + d.phase };
+  };
+  const wgc = crossover((w) => at(w).magDb, 0);
+  return { pm: wgc == null ? null : 180 + at(wgc).phase, wgc };
+}
+
+/** One lead section adds 0 < φm < 90°. Outside that `feasible` is false and there is no design. */
 export function leadDesign({ K = 10, a = 1, b = 0, pmTarget = 50, epsilon = 8, pmUnc = null }) {
-  const unc = pmUnc ?? findPhaseMargin(K, a, b).pm ?? 17.96;
+  const unc = pmUnc ?? findPhaseMargin(K, a, b).pm;
   const phiM = pmTarget - unc + epsilon;
+  if (unc == null || !(phiM > 0 && phiM < 90)) {
+    return { feasible: false, alpha: NaN, tau: NaN, wm: NaN, phiM, pmUnc: unc, pmComp: null, targetDb: NaN, networkGain: NaN };
+  }
   const alpha = alphaFromPhi(phiM);
   const targetDb = -10 * Math.log10(alpha);
-  let wm = 1;
-  for (let w = 0.1; w < 1000; w *= 1.02) {
-    const { magDb } = plantGainPhase(K, a, b, w);
-    if (magDb <= targetDb) {
-      wm = w;
-      break;
-    }
-  }
+  const wm = crossover((w) => plantGainPhase(K, a, b, w).magDb, targetDb);
   const tau = 1 / (wm * Math.sqrt(alpha));
   const { pm: pmComp } = findPhaseMargin(K, a, b, alpha, tau);
-  return { alpha, tau, wm, phiM, pmUnc: unc, pmComp, targetDb, networkGain: 1 / alpha };
+  return { feasible: true, alpha, tau, wm, phiM, pmUnc: unc, pmComp, targetDb, networkGain: 1 / alpha };
 }
 
 export function bodeSeries(K, a, b, alpha, tau, n = 80) {

@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from electrical_engineer.circuit.answer_label import format_answer
+from electrical_engineer.engines.solvers.forms import FORMS
+
+FORM_TITLES = {f["recipe"]: f["title"] for f in FORMS.values()}  # one name for a kind of problem, everywhere
+
 KIND_HEAD = {
     "voltage_divider": "Voltage divider",
     "ohms_law": "Ohm's law",
@@ -23,7 +28,7 @@ RECIPE_HEAD = {
     "simulate-circuit": "Circuit simulation",
     "simulate-after-confirm": "Confirmed simulation",
     "solve-control-problem": "Control step",
-    "smib-swing-study": "SMIB swing",
+    "smib-swing-study": "Generator swing after a fault",
     "solve-drives-problem": "Drive speed",
     "solve-digital-control-problem": "Digital loop",
     "solve-signals-problem": "Signals problem",
@@ -74,29 +79,38 @@ def quantity_label(recipe_id: str, problem: dict[str, Any] | None) -> str:
     return "Answer"
 
 
-def run_headline(recipe_id: str, problem: dict[str, Any] | None, value: Any, unchecked: bool) -> str | None:
+def run_headline(
+    recipe_id: str,
+    problem: dict[str, Any] | None,
+    value: Any,
+    unchecked: bool,
+    quantity: str | None = None,
+    unit: str | None = None,
+) -> str | None:
+    """``quantity`` and ``unit`` are the ones saved with the run. Older runs have none."""
     if unchecked or value is None or value == "unchecked":
         return None
-    label = quantity_label(recipe_id, problem)
-    qty = _format_qty(value, recipe_id)
-    unit = _unit_for_label(label)
-    if unit:
-        return f"{label} = {qty} {unit}"
-    return f"{label} = {qty}"
+    label = quantity or quantity_label(recipe_id, problem)
+    unit = unit if quantity else _unit_for_label(label)
+    digits = 3 if "control" in recipe_id or "signal" in recipe_id else 2
+    return f"{label} = {format_answer(value, unit or '', digits)}"
 
 
-def _format_qty(val: Any, recipe_id: str) -> str:
-    try:
-        n = float(val)
-    except (TypeError, ValueError):
-        return str(val)
-    if "control" in recipe_id or "signal" in recipe_id:
-        return f"{n:.3f}"
-    if abs(n) >= 100:
-        return f"{n:.2f}"
-    if abs(n) < 0.01:
-        return f"{n:.4f}"
-    return f"{n:.2f}"
+_SPELLED = {
+    "agc": "AGC", "bjt": "BJT", "dft": "DFT", "ed": "Economic dispatch", "em": "electromagnetics", "idmt": "IDMT",
+    "kmap": "K-map", "lfc": "Load frequency control", "opamp": "Op-amp", "pid": "PID", "rrrv": "RRRV", "spwm": "SPWM",
+    "zn": "Ziegler-Nichols", "1ph": "single-phase", "3ph": "three-phase", "mho": "mho", "v2": "", "ee": "EE",
+    "fourier": "Fourier", "laplace": "Laplace", "routh": "Routh", "hurwitz": "Hurwitz", "thevenin": "Thevenin",
+}  # fmt: skip
+
+
+def _words(recipe_id: str) -> str:
+    """``agc-two-area-study`` -> ``AGC two area``."""
+    parts = recipe_id.split("-")
+    if len(parts) > 1 and parts[-1] == "study":
+        parts = parts[:-1]
+    text = " ".join(w for w in (_SPELLED.get(p, p) for p in parts) if w)
+    return text[:1].upper() + text[1:]
 
 
 def run_title(recipe_id: str, problem: dict[str, Any] | None = None) -> str:
@@ -113,15 +127,22 @@ def run_title(recipe_id: str, problem: dict[str, Any] | None = None) -> str:
         if prompt:
             return prompt
         return "Series RLC step"
-    head = KIND_HEAD.get(kind) or RECIPE_HEAD.get(recipe_id) or recipe_id.replace("-", " ").title()
+    head = KIND_HEAD.get(kind) or RECIPE_HEAD.get(recipe_id) or FORM_TITLES.get(recipe_id) or _words(recipe_id)
     find = str(problem.get("find") or KIND_FIND.get(kind) or "")
     if find:
         return f"{head} · {find}"
     return head
 
 
-def title_with_value(recipe_id: str, problem: dict[str, Any] | None, value: Any, unchecked: bool) -> str:
-    headline = run_headline(recipe_id, problem, value, unchecked)
+def title_with_value(
+    recipe_id: str,
+    problem: dict[str, Any] | None,
+    value: Any,
+    unchecked: bool,
+    quantity: str | None = None,
+    unit: str | None = None,
+) -> str:
+    headline = run_headline(recipe_id, problem, value, unchecked, quantity, unit)
     if headline:
         return headline
     return run_title(recipe_id, problem)

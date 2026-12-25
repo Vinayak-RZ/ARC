@@ -20,6 +20,7 @@ export function CircuitHeaderControls({
   saveState = "saved",
   simBusy,
   onRun,
+  onImport,
   onCopyNetlist,
   onDownloadCir,
   onResetPreset,
@@ -162,6 +163,17 @@ export function CircuitHeaderControls({
                 <button
                   type="button"
                   role="menuitem"
+                  title="An LTspice .asc schematic, or a .cir, .net or .sp netlist"
+                  onClick={() => {
+                    setOverflow(false);
+                    onImport?.();
+                  }}
+                >
+                  Import from SPICE…
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
                   onClick={() => {
                     setOverflow(false);
                     onCopyNetlist?.();
@@ -237,7 +249,7 @@ export function CircuitHeaderControls({
                     onRun?.();
                   }}
                 >
-                  Run simulation (ngspice transient)
+                  Run simulation (response over time)
                 </button>
               </div>
             ) : null}

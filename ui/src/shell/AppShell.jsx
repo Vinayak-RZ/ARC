@@ -4,9 +4,10 @@ import { PageLoading } from "../components/PageLoading.jsx";
 import { MobileNav } from "./MobileNav.jsx";
 import { Sidebar } from "./Sidebar.jsx";
 import { AppTopBar } from "./AppTopBar.jsx";
+import { ServerStatus } from "./ServerStatus.jsx";
 import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
-import { useLayout } from "../store.js";
+import { learnTabOf, sidebarShut, useLayout } from "../store.js";
 import { applyTheme, getStoredTheme } from "./theme.js";
 import { LearnPage, LearnSkeleton } from "../pages/LearnPage.jsx";
 import { SubjectPage } from "../pages/SubjectPage.jsx";
@@ -16,6 +17,7 @@ const ProblemsPage = lazy(() => import("../pages/ProblemsPage.jsx").then((m) => 
 const ProblemDetailPage = lazy(() => import("../pages/ProblemDetailPage.jsx").then((m) => ({ default: m.ProblemDetailPage })));
 const SettingsPage = lazy(() => import("../pages/SettingsPage.jsx").then((m) => ({ default: m.SettingsPage })));
 const StudioPage = lazy(() => import("../pages/StudioPage.jsx").then((m) => ({ default: m.StudioPage })));
+const SolvePage = lazy(() => import("../solve/SolvePage.jsx").then((m) => ({ default: m.SolvePage })));
 const WorkspacesPage = lazy(() => import("../pages/WorkspacesPage.jsx").then((m) => ({ default: m.WorkspacesPage })));
 import { AchievementsPanel } from "../components/AchievementsPanel.jsx";
 import { UnlockToast } from "../components/UnlockToast.jsx";
@@ -40,7 +42,7 @@ function readUrlState() {
 
 export function AppShell() {
   const view = useLayout((s) => s.view);
-  const sidebarCollapsed = useLayout((s) => s.sidebarCollapsed);
+  const sidebarCollapsed = useLayout(sidebarShut);
   const id = useLayout((s) => s.currentRunId);
   const learnSubjectId = useLayout((s) => s.learnSubjectId);
   const setLearnTab = useLayout((s) => s.setLearnTab);
@@ -54,13 +56,19 @@ export function AppShell() {
   const { runs, loading: runsLoading, error: runsError, reload, seeding } = useRunsList();
   const { data } = useRun(id);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const [visit, setVisit] = useState(0);
+  const onServerBack = useCallback(() => {
+    reload();
+    // Load the page afresh, except an open studio, which may hold a drawing that is not saved.
+    if (useLayout.getState().view !== "studio" || document.querySelector(".studio-booting")) setVisit((n) => n + 1);
+  }, [reload]);
   const [settingsTab, setSettingsTab] = useState(() => {
     const q = new URLSearchParams(window.location.search);
     return q.get("view") === "settings" ? q.get("tab") || "agents" : "agents";
   });
 
   const applyRoute = useCallback(
-    ({ view: nextView, runId, subject, tab, lab, focus }, { push = true } = {}) => {
+    ({ view: nextView, runId, subject, tab, lab, focus, run }, { push = true } = {}) => {
       const url = new URL(window.location.href);
       if (runId) {
         setRun(runId);
@@ -91,15 +99,18 @@ export function AppShell() {
           url.searchParams.delete("subject");
         }
         if (v === "studio") {
-          const sessionParam = url.searchParams.get("session");
-          const nextTab = tab || (sessionParam ? "control" : "home");
+          const nextTab = tab || "home";
+          // A session, view or example in the address belongs to the studio being left.
+          if (nextTab !== url.searchParams.get("tab")) {
+            for (const key of ["session", "sv", "mode", "golden"]) url.searchParams.delete(key);
+          }
           const nextLab = lab || null;
-          const linkedRun = url.searchParams.get("run");
+          const linkedRun = run || null;
+          if (linkedRun) url.searchParams.set("run", linkedRun);
           setStudio({ tab: nextTab, lab: nextLab, runId: linkedRun });
           setStudioRunId(linkedRun);
-          if (nextTab === "home" && !sessionParam) {
+          if (nextTab === "home") {
             url.searchParams.delete("tab");
-            url.searchParams.delete("session");
           } else {
             url.searchParams.set("tab", nextTab);
           }
@@ -116,14 +127,16 @@ export function AppShell() {
           url.searchParams.delete("tab");
           url.searchParams.delete("lab");
         }
-        if (v === "learn" && tab === "revision" && !subject) {
-          setLearnTab("revision", focus || null);
-          url.searchParams.set("tab", "revision");
+        if (learnTabOf(v, tab) !== "semesters" && !subject) {
+          setLearnTab(tab, focus || null);
+          url.searchParams.set("tab", tab);
           if (focus) url.searchParams.set("focus", focus);
           else url.searchParams.delete("focus");
         } else {
-          setLearnTab("semesters", null);
-          url.searchParams.delete("focus");
+          const kind = v === "solve" ? focus || null : null; // the kind of problem being solved
+          setLearnTab("semesters", kind);
+          if (kind) url.searchParams.set("focus", kind);
+          else url.searchParams.delete("focus");
         }
       }
       if (push) window.history.pushState({}, "", url);
@@ -143,7 +156,8 @@ export function AppShell() {
     else if (v) {
       setView(v);
       if (v === "learn" && subject) setLearnSubject(subject);
-      if (v === "learn" && tab === "revision") setLearnTab("revision", focus || null);
+      if (learnTabOf(v, tab) !== "semesters") setLearnTab(tab, focus || null);
+      if (v === "solve") setLearnTab("semesters", focus || null);
       if (v === "studio") {
         const session = new URLSearchParams(window.location.search).get("session");
         setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });
@@ -175,7 +189,7 @@ export function AppShell() {
     const preference = window.matchMedia?.("(prefers-color-scheme: dark)");
     if (!preference) return undefined;
     const followSystem = () => {
-      if (useLayout.getState().themeMode === "automatic") applyTheme("automatic");
+      if (useLayout.getState().themeMode === "system") applyTheme("system");
     };
     preference.addEventListener?.("change", followSystem);
     if (!preference.addEventListener) preference.addListener?.(followSystem);
@@ -194,7 +208,7 @@ export function AppShell() {
         clearRun();
         setView(v || "home");
         setLearnSubject(v === "learn" ? subject || null : null);
-        setLearnTab(v === "learn" && tab === "revision" ? "revision" : "semesters", v === "learn" ? focus || null : null);
+        setLearnTab(learnTabOf(v, tab), v === "learn" || v === "solve" ? focus || null : null);
         if (v === "studio") {
           const session = new URLSearchParams(window.location.search).get("session");
           setStudio({ tab: tab || (session ? "control" : "home"), lab: lab || null, runId: studioRun });
@@ -247,13 +261,14 @@ export function AppShell() {
         onReload={reload}
         onOpenProblem={openProblem}
         onTryExample={() => navigate({ view: "home" })}
-        
+        onNewProblem={() => navigate({ view: "solve" })}
         seeding={seeding}
       />
     );
   } else if (view === "problems" && id) {
-    workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} onNavigate={navigate} />;
-  } else if (view === "workspaces") workspace = <WorkspacesPage onNavigate={navigate} />;
+    workspace = <ProblemDetailPage id={id} data={data} runMeta={runMeta} onNavigate={navigate} onRunsChange={reload} />;
+  } else if (view === "solve") workspace = <SolvePage onNavigate={navigate} onSaved={reload} />;
+  else if (view === "workspaces") workspace = <WorkspacesPage onNavigate={navigate} />;
   else if (view === "studio") workspace = <StudioPage onNavigate={navigate} />;
   else if (view === "gallery") workspace = renderSlot("visual.gallery");
   else if (view === "library") workspace = renderSlot("rag.inventory");
@@ -266,8 +281,9 @@ export function AppShell() {
       <Sidebar onNavigate={navigate} settingsTab={settingsTab} />
       <div className="product-main">
         <AppTopBar onNavigate={navigate} runMeta={runMeta} />
+        <ServerStatus onBack={onServerBack} />
         <main id="workspace" className="workspace product-workspace">
-          <Suspense fallback={<WorkspaceFallback view={view} />}>{workspace}</Suspense>
+          <Suspense key={visit} fallback={<WorkspaceFallback view={view} />}>{workspace}</Suspense>
         </main>
       </div>
       <MobileNav onNavigate={navigate} />

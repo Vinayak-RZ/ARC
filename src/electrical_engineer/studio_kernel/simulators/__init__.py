@@ -75,7 +75,8 @@ def run(kind: str, params: dict[str, Any] | None) -> dict[str, Any]:
     mod = module(kind)
     if mod is None:
         return {"ok": False, "error": f"unknown simulator {kind!r}; one of: {', '.join(KINDS)}"}
-    params = dict(params or {})
+    # A blank field means "use the default"; an explicit 0 is a value. Simulators read ``body.get(key, default)``.
+    params = {k: v for k, v in (params or {}).items() if v is not None and v != ""}
     problem = check_params(kind, params)
     if problem:
         return {"ok": False, "error": problem}

@@ -807,7 +807,7 @@ def laplace_more(p: dict[str, Any], zeros: list[complex], poles: list[complex], 
     H = h_jw(num, den, w)
     mag = abs(H)
     out = [
-        _r("pfe", "Residues |rᵢ| of H(s)", sorted((abs(c) for _, _, c in terms), reverse=True),
+        _r("pfe", "Partial fractions of H(s)", sorted((abs(c) for _, _, c in terms), reverse=True),
            text=sdomain.pfe_text(terms, direct), **tf, key="residue_mags"),
         _r("mag", f"|H(j{_fmt(w)})|", 20 * math.log10(mag) if mag > 0 else -math.inf, unit="dB",
            **({**tf, "key": "mag_db"} if mag > 0 else {"reason": "H has a zero on the jω axis here."})),

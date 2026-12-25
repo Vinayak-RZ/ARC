@@ -34,7 +34,6 @@ await page.waitForSelector(".react-flow__node", { timeout: 12000 }).catch(() => 
 await shot("showcase-digital-light.png");
 
 await page.goto(`${BASE}/?view=studio&tab=circuits`, { waitUntil: "networkidle" });
-await page.addStyleTag({ content: ".studio-circuit-msg{display:none !important}" });
 const rlc = page.getByRole("button", { name: "Series RLC" });
 if (await rlc.count()) await rlc.click();
 await page.waitForTimeout(500);

@@ -3,6 +3,8 @@ import { ArrowRight, BookOpen, Route, X, MessageSquarePlus } from "lucide-react"
 import { rescuePath } from "./graph.js";
 import { sendFeedback } from "./useRevision.js";
 import { FormulaList } from "./Formulas.jsx";
+import { useForms } from "../solve/useForms.js";
+import { lessonsForTopic } from "../explore/registry.js";
 
 const STUDIO_LINKS = {
   laplace: { label: "Open Signals Studio", nav: { view: "studio", tab: "signals" } },
@@ -163,6 +165,7 @@ export function ConceptPanel({
   onNavigate,
   onClose,
 }) {
+  const { forms } = useForms();
   const c = index.byId.get(id);
   const [fb, setFb] = useState(false);
   if (!c) return null;
@@ -209,6 +212,16 @@ export function ConceptPanel({
         >
           <BookOpen size={14} aria-hidden /> Open {subj?.code} notes
         </button>
+        {lessonsForTopic(id).map((l) => (
+          <button key={l.id} type="button" className="rm-btn" onClick={() => onNavigate({ view: "learn", tab: "explore", focus: l.id })}>
+            Try it: {l.title} <ArrowRight size={14} aria-hidden />
+          </button>
+        ))}
+        {(forms || []).filter((f) => f.topic === id).map((f) => (
+          <button key={f.id} type="button" className="rm-btn" onClick={() => onNavigate({ view: "solve", focus: f.practice ? `practice-${f.id}` : f.id })}>
+            {f.practice ? "Practise" : "Solve"}: {f.title} <ArrowRight size={14} aria-hidden />
+          </button>
+        ))}
         {studio ? (
           <button type="button" className="rm-btn" onClick={() => onNavigate(studio.nav)}>
             {studio.label} <ArrowRight size={14} aria-hidden />

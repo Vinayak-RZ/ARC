@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { formatResistanceOhms, formatVoltage, parseResistanceInput } from "../units/format.js";
+import { formatResistanceOhms, formatVoltage } from "../units/format.js";
+import { paramLabel, parseValue } from "../units/paramFields.js";
 
 const FIELDS = {
   voltage_divider: [
@@ -26,65 +27,66 @@ function displayField(kind, raw) {
   return formatResistanceOhms(raw);
 }
 
-export function ParametersPanel({ problem, stale, onChange, onRunAgain }) {
-  const kind = inferKind(problem);
-  const schema = FIELDS[kind] || [];
-  const [draft, setDraft] = useState(() => ({ ...(problem || {}) }));
+/** The numbers of a problem, open to change. Running makes a new run and keeps this one. */
+export function ParametersPanel({ problem, rerun, busy, onChange, onRun, onOpenCircuit }) {
+  const keys = rerun?.editable || [];
+  const [draft, setDraft] = useState({});
+  useEffect(() => setDraft({}), [problem]);
 
-  useEffect(() => {
-    setDraft({ ...(problem || {}) });
-  }, [problem]);
+  const changes = useMemo(() => {
+    const out = {};
+    for (const k of keys) if (k in draft && parseValue(draft[k]) !== problem?.[k]) out[k] = parseValue(draft[k]);
+    return out;
+  }, [draft, keys, problem]);
+  const changed = Object.keys(changes);
+  const bad = changed.filter((k) => changes[k] === null);
 
-  const rows = useMemo(() => schema, [schema]);
-
-  if (!rows.length) {
-    return <p className="empty">No editable parameters for this problem type.</p>;
-  }
-
-  function update(key, fieldKind, text, unit) {
-    let next;
-    if (fieldKind === "resistance") {
-      next = parseResistanceInput(text, unit);
-    } else {
-      next = Number(text);
-    }
-    if (next == null || Number.isNaN(next)) return;
-    const merged = { ...draft, [key]: next, kind: kind || draft.kind };
-    setDraft(merged);
-    onChange?.(merged);
+  if (!keys.length) {
+    return rerun?.fixed ? (
+      <p className="empty">
+        This problem comes with its own circuit, so its values are changed there.{" "}
+        <button type="button" className="text-link" onClick={onOpenCircuit}>Open the circuit</button>
+      </p>
+    ) : (
+      <p className="empty">This problem has no numbers to change here.</p>
+    );
   }
 
   return (
-    <div className="parameters-panel">
-      {stale ? (
-        <div className="stale-banner" role="status">
-          Answer is stale after your edit.{" "}
-          <button type="button" className="text-link" onClick={onRunAgain}>
-            Run again
-          </button>
-        </div>
-      ) : null}
+    <form className="parameters-panel" onSubmit={(e) => { e.preventDefault(); if (!busy && !bad.length) onRun?.(changes); }}>
       <ul className="param-fields">
-        {rows.map((f) => {
-          const fmt = displayField(f.kind, draft[f.key]);
+        {keys.map((k) => {
+          const { label, unit } = rerun.names?.[k] || paramLabel(k);
+          const wrong = bad.includes(k);
           return (
-            <li key={f.key} className="param-field">
-              <label htmlFor={`param-${f.key}`}>{f.label}</label>
+            <li key={k} className="param-field">
+              <label htmlFor={`param-${k}`}>{label}</label>
               <div className="param-input-suffix">
                 <input
-                  id={`param-${f.key}`}
+                  id={`param-${k}`}
                   type="text"
-                  inputMode="decimal"
-                  value={fmt.value}
-                  onChange={(e) => update(f.key, f.kind, e.target.value, fmt.unit)}
+                  autoComplete="off"
+                  value={draft[k] ?? String(problem?.[k] ?? "")}
+                  aria-invalid={wrong || undefined}
+                  aria-describedby={wrong ? `param-${k}-error` : undefined}
+                  onChange={(e) => {
+                    const next = { ...draft, [k]: e.target.value };
+                    setDraft(next);
+                    onChange?.(keys.some((q) => q in next && parseValue(next[q]) !== problem?.[q]));
+                  }}
                 />
-                <span className="param-suffix">{fmt.unit}</span>
+                <span className="param-suffix">{unit}</span>
               </div>
+              {wrong ? <p id={`param-${k}-error`} className="param-error">Type a number, such as 4.7k or 0.1.</p> : null}
             </li>
           );
         })}
       </ul>
-    </div>
+      <button type="submit" className="button-primary button-compact param-run" disabled={busy || !changed.length || bad.length > 0}>
+        {busy ? "Running…" : "Run with these values"}
+      </button>
+      <p className="param-hint">Makes a new result. This one stays as it is.</p>
+    </form>
   );
 }
 

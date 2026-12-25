@@ -1,0 +1,16 @@
+/* Circuit drawings shared by the power electronics lessons. Classes start with pe-. */
+.pe-wire { fill: none; stroke: var(--ee-color-muted); stroke-width: 1.6; opacity: 0.6; stroke-linejoin: round; }
+.pe-wire.is-on { stroke: var(--ee-color-primary); stroke-width: 3.6; opacity: 1; }
+.pe-part { fill: none; stroke: var(--ee-color-muted); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pe-part.is-on { stroke: var(--ee-color-primary); stroke-width: 2.8; }
+.pe-part circle, .pe-part .pe-solid { fill: var(--ee-color-surface-card); }
+.pe-part.is-on .pe-solid { fill: var(--ee-color-primary); }
+.pe-part .pe-back { fill: var(--ee-color-surface-card); stroke: none; }
+.pe-node { fill: var(--ee-color-muted); }
+.pe-arrow { fill: var(--ee-color-primary); stroke: var(--ee-color-surface-card); stroke-width: 1.5; }
+.cx-chart .pe-note { font-size: 13px; }
+.cx-chart .pe-note.is-on { fill: var(--ee-color-primary); font-weight: 600; }
+.cx-chart .pe-state { font-size: 15px; font-weight: 600; fill: var(--ee-color-ink); }
+.pe-lane { fill: var(--ee-color-hairline); }
+.pe-bar { fill: var(--ee-color-primary); }
+.cx-chart .pe-bar-text { fill: #fff; stroke: none; font-size: 12px; font-weight: 600; }

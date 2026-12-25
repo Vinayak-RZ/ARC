@@ -113,10 +113,11 @@ def simulate_two_area(
     """Load step in area 1 by default (Exp 7 Run 1/2)."""
     if run == "area2_disturbance":
         dpl1_pu, dpl2_pu = 0.0, 0.1
-    k = 0.0 if run == "primary" else case.area1.k
-    if run == "agc":
-        k = case.area1.k if case.area1.k > 0 else 0.3
-    sim_case = case.with_k(k)
+    sim_case = case
+    if run == "primary":
+        sim_case = case.with_k(0.0)
+    elif run == "agc" and case.area1.k <= 0 and case.area2.k <= 0:
+        sim_case = case.with_k(0.3)
 
     state = [0.0] * 9
     t = 0.0
@@ -145,6 +146,12 @@ def simulate_two_area(
             diverged = True
             break
 
+    # Settled: frequency and tie flow move < 1e-4 pu over the last 5 s of the run.
+    tail = [s for ts, s in trail if ts >= t - 5.0]
+    settled = not diverged and t_end_s >= step_time_s + 5.0 and all(
+        max(s[j] for s in tail) - min(s[j] for s in tail) < 1e-4 for j in (0, 1, 6)
+    )
+
     df1, df2, _, xm1, _, xm2, p12, _, _ = state
     mva = sim_case.base_mva
     return {
@@ -163,6 +170,7 @@ def simulate_two_area(
         "first_dip": {"f1_Hz": min_f1_hz, "t_after_step": min_t_after},
         "peak_P12": {"P12_MW": max_p12_pu * mva, "P12_pu": max_p12_pu, "t": max_p12_t},
         "diverged": diverged,
+        "settled": settled,
         "trail": trail,
     }
 

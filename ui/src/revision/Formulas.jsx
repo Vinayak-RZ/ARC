@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import "./formulas.css";
 
 /** One rendered equation. The tex comes from our own curated data file. */
 export function Tex({ tex, block = false }) {

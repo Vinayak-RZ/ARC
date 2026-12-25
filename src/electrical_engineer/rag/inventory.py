@@ -83,6 +83,8 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
             if cand.is_file():
                 src = cand
                 break
+        else:
+            raise FileNotFoundError(f"no such file: {path}; nothing was added")
     parsed = parse_document(src)
     text = parsed.text
     chunks = chunk_text(text)

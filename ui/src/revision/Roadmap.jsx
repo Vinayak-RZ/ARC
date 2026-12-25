@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
+import { LessonArt } from "../explore/ExplorePage.jsx";
+import { isFinished, useDone } from "../explore/progress.js";
+import { lessonsForTopic } from "../explore/registry.js";
 import "./revision.css";
+import "../explore/kit/explore.css";
 import "./roadmap.css";
 import { rescuePath, searchConcepts } from "./graph.js";
-import { buildStages, COLUMNS, highlight } from "./roadmap.js";
+import { buildStages, COLUMNS, highlight, stageLesson } from "./roadmap.js";
 import { ConceptPanel, EdgePanel } from "./RevisionPanel.jsx";
 import { PathTray } from "./PathTray.jsx";
 
@@ -49,8 +53,32 @@ function Topics({ stage, selId, lit, hits, onSelect }) {
   );
 }
 
+/** What a stage rests on, and one lesson of it to play with. */
+function Beside({ stage, labelOf, done, onNavigate }) {
+  const lesson = stageLesson(stage, lessonsForTopic, (id) => isFinished(done, id));
+  return (
+    <div className="rd-beside">
+      <p className="rd-builds">
+        {stage.buildsOn.length ? `Builds on ${stage.buildsOn.map(labelOf).join(", ")}` : stage.n === 1 ? "Start here" : "Needs nothing earlier"}
+      </p>
+      {lesson ? (
+        <button type="button" className="rd-lesson" onClick={() => onNavigate({ view: "learn", tab: "explore", focus: lesson.id })}>
+          <LessonArt art={lesson.art} />
+          <span>
+            <strong>{lesson.title}</strong>
+            <span>
+              Try it, {lesson.minutes} min <ArrowRight size={14} aria-hidden />
+            </span>
+          </span>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** One line down the page. Numbered stages sit on it and their topics branch off, side by side. */
-function Spine({ stages, labelOf, ...rest }) {
+function Spine({ stages, labelOf, onNavigate, ...rest }) {
+  const done = useDone();
   return (
     <ol className="rd-spine">
       {stages.map((s, i) => (
@@ -62,9 +90,7 @@ function Spine({ stages, labelOf, ...rest }) {
           <div className="rd-branch">
             <Topics stage={s} {...rest} />
           </div>
-          <p className="rd-builds">
-            {s.buildsOn.length ? `Builds on ${s.buildsOn.map(labelOf).join(", ")}` : s.n === 1 ? "Start here" : "Needs nothing earlier"}
-          </p>
+          <Beside stage={s} labelOf={labelOf} done={done} onNavigate={onNavigate} />
         </li>
       ))}
     </ol>
@@ -80,6 +106,7 @@ function Board({ stages, index, selId, ...rest }) {
     const root = ref.current;
     if (!root || !selId) return setLines([]);
     const box = root.getBoundingClientRect();
+    const scale = root.currentCSSZoom || 1; // the text size setting zooms the page
     const at = (id) => root.querySelector(`[data-topic="${id}"]`)?.getBoundingClientRect();
     const edges = [...(index.inn.get(selId) || []), ...(index.out.get(selId) || [])];
     return setLines(
@@ -89,10 +116,10 @@ function Board({ stages, index, selId, ...rest }) {
         if (!a || !b) return [];
         const sameCol = Math.abs(a.left - b.left) < 40;
         const right = b.left > a.left;
-        const x1 = (sameCol || !right ? a.left : a.right) - box.left;
-        const x2 = (sameCol || right ? b.left : b.right) - box.left;
-        const y1 = a.top + a.height / 2 - box.top;
-        const y2 = b.top + b.height / 2 - box.top;
+        const x1 = ((sameCol || !right ? a.left : a.right) - box.left) / scale;
+        const x2 = ((sameCol || right ? b.left : b.right) - box.left) / scale;
+        const y1 = (a.top + a.height / 2 - box.top) / scale;
+        const y2 = (b.top + b.height / 2 - box.top) / scale;
         const mid = sameCol ? Math.min(x1, x2) - 14 : (x1 + x2) / 2;
         return [{ key: `${e.from}>${e.to}`, kind: e.kind, d: `M${x1} ${y1}H${mid}V${y2}H${x2}`, x2, y2 }];
       }),
@@ -213,7 +240,7 @@ export function Roadmap({ index, variant, onNavigate, focus }) {
         </p>
       </div>
       <div className="rd-layout">
-        {variant === "board" ? <Board index={index} {...shared} /> : <Spine labelOf={labelOf} {...shared} />}
+        {variant === "board" ? <Board index={index} {...shared} /> : <Spine labelOf={labelOf} onNavigate={onNavigate} {...shared} />}
         {selId ? (
           <aside className="rd-aside" ref={asideRef} aria-label={`${index.byId.get(selId).title} details`}>
             <div className="rd-aside-scroll">

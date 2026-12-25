@@ -20,6 +20,8 @@ export function StudioToolbar({
   onUndo,
   onRedo,
   onSimulate,
+  live = false,
+  onLive,
   onFit,
   onZoomIn,
   onZoomOut,
@@ -71,6 +73,10 @@ export function StudioToolbar({
           <span>Fit</span>
         </button>
       </div>
+      <button type="button" className="cs-live" role="switch" aria-checked={live} onClick={onLive} title="Simulate after every change, and tune with sliders">
+        <i aria-hidden />
+        Live
+      </button>
       <button
         type="button"
         className={`cs-btn cs-btn-primary cs-simulate-btn${resultsStale ? " is-stale" : ""}`}

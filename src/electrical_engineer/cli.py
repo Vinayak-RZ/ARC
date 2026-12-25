@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
+from pathlib import Path
+from typing import Any
 
 from electrical_engineer import __version__
 
@@ -22,6 +25,7 @@ COMMANDS = (
     "signals-studio",
     "studio",
     "lab",
+    "circuit",
     "reference",
 )
 
@@ -53,7 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("workflow_id", nargs="?")
     run.add_argument("--allow-all", action="store_true")
     sub.add_parser("workflows")
-    sub.add_parser("mcp")
+    mcp = sub.add_parser("mcp")
+    mcp.add_argument("--project", help="Folder to save runs in (default: the working folder)")
     ev = sub.add_parser("eval")
     ev.add_argument("--pack")
     ui = sub.add_parser("ui")
@@ -150,31 +155,63 @@ def build_parser() -> argparse.ArgumentParser:
     )
     lab.add_argument("--run", dest="run_id", required=False)
     lab.add_argument("--problem", default=None, help="JSON problem payload for finish")
+    ci = sub.add_parser("circuit", help="Bring a circuit in from LTspice or ngspice")
+    ci_sub = ci.add_subparsers(dest="circuit_cmd")
+    imp = ci_sub.add_parser("import", help="Open a .cir, .net, .sp or .asc file in Circuit Studio")
+    imp.add_argument("file")
+    imp.add_argument("--run", action="store_true", help="Also run the file's own circuit on ngspice or LTspice")
+    imp.add_argument("--json", action="store_true", help="Print the full result as JSON")
     return p
 
 
+def _json_object(text: str, source: str) -> dict[str, Any]:
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{source} is not valid JSON: {exc}") from None
+    if not isinstance(data, dict):
+        raise ValueError(f"{source} must be a JSON object")  # noqa: TRY004
+    return data
+
+
+def _problem_file() -> dict[str, Any] | None:
+    path = Path("problem.json")
+    return _json_object(path.read_text(encoding="utf-8-sig"), str(path)) if path.is_file() else None
+
+
 def main(argv: list[str] | None = None) -> int:
+    """Run one command. A failure is one plain line; set EE_DEBUG=1 for the traceback."""
+    try:
+        return _main(argv)
+    except Exception as exc:
+        if os.environ.get("EE_DEBUG"):
+            raise
+        text = str(exc)
+        if isinstance(exc, OSError) and exc.strerror and exc.filename:
+            text = f"{exc.filename}: {exc.strerror}"
+        elif not isinstance(exc, (ValueError, OSError)):
+            text = f"{type(exc).__name__}: {text}"
+        print("error: " + " ".join(text.split()), file=sys.stderr)
+        return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.cmd is None:
         parser.print_help()
         return 0
     if args.cmd == "run":
-        import json
-        from pathlib import Path
-
+        from electrical_engineer.catalog import list_workflow_ids
         from electrical_engineer.runner.execute import execute
 
+        problem = _problem_file()
         if not args.workflow_id:
             from electrical_engineer.router.classify import scores_from_text
             from electrical_engineer.router.hybrid import route
 
-            problem = None
-            problem_path = Path("problem.json")
-            if problem_path.is_file():
-                problem = json.loads(problem_path.read_text())
             text = ""
-            if isinstance(problem, dict):
+            if problem:
                 text = str(
                     problem.get("task")
                     or problem.get("query")
@@ -186,18 +223,25 @@ def main(argv: list[str] | None = None) -> int:
                 print("ask: ambiguous workflow; pass an explicit id", file=sys.stderr)
                 return 2
             args.workflow_id = decided.recipe_id
-        problem = None
-        problem_path = Path("problem.json")
-        if problem_path.is_file():
-            problem = json.loads(problem_path.read_text())
+        if args.workflow_id not in list_workflow_ids():
+            print(
+                f"unknown workflow {args.workflow_id!r}; list them with: electrical-engineer workflows",
+                file=sys.stderr,
+            )
+            return 2
         out = execute(args.workflow_id, allow_all=args.allow_all, problem=problem)
         print(out["run_id"])
         print(json.dumps(out["summary"], indent=2))
         return 0
     if args.cmd == "mcp":
-        from electrical_engineer.mcp.server import serve
+        from electrical_engineer.mcp import server
 
-        serve()
+        folder, note = server.working_folder(args.project)
+        os.chdir(folder)
+        if note:
+            print(note, file=sys.stderr)
+        server.folder_note = note
+        server.serve()
         return 0
     if args.cmd == "workflows":
         from electrical_engineer.catalog import list_workflow_ids
@@ -235,8 +279,6 @@ def main(argv: list[str] | None = None) -> int:
 
         return run_pack(args.pack)
     if args.cmd == "rag":
-        import json
-
         from electrical_engineer.rag.inventory import add_doc, listed_inventory, tag_doc
         from electrical_engineer.rag.retrieve import retrieve
 
@@ -261,7 +303,8 @@ def main(argv: list[str] | None = None) -> int:
             if not args.path:
                 print("rag tag <path>", file=sys.stderr)
                 return 2
-            tag_doc(args.path, tags)
+            if tag_doc(args.path, tags) is None:
+                raise ValueError(f"{args.path} is not in the library; see: electrical-engineer rag list")
             return 0
         if args.action == "query":
             filters = {k: v for k, v in tags.items() if v}
@@ -269,25 +312,20 @@ def main(argv: list[str] | None = None) -> int:
             out = retrieve(filters, query=q, hops=args.hops)
             print(json.dumps(out, indent=2))
             return 0 if not out.get("empty") else 1
-        print(args.action)
-        return 0
+        print("rag list|add|tag|query", file=sys.stderr)
+        return 2
     if args.cmd == "studio":
         return _studio_command(args)
     if args.cmd == "signals-studio":
         return _signals_studio_command(args)
     if args.cmd == "syllabus":
-        import json
-
         from electrical_engineer.studio_kernel.mcp_tools import handle_tool
 
-        params = json.loads(args.params)
+        params = _json_object(args.params, "--params")
         out = handle_tool("syllabus_simulate", {"studio": args.studio, "params": params})
         print(json.dumps(out, indent=2))
         return 1 if out.get("ok") is False else 0
     if args.cmd == "control-studio":
-        import json
-        from pathlib import Path
-
         from electrical_engineer.control_studio import analyze as cs_analyze
         from electrical_engineer.control_studio import session as cs_session
         from electrical_engineer.control_studio import simulate as cs_simulate
@@ -323,9 +361,6 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         return 2
     if args.cmd == "digital-studio":
-        import json
-        from pathlib import Path
-
         from electrical_engineer.digital_studio import session as ds_session
         from electrical_engineer.digital_studio.minimize import minimize_diagram
         from electrical_engineer.digital_studio.simulate import simulate_sequence
@@ -361,9 +396,6 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         return 2
     if args.cmd == "lab":
-        import json
-        from pathlib import Path
-
         from electrical_engineer.circuit import mcp_lab
         from electrical_engineer.collab.workflow import finish_circuit_lab
         from electrical_engineer.runner.runs import (
@@ -373,6 +405,7 @@ def main(argv: list[str] | None = None) -> int:
             safe_join,
         )
 
+        prob = _json_object(args.problem, "--problem") if args.problem else {}
         root = project_root()
         rid = args.run_id or new_run_id()
         run_dir = safe_join(root / "runs", rid)
@@ -383,9 +416,9 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(out, indent=2))
             return 0 if "error" not in out else 1
         if args.action == "finish":
-            prob = json.loads(args.problem) if args.problem else {}
             if not prob and (run_dir / "problem.json").is_file():
-                prob = json.loads((run_dir / "problem.json").read_text(encoding="utf-8"))
+                saved = run_dir / "problem.json"
+                prob = _json_object(saved.read_text(encoding="utf-8"), str(saved))
             if not prob:
                 print("lab finish needs --problem or runs/<id>/problem.json", file=sys.stderr)
                 return 2
@@ -393,7 +426,6 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"run_id": rid, "verify": verify}, indent=2))
             return 0 if verify.get("ok") else 1
         if args.action == "simulate":
-            prob = json.loads(args.problem) if args.problem else {}
             out = mcp_lab.handle_tool("circuit_studio_simulate", {"run_id": rid, "problem": prob})
             print(json.dumps(out, indent=2))
             return 0 if out.get("ok") else 1
@@ -406,10 +438,12 @@ def main(argv: list[str] | None = None) -> int:
             print(ui_lab_url(rid, meta))
             return 0
         return 2
+    if args.cmd == "circuit":
+        if args.circuit_cmd != "import":
+            print("electrical-engineer circuit import FILE [--run] [--json]", file=sys.stderr)
+            return 2
+        return _circuit_import(args)
     if args.cmd == "provenance":
-        import json
-        from pathlib import Path
-
         from electrical_engineer.web_verify.validate import audit_markdown_provenance
 
         if args.provenance_cmd == "audit":
@@ -425,8 +459,6 @@ def main(argv: list[str] | None = None) -> int:
         print("provenance audit <file>", file=sys.stderr)
         return 2
     if args.cmd == "reference":
-        import json
-
         from electrical_engineer.reference.cli_handlers import cmd_engine, cmd_get, cmd_search
 
         if args.reference_cmd == "search":
@@ -434,14 +466,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.reference_cmd == "get":
             return cmd_get(args.record_id)
         if args.reference_cmd == "engine":
-            payload = json.loads(args.json_payload or "{}")
+            payload = _json_object(args.json_payload or "{}", "the engine input")
             return cmd_engine(args.engine_name, payload)
         print("reference search|get|engine", file=sys.stderr)
         return 2
     if args.cmd == "hosts":
-        import json
-        from pathlib import Path
-
         from electrical_engineer import vertical_pack
         from electrical_engineer.hosts_install import BACKUP_MARK
 
@@ -471,14 +500,59 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def _circuit_import(args) -> int:
+    """`electrical-engineer circuit import FILE`: 0 when it was read (and run, if asked), 1 otherwise."""
+    from electrical_engineer.circuit.import_run import import_to_run, read_file
+    from electrical_engineer.circuit.spice_import import CircuitImportError
+    from electrical_engineer.runner.runs import project_root
+
+    for stream in (sys.stdout, sys.stderr):  # a part name may not fit a Windows console's code page
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+    path = Path(args.file)
+    try:
+        out = import_to_run(read_file(path), path.name, root=project_root(), author="human", run=args.run)
+    except CircuitImportError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    result = out.get("original_run")
+    if args.json:
+        print(json.dumps(out, indent=2))
+        return 0 if result is None or result["ok"] else 1
+    if out["complete"]:
+        print(f"Imported {out['name']}: the drawing is the same circuit.")
+    elif out.get("ui_url"):
+        print(f"Imported {out['name']}, but the drawing is not the whole circuit:")
+    else:
+        print(f"Read {out['name']}, but Arc cannot draw it:")
+    for item in out["issues"]:
+        print(f"  line {item['line']}: {item['message']}" if item["line"] else f"  {item['message']}")
+    if out["notes"]:
+        print("Set aside:")
+        for item in out["notes"]:
+            print(f"  line {item['line']}, {item['name']}: {item['message']}")
+    if out.get("ui_url"):
+        print(f"Open it (with `electrical-engineer ui` running): {out['ui_url']}")
+    print(f"Its own netlist: {out['paths'][0]}")
+    if result is None:
+        if out["runnable"]:
+            print("Add --run to run that netlist on ngspice or LTspice.")
+        return 0
+    if not result["ok"]:
+        print(f"Not run: {result['error']}", file=sys.stderr)
+        if result.get("detail"):
+            print(result["detail"], file=sys.stderr)
+        return 1
+    head = {"tran": "Highest value", "ac": "Largest size", "dc": "End of the sweep"}.get(result["analysis"], "Value")
+    print(f"Run on {result['engine']}. {head} of each signal:")
+    for row in result["rows"]:
+        at = {"tran": " s", "ac": " Hz"}.get(result["analysis"], "")
+        print(f"  {row['name']:<12} {row['value']:.6g} {row['unit']}" + (f"  at {row['at']:.4g}{at}" if "at" in row else ""))
+    return 0
 
 
 def _studio_command(args) -> int:
     """`electrical-engineer studio list | tools <id> | call <tool> --args JSON`, from the studio registry."""
-    import json
-
     from electrical_engineer.studio_kernel import registry
 
     if args.action == "list":
@@ -498,11 +572,7 @@ def _studio_command(args) -> int:
     if not args.target:
         print("studio call needs a tool name, e.g. studio call signals_studio_get_state", file=sys.stderr)
         return 2
-    try:
-        call_args = json.loads(args.tool_args)
-    except json.JSONDecodeError as exc:
-        print(f"--args is not JSON: {exc}", file=sys.stderr)
-        return 2
+    call_args = _json_object(args.tool_args, "--args")
     out = registry.call_tool(args.target, call_args)
     print(json.dumps(out, indent=2, default=str))
     return 1 if registry.is_error(out) else 0
@@ -534,3 +604,7 @@ def _signals_studio_command(args) -> int:
     out = registry.call_tool(f"signals_studio_{tool}", call)
     print(json.dumps(out, indent=2, default=str))
     return 1 if registry.is_error(out) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

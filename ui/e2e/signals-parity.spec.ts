@@ -3,7 +3,7 @@
 // (src/electrical_engineer/signals_studio/compute.py). Python is the source of truth for agents; the
 // browser's copy is for live dragging, and this test keeps the two in step.
 import { test, expect, Page, Request } from "@playwright/test";
-import { execFileSync } from "node:child_process";
+import { python } from "./python";
 
 const BASE = process.env.STUDIO_BASE ?? "http://127.0.0.1:8765";
 
@@ -25,7 +25,7 @@ function serverCases(): Case[] {
     "        out.append({'view': view, 'example': key, 'params': ex['params'], 'readouts': rs})",
     "print(json.dumps(out))",
   ].join("\n");
-  return JSON.parse(execFileSync("uv", ["run", "python", "-c", code], { cwd: "..", encoding: "utf8", maxBuffer: 1 << 26 }));
+  return JSON.parse(python(code));
 }
 
 function close(a: unknown, b: unknown, path: string): string | null {

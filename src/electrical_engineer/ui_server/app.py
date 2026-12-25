@@ -12,11 +12,16 @@ import threading
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers, MutableHeaders
 
 from electrical_engineer.runner.runs import UnsafePathError, clean_name, safe_join
+from electrical_engineer.ui_server.run_again import register as register_run_again
+from electrical_engineer.ui_server.run_again import rerun_info
+from electrical_engineer.ui_server.run_figures import figure_files
+from electrical_engineer.ui_server.solve_routes import register as register_solve
 
 _LOG = logging.getLogger(__name__)
 
@@ -168,6 +173,11 @@ def _read_json_file(path: Path) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def _unchecked(evid: dict) -> bool:
+    """Only a run that says it was checked is verified. A run with no record is not."""
+    return evid.get("unchecked") is not False
+
+
 def _opaque_title(title: str, folder_name: str) -> bool:
     text = (title or "").strip()
     if not text or text == folder_name:
@@ -190,7 +200,8 @@ def _human_run_title(folder: Path, evid: dict) -> str:
     if (folder / "lab_meta.json").is_file() or str(problem.get("kind") or "") == "series_rlc":
         label = run_title(recipe_id or "simulate-circuit", problem)
         return label or "Series RLC step"
-    headline = run_headline(recipe_id, problem, evid.get("value"), bool(evid.get("unchecked")))
+    saved = (evid.get("quantity"), evid.get("unit"))
+    headline = run_headline(recipe_id, problem, evid.get("value"), _unchecked(evid), *saved)
     if headline:
         return headline
     title = str(evid.get("title") or "").strip()
@@ -207,27 +218,34 @@ def _human_run_title(folder: Path, evid: dict) -> str:
         return "PID on DC motor"
     val = evid.get("value")
     if recipe_id:
-        return title_with_value(recipe_id, problem, val, bool(evid.get("unchecked")))
+        return title_with_value(recipe_id, problem, val, _unchecked(evid), *saved)
     return "Untitled run"
 
 
-def _subject_tag(recipe_id: str, folder_name: str) -> str:
-    rid = recipe_id or ""
-    if "power-electronic" in rid or "electronics" in rid:
-        return "Power electronics"
-    if "drive" in rid or "machine" in rid:
-        return "Machines"
-    if rid.startswith("solve-circuit") or "circuit" in rid or "spice" in rid:
-        return "Circuits"
-    if "control" in rid or folder_name.startswith("cs-"):
+_SUBJECTS = {
+    "circuits": "Circuits",
+    "control": "Control",
+    "electronics": "Electronics",
+    "em": "Electromagnetics",
+    "machines": "Machines",
+    "maths": "Maths",
+    "measurements": "Measurements",
+    "power": "Power",
+    "power_electronics": "Power electronics",
+    "signals": "Signals",
+}
+
+
+def _subject_tag(recipe_id: str, folder_name: str, packs: dict[str, str] | None = None) -> str:
+    """The subject folder the workflow lives in, not a guess from its name."""
+    from electrical_engineer.catalog import recipe_packs
+
+    pack = (recipe_packs() if packs is None else packs).get(recipe_id) if recipe_id else None
+    if pack in _SUBJECTS:
+        return _SUBJECTS[pack]
+    if folder_name.startswith("cs-"):
         return "Control"
-    if "power" in rid or "swing" in rid or rid.startswith("ed-") or "fault" in rid:
-        return "Power"
-    if "signal" in rid:
-        return "Signals"
-    if rid:
-        return rid.replace("-", " ").title()
-    return "General"
+    return "Circuits" if recipe_id == "photo-to-netlist" else "General"
 
 
 def _dedupe_run_items(items: list[dict]) -> list[dict]:
@@ -266,6 +284,8 @@ def _run_list_hidden(folder: Path) -> bool:
     if name.startswith(("_", "unmatched")):
         return True
     evid = _read_json(folder / "evidentiary.json") or _read_json(folder / "summary.json")
+    if not evid and not any((folder / f).is_file() for f in ("problem.json", "graph.json", "control_diagram.json", "lab_meta.json")):
+        return True  # it stopped before it had anything to show
     title = str(evid.get("title") or "").strip()
     recipe = str(evid.get("recipe_id") or "")
     if name.startswith("cs-") and (not title or title == name):
@@ -287,7 +307,7 @@ def _mark_sample_run(folder: Path) -> None:
         _LOG.warning("could not mark sample run %s: %s", folder, exc)
 
 
-def _run_list_item(folder: Path) -> dict:
+def _run_list_item(folder: Path, packs: dict[str, str] | None = None) -> dict:
     evid = _read_json(folder / "evidentiary.json") or _read_json(folder / "summary.json")
     name = folder.name
     try:
@@ -300,9 +320,9 @@ def _run_list_item(folder: Path) -> dict:
         "id": name,
         "title": display_title,
         "display_title": display_title,
-        "subject": _subject_tag(recipe_id, name),
+        "subject": _subject_tag(recipe_id, name, packs),
         "relative_time": _relative_time_label(folder, evid),
-        "unchecked": bool(evid.get("unchecked")),
+        "unchecked": _unchecked(evid),
         "recipe_id": recipe_id,
         "modified_at": modified_at,
         "is_studio_session": name.startswith("cs-"),
@@ -330,7 +350,7 @@ def seed_sample_runs(cwd: Path, runs_dir: Path) -> int:
     engine_examples = [ex for ex in _UI_EXAMPLES if not str(ex.get("recipe_id", "")).startswith("solve-")]
     for ex in engine_examples[:4]:
         try:
-            out = execute(str(ex["recipe_id"]), cwd=cwd, problem=dict(ex["problem"]))
+            out = execute(str(ex["recipe_id"]), cwd=cwd, run_root=runs_dir.parent, problem=dict(ex["problem"]))
             rid = out.get("run_id")
             if not rid:
                 continue
@@ -403,7 +423,7 @@ _UI_EXAMPLES = (
     },
     {
         "id": "rlc-bad-derive",
-        "title": "Series RLC (bad derive)",
+        "title": "Arc catches a wrong answer",
         "caption": "Agent uses forward Euler — lab ngspice disagrees",
         "subject": "Circuits",
         "thumbnail": _golden_thumb("circuits/schematic.rlc_series.png"),
@@ -422,7 +442,7 @@ _UI_EXAMPLES = (
             "tol": 0.02,
             "derive_bug": "forward_euler",
             "allow_template_fallback": True,
-            "prompt": "Series RLC step (bad derive demo)",
+            "prompt": "Arc catches a wrong answer",
             "cir": _RLC_CIR,
         },
     },
@@ -446,16 +466,24 @@ _UI_EXAMPLES = (
     },
     {
         "id": "smib-swing",
-        "title": "SMIB swing",
+        "title": "Generator swing after a fault",
         "caption": "Equal-area swing after a cleared fault",
         "subject": "Power",
         "thumbnail": _golden_thumb("swing/power.swing_equal_area.png"),
         "recipe_id": "smib-swing-study",
-        "problem": {"prompt": "SMIB swing"},
+        "problem": {
+            "h_mj_mva": 5.0,
+            "f0_hz": 50.0,
+            "pm_pu": 0.9,
+            "pmax_pre_pu": 2.0,
+            "pmax_fault_pu": 0.5,
+            "pmax_post_pu": 1.5,
+            "prompt": "Generator swing after a fault",
+        },
     },
     {
         "id": "lg-fault",
-        "title": "LG fault current",
+        "title": "Line-to-ground fault",
         "caption": "Single line-to-ground fault from the sequence network",
         "subject": "Power",
         "thumbnail": _golden_thumb("oneline/power.oneline_bus.png"),
@@ -465,7 +493,7 @@ _UI_EXAMPLES = (
             "z1_pu": 0.1,
             "z2_pu": 0.1,
             "z0_pu": 0.3,
-            "prompt": "LG fault current",
+            "prompt": "Line-to-ground fault",
         },
     },
     {
@@ -475,7 +503,15 @@ _UI_EXAMPLES = (
         "subject": "Power",
         "thumbnail": _golden_thumb("ed/power.dispatch_curve.png"),
         "recipe_id": "ed-lambda-study",
-        "problem": {"PD": 500, "prompt": "Economic dispatch"},
+        "problem": {
+            "PD": 500,
+            "a": [500, 400, 200],
+            "b": [5.3, 5.5, 5.8],
+            "c": [0.004, 0.006, 0.009],
+            "pmin": [50, 30, 20],
+            "pmax": [300, 150, 120],
+            "prompt": "Economic dispatch",
+        },
     },
     {
         "id": "buck-ccm",
@@ -550,7 +586,7 @@ _UI_EXAMPLES = (
     },
     {
         "id": "idmt-relay",
-        "title": "IDMT relay time",
+        "title": "Relay operating time",
         "caption": "Operating time for a standard inverse curve",
         "subject": "Power",
         "thumbnail": _golden_thumb("oneline/power.oneline_bus.png"),
@@ -562,7 +598,7 @@ _UI_EXAMPLES = (
             "plug_setting": 1.0,
             "tms": 1,
             "curve": "standard",
-            "prompt": "IDMT relay time",
+            "prompt": "Relay operating time",
         },
     },
     {
@@ -630,7 +666,7 @@ _UI_EXAMPLES = (
         "id": "line-params",
         "title": "Line parameters",
         "caption": "Inductance per metre for an equilateral spacing",
-        "subject": "EM fields",
+        "subject": "Electromagnetics",
         "thumbnail": _golden_thumb("circuits/waveform.phasor.png"),
         "recipe_id": "line-parameters-study",
         "problem": {
@@ -651,7 +687,7 @@ _NODE_ROLE = {
     "trap": "Trap check",
     "label": "Verdict",
     "summary": "Save the run",
-    "swing": "SMIB swing engine",
+    "swing": "Generator swing engine",
     "ctrl": "Step and Bode",
     "exam": "Exam solver",
     "dig": "Discrete-time check",
@@ -687,33 +723,18 @@ _SUBJECT_RECIPE: dict[str, str] = {
 
 
 def _recipe_from_prompt(prompt: str, subject: str) -> tuple[str, dict]:
+    """Pick the recipe. Never supply numbers here: they would answer another problem."""
     text = (prompt or "").strip().lower()
     subj = (subject or "circuits").strip().lower()
     if "bode" in text or "transfer" in text:
-        return "solve-control-problem", {"tf": "1/(s+1)", "prompt": prompt}
+        return "solve-control-problem", {"prompt": prompt}
     if "swing" in text:
         return "smib-swing-study", {"prompt": prompt}
     if "divider" in text or "vout" in text:
-        return "solve-circuit-problem", {
-            "kind": "voltage_divider",
-            "vin": 10,
-            "r1": 1000,
-            "r2": 1000,
-            "prompt": prompt,
-        }
+        return "solve-circuit-problem", {"kind": "voltage_divider", "prompt": prompt}
     if "motor" in text or "drive" in text:
-        return "solve-drives-problem", {
-            "kind": "dc",
-            "v_dc": 120,
-            "ra_ohm": 1,
-            "k_torque": 0.5,
-            "t_load_nm": 5,
-            "prompt": prompt,
-        }
-    recipe = _SUBJECT_RECIPE.get(subj, "solve-circuit-problem")
-    if recipe == "solve-circuit-problem" and subj == "circuits":
-        return recipe, {"kind": "ohms_law", "v": 12, "r": 4, "prompt": prompt}
-    return recipe, {"prompt": prompt}
+        return "solve-drives-problem", {"kind": "dc", "prompt": prompt}
+    return _SUBJECT_RECIPE.get(subj, "solve-circuit-problem"), {"prompt": prompt}
 
 
 def _safe_book_id(raw: str | None) -> str:
@@ -738,6 +759,9 @@ def _rag_tags(
 
 
 def create_app(root: Path | None = None) -> FastAPI:
+    from electrical_engineer.runner.runs import project_root
+
+    root = root or project_root()  # where execute() writes, also when started from a subfolder
     from electrical_engineer.visual_kit.mpl_threads import install_matplotlib_lock
 
     # Seeding renders figures on a background thread while requests render plots.
@@ -753,6 +777,9 @@ def create_app(root: Path | None = None) -> FastAPI:
     runs = (root or Path.cwd()) / "runs"
     cwd = root or Path.cwd()
     seed_state = {"active": False}
+    from electrical_engineer.ui_server.json_body import JsonBodyRoute
+
+    app.router.route_class = JsonBodyRoute
 
     def _start_seed_if_needed() -> None:
         if _seed_disabled() or seed_state["active"]:
@@ -771,6 +798,23 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     _start_seed_if_needed()
 
+    def _load_solvers() -> None:
+        """Arc answers at once, and the slow libraries load behind it, so the first solve need not wait for them."""
+
+        from importlib.util import find_spec
+
+        def _worker() -> None:
+            import scipy.integrate
+            import scipy.signal  # noqa: F401
+
+            if find_spec("control"):
+                import control  # noqa: F401
+                import matplotlib.pyplot  # noqa: F401
+
+        threading.Thread(target=_worker, name="arc-ui-warm", daemon=True).start()
+
+    app.router.add_event_handler("startup", _load_solvers)
+
     @app.get("/arc-icon.png", response_model=None)
     def brand_icon() -> FileResponse | Response:
         path = _icon_path()
@@ -784,27 +828,26 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/engines")
     def engines_status() -> dict:
-        from importlib import import_module
+        from importlib.util import find_spec
 
         from electrical_engineer import __version__
         from electrical_engineer.engines.spice_runner import simulator_status
 
-        # Circuits run through the ngspice program; having PySpice alone simulates nothing.
+        # Circuits run through ngspice or LTspice; having PySpice alone simulates nothing.
         spice = simulator_status()
 
         def probe(label: str, module: str | None = None, *, detail: str = "") -> dict:
             if module is None:
                 return {"name": label, "available": False, "detail": detail or "via Arc, not installed"}
-            try:
-                import_module(module)
+            # Looked up, not loaded: loading pandapower takes seconds, and Home asks for this list.
+            if find_spec(module) is not None:
                 return {"name": label, "available": True, "detail": ""}
-            except Exception:  # noqa: BLE001
-                return {"name": label, "available": False, "detail": detail or "Not installed"}
+            return {"name": label, "available": False, "detail": detail or "Not installed"}
 
         rows = [
             {"name": "Numeric (algebraic checks)", "available": True, "detail": ""},
             {
-                "name": "SPICE (ngspice)",
+                "name": "SPICE (LTspice)" if spice["backend"] == "ltspice" else "SPICE (ngspice)",
                 "available": spice["available"],
                 "detail": spice["reason"] or "",
             },
@@ -817,10 +860,13 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs")
     def list_runs() -> dict:
+        from electrical_engineer.catalog import recipe_packs
+
         items = []
         if runs.is_dir():
+            packs = recipe_packs()
             items = [
-                _run_list_item(p)
+                _run_list_item(p, packs)
                 for p in sorted(runs.iterdir())
                 if p.is_dir() and not _run_list_hidden(p)
             ]
@@ -899,13 +945,15 @@ def create_app(root: Path | None = None) -> FastAPI:
         subject = str(body.get("subject") or "circuits")
         recipe_id, problem = _recipe_from_prompt(prompt, subject)
         try:
-            out = execute(str(recipe_id), cwd=cwd, problem=problem)
+            # Off the event loop: a slow solve must not freeze every other page.
+            out = await run_in_threadpool(execute, str(recipe_id), cwd=cwd, run_root=runs.parent, problem=problem)
         except Exception as exc:  # noqa: BLE001
             return JSONResponse({"error": "run failed", "detail": str(exc)}, status_code=500)
         return {
             "run_id": out.get("run_id"),
             "recipe_id": recipe_id,
             "unchecked": bool((out.get("summary") or {}).get("unchecked")),
+            "message": (out.get("summary") or {}).get("message"),
         }
 
     @app.post("/api/examples/{example_id}/run")
@@ -916,13 +964,19 @@ def create_app(root: Path | None = None) -> FastAPI:
         if match is None:
             return JSONResponse({"error": "unknown example"}, status_code=404)
         try:
-            out = execute(str(match["recipe_id"]), cwd=cwd, problem=dict(match["problem"]))
+            out = execute(str(match["recipe_id"]), cwd=cwd, run_root=runs.parent, problem=dict(match["problem"]))
         except Exception as exc:  # noqa: BLE001
             return JSONResponse({"error": "run failed", "detail": str(exc)}, status_code=500)
         return {"run_id": out.get("run_id"), "unchecked": bool((out.get("summary") or {}).get("unchecked"))}
 
+    register_run_again(app, cwd, runs)
+    register_solve(app, runs, cwd)
+
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str) -> dict:
+        from electrical_engineer.catalog import list_workflow_ids
+        from electrical_engineer.visual_kit.diagram_spec import saved_diagram
+
         d = safe_join(runs, run_id)
         summary = d / "evidentiary.json"
         if not summary.is_file():
@@ -940,7 +994,7 @@ def create_app(root: Path | None = None) -> FastAPI:
             "capabilities": obs_obj.get("capabilities") or [],
             "providers": obs_obj.get("providers") or [],
             "retrieve_empty": bool((obs_obj.get("retrieve") or {}).get("empty")),
-            "unchecked": bool(evid_obj.get("unchecked")),
+            "unchecked": _unchecked(evid_obj),
             "token": evid_obj.get("token"),
         }
         trace_excerpt: list[dict] = []
@@ -980,8 +1034,8 @@ def create_app(root: Path | None = None) -> FastAPI:
         state = "waiting-human" if waiting else "done"
         graph = _read_json(d / "graph.json")
         control_diagram = _read_json(d / "control_diagram.json")
-        diagram = _read_json(d / "diagram.json")
         problem = _read_json(d / "problem.json")
+        diagram = saved_diagram(d, str(evid_obj.get("recipe_id") or ""), problem)
         try:
             modified_at = d.stat().st_mtime
         except OSError:
@@ -1029,6 +1083,7 @@ def create_app(root: Path | None = None) -> FastAPI:
             "id": run_id,
             "title": _human_run_title(d, evid_obj),
             "problem": problem,
+            "rerun": rerun_info(d, set(list_workflow_ids(cwd))),
             "modified_at": modified_at,
             "summary": evid_text,
             "evidentiary": evid_text,
@@ -1048,6 +1103,7 @@ def create_app(root: Path | None = None) -> FastAPI:
             "graph": graph,
             "control_diagram": control_diagram,
             "diagram": diagram,
+            "figure_files": figure_files(d, problem),
             "work_steps": _work_steps(d),
             "circuit_derive": _read_json_file(d / "circuit_derive.json"),
             "rlc_transient": _read_json_file(d / "rlc_transient.json"),
@@ -1061,9 +1117,9 @@ def create_app(root: Path | None = None) -> FastAPI:
         d = safe_join(runs, run_id)
         named = d / "artifact.svg"
         if named.is_file():
-            return Response(named.read_text(), media_type="image/svg+xml")
+            return Response(named.read_text(encoding="utf-8"), media_type="image/svg+xml")
         for path in sorted(d.glob("*.svg")):
-            return Response(path.read_text(), media_type="image/svg+xml")
+            return Response(path.read_text(encoding="utf-8"), media_type="image/svg+xml")
         return Response(_SVG, media_type="image/svg+xml")
 
     @app.get("/api/runs/{run_id}/artifact.png")
@@ -1096,13 +1152,16 @@ def create_app(root: Path | None = None) -> FastAPI:
         lab_meta_mod.ensure_lab_meta(d, kind="circuit")
         try:
             body = await request.json()
-            out = apply_graph(d, body if isinstance(body, dict) else {}, author="human", op="ui_save")
+            if not isinstance(body, dict):  # must not replace the saved circuit with an empty one
+                raise GraphError("the circuit must be a JSON object")
+            out = apply_graph(d, body, author="human", op="ui_save")
         except GraphError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         return {"id": run_id, **out}
 
     @app.get("/api/runs/{run_id}/lab")
     def run_lab_meta(run_id: str) -> dict:
+        from electrical_engineer.circuit.graph import graph_electrical_signature
         from electrical_engineer.circuit.run_session import load_graph
         from electrical_engineer.collab.lab_meta import load_lab_meta
 
@@ -1114,7 +1173,10 @@ def create_app(root: Path | None = None) -> FastAPI:
         payload = {"run_id": run_id, "lab_meta": meta, "graph": graph}
         sim_path = d / "lab_simulate.json"
         if sim_path.is_file():
-            payload["lab_simulate"] = _read_json(sim_path)
+            sim = _read_json(sim_path)
+            payload["lab_simulate"] = sim
+            if isinstance(sim, dict) and sim.get("graph_signature") and graph:
+                sim["stale"] = sim["graph_signature"] != graph_electrical_signature(graph)
         verify_path = d / "lab_verify.json"
         if verify_path.is_file():
             lab_verify = _read_json(verify_path)
@@ -1316,7 +1378,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         hops = payload.get("hops", 1)
         try:
             hops_n = int(hops)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             hops_n = 1
         filters = {}
         for key in ("book_id", "chapter_id", "folder_tag", "domain_tag"):

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { showQuantity } from "../formatAnswer.js";
+import { Tex } from "../revision/Formulas.jsx";
 import { formatResistanceOhms, formatVoltage } from "../units/format.js";
 
 function readEvid(summary) {
@@ -55,8 +57,10 @@ function stepsFromApi(rows) {
   return rows.map((s) => ({
     title: s.title,
     result: s.result,
-    author: s.author || "Engine",
+    author: s.author ?? "Engine",
     body: s.equation ? <p className="work-equation-typeset">{s.equation}</p> : null,
+    rows: s.rows,
+    formulas: s.formulas,
   }));
 }
 
@@ -87,9 +91,19 @@ export function StepTimeline({ data }) {
             <div className="step-body">
               <div className="step-head">
                 <span className="step-title">{step.title}</span>
-                <span className="step-author">{step.author}</span>
+                {step.author ? <span className="step-author">{step.author}</span> : null}
               </div>
-              <p className="step-result">{step.result}</p>
+              {step.result ? <p className="step-result">{step.result}</p> : null}
+              {step.rows ? (
+                <dl className="step-rows">
+                  {step.rows.map((r) => <div key={r.label}><dt>{r.label}</dt><dd>{showQuantity(r.value, r.unit)}</dd></div>)}
+                </dl>
+              ) : null}
+              {step.formulas ? (
+                <dl className="step-formulas">
+                  {step.formulas.map((f) => <div key={f.tex}><dt>{f.label}</dt><dd><Tex tex={f.tex} block /></dd></div>)}
+                </dl>
+              ) : null}
               {step.body ? (
                 <button
                   type="button"

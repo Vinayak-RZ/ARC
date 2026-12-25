@@ -1,0 +1,7 @@
+.cx-stator { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 26; }
+.cx-slot { fill: var(--ee-color-surface-card); stroke: var(--ee-color-hairline-strong, #b7c0cc); }
+.cx-rotor { fill: var(--ee-color-surface-soft); stroke: var(--ee-color-ink); stroke-width: 1.5; }
+.cx-lag { fill: var(--ee-color-copper, #a8562a); opacity: 0.25; }
+.cx-field { fill: none; stroke: var(--ee-color-copper, #a8562a); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.cx-bar { fill: var(--ee-color-primary); }
+.cx-bar-end { fill: var(--ee-color-surface-card); }

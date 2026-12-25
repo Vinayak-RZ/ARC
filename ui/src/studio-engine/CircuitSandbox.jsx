@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useResizable } from "../shell/useResizable.js";
+import { Splitter } from "../shell/Splitter.jsx";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -37,14 +39,18 @@ import {
   PE_READOUT_KEYS,
   OUT_LABELS,
   defaultsFor,
-  bodyFromValues,
+  PART_FIELDS,
+  studyBody,
   formatReadout,
 } from "./syllabusFields.js";
+import { parseValue } from "../units/paramFields.js";
 import { StudyFigures } from "./studyFigures.jsx";
 import { CircuitToolbar } from "./circuit/CircuitToolbar.jsx";
 import { CircuitInspector } from "./circuit/CircuitInspector.jsx";
 import { CircuitDock } from "./circuit/CircuitDock.jsx";
 import { CircuitHeaderControls, defaultTitleForPreset } from "./circuit/CircuitHeaderControls.jsx";
+import { CircuitImport } from "./circuit/CircuitImport.jsx";
+import { electricalSignature, engineOf, simulateFailure } from "./circuit/dockState.js";
 import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
 import "./circuit/circuit-studio.css";
@@ -183,8 +189,10 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [msg, setMsg] = useState("");
   const [fitKey, setFitKey] = useState(0);
   const [sim, setSim] = useState(null);
+  const [simError, setSimError] = useState(null);
   const [study, setStudy] = useState(null);
   const [simBusy, setSimBusy] = useState(false);
+  const [railDraft, setRailDraft] = useState(null); // { key, text } while a converter value is being typed
   const [labMeta, setLabMeta] = useState(null);
   const [labVerify, setLabVerify] = useState(null);
   const [linkedRunData, setLinkedRunData] = useState(null);
@@ -211,7 +219,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [studyParams, setStudyParams] = useState(() => (studyKind ? defaultsFor(studyKind) : {}));
   const [studyErr, setStudyErr] = useState("");
   const [toolMode, setToolMode] = useState("select");
-  // Collapsed until the first run: before that the panel is one sentence and the canvas is the job.
+  // Collapsed until the first result: before that the panel is one sentence and the canvas is the job.
   const [dockCollapsed, setDockCollapsed] = useState(true);
   const [dockTab, setDockTab] = useState("waveforms");
   const [canUndo, setCanUndo] = useState(false);
@@ -223,6 +231,21 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const [saveState, setSaveState] = useState("saved");
   const titleTouched = useRef(Boolean(readStoredMeta(storageKey).docTitle));
   const wrapRef = useRef(null);
+  const importRef = useRef(null);
+  const studioRef = useRef(null);
+  const inspectorSplit = useResizable({
+    key: "circuit.inspector", cssVar: "--cs-inspector-w", axis: "x", defaultPx: 296, minPx: 240, maxPx: 560,
+    side: "end", containerRef: studioRef, minOtherPx: 360,
+  });
+  const shellRef = useRef(null);
+  const drawerSplit = useResizable({
+    key: "circuit.activity", cssVar: "--lab-drawer-w", axis: "x", defaultPx: 320, minPx: 300, maxPx: 560,
+    side: "end", containerRef: shellRef, minOtherPx: 480, enabled: Boolean(linkedRunId),
+  });
+  const dockSplit = useResizable({
+    key: "circuit.dock", cssVar: "--cs-dock-h", axis: "y", defaultPx: 420, minPx: 240, maxPx: 760,
+    side: "end", containerRef: studioRef, minOtherPx: 280, enabled: !dockCollapsed,
+  });
   const { screenToFlowPosition, fitView } = useReactFlow();
   const peMode = Boolean(studyKind);
 
@@ -247,9 +270,9 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   }, [fitKey, fitView]);
 
   function rlcResultHeadline(result, problem) {
-    const vStep = Number(problem?.v_step ?? problem?.vin ?? 10);
     const peakV = Number(result?.Vc_peak_V);
-    const noOvershoot = Number(result?.overshoot_pct ?? (peakV <= vStep * 1.005 ? 0 : 99)) < 0.5;
+    // Only a run that settled can say there was no overshoot.
+    const noOvershoot = Number(result?.overshoot_pct ?? 99) < 0.5;
     if (noOvershoot) {
       const tSetMs =
         1000 *
@@ -261,19 +284,22 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     return `Vc,peak = ${peakV.toFixed(3)} V at ${tFmt} ms`;
   }
 
-  function applyLabSimulate(labSimulate, labVerify, keep = null) {
+  /** `graph` is the circuit this result belongs to; null when it belongs to an earlier revision. */
+  function applyLabSimulate(labSimulate, labVerify, graph, keep = null) {
     if (!labSimulate?.ok && !labSimulate?.simulated) return;
     const trace = labSimulate.trace || labSimulate.spice || labSimulate;
     const peakV = Number(labSimulate.simulated ?? trace?.Vc_peak_V ?? labVerify?.simulated);
     const tPeak = Number(trace?.t_Vc_peak_s ?? labSimulate.t_peak_s ?? 0);
     const vcMs = trace?.vc_trace_ms;
+    const finalV = trace?.final_V ?? null;
+    const overshoot = finalV ? Math.max(0, ((peakV - finalV) / finalV) * 100) : null;
     const result = {
       Vc_peak_V: peakV,
       t_Vc_peak_s: tPeak,
       vc_trace_ms: vcMs,
       zeta: trace?.zeta,
       omega_n_rad_s: trace?.omega_n_rad_s,
-      overshoot_pct: trace?.overshoot_pct,
+      overshoot_pct: overshoot,
       settling_2pct_entry_s: trace?.settling_2pct_entry_s ?? trace?.settling_time_2pct_s,
       settling_time_2pct_s: trace?.settling_time_2pct_s,
     };
@@ -293,9 +319,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             },
           ]
         : []);
+    setSimError(null);
     setSim({
       ok: true,
-      engine: labSimulate.engine || labSimulate.simulator?.backend || keep?.engine || "ngspice",
+      graphSig: graph ? electricalSignature(graph) : "",
+      engine: engineOf(labSimulate) || keep?.engine || "",
       result,
       problem,
       headline: labSimulate.headline || rlcResultHeadline(result, problem),
@@ -303,8 +331,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       measurements: keep?.measurements || {
         vc_peak_v: peakV,
         t_peak_ms: tPeak * 1000,
-        final_v: Number(problem.v_step || 10),
-        overshoot_pct: Number(result.overshoot_pct || 0),
+        final_v: finalV,
+        overshoot_pct: overshoot,
         settling_2pct_ms: Number(result.settling_2pct_entry_s || result.settling_time_2pct_s || 0) * 1000,
         zeta: result.zeta,
         omega_n_rad_s: result.omega_n_rad_s,
@@ -362,7 +390,10 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
           setFitKey((k) => k + 1);
           const tracePts = body?.lab_simulate?.trace?.vc_trace_ms || body?.lab_simulate?.vc_trace_ms;
           if (tracePts?.length) {
-            applyLabSimulate(body.lab_simulate, body.lab_verify);
+            const shown = toFlow(currentGraph);
+            const outdated = body.lab_simulate.stale ?? body.lab_verify?.stale;
+            applyLabSimulate(body.lab_simulate, body.lab_verify, outdated ? null : fromFlow(shown.nodes, shown.edges));
+            setDockCollapsed(false); // it already has a result, so show it
           } else if (graph?.nodes?.length && autoSimForRun.current !== linkedRunId) {
             autoSimForRun.current = linkedRunId;
             void runSimulate(graph, { silent: true });
@@ -682,7 +713,8 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
           ...node.data,
           stepSource: node.data?.kind === "source_v" && transient,
           displayLabel: m.label,
-          showValue: m.showValue !== false,
+          // In a converter the devices switch all the time, so "open" or "closed" beside them means nothing.
+          showValue: m.showValue !== false && !(studyKind && node.data?.kind === "switch"),
           showUnits: m.showUnits !== false,
         },
       };
@@ -699,11 +731,15 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   );
 
   const patchPart = useCallback(
-    (nodeId, patch) => {
+    // `kind` patches every part of that kind: a three-phase supply is three equal sources.
+    (nodeId, patch, kind) => {
+      // Enter commits a value and leaving the field commits it again; the repeat must not cost an undo.
+      const cur = nodesRef.current.find((n) => n.id === nodeId)?.data;
+      if (cur && Object.entries(patch).every(([k, v]) => cur[k] === v)) return;
       snapshot();
       userTouched.current = true;
       setNodes((ns) => {
-        const next = ns.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, ...patch } } : n));
+        const next = ns.map((n) => (n.id === nodeId || (kind && n.data?.kind === kind) ? { ...n, data: { ...n.data, ...patch } } : n));
         persist(next, edges);
         return next;
       });
@@ -806,6 +842,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setEdges(e);
     setPresetId(id);
     setSim(null);
+    setSimError(null);
     setStudy(null);
     setMsg("");
     setStudyErr("");
@@ -822,19 +859,35 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setFitKey((k) => k + 1);
   }
 
+  function openImported({ graph, name, complete, notes }) {
+    snapshot();
+    userTouched.current = true;
+    const { nodes: n, edges: e } = toFlow(graph);
+    persistDisplayMeta({}); // labels belong to the old circuit's parts
+    setNodes(decorateCircuitNodes(n, "", {}, e));
+    setEdges(e);
+    setPresetId("");
+    setSim(null);
+    setSimError(null);
+    persistDocTitle(`${name.replace(/\.\w+$/, "")}${complete ? "" : " (incomplete drawing)"}`);
+    const aside = notes.map((x) => `${x.name} (line ${x.line})`).join(", ");
+    setMsg(`Opened ${name}.${aside ? ` Not used: ${aside}.` : ""}`);
+    setFitKey((k) => k + 1);
+  }
+
   function copyNetlist() {
-    const text = sim?.cir || "";
+    const text = stale ? "" : sim?.cir || "";
     if (!text) {
-      setMsg("Run simulation to compile the SPICE netlist");
+      setMsg("Run the simulation first to get the netlist.");
       return;
     }
     void navigator.clipboard?.writeText(text);
   }
 
   function downloadCir() {
-    const text = sim?.cir || "";
+    const text = stale ? "" : sim?.cir || "";
     if (!text) {
-      setMsg("Run simulation to compile the SPICE netlist");
+      setMsg("Run the simulation first to get the netlist.");
       return;
     }
     const blob = new Blob([text], { type: "text/plain" });
@@ -847,26 +900,10 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   }
 
   function buildStudyBody(graph) {
-    const by = (t) => (graph.nodes || []).find((n) => n.type === t);
-    const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-    const base = bodyFromValues(studyKind, studyParams);
-    base.theme = theme;
+    const base = studyBody(studyKind, studyParams, graph.nodes || []);
+    base.theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
     base.skip_svg = true;
-    if (studyKind === "dcdc") {
-      base.topology = presetId || base.topology || "buck";
-      if (by("source_v")) base.vin = Number(by("source_v").value) || base.vin;
-      if (by("inductor")) base.l_h = Number(by("inductor").value) || base.l_h;
-      if (by("capacitor")) base.c_f = Number(by("capacitor").value) || base.c_f;
-      if (by("resistor")) base.r_ohm = Number(by("resistor").value) || base.r_ohm;
-    } else if (studyKind === "rectifier") {
-      base.topology = presetId || base.topology || "full1";
-      if (by("source_v")) base.v_rms = Number(by("source_v").value) || base.v_rms;
-      if (by("resistor")) base.r_ohm = Number(by("resistor").value) || base.r_ohm;
-    } else if (studyKind === "inverter") {
-      base.kind = presetId || base.kind || "six-step";
-      if (by("source_v")) base.vdc = Number(by("source_v").value) || base.vdc;
-      if (by("resistor")) base.r_ohm = Number(by("resistor").value) || base.r_ohm;
-    }
+    if (presetId) base[studyKind === "inverter" ? "kind" : "topology"] = presetId;
     return base;
   }
 
@@ -901,6 +938,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       setDockCollapsed(false);
     }
     setMsg("");
+    setSimError(null);
     const graph =
       graphOverride && typeof graphOverride === "object" && graphOverride.schema
         ? graphOverride
@@ -928,17 +966,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         if (silent) {
           autoSimForRun.current = "";
         } else {
-          setMsg(body.error || "Simulate failed");
+          setSimError(simulateFailure(body));
         }
         setSim(null);
       } else {
-        const params = seriesRlcParamsFromFlow(nodes, edges);
-        if (params) {
-          body.problem = { ...(body.problem || {}), ...params };
-        }
-        if (!body.headline && body.result) {
-          body.headline = rlcResultHeadline(body.result, body.problem || params);
-        }
+        body.graphSig = electricalSignature(graph);
         setSim(body);
         if (linkedRunId) {
           const vr = await fetch(`/api/runs/${linkedRunId}/lab/verify`, { method: "POST" });
@@ -948,13 +980,13 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             const labSim = payload.lab_verify?.simulate;
             const labTrace = labSim?.trace || labSim;
             if (labTrace?.vc_trace_ms?.length) {
-              applyLabSimulate(labSim, payload.lab_verify, body);
+              applyLabSimulate(labSim, payload.lab_verify, graph, body);
             }
           }
         }
       }
     } catch {
-      setMsg("Could not reach the solver.");
+      if (!silent) setSimError({ message: "Arc did not answer. Check that it is still running, then run the simulation again.", needsSimulator: false });
       setSim(null);
     } finally {
       if (!silent && token === simToken.current) setSimBusy(false);
@@ -981,6 +1013,14 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       persist(next, edges);
     },
     [nodes, edges, persist, setNodes, snapshot],
+  );
+
+  // The other view modes show a different drawing on purpose, so only "yours" is compared.
+  const stale = useMemo(
+    () =>
+      Boolean(sim?.ok) &&
+      (!sim.graphSig || (viewMode === "yours" && sim.graphSig !== electricalSignature(fromFlow(nodes, edges)))),
+    [sim, viewMode, nodes, edges],
   );
 
   const diffChips = useMemo(() => {
@@ -1026,6 +1066,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   async function restoreAgent() {
     if (!linkedRunId) return;
     if (!window.confirm("Replace your changes with the agent's version?")) return;
+    const agentGraph = labMeta?.agent_seed_graph || labMeta?.agent_baseline_graph;
     setMsg("");
     try {
       const r = await fetch(`/api/runs/${linkedRunId}/lab/restore`, { method: "POST" });
@@ -1039,7 +1080,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       userTouched.current = false;
       loadLinkedRun(true);
       if (body.lab_verify?.simulate?.trace?.vc_trace_ms?.length) {
-        applyLabSimulate(body.lab_verify.simulate, body.lab_verify);
+        applyLabSimulate(body.lab_verify.simulate, body.lab_verify, body.lab_verify.stale ? null : agentGraph);
       } else {
         void runSimulate(null, { silent: true });
       }
@@ -1053,6 +1094,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setNodes([]);
     setEdges([]);
     setSim(null);
+    setSimError(null);
     setStudy(null);
     setMsg("");
     setFitKey((k) => k + 1);
@@ -1069,15 +1111,23 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peMode, studyParamKey, presetId, nodes.length]);
 
+  // Left out because they would do nothing: supply inductance on a plain resistor, modulation of a square wave,
+  // an inductor that is not on the drawing.
+  const idle = (key) => {
+    if (key === "ls_h" || key === "overlap_deg") return studyParams.load === "R";
+    if (key === "l_h") return !nodes.some((n) => n.data?.kind === "inductor");
+    return ["ma", "mf"].includes(key) && presetId === "six-step";
+  };
+
   const peReadouts = useMemo(() => {
     if (!study || !studyKind) return [];
     const keys = PE_READOUT_KEYS[studyKind] || [];
     return keys
-      .filter((k) => study[k] != null)
+      .filter((k) => study[k] != null && !idle(k))
       .map((k) => ({ key: k, label: OUT_LABELS[k] || k, value: formatReadout(k, study[k]) }));
-  }, [study, studyKind]);
+  }, [study, studyKind, studyParams.load, presetId]);
 
-  const railFields = peMode ? PE_RAIL_FIELDS[studyKind] || [] : [];
+  const railFields = (peMode ? PE_RAIL_FIELDS[studyKind] || [] : []).filter((key) => !idle(key));
   const inspectableParts = nodes.filter(
     (n) => n.data?.kind && n.data.kind !== "junction",
   );
@@ -1161,7 +1211,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
           <div className="cs-app control-studio studio studio-circuit-app is-pe-study">
             <header className="studio-bar" aria-label="Circuit toolbar">
               <div className="studio-bar-title">
-                <span className="pe-engine-label">Averaged model</span>
+                <span className="pe-engine-label">Ideal switches</span>
               </div>
               <div className="studio-bar-actions">
                 <button
@@ -1189,9 +1239,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             </div>
             <div className="pe-study-rail" role="group" aria-label="Study parameters">
               {railFields.map((key) => {
-                const label = LABELS[key] || key;
+                const threePhase = key === "v_rms" && presetId?.endsWith("3");
+                const label = threePhase ? "Supply, line to line, rms (V)" : LABELS[key] || key;
                 const options = SELECTS[studyKind]?.[key];
-                const value = studyParams[key] ?? "";
+                const part = nodes.find((n) => n.data?.kind === PART_FIELDS[studyKind]?.[key]);
+                const value = railDraft?.key === key ? railDraft.text : part ? String(part.data.value) : studyParams[key] ?? "";
                 return (
                   <label key={key} className="pe-study-field">
                     <span>{label}</span>
@@ -1199,7 +1251,6 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                       <select
                         aria-label={label}
                         value={value}
-                        disabled={simBusy}
                         onChange={(e) => setStudyParams((p) => ({ ...p, [key]: e.target.value }))}
                       >
                         {options.map(([id, text]) => (
@@ -1213,8 +1264,14 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                         aria-label={label}
                         inputMode="decimal"
                         value={value}
-                        disabled={simBusy}
-                        onChange={(e) => setStudyParams((p) => ({ ...p, [key]: e.target.value }))}
+                        onBlur={() => setRailDraft(null)}
+                        onChange={(e) => {
+                          setRailDraft({ key, text: e.target.value });
+                          const typed = parseValue(e.target.value);
+                          if (typed === null) return; // not a number yet, so the last one stands
+                          setStudyParams((p) => ({ ...p, [key]: String(typed) }));
+                          if (part) patchPart(part.id, { value: typed }, part.data.kind);
+                        }}
                       />
                     )}
                   </label>
@@ -1284,13 +1341,16 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         saveState={saveState}
         simBusy={simBusy}
         onRun={() => runSimulate(null, { silent: false })}
+        onImport={() => importRef.current?.pick()}
         onCopyNetlist={copyNetlist}
         onDownloadCir={downloadCir}
         onResetPreset={() => loadExample(presetId || "rlc")}
         onClearCanvas={clearCanvas}
       />
-      <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
+      <CircuitImport ref={importRef} onOpen={openImported} />
+      <div ref={shellRef} className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
         <div
+          ref={studioRef}
           className={`cs-studio-v2 studio-circuit-app${dockCollapsed ? " is-dock-collapsed" : ""}${
             toolMode === "wire" ? " is-wire-mode" : ""
           }`}
@@ -1312,7 +1372,6 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
                 disabled={simBusy}
               />
               <div className="cs-canvas studio-circuit-canvas flow-wrap" ref={wrapRef}>
-                {msg ? <p className="hint studio-circuit-msg">{msg}</p> : null}
                 <ReactFlow
                   nodes={nodes}
                   edges={edges}
@@ -1352,6 +1411,12 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
               displayMeta={displayMeta}
               onDisplayMeta={onDisplayMeta}
             />
+            <Splitter
+              resizable={inspectorSplit}
+              label="Resize inspector"
+              media="(min-width: 901px)"
+              frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--cs-inspector-w)" }}
+            />
           </div>
           <CircuitDock
             collapsed={dockCollapsed}
@@ -1361,10 +1426,24 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             simBusy={simBusy}
             sim={sim}
             labVerify={labVerify}
-            simError={sim && !sim.ok ? sim.error || msg : null}
+            simError={simError}
+            notice={msg}
+            stale={stale}
+          />
+          <Splitter
+            resizable={dockSplit}
+            label="Resize waveform dock"
+            media="(min-width: 901px)"
+            frameStyle={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "var(--cs-dock-h)" }}
           />
         </div>
         {collabDrawer}
+        <Splitter
+          resizable={drawerSplit}
+          label="Resize activity panel"
+          media="(min-width: 901px)"
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--lab-drawer-w, 320px)" }}
+        />
       </div>
     </div>
   );

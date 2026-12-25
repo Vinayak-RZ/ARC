@@ -192,6 +192,8 @@ def agent_rederive_circuit_lab(run_dir: Path) -> dict[str, Any]:
         problem.setdefault("analysis", "tran")
         problem.setdefault("allow_template_fallback", True)
         problem.pop("cir", None)
+    elif str(problem.get("kind") or "") == "series_rlc":
+        raise ValueError("This circuit is no longer a single R, L, C loop, so the series RLC formula does not apply.")
     derived = derive(problem)
     (run_dir / "circuit_derive.json").write_text(json.dumps(derived, indent=2), encoding="utf-8")
     if params:

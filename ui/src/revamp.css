@@ -146,10 +146,10 @@
 .rv-try { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: -8px; }
 .rv-try-label { font-size: 12px; color: var(--ee-color-muted); margin-right: 2px; }
 
-.rv-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ee-space-l); align-items: start; }
+.rv-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ee-space-l); align-items: start; }
 .rv-rail { display: flex; flex-direction: column; gap: var(--ee-space-m); min-width: 0; }
 @media (min-width: 960px) {
-  .rv-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+  .rv-grid { grid-template-columns: minmax(0, 1fr) var(--rv-rail-w, 320px); }
 }
 
 .rv-verify-count { margin: 0 0 8px; font-size: 14px; color: var(--ee-color-body); }
@@ -451,7 +451,16 @@
 .rv-keys { display: inline-flex; flex-direction: row; gap: 4px; width: auto; }
 
 /* Theme picker: two previews, not a toggle */
-.rv-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 12px; }
+.rv-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 12px; }
+.rv-theme-art .half { position: absolute; inset: 0; overflow: hidden; border-radius: 0; }
+.rv-theme-art .half.is-dark { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.rv-fonts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; width: 100%; }
+.rv-font { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; text-align: left; border: 1px solid var(--ee-color-hairline-strong); border-radius: var(--rv-radius-surface); background: var(--ee-color-surface-card); color: var(--ee-color-ink); cursor: pointer; }
+.rv-font strong { font-size: 16px; font-weight: 600; }
+.rv-font span { font-size: 13px; line-height: 18px; color: var(--ee-color-muted); }
+.rv-font:hover { border-color: var(--ee-color-primary); }
+.rv-font[aria-checked="true"] { border-color: var(--ee-color-primary); background: var(--ee-color-primary-tint); }
+.rv-font:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 2px; }
 .rv-theme { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; font: inherit; color: var(--ee-color-ink); cursor: pointer; text-align: left; }
 .rv-theme-art {
   position: relative;
@@ -590,7 +599,7 @@
 .rv-segmented button { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ee-color-body); cursor: pointer; transition: background 120ms; }
 .rv-segmented button + button { border-left: 1px solid var(--ee-color-hairline); }
 .rv-segmented button:hover { background: var(--ee-color-surface-soft); }
-.rv-segmented button[aria-pressed="true"] { background: var(--ee-color-surface-strong); color: var(--ee-color-ink); font-weight: 600; }
+.rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--ee-color-surface-strong); color: var(--ee-color-ink); font-weight: 600; }
 .rv-segmented button:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: -2px; }
 .rv-count { font-size: 12px; color: var(--ee-color-muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 @media (max-width: 720px) { .rv-toolbar-end { margin-left: 0; } .rv-search { max-width: none; flex-basis: 100%; } }
@@ -634,6 +643,11 @@
 .learn-page .learn-subject-card { padding: 20px 22px; gap: 10px; min-height: 168px; align-content: start; }
 .learn-page .learn-subject-title { font-size: 18px; line-height: 24px; letter-spacing: -0.01em; }
 .learn-page .learn-code-label { font-size: 12px; }
+.learn-subject-page section > .learn-group-label { margin: 0 0 10px; }
+.learn-topic-rows { margin: 0; padding: 4px 8px; list-style: none; border: 1px solid var(--ee-color-hairline); border-radius: var(--rv-radius-surface); background: var(--ee-color-surface-card); }
+.learn-topic-rows li + li { border-top: 1px solid var(--ee-color-hairline); }
+.learn-topic-rows .rv-row-meta { max-width: 90ch; }
+.learn-subject-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 10px 0 0; }
 .learn-page .learn-source { margin-top: auto; font-size: 13px; }
 .learn-page .learn-group-label { font-size: 12px; margin-top: 8px; }
 
@@ -797,3 +811,39 @@ button.rv-badge { font-family: inherit; cursor: pointer; }
 .rv-settings-head h2 { margin-bottom: 6px; }
 .rv-settings-head p { margin-top: 0; font-size: 14px; line-height: 20px; }
 .rv-card, .rv-panel, .rv-books, .rv-books-empty, .learn-subject-card, .rv-studio, .library-form, .rv-shot, .problems-table { border-radius: var(--rv-radius-surface); }
+
+/* Keyboard focus on studio canvases, where parts and wires had no ring, and on rows that only changed tint.
+   !important: each studio's own sheet loads later, and wires carry inline styles. */
+.react-flow__node:focus-visible { outline: 2px solid var(--ee-color-primary) !important; outline-offset: 5px; border-radius: 8px; }
+#root .react-flow__edge:focus-visible .react-flow__edge-path { stroke: var(--ee-color-primary) !important; stroke-width: 4px !important; }
+.example-card.example-row:focus-visible, .studio-showcase-card:focus-visible, .studio-pick-row:focus-visible,
+.studio-syllabus-tile:focus-visible, .studio-compact-row:focus-visible, .ds-gate-btn:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: -2px; }
+
+/* Parameters drawer: values you can change and run. */
+.param-error { margin: 4px 0 0; font-size: 13px; color: var(--ee-semantic-down); }
+.param-run { width: 100%; margin-top: 16px; }
+.param-hint { margin: 8px 0 0; font-size: 13px; color: var(--ee-color-muted); }
+@media (max-width: 760px) { .problem-detail-body { flex-direction: column; } .parameters-drawer { width: 100%; box-sizing: border-box; order: -1; } }
+
+/* The search box is the only stop in the palette, so its cursor is enough. */
+.cmdk-root [cmdk-input]:focus-visible { outline: none; box-shadow: none; border-color: var(--ee-color-hairline); }
+
+/* A studio that is starting, or could not: one message in the middle, not squeezed into the first grid column. */
+#workspace .studio.studio-booting { display: flex; align-items: center; justify-content: center; min-height: 60vh; }
+#workspace .studio.studio-booting .mascot-state { width: min(440px, 100%); padding: 24px; box-sizing: border-box; }
+.rv-links { display: inline-flex; flex-wrap: wrap; gap: 4px 18px; }
+/* On a phone the cards are a list: the empty space would push the next course off the screen. */
+@media (max-width: 640px) { .learn-page .learn-subject-card { min-height: 0; padding: 14px 16px; gap: 6px; } }
+/* Problems on a phone: the title and its status on one line, the subject and time under them. */
+@media (max-width: 760px) {
+  .problems-table .problems-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 0; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--ee-color-hairline); border-radius: 0; }
+  .problems-table .problems-row > td, .problems-table .problems-row > td.problems-row-actions { display: block; width: auto; padding: 0; border: 0 !important; }
+  .problems-table .problems-row > td:first-child { flex: 1 1 calc(100% - 130px); min-width: 0; white-space: normal; overflow: visible; }
+  .problems-table .problems-row-title { white-space: normal; text-align: left; }
+  .problems-table .problems-row > td:nth-child(3) { order: 1; }
+  .problems-table .problems-row > td:nth-child(2) { order: 2; flex-basis: auto; }
+  .problems-table .problems-row > td:nth-child(n + 4) { order: 3; }
+  .problems-table .problems-row > td.problems-row-actions { display: none; } /* the title opens it */
+}
+/* The semester bar scrolls sideways, and lines up with the page. */
+@media (max-width: 640px) { .learn-toolbar { max-width: 100%; } .learn-toolbar .learn-semester-rail { margin: 0; } }

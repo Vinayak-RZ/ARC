@@ -188,7 +188,7 @@ def write_run_summary(_spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str
         if cited.is_file() and not answer_md:
             answer_md = cited.read_text(encoding="utf-8")
             out["answer_markdown"] = answer_md
-        Path(run_dir, "summary.json").write_text(json.dumps(out, indent=2))
+        Path(run_dir, "summary.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
         if answer_md:
             from electrical_engineer.web_verify.provenance import sanitize_verification_markers
             from electrical_engineer.web_verify.validate import audit_markdown_provenance

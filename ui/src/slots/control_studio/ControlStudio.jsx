@@ -23,6 +23,7 @@ import {
   diagramToFlow,
   flowSignature,
   flowToDiagram,
+  freshId,
   humanBlockLabel,
   issuesByBlock,
   semanticSignature,
@@ -33,6 +34,8 @@ import { MascotState } from "../../components/MascotState.jsx";
 import { LabProvenanceBar } from "../../components/LabProvenanceBar.jsx";
 import { LabVerifyPanel } from "../../components/LabVerifyPanel.jsx";
 import "../../control-studio/studio.css";
+import { useResizable } from "../../shell/useResizable.js";
+import { Splitter } from "../../shell/Splitter.jsx";
 
 function runIdFromSession(sessionId) {
   const sid = String(sessionId || "");
@@ -197,6 +200,11 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const activeSidRef = useRef(null);
   const [connecting, setConnecting] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
+  // Live: every change is simulated as it is made. Off unless chosen, and remembered.
+  const [live, setLive] = useState(() => readLive());
+  const [liveBusy, setLiveBusy] = useState(false);
+  const liveTried = useRef(null);
+  const slideSave = useRef(null);
   const [presetPick, setPresetPick] = useState(null);
   const [bootPreset, setBootPreset] = useState(PRESETS[0]);
   const [wireHintOpen, setWireHintOpen] = useState(() => {
@@ -222,6 +230,23 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const selectedIdRef = useRef(null);
   selectedIdRef.current = selectedId;
   const fitRef = useRef(() => {});
+  const layoutRef = useRef(null);
+  // Wide layout: palette | canvas | results. The canvas always keeps at least 360px.
+  const paletteSplit = useResizable({
+    key: "control.palette", cssVar: "--ctl-palette-w", axis: "x", defaultPx: 168, minPx: 140, maxPx: 320,
+    side: "start", containerRef: layoutRef, minOtherPx: () => 360 + (resultsSplitRef.current?.sizeRef.current ?? 440),
+  });
+  const resultsSplit = useResizable({
+    key: "control.results", cssVar: "--ctl-results-w", axis: "x", defaultPx: 440, minPx: 360, maxPx: 1100,
+    side: "end", containerRef: layoutRef, minOtherPx: () => 360 + (paletteSplit.sizeRef.current ?? 168),
+  });
+  const resultsSplitRef = useRef(null);
+  resultsSplitRef.current = resultsSplit;
+  // Narrow layout (<1200px): results sit under the canvas; resize their height instead.
+  const resultsRowSplit = useResizable({
+    key: "control.results-h", cssVar: "--ctl-results-h", axis: "y", defaultPx: 400, minPx: 200, maxPx: 900,
+    side: "end", containerRef: layoutRef, minOtherPx: 44 + 240,
+  });
   const zoomApi = useRef({ in: () => {}, out: () => {} });
   const withSelection = useCallback(
     (list) => list.map((n) => ({ ...n, selected: n.id === selectedIdRef.current })),
@@ -539,7 +564,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const onConnect = useCallback(
     (conn) => {
       setEdges((eds) => {
-        const next = addEdge({ ...conn, id: `w-${eds.length + 1}`, type: "signal" }, eds);
+        const next = addEdge({ ...conn, id: freshId("w-", eds), type: "signal" }, eds);
         persist(flowToDiagram(nodes, next, diagramBase.current), {
           op: "connect",
           target: `${conn.source}→${conn.target}`,
@@ -566,21 +591,35 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   nodesRef.current = nodes;
   edgesRef.current = edges;
 
-  const onEdgesDelete = useCallback(
-    (deleted) => {
-      const ids = new Set(deleted.map((e) => e.id));
-      const next = edgesRef.current.filter((e) => !ids.has(e.id));
-      persist(flowToDiagram(nodesRef.current, next, diagramBase.current), { op: "disconnect" });
+  // One save for the whole delete: a block goes together with the wires attached to it.
+  const onDelete = useCallback(
+    ({ nodes: goneNodes, edges: goneEdges }) => {
+      const blocks = new Set(goneNodes.map((n) => n.id));
+      const wires = new Set(goneEdges.map((e) => e.id));
+      if (!blocks.size && !wires.size) return;
+      persist(
+        flowToDiagram(
+          nodesRef.current.filter((n) => !blocks.has(n.id)),
+          edgesRef.current.filter((e) => !wires.has(e.id)),
+          diagramBase.current,
+        ),
+        blocks.size ? { op: "delete_block", target: [...blocks].join(", ") } : { op: "disconnect" },
+      );
+      if (blocks.size) setSelectedId((cur) => (blocks.has(cur) ? null : cur));
     },
     [persist],
   );
 
   function placeBlock(item, position) {
-    const id = `${item.type}${nodes.length + 1}`;
+    const id = freshId(item.type, nodes);
+    // Clicked in the palette rather than dropped: put it below the diagram, where nothing is in the way.
+    const below = nodes.length
+      ? { x: Math.min(...nodes.map((n) => n.position.x)), y: Math.max(...nodes.map((n) => n.position.y)) + 144 }
+      : { x: 120, y: 120 };
     const nx = {
       id,
       type: item.type === "sum" ? "sum" : item.type === "gain" ? "gain" : item.type === "transfer_function" ? "tf" : item.type === "pid" ? "pid" : item.type === "scope" ? "scope" : item.type.startsWith("plant_") ? "plant" : ["step", "ramp", "sine"].includes(item.type) ? "source" : "generic",
-      position: position || { x: 120 + nodes.length * 36, y: 120 },
+      position: position || below,
       data: {
         blockId: id,
         blockType: item.type,
@@ -591,6 +630,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     const nextNodes = [...nodes, nx];
     setNodes(nextNodes);
     persist(flowToDiagram(nextNodes, edges, diagramBase.current), { op: "add_block", target: id });
+    if (!position) setFitBump((n) => n + 1);
   }
 
   function runSim() {
@@ -664,10 +704,44 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     session?.presence?.agent_editing ||
     (session?.presence?.agent_editing_until_ms && session.presence.agent_editing_until_ms > Date.now());
   const currentSig = useMemo(() => flowSignature(nodes, edges), [nodes, edges]);
-  const resultsStale = !simRunning && lastSimSig != null && currentSig !== lastSimSig;
+  const changed = !simRunning && lastSimSig != null && currentSig !== lastSimSig;
+  const livePending = live && changed && (liveBusy || liveTried.current !== currentSig);
+  const resultsStale = changed && !livePending;
+  const sid = session?.session_id;
+  useEffect(() => {
+    if (!livePending || liveBusy || !sid) return undefined;
+    const timer = setTimeout(() => {
+      liveTried.current = currentSig;
+      setLiveBusy(true);
+      fetch(`/api/control-studio/sessions/${sid}/simulate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ diagram: flowToDiagram(nodes, edges, diagramBase.current) }),
+      })
+        .then((r) => r.json())
+        .then((sim) => applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(currentSig), activeSidRef))
+        .catch(() => setMsg("Arc is not answering."))
+        .finally(() => setLiveBusy(false));
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [livePending, liveBusy, sid, currentSig, nodes, edges]);
+
+  /** A slider moves many times a second: the page follows at once, and the value is saved when it rests. */
+  function slideSelected(params) {
+    if (!selected) return;
+    const next = nodes.map((n) => (n.id === selected.id ? { ...n, data: { ...n.data, params: { ...n.data.params, ...params } } } : n));
+    setNodes(next);
+    clearTimeout(slideSave.current);
+    slideSave.current = setTimeout(() => persist(flowToDiagram(next, edges, diagramBase.current), { op: "set_param", target: selected.id, detail: params }), 400);
+  }
+  function toggleLive() {
+    liveTried.current = null;
+    writeLive(!live);
+    setLive(!live);
+  }
   const presetFromLog = (session?.op_log || []).find((o) => o.op === "create" && PRESETS.some((p) => p.id === o.target))?.target;
   const presetId = presetFromLog || presetPick || "";
-  const runStatus = simRunning ? "Checking" : results?.verified && !resultsStale ? "Verified" : "Unchecked";
+  const runStatus = simRunning || livePending ? "Checking" : results?.verified && !resultsStale ? "Verified" : "Unchecked";
   const narrowViewport = useNarrowViewport();
   const inspectorFloating = Boolean(selected) && narrowViewport;
 
@@ -734,7 +808,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         <MascotState
           kind="error"
           title="Studio did not start"
-          message={bootError}
+          message={/failed to fetch|networkerror|load failed|http 50/i.test(bootError) ? "Arc is not answering. It opens by itself once Arc is running again." : bootError}
           actionLabel="Retry"
           onAction={() => {
             setBootError("");
@@ -783,6 +857,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         </div>
       ) : null}
     <section
+      ref={layoutRef}
       className={`cs-app control-studio cs-ctl studio${selected ? " has-selection" : ""}`}
     >
       <ReactFlowProvider>
@@ -795,16 +870,18 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           onUndo={undo}
           onRedo={redo}
           onSimulate={runSim}
+          live={live}
+          onLive={toggleLive}
           onFit={() => fitRef.current?.()}
           onZoomIn={() => zoomApi.current.in?.()}
           onZoomOut={() => zoomApi.current.out?.()}
         />
-        <StudioPalette groups={groups} onDragStart={(item) => placeBlock(item)} />
+        <StudioPalette groups={groups} onAdd={(item) => placeBlock(item)} />
         <div className="cs-canvas-col">
         <div className={`studio-canvas${connecting ? " is-connecting" : ""}`}>
           {wireHintOpen ? (
             <p className="studio-wire-hint">
-              <span>Drag a port onto another port. Click a wire, then Delete, to remove it.</span>
+              <span>Drag a port onto another port. Click a block or wire, then press Delete, to remove it.</span>
               <button type="button" className="studio-wire-hint-close" onClick={dismissWireHint} aria-label="Dismiss hint">
                 <X size={13} strokeWidth={2} aria-hidden />
               </button>
@@ -820,7 +897,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
-              onEdgesDelete={onEdgesDelete}
+              onDelete={onDelete}
               onConnectStart={() => setConnecting(true)}
               onConnectEnd={() => setConnecting(false)}
               deleteKeyCode={["Backspace", "Delete"]}
@@ -866,7 +943,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         <StudioInspector
           selected={selected}
           blockIssues={blockIssues}
-          onPatch={patchSelected}
+          onPatch={patchSelected} onSlide={live ? slideSelected : null}
           floating={inspectorFloating}
         />
         </div>
@@ -890,11 +967,30 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
             setMsg("");
           }}
         />
+        <Splitter resizable={paletteSplit} label="Resize block palette" area="palette" media="(min-width: 1200px)" />
+        <Splitter resizable={resultsSplit} label="Resize results panel" area="results" media="(min-width: 1200px)" />
+        <Splitter resizable={resultsRowSplit} label="Resize results height" area="results" media="(min-width: 600px) and (max-width: 1199.98px)" />
         {msg ? <p className="studio-toast cs-status-msg">{msg}</p> : null}
       </ReactFlowProvider>
     </section>
     </>
   );
+}
+
+const LIVE_KEY = "arc.control.live";
+function readLive() {
+  try {
+    return localStorage.getItem(LIVE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeLive(on) {
+  try {
+    localStorage.setItem(LIVE_KEY, on ? "1" : "0");
+  } catch {
+    /* lasts until the page closes */
+  }
 }
 
 export function ControlStudio({ autoBoot = false }) {

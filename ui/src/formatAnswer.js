@@ -1,24 +1,37 @@
-function formatNumber(value, digits = 2) {
+const PREFIX = { "-12": "p", "-9": "n", "-6": "µ", "-3": "m", 3: "k", 6: "M", 9: "G" };
+const SI = new Set(["V", "A", "W", "VA", "var", "F", "H", "Hz", "Ω", "s", "m", "V/s", "Ω/km", "H/km", "F/km", "F/m"]);
+
+const places = (n, digits) => (n === 0 || Math.abs(n) >= 1 ? n.toFixed(digits) : String(Number(n.toPrecision(4))));
+
+/** 0.0012 A becomes 1.20 mA. A small answer is never rounded down to 0.00. Same rules as circuit/answer_label.py. */
+export function formatQuantity(value, unit = "", digits = 2) {
   const n = Number(value);
-  if (Number.isNaN(n)) return String(value ?? "");
-  return n.toFixed(digits);
+  if (!Number.isFinite(n) || value === "" || value == null) return { value: String(value ?? ""), unit };
+  const size = Math.abs(n);
+  if (n && SI.has(unit) && !(size >= 0.01 && size < 1e5)) {
+    const power = Math.max(-12, Math.min(9, 3 * Math.floor(Math.log10(size) / 3)));
+    if (power) return { value: places(n / 10 ** power, digits), unit: PREFIX[power] + unit };
+  }
+  return { value: !unit && Number.isInteger(n) && size < 1e6 ? String(n) : places(n, digits), unit };
 }
 
-function unitForLabel(label) {
-  const s = String(label || "").trim();
-  const lower = s.toLowerCase();
-  if (!s) return "";
-  if (lower === "vo" || lower.startsWith("vo,")) return "V";
-  if (lower.includes("relay time") || (lower.includes("time") && lower.includes("t"))) return "s";
-  if (lower.includes("vout") || lower === "v" || lower.startsWith("v ")) return "V";
-  if (lower.includes("vc") || lower.includes("peak")) return "V";
-  if (lower === "i" || lower.includes("current")) return "A";
-  if (lower.includes("rpm")) return "rpm";
-  if (lower.includes("y") && lower.includes("∞")) return "";
-  if (lower.includes("ω") || lower.includes("omega")) return "rad/s";
-  if (lower.includes("db")) return "dB";
-  return "";
+/** "1.20 mA", "45.00°", or the text itself when it is not a number. */
+export function showQuantity(value, unit = "") {
+  if (typeof value !== "number") return value;
+  const q = formatQuantity(value, unit);
+  return `${q.value}${q.unit === "%" || q.unit === "°" ? "" : " "}${q.unit}`.trim();
 }
+
+/** "Average output voltage" gives "Find the average output voltage". A symbol such as Kp stands without "the". */
+export function findThe(quantity) {
+  if (/^Poles in /.test(quantity)) return `How many poles are ${quantity.slice(6)}?`;
+  if (!/[a-z]{3}/.test(quantity)) return `Find ${quantity}`;
+  return `Find the ${quantity.replace(/^([A-Z])(?=[a-z]{2})/, (c) => c.toLowerCase())}`;
+}
+
+/** Units of the few names older runs use. Newer runs save their own unit, so nothing else is guessed. */
+const KNOWN_UNITS = { vo: "V", vout: "V", vc: "V", "vc,peak": "V", i: "A", "relay time t": "s", rpm: "rpm" };
+const unitForLabel = (label) => KNOWN_UNITS[String(label || "").trim().toLowerCase()] || "";
 
 function quantityLabelForRun(data, evid, fallback) {
   const kind = String(data?.problem?.kind || evid?.problem_kind || "").toLowerCase();
@@ -44,15 +57,11 @@ function parseTitleParts(title) {
   return { head: parts[0] || "Result", quantity: "Answer" };
 }
 
-export function answerPartsFromRow(label, scalar, digits) {
-  const unit = unitForLabel(label);
+export function answerPartsFromRow(label, scalar, digits, knownUnit) {
   const lower = String(label).toLowerCase();
-  const d =
-    digits ??
-    (lower.includes("peak") || lower.includes("vc") || lower.includes("y") ? 3 : 2);
-  const value = formatNumber(scalar, d);
-  const name = label;
-  return { name, value, unit, display: unit ? `${name} = ${value} ${unit}` : `${name} = ${value}` };
+  const d = digits ?? (lower === "vc,peak" || lower === "y(∞)" ? 3 : 2);
+  const { value, unit } = formatQuantity(scalar, knownUnit ?? unitForLabel(label), d);
+  return { name: label, value, unit, display: unit ? `${label} = ${value} ${unit}` : `${label} = ${value}` };
 }
 
 function isSeriesRlc(data, evid) {
@@ -158,6 +167,10 @@ export function buildAnswerRows(evid, data) {
         : evid?.value;
   if (scalar == null || scalar === "unchecked") {
     return { head, rows: [] };
+  }
+  if (evid?.quantity) {
+    rows.push(answerPartsFromRow(evid.quantity, scalar, undefined, evid.unit || ""));
+    return { head, rows };
   }
   const qty = quantityLabelForRun(data, evid, quantity);
   rows.push(answerPartsFromRow(qty, scalar));

@@ -15,12 +15,12 @@ function firingMarkers(topology, alphaDeg) {
 }
 
 const TOPOS = [
-  { id: "hw1", label: "1φ half" },
-  { id: "semi1", label: "1φ semi" },
-  { id: "full1", label: "1φ full" },
-  { id: "hw3", label: "3φ half" },
-  { id: "semi3", label: "3φ semi" },
-  { id: "full3", label: "3φ full" },
+  { id: "hw1", label: "1-phase half" },
+  { id: "semi1", label: "1-phase semi" },
+  { id: "full1", label: "1-phase full" },
+  { id: "hw3", label: "3-phase half" },
+  { id: "semi3", label: "3-phase semi" },
+  { id: "full3", label: "3-phase full" },
 ];
 
 export function RectifierLab() {
@@ -60,7 +60,7 @@ export function RectifierLab() {
 
   const controls = (
     <>
-      <fieldset>
+      <fieldset className="lab-radios">
         <legend>Converter</legend>
         {TOPOS.map((t) => (
           <label key={t.id}>
@@ -69,33 +69,33 @@ export function RectifierLab() {
           </label>
         ))}
       </fieldset>
-      <fieldset>
+      <fieldset className="lab-radios">
         <legend>Load</legend>
-        {["R", "RL", "RLE", "CC"].map((l) => (
+        {[["R", "Resistor"], ["RL", "Resistor, coil"], ["RLE", "Motor, battery"], ["CC", "Steady current"]].map(([l, name]) => (
           <label key={l}>
             <input type="radio" name="load" checked={load === l} onChange={() => setLoad(l)} />
-            {l}
+            {name}
           </label>
         ))}
       </fieldset>
       <label>
-        Line voltage (V rms, line-to-line)
+        Supply, rms, line to line
         <div className="lab-slider-row">
           <input type="range" min={50} max={500} step={5} value={vRms} onChange={(e) => setVRms(+e.target.value)} />
           <input type="number" value={vRms} onChange={(e) => setVRms(+e.target.value)} />
           <span className="lab-field-unit">V</span>
         </div>
       </label>
-      <p className="hint">Phase peak Vm = {result.phasePeakVm.toFixed(1)} V</p>
+      <p className="hint">Peak of one phase: {result.phasePeakVm.toFixed(1)} V</p>
       <label>
-        α (deg)
+        Firing angle α (°)
         <div className="lab-slider-row">
           <input type="range" min={0} max={180} value={alpha} onChange={(e) => setAlpha(+e.target.value)} />
           <input type="number" value={alpha} onChange={(e) => setAlpha(+e.target.value)} />
         </div>
       </label>
       <label>
-        R (Ω)
+        Load resistor (Ω)
         <div className="lab-slider-row">
           <input type="range" min={0.5} max={100} step={0.5} value={rOhm} onChange={(e) => setROhm(+e.target.value)} />
           <input type="number" value={rOhm} onChange={(e) => setROhm(+e.target.value)} />
@@ -103,7 +103,7 @@ export function RectifierLab() {
       </label>
       {load === "CC" ? (
         <label>
-          Io (A)
+          Load current (A)
           <div className="lab-slider-row">
             <input type="range" min={1} max={100} value={io} onChange={(e) => setIo(+e.target.value)} />
             <input type="number" value={io} onChange={(e) => setIo(+e.target.value)} />
@@ -113,11 +113,11 @@ export function RectifierLab() {
       ) : null}
       <label className="lab-checkbox-row">
         <input type="checkbox" checked={useLs} onChange={(e) => setUseLs(e.target.checked)} />
-        Source inductance Ls (mH)
+        Source inductance (mH)
       </label>
       {useLs ? (
         <label>
-          <span className="visually-hidden">Source inductance Ls (mH)</span>
+          <span className="visually-hidden">Source inductance (mH)</span>
           <div className="lab-slider-row">
             <input type="range" min={0.1} max={10} step={0.1} value={ls} onChange={(e) => setLs(+e.target.value)} />
             <input type="number" value={ls} onChange={(e) => setLs(+e.target.value)} />
@@ -134,16 +134,16 @@ export function RectifierLab() {
       readouts={
         <>
           <div className="card">
-            <div className="learn-code-label">Vo</div>
+            <div className="learn-code-label">Average output</div>
             <strong>{result.VoFinite ? `${result.Vo.toFixed(2)} V` : "—"}</strong>
           </div>
           <div className="card">
-            <div className="learn-code-label">Io</div>
+            <div className="learn-code-label">Average current</div>
             <strong>{result.VoFinite ? `${result.Io.toFixed(2)} A` : "—"}</strong>
           </div>
           {result.PF != null ? (
             <div className="card">
-              <div className="learn-code-label">PF</div>
+              <div className="learn-code-label">Power factor</div>
               <strong>{result.PF.toFixed(3)}</strong>
             </div>
           ) : null}
@@ -162,7 +162,7 @@ export function RectifierLab() {
       onOpenExample={openMatchingProblem}
       check={
         <p className="hint">
-          Vo is the time-average of the plotted v_o waveform; RL mode follows the gate ODE steady state.
+          The dashed line is the average of the curve. With a coil in the load, this is the current after it has settled.
         </p>
       }
     >
@@ -172,8 +172,8 @@ export function RectifierLab() {
           title: "Rectifier output",
           x: { label: "ωt", unit: "°", scale: "linear" },
           y: { label: "v", sub: "o", unit: "V", scale: "linear", ...(fixedY || {}) },
-          series: [{ id: "vo", label: "vo", points: result.points, style: "primary" }],
-          hlines: [{ y: result.Vo, label: "Vo avg" }],
+          series: [{ id: "vo", label: "output", points: result.points, style: "primary" }],
+          hlines: [{ y: result.Vo, label: "average" }],
           markers: firingMarkers(topology, alpha),
         }}
       />

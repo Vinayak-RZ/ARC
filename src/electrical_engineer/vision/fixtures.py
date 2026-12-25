@@ -13,7 +13,7 @@ def fixture_dir(cwd: Path | None = None) -> Path:
 
 def load_fixture(cwd: Path | None = None) -> dict:
     root = fixture_dir(cwd)
-    cir = (root / "fixtures" / "draft.cir").read_text()
+    cir = (root / "fixtures" / "draft.cir").read_text(encoding="utf-8")
     return {
         "cir": cir,
         "vlm": False,

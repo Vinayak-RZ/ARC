@@ -296,7 +296,7 @@ export function LaplaceView() {
         { id: "roc", label: "ROC", value: 0, text: rocText(region), reason: "Bounded by the outermost pole on the chosen side." },
         {
           id: "pfe",
-          label: "Residues |rᵢ| of H(s)",
+          label: "Partial fractions of H(s)",
           value: hPfe.terms.map(({ c }) => Math.hypot(...c)).sort((a, b) => b - a),
           text: pfeText(hPfe.terms, hPfe.direct),
           ...tf,

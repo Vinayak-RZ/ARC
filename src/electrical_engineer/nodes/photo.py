@@ -19,7 +19,7 @@ def _problem(spec: dict[str, Any]) -> dict[str, Any]:
     if run_dir:
         path = Path(run_dir) / "problem.json"
         if path.is_file():
-            return json.loads(path.read_text())
+            return json.loads(path.read_text(encoding="utf-8"))
     return {}
 
 
@@ -62,8 +62,8 @@ def draft_netlist(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any
     graph = prop.get("graph") or {"nodes": [], "edges": []}
     run_dir = spec.get("run_dir")
     if run_dir:
-        Path(run_dir, "draft.cir").write_text(cir)
-        Path(run_dir, "graph.json").write_text(json.dumps(graph))
+        Path(run_dir, "draft.cir").write_text(cir, encoding="utf-8")
+        Path(run_dir, "graph.json").write_text(json.dumps(graph), encoding="utf-8")
     return {"cir": cir, "graph": graph, "proposal": prop, **inputs}
 
 
@@ -151,7 +151,7 @@ def _solve_value(problem: dict[str, Any]) -> float | None:
         if r == 0:
             return None
         return float(problem["v"]) / r
-    if {"vin", "r1", "r2"} <= set(problem) or kind == "voltage_divider":
+    if {"vin", "r1", "r2"} <= set(problem):
         r1, r2 = float(problem["r1"]), float(problem["r2"])
         if r1 + r2 == 0:
             return None

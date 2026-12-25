@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import math
 
+import pytest
+from scipy import integrate
+
 from electrical_engineer.engines.eec301_goldens import load_exp06_golden
 from electrical_engineer.engines.smib_swing import (
     SmibCase,
@@ -14,6 +17,7 @@ from electrical_engineer.engines.smib_swing import (
     swing_derivative,
     time_to_angle_during_fault,
 )
+from electrical_engineer.nodes.sim import run_smib_swing
 
 
 def _exp06() -> dict:
@@ -76,3 +80,25 @@ def test_tc_032_unstable_rk4() -> None:
     assert verdict["verdict"].startswith("Unstable")
     out = simulate_clearing(SmibCase(), 0.32, 0.001, 2.0, "rk4")
     assert out["unstable"] is True
+
+
+@pytest.mark.parametrize("h", [5.0, 12.0])
+def test_swing_node_clearing_time_matches_ode(h: float, tmp_path) -> None:
+    out = run_smib_swing({"run_dir": str(tmp_path), "problem": {"h_mj_mva": h}}, {})
+    case = SmibCase(h_mj_mva=h)
+    dcr = math.radians(out["value"])
+    reached = lambda _t, y: y[0] - dcr
+    reached.terminal = True
+    k = math.pi * 50 / h
+    sol = integrate.solve_ivp(
+        lambda _t, y: [y[1], k * (0.9 - 0.5 * math.sin(y[0]))],
+        (0, 3), [initial_angle_pre_fault(case), 0], events=reached, rtol=1e-9, atol=1e-11,
+    )  # fmt: skip
+    assert out["psa"]["tcr_s"] == pytest.approx(sol.t_events[0][0], abs=2e-4)
+
+
+def test_swing_node_rejects_a_case_with_no_critical_angle(tmp_path) -> None:
+    problem = {"pm_pu": 0.5, "pmax_fault_pu": 1.4}
+    out = run_smib_swing({"run_dir": str(tmp_path), "problem": problem}, {})
+    assert out["ok"] is False and out["unchecked"] is True
+    assert "stable for any" in out["error"] and "value" not in out

@@ -197,6 +197,8 @@ test("preset picker lists all five goldens and starts the chosen one", async ({ 
   // New goldens may be appended; the original five stay first. allTextContents() does not wait,
   // so wait for the toolbar to render its options first.
   await expect(select.locator("option").first()).toBeAttached({ timeout: 60_000 });
+  // "Choose" is there only until the session has loaded.
+  await expect(select.locator("option", { hasText: "Choose" })).toHaveCount(0);
   const options = await select.locator("option").allTextContents();
   expect(options.slice(0, 5)).toEqual([
     "PID · DC motor",

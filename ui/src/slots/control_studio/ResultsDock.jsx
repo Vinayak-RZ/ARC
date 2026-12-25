@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Expand, X } from "lucide-react";
 import { marginLine } from "../../control-studio/marginFormat.js";
+import { marginNote } from "./marginNote.js";
 import { StepChart } from "./StepChart.jsx";
 import { StatusChip } from "./StudioToolbar.jsx";
 import { HelpButton } from "../../components/HelpButton.jsx";
@@ -24,11 +25,34 @@ function ExpandButton({ onClick, label, buttonRef }) {
   );
 }
 
+/** Arc draws a plot when it is first asked for, which takes a moment. The last one stays until the next is ready. */
 function PlotImage({ src, ts, theme, name }) {
+  const url = src ? `${src}?t=${ts}&theme=${encodeURIComponent(theme)}` : "";
+  const [shown, setShown] = useState({});
+  const have = shown.src === src;
+  useEffect(() => {
+    if (!url) return undefined;
+    const next = new Image();
+    // While values are being tuned live, only the ones that are rested on are drawn.
+    const timer = setTimeout(() => {
+      next.onload = () => setShown({ src, url });
+      next.onerror = () => setShown({ src, failed: true });
+      next.src = url;
+    }, have ? 250 : 0);
+    return () => {
+      clearTimeout(timer);
+      next.onload = null;
+      next.onerror = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `have` only sets the delay
+  }, [url, src]);
   if (!src) return <p className="cs-margins-hint">No plot.</p>;
+  const waiting = !have || (!shown.failed && shown.url !== url);
   return (
-    <div className="studio-export-plot-frame">
-      <img src={`${src}?t=${ts}&theme=${encodeURIComponent(theme)}`} alt={`${name} plot`} loading="eager" />
+    <div className="studio-export-plot-frame" aria-busy={waiting || undefined}>
+      {have && shown.url ? <img src={shown.url} alt={`${name} plot`} loading="eager" /> : null}
+      {have && shown.failed ? <p className="cs-margins-hint">This plot could not be drawn. Simulate again.</p> : null}
+      {have ? null : <span className="cs-plot-wait">Drawing…</span>}
     </div>
   );
 }
@@ -91,11 +115,8 @@ function MarginsStrip({ margins, stale }) {
   );
 }
 
-function marginNote(margins) {
-  if (!margins?.error_constants) return "";
-  return `Step error ${Number(margins.error_constants.ess_step).toPrecision(3)}${
-    margins.routh ? `, Routh ${margins.routh.stable ? "stable" : "unstable"}` : ""
-  }`;
+function responseTitle(data) {
+  return data?.input && data.input !== "step" ? `${data.input[0].toUpperCase()}${data.input.slice(1)} response` : "Step response";
 }
 
 function useUiTheme() {
@@ -178,11 +199,15 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
         {!results ? (
           <div className="studio-results-empty">
             <p className="studio-results-placeholder cs-margins-hint">
-              No results yet. Simulate to see the step response, Bode plot and stability margins.
+              {status === "Checking"
+                ? "Working out the step response and stability margins…"
+                : "No results yet. Simulate to see the step response, Bode plot and stability margins."}
             </p>
-            <button type="button" className="cs-btn cs-btn-secondary" onClick={onSimulate}>
-              Run simulation
-            </button>
+            {status === "Checking" ? null : (
+              <button type="button" className="cs-btn cs-btn-secondary" onClick={onSimulate}>
+                Run simulation
+              </button>
+            )}
           </div>
         ) : (
           <div className="studio-results-body">
@@ -197,6 +222,7 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
                 {stepData ? (
                   <StepChart
                     data={stepData}
+                    title={responseTitle(stepData)}
                     margins={margins}
                     windowS={windowS}
                     onWindowChange={pickWindow}

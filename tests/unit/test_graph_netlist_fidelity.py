@@ -143,12 +143,11 @@ def test_shorted_drawn_graph_must_not_match_analytic_peak(tmp_path: Path) -> Non
         "probe": "v(3)",
     }
     verify = finish_circuit_lab(run_dir, problem)
+    # The extra wire puts both ends of the source on ground. ngspice refuses that, so there is no number.
     sim_from_graph = simulate_graph(graph, {**problem, "cir": None}, run_dir=run_dir / "graph_only")
-    assert sim_from_graph.get("ok")
-    graph_peak = float(sim_from_graph["simulated"])
-    assert abs(graph_peak - float(meta["Vc_peak_V"])) > 0.5, (
-        f"shorted graph sim {graph_peak} too close to analytic {meta['Vc_peak_V']}"
-    )
+    assert sim_from_graph["ok"] is False and "shorted" in sim_from_graph["error"]
+    assert "simulated" not in sim_from_graph
+    assert verify["ok"] is False
     assert verify.get("mismatch") is True or verify.get("needs_review") is True
 
 

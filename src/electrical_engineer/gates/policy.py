@@ -37,7 +37,7 @@ def _rank(name: str) -> int:
 def load_toml(path: Path) -> dict:
     if not path.is_file():
         return {}
-    return tomllib.loads(path.read_text())
+    return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
 def merge_gates(global_cfg: dict, project_cfg: dict) -> dict:

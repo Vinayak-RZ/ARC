@@ -80,6 +80,14 @@ export function diagramToFlow(diagram, { issuesByBlock = {}, notes = [], highlig
   return { nodes, edges };
 }
 
+/** First free id for a new block or wire. Counting items would reuse an id after a delete. */
+export function freshId(prefix, items) {
+  const taken = new Set(items.map((i) => i.id));
+  let n = items.length + 1;
+  while (taken.has(`${prefix}${n}`)) n += 1;
+  return `${prefix}${n}`;
+}
+
 export function flowToDiagram(nodes, edges, base) {
   const blocks = nodes.map((n) => ({
     id: n.id,

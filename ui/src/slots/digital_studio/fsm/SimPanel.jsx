@@ -99,7 +99,7 @@ export function SimPanel({
               Step <strong>{playIdx < 0 ? "\u2014" : playIdx + 1}/{trace.length}</strong>
             </span>
           </p>
-          <div className="ds-scroll ds-scroll-x">
+          <div className="ds-scroll ds-scroll-x" tabIndex={0} role="group" aria-label="Timing diagram">
             <FsmTiming trace={trace} diagram={diagram} inputNames={inputNames} outputNames={outputNames} playIdx={playIdx} onPick={onPick} stale={stale} />
           </div>
         </>

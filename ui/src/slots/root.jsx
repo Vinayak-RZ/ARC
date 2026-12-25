@@ -7,7 +7,7 @@ const Canvas = lazy(() => import("./canvas/Canvas.jsx").then((m) => ({ default: 
 const Library = lazy(() => import("./library.jsx").then((m) => ({ default: m.Library })));
 const VisualGallery = lazy(() => import("./gallery.jsx").then((m) => ({ default: m.VisualGallery })));
 const ControlStudio = lazy(() =>
-  import("./control_studio/ControlStudio.jsx").then((m) => ({ default: m.ControlStudio })),
+  import("./control_studio/ControlStudioHome.jsx").then((m) => ({ default: m.ControlStudioHome })),
 );
 const DigitalStudio = lazy(() =>
   import("./digital_studio/DigitalStudio.jsx").then((m) => ({ default: m.DigitalStudio })),
@@ -76,9 +76,11 @@ function Result({ id }) {
     <article className={`answer-card${stale ? " is-stale" : ""}`} aria-live="polite">
       {error ? (
         <p className="answer-value">Run unavailable</p>
+      ) : needsReview ? (
+        <p className="answer-value">The hand answer and the simulation disagree</p>
       ) : unchecked && rows.length === 0 ? (
         <p className="answer-value">Pending verification</p>
-      ) : needsReview ? null : rows.length > 1 ? (
+      ) : rows.length > 1 ? (
         <div className="answer-lines">
           {rows.map((row) => (
             <AnswerLine key={row.name} parts={row} checked={!unchecked} />
@@ -105,7 +107,7 @@ function Result({ id }) {
             · Out of date for r{data?.lab?.revision ?? data?.lab_verify?.graph_revision ?? "?"}
           </span>
         </p>
-      ) : needsReview ? null : (
+      ) : (
         <p className="answer-line">
           {state === "Working" ? "Working…" : "Verified. This run reports no single value; see Work for the steps."}
         </p>
@@ -129,10 +131,10 @@ function Result({ id }) {
   );
 }
 
-function CanvasStub({ id }) {
+function CanvasStub({ id, data }) {
   return (
     <Suspense fallback={null}>
-      <Canvas id={id} />
+      <Canvas key={id} id={id} data={data} />
     </Suspense>
   );
 }

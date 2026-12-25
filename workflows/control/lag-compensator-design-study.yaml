@@ -7,7 +7,7 @@ sample_problem:
   k: 10
   pm_target_deg: 45
   epsilon_deg: 5
-  expected: 999.95
+  expected: 9.1293  # w = tan(40 deg), beta = 10/(w*sqrt(1 + w^2))
   tol: 0.01
 nodes:
   solve:

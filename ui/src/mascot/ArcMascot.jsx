@@ -4,22 +4,12 @@
  * <ArcMascot mode="thinking" />
  * <ArcMascot state="wink" />
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { NEUTRAL_FACE, STATE_INFO, blendFace, faceOf, render, sample } from "./engine";
 import { MascotBehaviour, seeded } from "./behaviour";
+import { useReducedMotion } from "../shell/appearance.js";
 import "./mascot.css";
-
-function useReducedMotion() {
-  const [r, setR] = useState(false);
-  useEffect(() => {
-    const m = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const f = () => setR(m.matches);
-    f();
-    m.addEventListener("change", f);
-    return () => m.removeEventListener("change", f);
-  }, []);
-  return r;
-}
 
 const RESTING = {
   ambient: "idle",
@@ -32,7 +22,34 @@ const RESTING = {
   asleep: "doze",
 };
 
-export function ArcMascot({
+/**
+ * The mascot redraws many times a second. In the app's own React tree every one of those redraws interrupts
+ * whatever else is being drawn, and a heavy page could stay on its loading state for good. So it gets a tree of its own.
+ */
+export function ArcMascot(props) {
+  const host = useRef(null);
+  const own = useRef(null);
+  useLayoutEffect(() => {
+    if (!own.current) {
+      const el = host.current.appendChild(document.createElement("span"));
+      own.current = { el, root: createRoot(el) };
+    }
+    own.current.root.render(<MascotDrawing {...props} />);
+  });
+  useEffect(() => () => {
+    const old = own.current;
+    own.current = null;
+    // React does not allow one tree to be removed while another is being drawn.
+    setTimeout(() => {
+      old?.root.unmount();
+      old?.el.remove();
+    });
+  }, []);
+  const size = props.size ?? 64;
+  return <span ref={host} className="arc-mascot-host" style={{ width: size, height: size }} />;
+}
+
+function MascotDrawing({
   mode = "ambient",
   state,
   expression,
@@ -127,10 +144,14 @@ export function ArcMascot({
       tick((n) => n + 1);
       return;
     }
+    if (small) {
+      // Twelve frames a second is plenty at this size, and lets the processor rest in between.
+      const h = setInterval(() => { if (!document.hidden) tick((v) => (v + 1) % 1e6); }, 80);
+      return () => clearInterval(h);
+    }
     let raf = 0;
-    let n = 0;
     const loop = () => {
-      if (!small || ++n % 2) tick((v) => (v + 1) % 1e6);
+      tick((v) => (v + 1) % 1e6);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);

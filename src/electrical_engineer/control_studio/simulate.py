@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from electrical_engineer.control_studio.compose import compose_closed_loop
+from electrical_engineer.control_studio.library import num_param
 from electrical_engineer.engines.control_runner import control_available
 from electrical_engineer.runner.runs import safe_join
 
@@ -15,6 +16,39 @@ def _plot_path(base: Path, theme: str) -> Path:
     if theme == "dark":
         return base.with_name(f"{base.stem}_dark{base.suffix}")
     return base
+
+
+def _source_filter(source: dict[str, Any] | None):
+    """The source as (filter, r(t)): a unit step through the filter is exactly the source signal."""
+    import control
+    import numpy as np
+
+    p = (source or {}).get("params") or {}
+    kind = (source or {}).get("type") or "step"
+    if kind == "ramp":
+        m = num_param(p, "slope", default=1.0)
+        return control.tf([m], [1.0, 0.0]), lambda t: m * t
+    a = num_param(p, "amplitude", default=1.0)
+    if kind == "sine":
+        w = 2.0 * math.pi * num_param(p, "frequency_hz", default=1.0)
+        return control.tf([a * w, 0.0], [1.0, 0.0, w * w]), lambda t: a * np.sin(w * t)
+    return control.tf([a], [1.0]), lambda t: np.full_like(t, a)
+
+
+def _error_constants(num, den, kind: str, size: float) -> dict[str, Any]:
+    """Steady-state error r - y of a stable T(s) = num/den, by the final value theorem."""
+    import numpy as np
+
+    err = np.polysub(den, num) / den[-1]  # (1 - T)*den, scaled so its last term is 1 - T(0)
+    e0 = float(err[-1])
+    tracks = abs(e0) <= 1e-6
+    out: dict[str, Any] = {
+        "ess_step": 0.0 if tracks else e0 * (size if kind == "step" else 1.0),
+        "Kp": None if tracks else (1.0 - e0) / e0,
+    }
+    if kind == "ramp":  # finite only when the step error is zero
+        out["ess_ramp"] = size * float(err[-2]) if tracks and len(err) > 1 else 0.0 if tracks else None
+    return out
 
 
 def _output_unit(diagram: dict[str, Any]) -> str:
@@ -77,7 +111,7 @@ def _interpolate_settle_time(t, y, settle_idx: int, y_ss: float, band: float) ->
     return ti + frac * (tj - ti)
 
 
-def _step_metrics(t, y, setpoint: float, window_s: float) -> dict[str, Any]:
+def _step_metrics(t, y, setpoint: float, window_s: float, *, stable: bool = True) -> dict[str, Any]:
     import numpy as np
 
     t = np.asarray(t, dtype=float)
@@ -95,7 +129,7 @@ def _step_metrics(t, y, setpoint: float, window_s: float) -> dict[str, Any]:
     tail_n = max(3, int(len(y) * 0.1))
     tail = y[-tail_n:]
     y_ss = float(tail.mean())
-    flat = float(tail.max() - tail.min()) <= 0.01 * max(abs(y_ss), 1e-9)
+    flat = stable and float(tail.max() - tail.min()) <= 0.01 * max(abs(y_ss), 1e-9)
     # Textbook definitions (Ogata, Nise, Franklin and Powell): settling time and percent
     # overshoot are measured against the FINAL value, not the setpoint. The setpoint only
     # enters through the steady-state error e_ss = (setpoint - y_ss) / setpoint.
@@ -128,10 +162,10 @@ def _step_metrics(t, y, setpoint: float, window_s: float) -> dict[str, Any]:
                 settle_idx = i
                 break
         peak = float(np.max(y)) if y_ss >= 0 else float(np.min(y))
-        over = (peak - y_ss) / abs(y_ss) * 100.0 if y_ss >= 0 else (y_ss - peak) / abs(y_ss) * 100.0
+        over = abs(peak - y_ss) / abs(y_ss) * 100.0 if abs(y_ss) > 1e-9 else None  # no percent of zero
         peak_idx = int(np.argmax(y)) if y_ss >= 0 else int(np.argmin(y))
         metrics["t_settle_s"] = _interpolate_settle_time(t, y, settle_idx, y_ss, band)
-        metrics["overshoot_pct"] = round(max(0.0, over), 2)
+        metrics["overshoot_pct"] = None if over is None else round(over, 2)
         metrics["peak_t_s"] = float(t[peak_idx])
         metrics["peak_value"] = peak
     if status == "not_settled":
@@ -156,16 +190,7 @@ def _step_metrics(t, y, setpoint: float, window_s: float) -> dict[str, Any]:
     return metrics
 
 
-def simulate(
-    diagram: dict[str, Any],
-    *,
-    run_dir: Path | None = None,
-    t_final: float | str = 10.0,
-    margins: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    if not control_available():
-        return {"ok": False, "error": "python-control missing", "unchecked": True}
-    import control
+def _draw_curves(curves: list[tuple[Path, Any, Any, str]], unit: str) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -174,40 +199,9 @@ def simulate(
     from electrical_engineer.visual_kit.design_tokens import get_theme
     from electrical_engineer.visual_kit.mpl_theme import apply_theme
 
-    sys, meta = compose_closed_loop(diagram)
-    run_dir = run_dir or safe_join(Path("runs"), "_control_studio_scratch")
-    if t_final == "auto" or t_final is None:
-        import numpy as np
-
-        t_probe = np.linspace(0, 10.0, 500)
-        t_p, y_p = control.step_response(sys, T=t_probe)
-        probe = _step_metrics(t_p, y_p, 1.0, 10.0)
-        t_final = _auto_t_final(margins, t_settle=probe.get("t_settle_s"))
-    t_final = float(t_final)
-    run_dir.mkdir(parents=True, exist_ok=True)
-    step_png = run_dir / "studio_step.png"
-    impulse_png = run_dir / "studio_impulse.png"
-    t = __import__("numpy").linspace(0, t_final, max(500, int(t_final * 50)))
-    t_step, y_step = control.step_response(sys, T=t)
-    t_imp, y_imp = control.impulse_response(sys, T=t)
-
-    setpoint = 1.0
-    unit = _output_unit(diagram)
-    metrics = _step_metrics(t_step, y_step, setpoint, t_final)
-    step_series = {
-        "t": [float(x) for x in t_step],
-        "y": [float(x) for x in y_step],
-        "setpoint": setpoint,
-        "unit": unit,
-        "metrics": metrics,
-    }
-
     for theme_name in ("light", "dark"):
         theme = get_theme(theme_name)
-        for base, tt, yy, title in (
-            (step_png, t_step, y_step, "Closed-loop step response"),
-            (impulse_png, t_imp, y_imp, "Impulse response"),
-        ):
+        for base, tt, yy, title in curves:
             path = _plot_path(base, theme_name)
             _, ax = plt.subplots(figsize=(theme.fig_w, theme.fig_h))
             apply_theme(ax, theme)
@@ -221,31 +215,77 @@ def simulate(
             plt.savefig(path, dpi=theme.dpi, facecolor=theme.canvas)
             plt.close()
 
-    y_ss = float(y_step[-1]) if len(y_step) else None
-    routh = None
-    error_constants = None
-    try:
-        import numpy as np
 
-        from electrical_engineer.engines.solvers.control import routh_hurwitz
+def simulate(
+    diagram: dict[str, Any],
+    *,
+    run_dir: Path | None = None,
+    t_final: float | str = 10.0,
+    margins: dict[str, Any] | None = None,
+    plots: bool = True,
+) -> dict[str, Any]:
+    if not control_available():
+        return {"ok": False, "error": "python-control missing", "unchecked": True}
+    import control
+    import numpy as np
 
-        den = np.atleast_1d(np.squeeze(getattr(sys, "den", []))).astype(float).tolist()
-        if den:
-            routh = routh_hurwitz(den)
-        if y_ss is not None and math.isfinite(y_ss) and abs(1.0 - y_ss) > 1e-6:
-            error_constants = {"ess_step": 1.0 - y_ss, "Kp": y_ss / (1.0 - y_ss)}
-        elif y_ss is not None:
-            error_constants = {"ess_step": 0.0, "Kp": None}
-    except (TypeError, ValueError):
-        routh = None
+    from electrical_engineer.engines.solvers.control import routh_hurwitz
+
+    sys, meta = compose_closed_loop(diagram)
+    num, den = sys.num[0][0], sys.den[0][0]
+    routh = routh_hurwitz(den.tolist())
+    stable = bool(routh["stable"])
+    source = meta.get("source")
+    kind = source["type"] if source else "step"
+    shape, reference = _source_filter(source)
+    driven = sys * shape
+    run_dir = run_dir or safe_join(Path("runs"), "_control_studio_scratch")
+    if t_final == "auto" or t_final is None:
+        t_probe = np.linspace(0, 10.0, 500)
+        t_p, y_p = control.step_response(driven, T=t_probe)
+        probe = _step_metrics(t_p, y_p, float(reference(t_p)[-1]), 10.0, stable=stable)
+        t_final = _auto_t_final(margins, t_settle=probe.get("t_settle_s"))
+    t_final = float(t_final)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    step_png = run_dir / "studio_step.png"
+    impulse_png = run_dir / "studio_impulse.png"
+    t = np.linspace(0, t_final, max(500, int(t_final * 50)))
+    t_step, y_step = control.step_response(driven, T=t)
+    t_imp, y_imp = control.impulse_response(sys, T=t)
+
+    r_step = reference(t_step)
+    setpoint = float(np.max(np.abs(r_step))) if kind == "sine" else float(r_step[-1])
+    unit = _output_unit(diagram)
+    metrics = _step_metrics(t_step, y_step, setpoint, t_final, stable=stable)
+    if kind != "step":
+        metrics["aria_summary"] = f"Closed-loop {kind} response, {y_step[-1]:.3g} at {t_final:g} s"
+    step_series = {
+        "t": [float(x) for x in t_step],
+        "y": [float(x) for x in y_step],
+        "setpoint": setpoint,
+        "unit": unit,
+        "input": kind,
+        "r": [float(x) for x in r_step],
+        "metrics": metrics,
+    }
+
+    if plots:
+        curves = [(step_png, t_step, y_step, f"Closed-loop {kind} response"), (impulse_png, t_imp, y_imp, "Impulse response")]
+        _draw_curves(curves, unit)
+
+    # The final value exists only for a stable loop driven by a step, and is T(0)*amplitude whatever the window.
+    y_ss = float(num[-1] / den[-1]) * setpoint if stable and kind == "step" else None
+    size = float(shape.num[0][0][0])
+    error_constants = _error_constants(num, den, kind, size) if stable else None
     return {
         "ok": True,
-        "unchecked": False,
+        "unchecked": bool(meta["unchecked_reasons"]),
+        "unchecked_reasons": meta["unchecked_reasons"],
         "tool": "python-control",
         "step_png": str(step_png),
         "impulse_png": str(impulse_png),
         "y_ss": y_ss,
-        "y_final": y_ss,
+        "y_final": float(y_step[-1]),
         "step_series": step_series,
         "compose": meta,
         "routh": routh,

@@ -52,3 +52,13 @@ def test_induction_torque_slip() -> None:
     }
     out = _solve("induction_torque_slip", **kw)
     assert out["value"] == pytest.approx(261.447, rel=1e-3)
+
+
+def test_maximum_efficiency_load_does_not_depend_on_present_load() -> None:
+    kw = {"kva": 100, "v_lv": 400, "v_hv": 11000, "oc_v": 400, "oc_i": 2, "oc_p": 300}
+    kw |= {"sc_v": 500, "sc_i": 5, "sc_p": 1500}
+    # Full-load HV current 9.0909 A, so Pcu,fl = 1500 (9.0909/5)^2 = 4958.68 W; sqrt(300/4958.68) = 0.24597
+    x = {f: _solve("transformer_oc_sc", load_frac=f, **kw)["result"]["x_max_efficiency"] for f in (0.5, 1.0)}
+    assert x == pytest.approx({0.5: 0.245967, 1.0: 0.245967}, abs=1e-6)
+    eta = [_solve("transformer_oc_sc", load_frac=f, **kw)["value"] for f in (0.23, 0.245967, 0.26)]
+    assert max(eta) == eta[1]

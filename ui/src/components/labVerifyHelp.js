@@ -2,7 +2,7 @@
 
 export const HELP = {
   verify: {
-    title: "Simulated vs derived",
+    title: "Simulation against the hand answer",
     intro: "Two independent answers to the same question, side by side.",
     bullets: [
       "Derived: the value worked out from formulas before any simulation.",

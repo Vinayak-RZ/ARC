@@ -1,5 +1,7 @@
 # Arc information architecture v1
 
+> November 2026 record. The pages and addresses of today are in [`../ui-ia.md`](../ui-ia.md).
+
 Authority: `uploads/PRODUCT_SPEC.md`. Refines navigation and URLs for the product shell.
 
 ## Sitemap

@@ -3,7 +3,7 @@
 This repository vendors [cursor-config-coding](https://github.com/Vinayak-RZ/cursor-config-coding) at `.cursor/` (rules, skills, MCP). Pin: see [`.cursor/VENDOR.md`](.cursor/VENDOR.md). Do not duplicate the shared SDLC in this file — point at skills by name.
 
 Product: **Arc** — a UG EE co-solver (named workflows, simulators, persistent local UI) that can do the coursework an undergrad electrical engineer is asked to do. Public name is Arc; CLI remains `electrical-engineer` until a code rename.
-GitHub: [`Vinayak-RZ/Electrical-Engineer`](https://github.com/Vinayak-RZ/Electrical-Engineer).
+GitHub: [`Vinayak-RZ/ARC`](https://github.com/Vinayak-RZ/ARC).
 
 ## What this repo is
 
@@ -11,7 +11,7 @@ A coding workspace for building and evolving that co-solver (analysis, circuits,
 
 ## Current status
 
-Product execution graph **complete through H1** on `cursor/ee-product-execution-9e9d`: CLI, YAML runner, localhost UI, MCP, recipes, eval, boot + trials. Authority remains [`docs/PID.md`](docs/PID.md), [`docs/PRD.md`](docs/PRD.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Proposed overlays **D19** (capability-first coverage) and **D20** (host loop + spawn; kernel persist/observe/hooks; local memory; BYO ingest). Providers (ngspice, YAML, FastAPI, …) are this-pass freezes, not the thesis. Do not invent EE capabilities that are not in those docs or in [`docs/CANNOT_DO.md`](docs/CANNOT_DO.md). This file is **coding SDLC**, not the student lab prompt.
+A local workspace, installed from a clone: UI (lessons, revision map, practice, problems, studios), CLI, YAML runner, MCP, recipes, eval. No desktop installer yet. What works and what does not: [`docs/STATE_OF_ARC.md`](docs/STATE_OF_ARC.md). Authority remains [`docs/PID.md`](docs/PID.md), [`docs/PRD.md`](docs/PRD.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Proposed overlays **D19** (capability-first coverage) and **D20** (host loop + spawn; kernel persist/observe/hooks; local memory; BYO ingest). Providers (ngspice, YAML, FastAPI, …) are this-pass freezes, not the thesis. Do not invent EE capabilities that are not in those docs or in [`docs/CANNOT_DO.md`](docs/CANNOT_DO.md). This file is **coding SDLC**, not the student lab prompt.
 
 ---
 

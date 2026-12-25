@@ -1,0 +1,10 @@
+.uf-contour { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 1.6; }
+.uf-arrow { stroke: var(--ee-color-muted); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.uf-arrow.is-you { stroke: var(--ee-color-primary); stroke-width: 4.5; }
+.uf-dot { fill: var(--ee-color-ink); }
+.uf-box { fill: var(--ee-color-primary-tint); fill-opacity: 0.55; stroke: var(--ee-color-primary); stroke-width: 2.6; }
+.uf-bank { fill: var(--ee-color-surface-soft); }
+.uf-wheel { fill: none; stroke: var(--ee-color-copper, #a8562a); stroke-width: 4; stroke-linecap: round; }
+.uf-turning { transform-box: fill-box; transform-origin: center; animation: uf-turn var(--turn) linear infinite; }
+@keyframes uf-turn { to { transform: rotate(var(--way)); } }
+@media (prefers-reduced-motion: reduce) { .uf-turning { animation: none; } }

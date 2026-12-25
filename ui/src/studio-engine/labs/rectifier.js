@@ -189,7 +189,7 @@ function normTopo(t) {
 
 const SQRT3 = Math.sqrt(3);
 
-/** R load: PF = P/S with IL,rms from topology (3φ full: Io,rms·√(2/3)). */
+/** R load: PF = P/S with IL,rms from topology (3φ full: Io,rms·√(2/3); 3φ half wave: Io,rms/√3). */
 export function powerFactorFromWaveform(p, points, Vo) {
   if (p.load !== "R") {
     return p.topology === "full3" ? (3 / PI) * Math.cos(rad(p.alpha_deg)) : null;
@@ -203,14 +203,10 @@ export function powerFactorFromWaveform(p, points, Vo) {
   const topo = normTopo(p.topology);
   const vLine = p.v_rms ?? (topo.endsWith("3") ? 415 : 230);
   let sVa;
-  if (topo === "hw3") {
-    return vrmsO / (SQRT3 * vLine);
-  }
-  if (topo === "full3" || topo === "semi3") {
-    const ilRms = ioRms * Math.sqrt(2 / 3);
+  if (topo.endsWith("3")) {
+    // Bridge: two of three lines carry io at any time. Half wave: one of three phases does.
+    const ilRms = ioRms * Math.sqrt((topo === "hw3" ? 1 : 2) / 3);
     sVa = SQRT3 * vLine * ilRms;
-  } else if (topo === "hw1") {
-    sVa = SQRT2 * vLine * ioRms;
   } else {
     sVa = vLine * ioRms;
   }

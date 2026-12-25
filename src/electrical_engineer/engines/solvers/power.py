@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from electrical_engineer.engines.smib_swing import equal_area_angle
 from electrical_engineer.engines.solvers.spec import Param, SolverSpec
 
 _IDMT_CURVES: dict[str, tuple[float, float]] = {
@@ -146,21 +147,14 @@ def equal_area_critical(
         raise ValueError("Pm exceeds Pmax")
     d0 = math.asin(pm_pu / pmax_pre_pu)
     dmax = math.pi - math.asin(pm_pu / pmax_post_pu)
-    p2 = pmax_fault_pu
-    p3 = pmax_post_pu
-    if abs(p3 - p2) < 1e-15:
-        raise ValueError("Pmax fault and post must differ")
-    num = pm_pu * (dmax - d0) + p3 * math.cos(dmax) - p2 * math.cos(d0)
-    cos_cr = num / (p3 - p2)
-    cos_cr = max(-1.0, min(1.0, cos_cr))
-    dcr = math.acos(cos_cr)
+    dcr = equal_area_angle(pm_pu, d0, dmax, pmax_fault_pu, pmax_post_pu)
     out = {
         "delta_cr_deg": math.degrees(dcr),
         "delta0_deg": math.degrees(d0),
         "delta_max_deg": math.degrees(dmax),
-        "cos_delta_cr": cos_cr,
+        "cos_delta_cr": math.cos(dcr),
     }
-    if abs(p2) < 1e-15 and h_s > 0:
+    if abs(pmax_fault_pu) < 1e-15 and h_s > 0:
         omega_s = 2.0 * _PI * f_hz
         out["t_cr_s"] = math.sqrt(4.0 * h_s * (dcr - d0) / (omega_s * pm_pu))
     return out

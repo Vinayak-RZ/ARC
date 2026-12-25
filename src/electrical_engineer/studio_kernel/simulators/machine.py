@@ -49,36 +49,36 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
         transformer_oc_sc,
     )
 
-    kind = str(body.get("kind") or "transformer")
+    kind = str(body.get("kind", "transformer"))
     if kind == "transformer":
         out = transformer_oc_sc(
-            float(body.get("kva") or 10),
-            float(body.get("v_lv") or 230),
-            float(body.get("v_hv") or 2300),
-            float(body.get("oc_v") or 230),
-            float(body.get("oc_i") or 2),
-            float(body.get("oc_p") or 200),
-            float(body.get("sc_v") or 120),
-            float(body.get("sc_i") or 4),
-            float(body.get("sc_p") or 300),
-            float(body.get("load_frac") or 1),
-            float(body.get("pf") or 0.8),
+            float(body.get("kva", 10)),
+            float(body.get("v_lv", 230)),
+            float(body.get("v_hv", 2300)),
+            float(body.get("oc_v", 230)),
+            float(body.get("oc_i", 2)),
+            float(body.get("oc_p", 200)),
+            float(body.get("sc_v", 120)),
+            float(body.get("sc_i", 4)),
+            float(body.get("sc_p", 300)),
+            float(body.get("load_frac", 1)),
+            float(body.get("pf", 0.8)),
         )
-        loads = [i / 10 for i in range(1, 11)]
+        loads = [i / 20 for i in range(1, 31)]  # up to half as much again as the rating
         etas = []
         for frac in loads:
             row = transformer_oc_sc(
-                float(body.get("kva") or 10),
-                float(body.get("v_lv") or 230),
-                float(body.get("v_hv") or 2300),
-                float(body.get("oc_v") or 230),
-                float(body.get("oc_i") or 2),
-                float(body.get("oc_p") or 200),
-                float(body.get("sc_v") or 120),
-                float(body.get("sc_i") or 4),
-                float(body.get("sc_p") or 300),
+                float(body.get("kva", 10)),
+                float(body.get("v_lv", 230)),
+                float(body.get("v_hv", 2300)),
+                float(body.get("oc_v", 230)),
+                float(body.get("oc_i", 2)),
+                float(body.get("oc_p", 200)),
+                float(body.get("sc_v", 120)),
+                float(body.get("sc_i", 4)),
+                float(body.get("sc_p", 300)),
                 frac,
-                float(body.get("pf") or 0.8),
+                float(body.get("pf", 0.8)),
             )
             etas.append(float(row["eta_percent"]))
         nums = {k: float(v) for k, v in out.items() if isinstance(v, (int, float)) and math.isfinite(float(v))}
@@ -95,35 +95,35 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
                     x_unit="pu",
                     y_label="η",
                     y_unit="%",
-                    markers=[{"x": float(body.get("load_frac") or 1), "label": "load"}],
+                    markers=[{"x": float(body.get("load_frac", 1)), "label": "load"}],
                 )
             ],
         }
     if kind == "induction":
-        slip = float(body.get("slip") or 0.04)
+        slip = float(body.get("slip", 0.04))
         row = induction_torque_slip(
-            float(body.get("v") or 400),
-            float(body.get("f_hz") or 50),
-            int(body.get("poles") or 4),
-            float(body.get("r1") or 0.5),
-            float(body.get("x1") or 1.2),
-            float(body.get("r2") or 0.4),
-            float(body.get("x2") or 1.2),
-            float(body.get("xm") or 40),
+            float(body.get("v", 400)),
+            float(body.get("f_hz", 50)),
+            int(body.get("poles", 4)),
+            float(body.get("r1", 0.5)),
+            float(body.get("x1", 1.2)),
+            float(body.get("r2", 0.4)),
+            float(body.get("x2", 1.2)),
+            float(body.get("xm", 40)),
             slip,
         )
         slips = [i / 100 for i in range(1, 100)]
         torques = []
         for s in slips:
             trow = induction_torque_slip(
-                float(body.get("v") or 400),
-                float(body.get("f_hz") or 50),
-                int(body.get("poles") or 4),
-                float(body.get("r1") or 0.5),
-                float(body.get("x1") or 1.2),
-                float(body.get("r2") or 0.4),
-                float(body.get("x2") or 1.2),
-                float(body.get("xm") or 40),
+                float(body.get("v", 400)),
+                float(body.get("f_hz", 50)),
+                int(body.get("poles", 4)),
+                float(body.get("r1", 0.5)),
+                float(body.get("x1", 1.2)),
+                float(body.get("r2", 0.4)),
+                float(body.get("x2", 1.2)),
+                float(body.get("xm", 40)),
                 s,
             )
             torques.append(float(trow["torque_Nm"]))
@@ -149,12 +149,12 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
         }
     if kind == "synchronous":
         row = synchronous_regulation(
-            float(body.get("v") or 230),
-            float(body.get("i") or 10),
-            float(body.get("pf") or 0.8),
-            str(body.get("pf_type") or "lag"),
-            float(body.get("xs") or 8),
-            float(body.get("ra") or 0.5),
+            float(body.get("v", 230)),
+            float(body.get("i", 10)),
+            float(body.get("pf", 0.8)),
+            str(body.get("pf_type", "lag")),
+            float(body.get("xs", 8)),
+            float(body.get("ra", 0.5)),
         )
         return {
             "ok": True,
@@ -165,23 +165,25 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
                 {
                     "title": "Phasor",
                     "vectors": [
-                        {"name": "V", "re": float(body.get("v") or 230), "im": 0},
+                        {"name": "V", "re": float(body.get("v", 230)), "im": 0},
                         {"name": "E", "re": float(row["e_re_V"]), "im": float(row["e_im_V"])},
-                        {"name": "jXs I", "re": float(row["e_re_V"]) - float(body.get("v") or 230), "im": float(row["e_im_V"])},
+                        {"name": "I (Ra + jXs)", "re": float(row["e_re_V"]) - float(body.get("v", 230)), "im": float(row["e_im_V"])},
                     ],
                 }
             ],
         }
     if kind == "dc":
-        v = float(body.get("v") or 220)
-        ra = float(body.get("ra") or 0.5)
-        kt = float(body.get("kt") or 1.2)
-        t_load = float(body.get("t_load") or 20)
-        ia = t_load / kt if kt else 0.0
+        v = float(body.get("v", 220))
+        ra = float(body.get("ra", 0.5))
+        kt = float(body.get("kt", 1.2))
+        t_load = float(body.get("t_load", 20))
+        if kt <= 0:
+            raise ValueError("kt must be positive")
+        ia = t_load / kt
         ea = v - ia * ra
-        omega = ea / kt if kt else 0.0
+        omega = ea / kt
         ts = [t_load * i / 20 for i in range(21)]
-        speeds = [(v - (t / kt) * ra) / kt if kt else 0.0 for t in ts]
+        speeds = [(v - (t / kt) * ra) / kt for t in ts]
         return {
             "ok": True,
             "tool": "machine-model",

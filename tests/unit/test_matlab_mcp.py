@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from electrical_engineer.matlab_mcp import (
+    MatlabMcpError,
     MatlabMissing,
     call_tool,
     matlab_bin,
@@ -114,3 +115,31 @@ def test_run_simulink_stub_not_checked(monkeypatch: pytest.MonkeyPatch, tmp_path
     assert out["cannot_do"] == "CD-SIMULINK-PLANT"
     assert "5.0" not in str(out.get("output") or "")
 
+
+CHATTY = """
+import json, sys, time
+for line in sys.stdin:
+    msg = json.loads(line)
+    if "id" not in msg:
+        continue
+    sys.stderr.write("log " * 50000)
+    print(json.dumps({"jsonrpc": "2.0", "method": "notifications/message", "params": {"data": "starting"}}), flush=True)
+    if msg["method"] == "tools/call" and msg["params"]["arguments"].get("code") == "slow":
+        time.sleep(30)
+    print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": {"content": [{"type": "text", "text": "\u03c9 = 42"}]}}, ensure_ascii=True), flush=True)
+"""
+
+
+def test_a_server_that_logs_a_lot_still_answers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    server = tmp_path / "chatty.py"
+    server.write_text(CHATTY, encoding="utf-8")
+    monkeypatch.setenv("EE_MATLAB_MCP_BIN", str(server))
+    assert "42" in result_text(call_tool("evaluate_matlab_code", {"code": "x"}, timeout=20))
+
+
+def test_a_silent_server_times_out(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    server = tmp_path / "slow.py"
+    server.write_text(CHATTY, encoding="utf-8")
+    monkeypatch.setenv("EE_MATLAB_MCP_BIN", str(server))
+    with pytest.raises(MatlabMcpError, match="timeout"):
+        call_tool("evaluate_matlab_code", {"code": "slow"}, timeout=3)

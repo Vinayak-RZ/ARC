@@ -5,9 +5,10 @@ import { PageHeader } from "../components/PageHeader.jsx";
 import { renderSlot } from "../slots/registry.js";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
 import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
-import { SyllabusStudio } from "../studio-engine/SyllabusStudio.jsx";
+import { Bench } from "../studio-engine/bench/Bench.jsx";
+import { BENCH } from "../studio-engine/bench/fields.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
-import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
+import { LAB_REGISTRY, LAB_TITLES } from "../studio-engine/labs/registry.js";
 
 const LAB_LOADERS = {
   rectifier: () => import("../studio-engine/labs/RectifierLab.jsx"),
@@ -55,7 +56,7 @@ function BuildStudio({ studio, onOpen }) {
             <li key={t}>{t}</li>
           ))}
         </ul>
-        <button type="button" className="rv-link rv-studio-open" onClick={onOpen} aria-label={`Open ${studio.title}`}>
+        <button type="button" className="rv-link rv-studio-open" onClick={onOpen} aria-label={`Open studio: ${studio.title}`}>
           Open studio <ArrowRight size={14} aria-hidden />
         </button>
       </div>
@@ -119,6 +120,9 @@ export function StudioPage({ onNavigate }) {
 
   const inWorkspace = tab !== "home" && tab !== "diagrams";
 
+  // The top bar shows the name; this says it to a screen reader. The small studios carry their own.
+  const name = tab === "labs" ? LAB_TITLES[lab] : BENCH[tab] ? "" : STUDIO_WORKSPACES.find((w) => w.tab === (tab === "timing" ? "digital" : tab))?.title;
+
   return (
     <div className={`studio-page page-column${inWorkspace ? " studio-page-workspace" : " studio-home"}`}>
       {!inWorkspace ? (
@@ -126,7 +130,7 @@ export function StudioPage({ onNavigate }) {
           className="studio-home-header"
           title="Studios"
         />
-      ) : null}
+      ) : name ? <h1 className="visually-hidden">{name}</h1> : null}
 
       {tab === "home" || tab === "diagrams" ? (
         <div className="rv-studios">
@@ -229,7 +233,7 @@ export function StudioPage({ onNavigate }) {
       ) : null}
 
       {["machine", "power", "smith", "bridge", "circuit", "meter"].includes(tab) ? (
-        <SyllabusStudio kind={tab} />
+        <Bench key={tab} studio={tab} onNavigate={onNavigate} />
       ) : null}
     </div>
   );

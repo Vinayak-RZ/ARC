@@ -5,7 +5,10 @@ import { PageHeader } from "../components/PageHeader.jsx";
 import { packLabel } from "../lib/packLabels.js";
 import { useCurriculum } from "../hooks/useLearn.js";
 import { useLayout } from "../store.js";
+import { ExplorePage } from "../explore/ExplorePage.jsx";
 
+const PracticePaper = lazy(() => import("../revision/PracticePaper.jsx").then((m) => ({ default: m.PracticePaper })));
+const FormulaSheet = lazy(() => import("../revision/FormulaSheet.jsx").then((m) => ({ default: m.FormulaSheet })));
 const RevisionMap = lazy(() => import("../revision/RevisionMap.jsx").then((m) => ({ default: m.RevisionMap })));
 
 /** Four ways to show the same revision data, while the team decides which to keep. The first is the default. */
@@ -44,7 +47,7 @@ function Bone({ className = "" }) {
 
 export function LearnSkeleton() {
   return (
-    <div className="page-column learn-page" aria-busy="true" aria-label="Loading curriculum">
+    <div className="page-column learn-page" role="status" aria-busy="true" aria-label="Loading curriculum">
       <header className="page-header page-header-row learn-header">
         <div className="page-header-copy">
           <Bone className="learn-bone-title" />
@@ -167,16 +170,11 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
     [data, sem],
   );
 
-  if (loading) {
+  // Only the semesters need the course list. Explore and the map load by themselves.
+  if (loading && tab === "semesters") {
     return <LearnSkeleton />;
   }
-  if (error || !data) {
-    return (
-      <div className="page-column learn-page">
-        <MascotState kind="error" title="Could not load curriculum" actionLabel="Retry" onAction={reload} />
-      </div>
-    );
-  }
+  const failed = Boolean(error || !data);
 
   const hasMaterial = (subj) => (subj.notes || []).some((n) => n.available);
   const withMaterial = (semester?.subjects || []).filter(hasMaterial);
@@ -192,10 +190,13 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
 
       <div className="learn-toolbar">
         <div className="rv-segmented" role="tablist" aria-label="Learn sections">
-          <button type="button" role="tab" aria-selected={tab !== "revision"} aria-pressed={tab !== "revision"} onClick={() => onNavigate?.({ view: "learn" })}>
+          <button type="button" role="tab" aria-selected={tab === "semesters"} onClick={() => onNavigate?.({ view: "learn" })}>
             Semesters
           </button>
-          <button type="button" role="tab" aria-selected={tab === "revision"} aria-pressed={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
+          <button type="button" role="tab" aria-selected={tab === "explore"} onClick={() => onNavigate?.({ view: "learn", tab: "explore" })}>
+            Explore
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
             Revision map
           </button>
         </div>
@@ -209,7 +210,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
           </div>
         ) : null}
 
-      {tab !== "revision" ? (
+      {tab === "semesters" && !failed ? (
       <div
         className="learn-semester-rail"
         role="tablist"
@@ -227,14 +228,13 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
             type="button"
             role="tab"
             aria-selected={sem === n}
-            aria-label={n === current ? `Semester ${n}, current` : `Semester ${n}`}
             tabIndex={sem === n ? 0 : -1}
             className={sem === n ? "chip is-pressed" : "chip"}
             onClick={() => setSem(n)}
           >
             Sem {n}
             {n === current ? (
-              <span className="learn-now" aria-hidden="true">
+              <span className="learn-now">
                 Now
               </span>
             ) : null}
@@ -246,10 +246,22 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
       </div>
       </div>
 
-      {tab === "revision" ? (
+      {tab === "explore" ? (
+        <ExplorePage lessonId={focus} onNavigate={onNavigate} />
+      ) : tab === "formulas" ? (
+        <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
+          <FormulaSheet subjectId={focus} onNavigate={onNavigate} />
+        </Suspense>
+      ) : tab === "paper" ? (
+        <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
+          <PracticePaper focus={focus} onNavigate={onNavigate} />
+        </Suspense>
+      ) : tab === "revision" ? (
         <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
           <RevisionMap onNavigate={onNavigate} focus={focus} viewMode={viewMode} />
         </Suspense>
+      ) : failed ? (
+        <MascotState kind="error" title="Your courses did not load" actionLabel="Try again" onAction={reload} />
       ) : !semester?.subjects?.length ? (
         <p className="hint">No subjects listed for this semester.</p>
       ) : (
@@ -274,7 +286,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
         </>
       )}
 
-      {tab !== "revision" ? (
+      {tab === "semesters" ? (
       <p className="learn-footer">
         <button type="button" className="rv-link" onClick={onOpenAchievements}>
           Achievements

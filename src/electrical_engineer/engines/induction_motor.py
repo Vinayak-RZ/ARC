@@ -10,6 +10,14 @@ def _n_sync_rpm(f_hz: float, poles: int) -> float:
     return 120.0 * f_hz / poles
 
 
+def given(problem: dict[str, Any], *names: str) -> float:
+    """First of `names` the problem gives; an explicit 0 counts, a missing input is an error."""
+    for name in names:
+        if problem.get(name) is not None:
+            return float(problem[name])
+    raise ValueError(f"missing {names[0]}")
+
+
 def slip_at_max_torque(
     r2p: float,
     x2p: float,
@@ -25,17 +33,24 @@ def slip_at_max_torque(
 
 
 def solve_induction_motor(problem: dict[str, Any]) -> dict[str, float]:
-    f_hz = float(problem.get("f_hz", 50.0))
-    poles = int(problem.get("poles", 4))
-    v_ll = float(problem.get("v_line_v") or problem.get("v_ll") or 415.0)
-    connection = str(problem.get("connection", "star")).lower()
-    v_ph = v_ll / math.sqrt(3.0) if connection.startswith("star") or connection == "y" else v_ll
-    r1 = float(problem["r1_ohm"])
-    x1 = float(problem["x1_ohm"])
-    r2p = float(problem.get("r2p_ohm") or problem.get("r2_prime_ohm") or problem["r2_ohm"])
-    x2p = float(problem.get("x2p_ohm") or problem.get("x2_prime_ohm") or problem["x2_ohm"])
-    xm = float(problem["xm_ohm"])
-    slip = float(problem.get("slip", 0.04))
+    f_hz = given(problem, "f_hz")
+    poles = int(given(problem, "poles"))
+    v_ll = given(problem, "v_line_v", "v_ll")
+    connection = str(problem.get("connection", "star")).strip().lower()
+    if connection in {"star", "wye", "y"}:
+        v_ph = v_ll / math.sqrt(3.0)
+    elif connection in {"delta", "mesh", "d"}:
+        v_ph = v_ll
+    else:
+        raise ValueError(f"connection must be star/wye or delta, got {connection!r}")
+    r1 = given(problem, "r1_ohm")
+    x1 = given(problem, "x1_ohm")
+    r2p = given(problem, "r2p_ohm", "r2_prime_ohm", "r2_ohm")
+    x2p = given(problem, "x2p_ohm", "x2_prime_ohm", "x2_ohm")
+    xm = given(problem, "xm_ohm")
+    slip = given(problem, "slip")
+    if slip == 0 or poles <= 0 or f_hz <= 0:
+        raise ValueError("slip must be nonzero; poles and f_hz must be positive")
 
     n_sync = _n_sync_rpm(f_hz, poles)
     rpm = n_sync * (1.0 - slip)

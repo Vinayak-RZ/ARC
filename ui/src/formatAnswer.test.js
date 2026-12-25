@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { answerPartsFromRow, buildAnswerRows, runHeadline } from "./formatAnswer.js";
+import { answerPartsFromRow, buildAnswerRows, runHeadline, findThe } from "./formatAnswer.js";
 
 describe("answerPartsFromRow", () => {
   it("formats Vo with volts", () => {
@@ -68,5 +68,36 @@ describe("buildAnswerRows", () => {
     );
     assert.equal(rows[0].name, "Relay time t");
     assert.equal(rows[0].unit, "s");
+  });
+});
+
+describe("answers that carry their own name and unit", () => {
+  const show = (value, quantity, unit) => runHeadline({ recipe_id: "x", value, quantity, unit }, {});
+  it("uses them, and never guesses from words", () => {
+    assert.equal(show(12, "Peak current", "A"), "Peak current = 12.00 A");
+    assert.equal(answerPartsFromRow("Peak current", 12).unit, "");
+    assert.equal(answerPartsFromRow("Settling time constant", 3).unit, "");
+  });
+  it("never rounds a small answer to zero", () => {
+    assert.equal(show(0.0012, "Current", "A"), "Current = 1.20 mA");
+    assert.equal(show(8.79e-9, "Capacitance", "F/km"), "Capacitance = 8.79 nF/km");
+    assert.equal(show(-0.0595238, "Frequency change", "Hz"), "Frequency change = -0.05952 Hz");
+    assert.equal(show(0.002, "Gain", ""), "Gain = 0.002");
+    assert.equal(show(0, "Error", ""), "Error = 0");
+  });
+  it("shortens large ones", () => {
+    assert.equal(show(2.5e9, "Rate of rise", "V/s"), "Rate of rise = 2.50 GV/s");
+    assert.equal(show(1450, "Speed", "rpm"), "Speed = 1450.00 rpm");
+  });
+});
+
+describe("a question asks for its answer in a sentence", () => {
+  it("whether the answer has a name, a symbol or is a count", () => {
+    assert.equal(findThe("Average output voltage"), "Find the average output voltage");
+    assert.equal(findThe("Gain"), "Find the gain");
+    assert.equal(findThe("Size of Y₂₂, per unit"), "Find the size of Y₂₂, per unit");
+    assert.equal(findThe("Kp"), "Find Kp");
+    assert.equal(findThe("f(t)"), "Find f(t)");
+    assert.equal(findThe("Poles in the right half plane"), "How many poles are in the right half plane?");
   });
 });

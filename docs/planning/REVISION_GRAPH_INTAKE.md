@@ -7,8 +7,8 @@
 
 | Source | Size | How it was read |
 |---|---|---|
-| `D:\Downloads\EE sem 5.zip` (also release asset `EE.sem.5.zip`) | 383 MB, 174 files | File list only |
-| `D:\Downloads\sem3.zip` (also release asset `sem3.zip`) | 605 MB, 181 files | File list only |
+| `EE sem 5.zip` (also release asset `EE.sem.5.zip`) | 383 MB, 174 files | File list only |
+| `sem3.zip` (also release asset `sem3.zip`) | 605 MB, 181 files | File list only |
 | Release `v1.0.0` ("EE28"), asset `SEM.1.zip` | 1.56 GB, 301 entries | Remote file list via HTTP range requests. Not downloaded. |
 | Release `v1.0.0`, asset `SEM.4.zip` | 1.33 GB, 176 entries | Remote file list via HTTP range requests. Not downloaded. |
 | IIT Roorkee EE department site, [Programme Structures](https://iitr.ac.in/Departments/Electrical%20Engineering%20Department/Academics/Programmes%20Structures.html) | 4 PDFs, 3.2 MB | Downloaded, text extracted |

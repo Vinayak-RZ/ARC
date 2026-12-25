@@ -18,3 +18,12 @@ def test_ok_schematic() -> None:
 
 def test_bad_schema() -> None:
     assert validate_diagram({"schema": "x", "panels": []})
+
+
+def test_wire_needs_a_terminal_that_exists() -> None:
+    panel = {
+        "kind": "schematic",
+        "components": [{"id": "d1", "type": "diode", "at": [0, 0]}, {"id": "r", "type": "resistor", "at": [4, 0]}],
+        "wires": [{"from": "d1.b", "to": "r.a"}],
+    }
+    assert validate_diagram({"schema": SCHEMA, "panels": [panel]}) == ["panels[0]: no terminal d1.b"]

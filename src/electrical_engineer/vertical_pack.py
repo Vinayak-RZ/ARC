@@ -33,14 +33,19 @@ def load_manifest() -> dict[str, Any]:
     return json.loads((repo_root() / MANIFEST_REL).read_text(encoding="utf-8"))
 
 
-def _mcp_command_block(arc_root: Path) -> dict[str, Any]:
+def _mcp_command_block(arc_root: Path, into: Path) -> dict[str, Any]:
+    """How an assistant starts Arc. The project is named: not every assistant starts servers in it."""
+    into = into.resolve()
+    # Settings in the home folder serve every project, so they cannot name one.
+    serve = ["mcp"] if into == Path.home().resolve() else ["mcp", "--project", str(into)]
     exe = find_program("electrical-engineer")
     if exe:
-        return {"command": exe, "args": ["mcp"]}
+        return {"command": exe, "args": serve}
     # ponytail: homework may only have the checkout + uv
     return {
         "command": find_program("uv") or "uv",
-        "args": ["run", "--directory", str(arc_root), "electrical-engineer", "mcp"],
+        # uv's --project keeps the working folder; --directory would move into Arc's own.
+        "args": ["run", "--project", str(arc_root), "electrical-engineer", *serve],
     }
 
 
@@ -252,7 +257,7 @@ def install_pack(into: Path, host: str = "all") -> list[Path]:
     for path in (f"{STATE_DIR}/{STATE_NAME}", *(f".{name}/{sub}" for name in chosen for sub in ("agents", "skills"))):
         stay_inside(target, target / path)
     # Every settings file is merged before the first write, so a refusal leaves the folder alone.
-    settings = [_merged_mcp(target, name, _mcp_command_block(arc_root)) for name in chosen]
+    settings = [_merged_mcp(target, name, _mcp_command_block(arc_root, target)) for name in chosen]
     written: list[Path] = []
     written.extend(install_agents(target, host=host))
     for name in chosen:
@@ -369,15 +374,17 @@ def matlab_status() -> dict[str, Any]:
 def doctor() -> dict[str, Any]:
     from electrical_engineer.engines.control_runner import control_available
     from electrical_engineer.engines.power_runner import pandapower_available
-    from electrical_engineer.engines.spice_runner import spice_available
+    from electrical_engineer.engines.spice_runner import simulator_status
     from electrical_engineer.matlab_mcp import matlab_bin, simulink_extension
 
     manifest_ok = (repo_root() / MANIFEST_REL).is_file()
     mcp_probe = _probe_mcp_tools()
+    spice = simulator_status()["backend"]
     return {
         "pack_manifest": manifest_ok,
         "engines": {
-            "ngspice": spice_available(),
+            "ngspice": spice == "ngspice",
+            "ltspice": spice == "ltspice",
             "python_control": control_available(),
             "pandapower": pandapower_available(),
         },

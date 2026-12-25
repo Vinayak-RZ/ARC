@@ -45,9 +45,14 @@ def _parse_text(path: Path) -> ParseResult:
     text = path.read_text(encoding="utf-8", errors="replace")
     figures: list[FigureBlock] = []
     for cap, rel in _MD_IMAGE.findall(text):
-        # Only a relative link is looked up on disk.
+        # Only a short, plain relative link is looked up on disk.
         fig = rel
-        if not (PureWindowsPath(rel).anchor or ":" in rel or "\0" in rel):
+        if (
+            not (PureWindowsPath(rel).anchor or ":" in rel or "\0" in rel)
+            and len(rel) <= 260
+            and "\n" not in rel
+            and "![" not in rel
+        ):
             local = (path.parent / rel).resolve()
             fig = str(local) if local.is_file() else rel
         figures.append(FigureBlock(path=fig, caption=cap.strip()))

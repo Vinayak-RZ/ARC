@@ -14,9 +14,8 @@ test("dc-dc studio: agent result, then a human duty change", async ({ page, requ
   expect(agentBody.figures?.length).toBeGreaterThan(0);
 
   await page.goto(`${BASE}/?view=studio&tab=dcdc`);
-  await page.getByLabel("duty").fill("0.25");
-  await page.getByRole("button", { name: "Simulate" }).click();
-  await expect(page.getByText("Inductor current, one period")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("vo_v")).toBeVisible();
-  await expect(page.getByText("3.000")).toBeVisible();
+  await page.getByLabel("Duty, 0 to 1").fill("0.25");
+  const out = page.locator(".pe-readout-strip > div", { hasText: "Output (V)" }).locator("dd");
+  await expect(out).toHaveText("3.00", { timeout: 20_000 });
+  await expect(page.getByText("Inductor current", { exact: true })).toBeVisible();
 });

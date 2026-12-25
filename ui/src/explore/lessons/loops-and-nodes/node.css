@@ -1,0 +1,7 @@
+.nd-wire { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 3; }
+.nd-end { fill: var(--ee-color-ink); }
+.nd-in { fill: var(--ee-color-primary); }
+.nd-out { fill: var(--ee-color-copper, #a8562a); }
+.nd-point { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 3; }
+.nd-point.is-done { stroke: var(--ee-color-primary); }
+.cx-chart .nd-volts { font-size: 22px; font-weight: 650; fill: var(--ee-color-ink); font-variant-numeric: tabular-nums; }

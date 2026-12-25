@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { MAX_POINTS } from "../spec.js";
 import { niceTicks, logTicks } from "../math/ticks.js";
-import { waveformBounds } from "./waveformBounds.js";
+import { equalBounds, waveformBounds } from "./waveformBounds.js";
 
 const STYLE_COLOR = {
   primary: "var(--ee-color-primary)",
@@ -10,7 +10,7 @@ const STYLE_COLOR = {
   "muted-dashed": "var(--ee-color-muted)",
 };
 
-const PAD = { l: 58, r: 20, t: 20, b: 38 };
+const PAD = { l: 58, r: 60, t: 20, b: 38 }; // names of curves and lines go in the right margin
 
 function mapX(x, xMin, xMax, w, log) {
   const innerW = w - PAD.l - PAD.r;
@@ -101,7 +101,7 @@ export function Waveform({ panel }) {
     return () => ro.disconnect();
   }, []);
 
-  const bounds = useMemo(
+  const fitted = useMemo(
     () => waveformBounds(series, panel),
     [series, panel.x?.scale, panel.y?.scale, panel.y?.min, panel.y?.max],
   );
@@ -110,18 +110,30 @@ export function Waveform({ panel }) {
     return <p className="hint">Waveform has too many points (max {MAX_POINTS}).</p>;
   }
 
+  const { w, h } = size;
+  const bounds = panel.equal ? equalBounds(fitted, w - PAD.l - PAD.r, h - PAD.t - PAD.b) : fitted;
   const logX = panel.x?.scale === "log";
   const logY = panel.y?.scale === "log";
   const xt = logX ? logTicks(bounds.xMin, bounds.xMax) : niceTicks(bounds.xMin, bounds.xMax, 5);
   const yt = logY ? logTicks(bounds.yMin, bounds.yMax) : niceTicks(bounds.yMin, bounds.yMax, 5);
-  const { w, h } = size;
+  // Each name sits level with the end of its curve, moved down when it would cover the one above.
+  const names = [
+    ...series.filter((s) => s.points?.length).map((s) => ({ id: s.id, label: s.label ?? s.id, at: s.points[s.points.length - 1][1], color: STYLE_COLOR[s.style || "primary"] })),
+    ...(panel.hlines || []).map((l, i) => ({ id: `line${i}`, label: l.label, at: l.y, color: "var(--ee-color-body)" })),
+  ]
+    .filter((n) => n.label)
+    .map((n) => ({ ...n, y: mapY(n.at, bounds.yMin, bounds.yMax, h, logY) }))
+    .sort((p, q) => p.y - q.y);
+  names.forEach((n, i) => {
+    if (i) n.y = Math.max(n.y, names[i - 1].y + 14);
+  });
   const xTitle = [panel.x?.label, panel.x?.unit].filter(Boolean).join(" (");
   const xAxis = panel.x?.unit ? `${xTitle})` : panel.x?.label || "x";
 
   return (
     <div className="se-waveform">
       <div className="se-waveform-head">
-        {panel.title ? <h4 className="se-waveform-title">{panel.title}</h4> : null}
+        {panel.title ? <h4 aria-level={2} className="se-waveform-title">{panel.title}</h4> : null}
         <span className="se-waveform-axes" aria-hidden>
           <AxisLabel axis={panel.y} /> vs <AxisLabel axis={panel.x} />
         </span>
@@ -173,9 +185,6 @@ export function Waveform({ panel }) {
           return (
             <g key={i}>
               <line x1={PAD.l} y1={y} x2={w - PAD.r} y2={y} stroke="var(--ee-color-muted)" strokeDasharray="4 4" />
-              <text x={w - PAD.r} y={y - 4} textAnchor="end" fontSize={11} fill="var(--ee-color-body)">
-                {hl.label}
-              </text>
             </g>
           );
         })}
@@ -184,7 +193,7 @@ export function Waveform({ panel }) {
           return (
             <g key={i}>
               <line x1={x} y1={PAD.t} x2={x} y2={h - PAD.b} stroke="var(--ee-color-copper)" strokeDasharray="3 3" />
-              <text x={x + 4} y={PAD.t + 12} fontSize={11} fill="var(--ee-color-copper)">
+              <text x={x + 4} y={PAD.t + 12 + (i % 2) * 14} fontSize={11} fill="var(--ee-color-copper)">
                 {m.label}
               </text>
             </g>
@@ -202,7 +211,22 @@ export function Waveform({ panel }) {
               })
               .join(" ");
             const style = s.style || "primary";
-            const last = pts[pts.length - 1];
+            if (s.stems || s.dots) {
+              const zero = mapY(logY ? bounds.yMin : 0, bounds.yMin, bounds.yMax, h, logY);
+              return (
+                <g key={s.id} style={{ color: STYLE_COLOR[style] }}>
+                  {pts.map((p) => {
+                    const [x, y] = [mapX(p[0], bounds.xMin, bounds.xMax, w, logX), mapY(p[1], bounds.yMin, bounds.yMax, h, logY)];
+                    return (
+                      <g key={p[0]}>
+                        {s.stems ? <line x1={x} y1={zero} x2={x} y2={y} stroke="currentColor" strokeWidth={1.75} /> : null}
+                        <circle cx={x} cy={y} r={3.5} fill="currentColor" />
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
             return (
               <g key={s.id}>
                 <path
@@ -213,18 +237,15 @@ export function Waveform({ panel }) {
                   strokeDasharray={style === "muted-dashed" ? "6 4" : undefined}
                   vectorEffect="non-scaling-stroke"
                 />
-                <text
-                  x={mapX(last[0], bounds.xMin, bounds.xMax, w, logX)}
-                  y={mapY(last[1], bounds.yMin, bounds.yMax, h, logY) - 6}
-                  fontSize={12}
-                  fill={STYLE_COLOR[style]}
-                >
-                  {s.label || s.id}
-                </text>
               </g>
             );
           })}
         </g>
+        {names.map((n) => (
+          <text key={n.id} x={w - PAD.r + 5} y={n.y} dominantBaseline="middle" fontSize={12} fill={n.color}>
+            {n.label}
+          </text>
+        ))}
         <text x={w / 2} y={h - 6} textAnchor="middle" fontSize={12} fill="var(--ee-color-body)">
           {xAxis}
         </text>
@@ -237,7 +258,7 @@ export function Waveform({ panel }) {
             <tr>
               <th>{panel.x?.label || "x"}</th>
               {series.map((s) => (
-                <th key={s.id}>{s.label || s.id}</th>
+                <th key={s.id}>{s.label || panel.y?.label || s.id}</th>
               ))}
             </tr>
           </thead>

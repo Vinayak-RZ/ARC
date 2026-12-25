@@ -58,7 +58,7 @@
 .rm-keys kbd { font: 600 12px var(--ee-font-mono, ui-monospace, monospace); padding: 1px 6px; border: 1px solid var(--ee-color-hairline-strong); border-radius: 5px; background: var(--ee-color-surface-soft); color: var(--ee-color-ink); }
 
 /* ---- body ---- */
-.rm-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--rv-panel-w); gap: 16px; min-height: 0; flex: 1; align-items: stretch; }
+.rm-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--rv-panel-w); gap: 16px; min-height: 0; flex: 1; align-items: stretch; }
 .rm-canvas { position: relative; min-height: 560px; height: clamp(520px, calc(100vh - 270px), 880px); border: 1px solid var(--ee-color-hairline); border-radius: var(--rv-r-surface); background: var(--ee-color-surface-card); overflow: hidden; }
 .rm-canvas .react-flow { background: transparent; }
 .rm-canvas .react-flow__controls { box-shadow: none; border: 1px solid var(--ee-color-hairline-strong); border-radius: 10px; overflow: hidden; }
@@ -230,13 +230,6 @@
 
 /* formulas */
 .rm-formula-block { display: grid; gap: 6px; }
-.rm-formulas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.rm-formulas li { display: grid; gap: 1px; padding: 7px 10px 6px; border-radius: 10px; background: var(--ee-color-surface-soft); border: 1px solid var(--ee-color-hairline); }
-.rm-formula-label { font-size: 11.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ee-color-muted); }
-.rm-formula-tex { overflow-x: auto; overflow-y: hidden; color: var(--ee-color-ink); }
-.rm-formula-tex .katex-display { margin: 2px 0; text-align: left; }
-.rm-formula-tex .katex-display > .katex { text-align: left; }
-.rm-formulas.is-large .katex { font-size: 1.22em; }
 
 @media (max-width: 860px) {
   .rm-body { grid-template-columns: minmax(0, 1fr); }

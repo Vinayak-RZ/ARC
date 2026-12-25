@@ -1,0 +1,22 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * rc
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 3
+                                      * rc
+                                      AC Analysis
+--------------------------------------------------------------------------------
+Index   frequency       _arc_out
+--------------------------------------------------------------------------------
+0	1.000000000e+02	4.233665080e+00
+1	2.000000000e+02	3.113384961e+00
+2	3.000000000e+02	2.343248959e+00
+Note: Simulation executed from .control section
+
+Note: v1: has no value, DC 0 assumed

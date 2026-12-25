@@ -37,10 +37,10 @@ for (const theme of ["light", "dark"]) {
   test(`home thumbnail well is visible against its tile (${theme})`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem("arc-theme", t), theme);
     await page.goto(`${BASE}/`);
-    await page.waitForSelector(".example-card .example-thumb-bg");
+    await page.waitForSelector(".rv-shot .example-thumb-bg");
     const r = await page.evaluate(() => {
-      const card = document.querySelector(".example-card")!;
-      const well = document.querySelector(".example-card .example-thumb-bg")!;
+      const card = document.querySelector(".rv-shot")!;
+      const well = document.querySelector(".rv-shot .example-thumb-bg")!;
       return { tile: getComputedStyle(card).backgroundColor, well: getComputedStyle(well).fill };
     });
     const ratio = cr(parse(r.tile), parse(r.well));

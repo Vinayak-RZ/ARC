@@ -8,6 +8,7 @@ from electrical_engineer.engines import ee_v2_solvers as v2
 from electrical_engineer.engines.ed_lambda import EdCase
 from electrical_engineer.engines.power_runner import _parse_complex
 from electrical_engineer.engines.solvers import SPECS, build_kwargs
+from electrical_engineer.engines.solvers.spec import read_num, unit_factor
 
 DEFAULT_VALUE_KEY: dict[str, str] = {
     "rc_step": "vc_V",
@@ -37,10 +38,7 @@ SOLVER_IDS = frozenset(DEFAULT_VALUE_KEY)
 def _num(problem: dict[str, Any], key: str, default: float | None = None) -> float:
     if key not in problem and default is not None:
         return default
-    raw = problem[key]
-    if isinstance(raw, dict):
-        return float(raw["value"])
-    return float(raw)
+    return read_num(key, problem[key])
 
 
 def _units_spec(problem: dict[str, Any]) -> Any:
@@ -58,11 +56,10 @@ def _optional_num(problem: dict[str, Any], key: str, default: float) -> float:
 
 def _complex_val(problem: dict[str, Any], key: str) -> complex:
     raw = problem.get(key, 0j)
-    if isinstance(raw, dict):
-        raw = raw.get("value", raw.get("re", 0))
-    if isinstance(raw, complex):
-        return raw
-    return _parse_complex(raw)
+    if not isinstance(raw, dict):
+        return _parse_complex(raw)
+    z = _parse_complex(raw["value"]) if "value" in raw else complex(float(raw["re"]), float(raw.get("im", 0)))
+    return z * unit_factor(key, raw.get("unit"))
 
 
 _ALIASES = {
@@ -86,7 +83,6 @@ def solve_ee_v2(problem: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"unknown or missing ee_v2 solver {sid!r}")
     result = _call_solver(sid, problem)
     value_key = str(problem.get("value_key") or DEFAULT_VALUE_KEY[sid])
-    unit = problem.get("unit") or _default_unit(sid, value_key)
     if sid == "breakaway_real_axis":
         pts = list(result.get("breakaway_sigma", []))
         target = problem.get("pick_sigma")
@@ -94,14 +90,19 @@ def solve_ee_v2(problem: dict[str, Any]) -> dict[str, Any]:
             value = float(min(pts, key=lambda p: abs(p - float(target))))
         else:
             idx = int(problem.get("pick_index", 0))
+            if not 0 <= idx < len(pts):
+                raise ValueError(f"pick_index {idx} but only {len(pts)} breakaway point(s)")
             value = float(pts[idx])
-    elif sid == "load_flow_json" and problem.get("bus") is not None:
-        bus = int(problem["bus"])
-        value = float(result["buses"][bus]["vm_pu"])
-        value_key = "vm_pu"
+    elif sid == "load_flow_json":
+        value = _bus_value(result, problem, value_key)
+    elif value_key not in result:
+        raise ValueError(f"{sid} does not compute {value_key!r}")
     else:
-        raw_val = result.get(value_key) if value_key in result else _scalar_from_result(sid, result)
+        raw_val = result[value_key]
         value = float(raw_val) if not isinstance(raw_val, list) else float(raw_val[0])
+    unit = _default_unit(sid, value_key, result)
+    if unit == "1":
+        unit = problem.get("unit") or unit
     return {
         "solver": sid,
         "value_key": value_key,
@@ -122,40 +123,61 @@ def recompute_scalar(problem: dict[str, Any]) -> float | None:
     return float(out["value"])
 
 
-def _scalar_from_result(sid: str, result: dict[str, Any]) -> float:
-    if sid == "breakaway_real_axis":
-        pts = result.get("breakaway_sigma") or result.get("points") or []
-        idx = int(result.get("pick_index", 0))
-        return float(pts[idx])
-    if sid == "load_flow_json" and result.get("buses"):
-        bus = int(result.get("bus", 1))
-        return float(result["buses"][bus]["vm_pu"])
-    key = DEFAULT_VALUE_KEY[sid]
-    return float(result[key])
+def _bus_value(result: dict[str, Any], problem: dict[str, Any], value_key: str) -> float:
+    rows = {int(row["bus"]): row for row in result["buses"]}
+    bus = problem.get("bus")
+    if bus is None:
+        loads = [int(b["id"]) for b in problem["network"]["buses"] if str(b.get("type", "pq")).lower() != "slack"]
+        if len(loads) != 1:
+            raise ValueError("bus is required when the network has more than one load bus")
+        bus = loads[0]
+    if int(bus) not in rows:
+        raise ValueError(f"network has no bus {bus}")
+    if value_key not in rows[int(bus)]:
+        raise ValueError(f"{result['tool']} load flow does not compute {value_key!r}")
+    return float(rows[int(bus)][value_key])
 
 
-def _default_unit(sid: str, value_key: str) -> str:
-    if sid in SPECS:
-        return SPECS[sid].unit
-    if value_key.endswith("_V"):
-        return "V"
-    if value_key.endswith("_A"):
-        return "A"
-    if value_key in {"D", "pf", "zeta"}:
-        return "1"
-    if sid == "ed_with_losses" or sid == "ed_naive_dispatch":
-        return "MW/MW"
-    if value_key.startswith("ess"):
-        return "1"
-    if value_key == "regulation_percent":
-        return "%"
-    if value_key == "omega_rad_s":
-        return "rad/s"
-    if value_key == "P_W" or value_key.endswith("_W"):
-        return "W"
+# Unit from the result key's suffix, longest first.
+_KEY_UNITS = (
+    ("_ohm_per_km", "ohm/km"),
+    ("_H_per_km", "H/km"),
+    ("_F_per_km", "F/km"),
+    ("_F_per_m", "F/m"),
+    ("_V_per_s", "V/s"),
+    ("_MW_per_Hz", "pu"),  # lfc_single_area returns D + 1/R in pu despite the key
+    ("_rad_s", "rad/s"),
+    ("_percent", "%"),
+    ("_pct", "%"),
+    ("_degree", "deg"),
+    ("_deg", "deg"),
+    ("_rpm", "rpm"),
+    ("_VAR", "var"),
+    ("_ohm", "ohm"),
+    ("_Nm", "N·m"),
+    ("_VA", "VA"),
+    ("_Hz", "Hz"),
+    ("_hz", "Hz"),
+    ("_pu", "pu"),
+    ("_V", "V"),
+    ("_A", "A"),
+    ("_W", "W"),
+    ("_w", "W"),
+    ("_H", "H"),
+    ("_F", "F"),
+    ("_s", "s"),
+    ("_m", "m"),
+)
+
+
+def _default_unit(sid: str, value_key: str, result: dict[str, Any]) -> str:
+    if value_key == DEFAULT_VALUE_KEY[sid] and sid in SPECS:
+        return str(result.get("unit") or SPECS[sid].unit)  # a bridge's unknown can be ohm, H or F
     if value_key == "lam":
-        return "MW/MW"
-    return "1"
+        return "cost/MWh"
+    if value_key in {"PD", "P", "P_loss", "sum_P", "sum_P_minus_loss"}:
+        return "MW"
+    return next((unit for suffix, unit in _KEY_UNITS if value_key.endswith(suffix)), "1")
 
 
 def ed_naive_dispatch(units: Any, pd_mw: float, *, loss_guess_mw: float = 0.0) -> dict[str, Any]:
@@ -241,7 +263,9 @@ def _call_solver(sid: str, problem: dict[str, Any]) -> dict[str, Any]:
         poles = [float(x) for x in problem["poles"]]
         zeros = [float(x) for x in problem.get("zeros", [])]
         pts = v2.breakaway_real_axis(poles=poles, zeros=zeros or None)
-        return {"breakaway_sigma": pts, "breakaway": pts[0] if pts else 0.0}
+        if not pts:
+            raise ValueError("the root locus has no real-axis breakaway point for K > 0")
+        return {"breakaway_sigma": pts, "breakaway": pts[0]}
     if sid == "steady_state_error":
         st = int(problem.get("system_type", problem.get("type", 1)))
         gain = _num(problem, "gain")

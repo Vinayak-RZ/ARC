@@ -10,7 +10,7 @@ def test_seed_marks_and_lists_samples(tmp_path, monkeypatch) -> None:
     runs = tmp_path / "runs"
     runs.mkdir()
 
-    def fake_execute(recipe_id, cwd=None, problem=None):
+    def fake_execute(recipe_id, cwd=None, problem=None, **_):
         rid = f"sample-{recipe_id.split('-')[0]}"
         folder = runs / rid
         folder.mkdir(exist_ok=True)

@@ -1,0 +1,10 @@
+.xf-arrow { stroke-width: 4; fill: none; stroke: var(--ee-color-ink); stroke-linecap: round; stroke-linejoin: round; }
+.xf-arrow.is-first { stroke: var(--ee-color-primary); }
+.xf-arrow.is-second { stroke: var(--ee-color-copper, #a8562a); }
+.xf-gap { stroke: var(--ee-semantic-down); stroke-width: 4; stroke-linecap: round; }
+.xf-tie { stroke: var(--ee-color-ink); stroke-width: 3; stroke-dasharray: 6 5; }
+.xf-ring { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); }
+.xf-unit { stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 2; fill: var(--ee-color-surface-soft); }
+.xf-fill { fill: var(--ee-color-primary); }
+.xf-fill.is-over { fill: var(--ee-semantic-down); }
+.xf-unit.is-gone { fill: none; stroke-dasharray: 6 5; }

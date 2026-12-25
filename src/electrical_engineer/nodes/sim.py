@@ -34,7 +34,7 @@ def _problem(spec: dict[str, Any]) -> dict[str, Any]:
         if path.is_file():
             import json
 
-            return json.loads(path.read_text())
+            return json.loads(path.read_text(encoding="utf-8"))
     return {}
 
 
@@ -53,7 +53,7 @@ def load_netlist(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]
     cir = problem.get("cir") or inputs.get("draft", {}).get("cir") or "* empty\n"
     run_dir = spec.get("run_dir")
     if run_dir:
-        Path(run_dir, "netlist.cir").write_text(str(cir))
+        Path(run_dir, "netlist.cir").write_text(str(cir), encoding="utf-8")
     return {"ok": True, "cir": cir}
 
 
@@ -132,13 +132,13 @@ def run_circuit_derive(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str
         net = Path(run_dir_s) / "netlist.cir"
         net.write_text(str(out.get("cir") or ""), encoding="utf-8")
         if kind == "series_rlc":
-            from electrical_engineer.engines.rlc_transient import series_rlc_step
+            from electrical_engineer.engines.rlc_transient import given, series_rlc_step
 
             rlc = series_rlc_step(
-                float(problem.get("r_ohm") or problem.get("r") or 10),
-                float(problem.get("l_h") or problem.get("l") or 0.01),
-                float(problem.get("c_f") or problem.get("c") or 100e-6),
-                float(problem.get("v_step") or problem.get("vin") or 10),
+                given(problem, "r_ohm", "r", default=10),
+                given(problem, "l_h", "l", default=0.01),
+                given(problem, "c_f", "c", default=100e-6),
+                given(problem, "v_step", "vin", default=10),
             )
             _write_run_json(Path(run_dir_s), "rlc_transient.json", rlc)
     return {
@@ -158,14 +158,17 @@ def verify_circuit_spice(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[s
     from electrical_engineer.engines.circuit_verify import verify_after_derive
 
     problem = dict(_problem(spec))
+    given_answer: dict[str, Any] | None = None
     for v in inputs.values():
-        if isinstance(v, dict) and v.get("derived"):
-            problem = {**problem, **(v["derived"] if isinstance(v["derived"], dict) else {})}
+        if isinstance(v, dict) and isinstance(v.get("derived"), dict) and v["derived"].get("value") is not None:
+            given_answer = v["derived"]
+            # an expected value in the problem stays what the answer is compared with
+            problem.update({k: x for k, x in given_answer.items() if k != "value"})
         if isinstance(v, dict) and v.get("value") is not None and "kind" not in problem:
             problem.update({k: v[k] for k in ("kind", "vin", "r1", "r2", "resistors") if k in v})
     run_dir_s = spec.get("run_dir")
     run_dir = Path(run_dir_s) if run_dir_s else None
-    out = verify_after_derive(problem, run_dir=run_dir, rel_tol=float(problem.get("rel_tol", 1e-3)))
+    out = verify_after_derive(problem, run_dir=run_dir, rel_tol=float(problem.get("rel_tol", 1e-3)), derived=given_answer)
     if run_dir and out.get("spice"):
         _write_run_json(run_dir, "circuit_verify.json", out)
     if out.get("mismatch"):
@@ -238,8 +241,9 @@ def seed_control_lab(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
     return {
         **out,
         "ok": ok,
-        "unchecked": False,
-        "value": derived_value if derived_value is not None else out.get("simulated"),
+        "unchecked": not ok,
+        # Without a plant from the problem the lab shows a stock example, whose number answers nothing asked.
+        "value": derived_value if derived_value is not None else (out.get("simulated") if golden else None),
         "capability": "lumped-control-sim",
         "tool": "control_lab",
     }
@@ -486,24 +490,27 @@ def run_simulink_if_present(spec: dict[str, Any], inputs: dict[str, Any]) -> dic
 def _write_run_json(run_dir: Path, name: str, data: dict[str, Any]) -> None:
     import json
 
-    (run_dir / name).write_text(json.dumps(data, indent=2))
+    (run_dir / name).write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 @register("run-smib-swing")
 def run_smib_swing(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
     from electrical_engineer.engines.smib_swing import (
         SmibCase,
-        critical_clearing_time_bisection,
         eec301_reference,
+        time_to_angle_during_fault,
     )
 
     run_dir_s = spec.get("run_dir")
     if not run_dir_s:
         return _missing("smib_swing", spec, inputs)
     problem = _problem(spec)
-    case = SmibCase(**{k: problem[k] for k in problem if k in SmibCase.__dataclass_fields__})
-    ref = eec301_reference(case)
-    tcr = critical_clearing_time_bisection(case, h_s=0.001, tol_s=1e-6, t_hi=0.35)
+    try:
+        case = SmibCase(**{k: float(problem[k]) for k in problem if k in SmibCase.__dataclass_fields__})
+        ref = eec301_reference(case)
+    except (ValueError, TypeError) as exc:
+        return {"ok": False, "error": str(exc), "unchecked": True, "tool": "smib_swing"}
+    tcr = time_to_angle_during_fault(case, ref["delta_cr_rad"], h_s=1e-4)
     payload = {**ref, "tcr_s": tcr, "engine": "smib_swing"}
     run_dir = Path(run_dir_s)
     _write_run_json(run_dir, "psa_smib.json", payload)
@@ -517,18 +524,55 @@ def run_smib_swing(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, An
     }
 
 
+_AGC_CASE_KEYS = {"tie_sync_gain", "f0_hz", "base_mva"}
+_AGC_KEYS = _AGC_CASE_KEYS | {"K", "area1", "area2", "dpl1_pu", "dpl2_pu", "dpl_mw", "expected", "tol"}
+
+
+def _agc_inputs(problem: dict[str, Any]) -> tuple[Any, dict[str, float]]:
+    """AGC case and load steps from the problem; the EEC-301 sheet fills in only when no area is given."""
+    from dataclasses import replace
+
+    from electrical_engineer.benchmark_v01.engine_cases import agc_case_from_givens
+    from electrical_engineer.engines.agc_two_area import TwoAreaAgcCase
+
+    unused = sorted(k for k, v in problem.items() if k not in _AGC_KEYS and not isinstance(v, (str, bool)))
+    if unused:
+        raise ValueError(f"AGC study does not use {', '.join(unused)}; give area1/area2 with tg, tt, m, d, r, b")
+    if "area1" in problem or "area2" in problem:
+        try:
+            case = agc_case_from_givens(problem)
+        except KeyError as exc:
+            raise ValueError(f"two-area case is missing {exc.args[0]}") from exc
+    else:
+        given = {k: float(problem[k]) for k in _AGC_CASE_KEYS & set(problem)}
+        case = replace(TwoAreaAgcCase.eec301_default().with_k(0.3), **given)
+    if "K" in problem:
+        case = case.with_k(float(problem["K"]))
+    if case.area1.k <= 0 and case.area2.k <= 0:
+        raise ValueError("AGC gain K must be positive")
+    if "dpl_mw" in problem:
+        steps = {"dpl1_pu": float(problem["dpl_mw"]) / case.base_mva}
+    else:
+        steps = {k: float(problem[k]) for k in ("dpl1_pu", "dpl2_pu") if k in problem}
+        if steps:
+            steps.setdefault("dpl1_pu", 0.0)
+    return case, steps
+
+
 @register("run-agc-two-area")
 def run_agc_two_area(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
-    from electrical_engineer.engines.agc_two_area import TwoAreaAgcCase, simulate_two_area
+    from electrical_engineer.engines.agc_two_area import simulate_two_area
 
     run_dir_s = spec.get("run_dir")
     if not run_dir_s:
         return _missing("agc_two_area", spec, inputs)
     problem = _problem(spec)
-    k = float(problem.get("K", 0.3))
-    case = TwoAreaAgcCase.eec301_default().with_k(k)
-    primary = simulate_two_area(TwoAreaAgcCase.eec301_default(), run="primary", t_end_s=30.0)
-    agc = simulate_two_area(case, run="agc", t_end_s=60.0)
+    try:
+        case, steps = _agc_inputs(problem)
+    except (ValueError, TypeError, ZeroDivisionError) as exc:
+        return {"ok": False, "error": str(exc), "unchecked": True, "tool": "agc_two_area"}
+    primary = simulate_two_area(case, run="primary", t_end_s=30.0, **steps)
+    agc = simulate_two_area(case, run="agc", t_end_s=60.0, **steps)
     payload = {
         "engine": "agc_two_area",
         "primary_steady": primary["steady"],
@@ -537,6 +581,15 @@ def run_agc_two_area(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
     }
     run_dir = Path(run_dir_s)
     _write_run_json(run_dir, "psa_agc.json", payload)
+    if not agc["settled"]:
+        why = "diverged" if agc["diverged"] else "did not settle in 60 s"
+        return {
+            "ok": False,
+            "error": f"AGC response {why}; there is no steady state to report",
+            "unchecked": True,
+            "tool": "agc_two_area",
+            "psa": payload,
+        }
     return {
         "ok": True,
         "unchecked": False,
@@ -548,27 +601,24 @@ def run_agc_two_area(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
 
 
 def _ed_case_from_problem(problem: dict[str, Any]) -> tuple[Any, float]:
+    """Units and demand; the EEC-301 sheet fills in only when the problem gives no unit data."""
     from electrical_engineer.engines.ed_lambda import EdCase
 
-    pd = float(problem.get("PD", problem.get("pd_mw", 500.0)))
-    if "units" in problem and isinstance(problem["units"], list):
-        units = problem["units"]
-        a = [float(u.get("a", 0.0)) for u in units]
-        b = [float(u["b"]) for u in units]
-        c = [float(u["c"]) for u in units]
-        pmin = [float(u["pmin"]) for u in units]
-        pmax = [float(u["pmax"]) for u in units]
-        return EdCase.from_coeff_lists(a, b, c, pmin, pmax), pd
-    keys = ("b", "c", "pmin", "pmax")
-    if all(k in problem for k in keys):
-        b = [float(x) for x in problem["b"]]
-        n = len(b)
-        a = [float(x) for x in problem.get("a", [0.0] * n)]
-        c = [float(x) for x in problem["c"]]
-        pmin = [float(x) for x in problem["pmin"]]
-        pmax = [float(x) for x in problem["pmax"]]
-        return EdCase.from_coeff_lists(a, b, c, pmin, pmax), pd
-    return EdCase.eec301_default(), pd
+    pd = problem.get("PD", problem.get("pd_mw"))
+    units = problem.get("units")
+    if units in (None, "eec301") and not {"b", "c", "pmin", "pmax"} & set(problem):
+        return EdCase.eec301_default(), float(500.0 if pd is None else pd)
+    if pd is None:
+        raise ValueError("demand PD (MW) is required")
+    if isinstance(units, list):
+        rows = [[u.get("a", 0.0), u["b"], u["c"], u["pmin"], u["pmax"]] for u in units]
+    else:
+        b = problem["b"]
+        rows = zip(problem.get("a", [0.0] * len(b)), b, problem["c"], problem["pmin"], problem["pmax"], strict=True)
+    cols = [[float(x) for x in col] for col in zip(*rows, strict=True)]
+    if not cols:
+        raise ValueError("at least one unit required")
+    return EdCase.from_coeff_lists(*cols), float(pd)
 
 
 @register("run-ed-lambda")
@@ -579,8 +629,13 @@ def run_ed_lambda(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any
     if not run_dir_s:
         return _missing("ed_lambda", spec, inputs)
     problem = _problem(spec)
-    case, pd = _ed_case_from_problem(problem)
-    result = solve_lambda_ed(case, pd)
+    try:
+        case, pd = _ed_case_from_problem(problem)
+        result = solve_lambda_ed(case, pd)
+    except KeyError as exc:
+        return {"ok": False, "error": f"unit data is missing {exc.args[0]}", "unchecked": True, "tool": "ed_lambda"}
+    except (ValueError, TypeError) as exc:
+        return {"ok": False, "error": str(exc), "unchecked": True, "tool": "ed_lambda"}
     payload = {"engine": "ed_lambda", "PD": pd, **result}
     run_dir = Path(run_dir_s)
     _write_run_json(run_dir, "psa_ed.json", payload)

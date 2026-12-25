@@ -1,0 +1,3 @@
+.cx-tank { fill: var(--ee-color-surface-soft); }
+.cx-fill { fill: var(--ee-color-primary); opacity: 0.55; }
+.cx-plate { fill: none; stroke: var(--ee-color-ink); stroke-width: 4; }

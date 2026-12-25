@@ -24,15 +24,15 @@ def user_memory() -> Path:
 
 def write_capped(path: Path, text: str) -> str:
     if len(text.encode()) <= CAP:
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
         return text
     summary = text[: EXCERPT * 2] + "\n\n[summarised: over 32KiB cap]\n"
-    path.write_text(summary)
+    path.write_text(summary, encoding="utf-8")
     return summary
 
 
 def excerpt(path: Path) -> str:
-    data = path.read_text() if path.is_file() else ""
+    data = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""  # older notes on Windows used a local code page
     return data[:EXCERPT]
 
 

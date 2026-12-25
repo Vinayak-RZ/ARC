@@ -56,7 +56,7 @@ def _fixtures(item_dir: Path) -> dict[str, Any]:
     for name in ("problem.json", "case.json", "payload.json", "graph.json"):
         p = fx / name
         if p.is_file():
-            out[name] = json.loads(p.read_text())
+            out[name] = json.loads(p.read_text(encoding="utf-8"))
     return out
 
 
@@ -182,7 +182,7 @@ def build_task_catalog() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]
         for item_dir in sorted(pack_dir.iterdir()):
             if not item_dir.is_dir() or not (item_dir / "expect.json").is_file():
                 continue
-            expect = json.loads((item_dir / "expect.json").read_text())
+            expect = json.loads((item_dir / "expect.json").read_text(encoding="utf-8"))
             fixtures = _fixtures(item_dir)
             grading = grading_hints_from_fixtures(fixtures, expect)
             base_name = item_dir.name
@@ -218,7 +218,7 @@ def build_task_catalog() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]
                 answers[task_id] = {"reference": ref, "grading": grading_pub}
 
     for item_dir in iter_circuit_gold_dirs():
-        expect = json.loads((item_dir / "expect.json").read_text())
+        expect = json.loads((item_dir / "expect.json").read_text(encoding="utf-8"))
         fixtures = _fixtures(item_dir)
         grading = grading_hints_from_fixtures(fixtures, expect)
         base_name = item_dir.name

@@ -1,0 +1,7 @@
+.fw-steel { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 3; }
+.fw-string { stroke: var(--ee-color-muted); stroke-width: 3; stroke-dasharray: 3 2; }
+.fw-wire { fill: var(--ee-color-copper, #a8562a); }
+.fw-size { fill: none; stroke: var(--ee-color-ink); stroke-width: 1.5; }
+.fw-spark { fill: none; stroke: var(--ee-semantic-down); stroke-width: 2.6; stroke-linejoin: round; }
+.fw-glow { fill: var(--ee-semantic-down); opacity: 0.16; }
+.fw-ring { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-dasharray: 4 4; }

@@ -22,8 +22,8 @@ def test_skip_link_and_no_wan() -> None:
     assert "run.canvas" in root
     canvas = _read("slots", "canvas", "Canvas.jsx")
     inspector = _read("slots", "canvas", "Inspector.jsx")
-    assert "Confirm topology" in canvas
-    assert "Save graph" in canvas
+    assert "Confirm circuit" in canvas
+    assert "Save circuit" in canvas
     assert ">Refdes<" in inspector.replace(" ", "") or "Refdes" in inspector
     assert "palette-btn" in _read("slots", "canvas", "Palette.jsx")
     assert "Waiting for topology confirm" in root

@@ -1,29 +1,12 @@
-/** arc.diagram.v1 validation (pure JS). */
+/** arc.diagram.v1 validation (pure JS). Mirrors visual_kit/diagram_validate.py. */
+import { TYPES, pinPosition } from "./geometry/shapes.js";
+import { endpoint } from "./geometry/route.js";
 
 export const SCHEMA = "arc.diagram.v1";
 export const MAX_POINTS = 4000;
 
-export const COMPONENT_PINS = {
-  resistor: ["a", "b"],
-  inductor: ["a", "b"],
-  capacitor: ["a", "b"],
-  switch: ["a", "b"],
-  vsource: ["p", "n"],
-  isource: ["p", "n"],
-  acsource: ["p", "n"],
-  diode: ["a", "k"],
-  scr: ["a", "k", "g"],
-  igbt: ["c", "e", "g"],
-  ground: ["a"],
-  transformer: ["p1", "p2", "s1", "s2"],
-  motor: ["a", "b"],
-  opamp: ["inp", "inn", "out"],
-  bjt: ["c", "b", "e"],
-  junction: ["a"],
-  terminal: ["a"],
-};
-
 const PANEL_KINDS = new Set(["schematic", "block", "oneline", "waveform"]);
+const DRAWN = new Set(["schematic", "block", "oneline"]);
 const ROTS = new Set([0, 90, 180, 270]);
 const WAVE_STYLES = new Set(["primary", "secondary", "positive", "muted-dashed"]);
 const SCALES = new Set(["linear", "log"]);
@@ -39,10 +22,17 @@ export function validateDiagram(d) {
   d.panels.forEach((panel, i) => {
     const pfx = `panels[${i}]`;
     if (!PANEL_KINDS.has(panel?.kind)) errors.push(`${pfx}: unknown kind`);
-    if (panel.kind === "schematic") {
+    if (DRAWN.has(panel?.kind)) {
+      const byId = Object.fromEntries((panel.components || []).map((c) => [c.id, c]));
       for (const c of panel.components || []) {
-        if (!COMPONENT_PINS[c.type]) errors.push(`${pfx}: unknown component ${c.type}`);
+        if (!TYPES.includes(c.type)) errors.push(`${pfx}: unknown component ${c.type}`);
         if (c.rot != null && !ROTS.has(c.rot)) errors.push(`${pfx}: bad rot`);
+      }
+      if (errors.length) return;
+      // A wire to a terminal the part does not have used to be drawn to its centre: a wrong circuit.
+      for (const ep of (panel.wires || []).flatMap((w) => [w.from, w.to])) {
+        const { id, pin } = endpoint(ep);
+        if (!byId[id] || !pinPosition(byId[id], pin)) errors.push(`${pfx}: no terminal ${ep}`);
       }
     }
     if (panel.kind === "waveform") {
@@ -57,3 +47,7 @@ export function validateDiagram(d) {
   });
   return errors;
 }
+
+/** A run's diagram holds drawings (circuit, blocks, one line) and curves. They go under separate tabs. */
+export const drawingsOf = (diagram) => (diagram?.panels || []).filter((p) => DRAWN.has(p.kind));
+export const figuresOf = (diagram) => (diagram?.panels || []).filter((p) => p.kind === "waveform");

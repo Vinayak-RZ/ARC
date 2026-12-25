@@ -1,7 +1,22 @@
+import { useState } from "react";
 import { HelpButton } from "../../components/HelpButton.jsx";
 import { blockHelp } from "./help.js";
 
-function Field({ label, type = "text", value, onChange, error }) {
+/** A slider's top end: four times the value it starts from, as a round number. */
+export function slideTop(value) {
+  const v = 4 * Math.abs(Number(value) || 0);
+  if (!v) return 10;
+  const unit = 10 ** Math.floor(Math.log10(v));
+  return [1, 2, 5, 10].map((m) => m * unit).find((m) => m >= v * 0.999);
+}
+
+function Slide({ label, value, onSlide }) {
+  const [start] = useState(() => slideTop(value));
+  const top = Math.max(start, Number(value) || 0);
+  return <input type="range" aria-label={`${label}, slider`} min={0} max={top} step={top / 200} value={Number(value) || 0} onChange={(e) => onSlide(Number(Number(e.target.value).toPrecision(3)))} />;
+}
+
+function Field({ label, type = "text", value, onChange, error, onSlide }) {
   return (
     <label className={`studio-field${error ? " has-error" : ""}`}>
       <span>{label}</span>
@@ -12,12 +27,14 @@ function Field({ label, type = "text", value, onChange, error }) {
         onChange={(e) => onChange(e.target.value)}
         step={type === "number" ? "any" : undefined}
       />
+      {onSlide ? <Slide label={label} value={value} onSlide={onSlide} /> : null}
       {error ? <span className="field-error">{error}</span> : null}
     </label>
   );
 }
 
-export function StudioInspector({ selected, blockIssues, onPatch, floating = false }) {
+export function StudioInspector({ selected, blockIssues, onPatch, onSlide = null, floating = false }) {
+  const slide = (key) => (onSlide ? (v) => onSlide({ [key]: v }) : null);
   if (!selected) {
     if (floating) return null;
     return (
@@ -41,7 +58,7 @@ export function StudioInspector({ selected, blockIssues, onPatch, floating = fal
         </div>
         <p className="cs-margins-hint">{t}</p>
       </div>
-      <div className="studio-inspector-fields">
+      <div className="studio-inspector-fields" key={selected.id}>
       {t === "pid" ? (
         <>
           <Field
@@ -49,14 +66,15 @@ export function StudioInspector({ selected, blockIssues, onPatch, floating = fal
             type="number"
             value={p.kp ?? ""}
             onChange={(v) => onPatch({ kp: Number(v) })}
+            onSlide={slide("kp")}
             error={issues.find((i) => i.code === "pid_kp")?.message}
           />
-          <Field label="Ki" type="number" value={p.ki ?? ""} onChange={(v) => onPatch({ ki: Number(v) })} />
-          <Field label="Kd" type="number" value={p.kd ?? ""} onChange={(v) => onPatch({ kd: Number(v) })} />
+          <Field label="Ki" type="number" value={p.ki ?? ""} onChange={(v) => onPatch({ ki: Number(v) })} onSlide={slide("ki")} />
+          <Field label="Kd" type="number" value={p.kd ?? ""} onChange={(v) => onPatch({ kd: Number(v) })} onSlide={slide("kd")} />
         </>
       ) : null}
       {t === "gain" || t === "plant_first_order" ? (
-        <Field label="k" type="number" value={p.k ?? ""} onChange={(v) => onPatch({ k: Number(v) })} error={issues[0]?.message} />
+        <Field label="k" type="number" value={p.k ?? ""} onChange={(v) => onPatch({ k: Number(v) })} onSlide={slide("k")} error={issues[0]?.message} />
       ) : null}
       {t === "transfer_function" ? (
         <Field label="Transfer function" value={p.tf ?? ""} onChange={(v) => onPatch({ tf: v })} error={issues[0]?.message} />

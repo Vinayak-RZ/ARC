@@ -1,0 +1,8 @@
+.gp-coil { fill: none; stroke: var(--ee-color-ink); stroke-width: 4; }
+.gp-coil.is-phone { stroke: var(--ee-color-copper, #a8562a); }
+.gp-phone { fill: var(--ee-color-surface-soft); stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 1.5; }
+.gp-field { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 2; }
+.gp-field.is-caught { stroke: var(--ee-color-primary); stroke-width: 2.6; }
+.gp-wire { fill: none; stroke: var(--ee-color-ink); stroke-width: 3; }
+.gp-arrow { fill: var(--ee-color-primary); }
+.gp-arrow.is-phone { fill: var(--ee-color-copper, #a8562a); }

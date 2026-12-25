@@ -96,7 +96,7 @@ def score_retrieval(result: dict[str, Any], expect: dict[str, Any]) -> dict[str,
 
 
 def run_item(item: Path, *, run_root: Path | None = None) -> dict[str, Any]:
-    expect = json.loads((item / "expect.json").read_text())
+    expect = json.loads((item / "expect.json").read_text(encoding="utf-8"))
     if expect.get("engine") and not expect.get("recipe_id"):
         engine = str(expect.get("engine") or "")
         if engine in {"circuit_unit", "circuit_verify"}:
@@ -110,7 +110,7 @@ def run_item(item: Path, *, run_root: Path | None = None) -> dict[str, Any]:
     for name in ("problem.json", "payload.json"):
         path = item / "fixtures" / name
         if path.is_file():
-            problem.update(json.loads(path.read_text()))
+            problem.update(json.loads(path.read_text(encoding="utf-8")))
     if expect.get("mode") == "retrieval" or problem.get("mode") == "retrieval":
         from electrical_engineer.rag.retrieve import retrieve
 
@@ -124,10 +124,10 @@ def run_item(item: Path, *, run_root: Path | None = None) -> dict[str, Any]:
         return scored
     result = execute(expect["recipe_id"], run_root=run_root, problem=problem or None)
     evid_path = Path(result["run_dir"]) / "evidentiary.json"
-    summary = json.loads(evid_path.read_text()) if evid_path.is_file() else result["summary"]
+    summary = json.loads(evid_path.read_text(encoding="utf-8")) if evid_path.is_file() else result["summary"]
     recomp = Path(result["run_dir"]) / "evidence" / "recomputed.json"
     if recomp.is_file():
-        summary = {**summary, "recomputed": json.loads(recomp.read_text())}
+        summary = {**summary, "recomputed": json.loads(recomp.read_text(encoding="utf-8"))}
     scored = score(summary, expect)
     scored["item"] = str(item)
     scored["run_id"] = result["run_id"]

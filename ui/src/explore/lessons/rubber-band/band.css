@@ -1,0 +1,10 @@
+.rb-ring { fill: none; stroke: var(--ee-color-hairline); stroke-width: 2; }
+.rb-grid { stroke: var(--ee-color-ink); stroke-width: 5; stroke-linecap: round; }
+.rb-rotor { stroke: var(--ee-color-primary); stroke-width: 5; stroke-linecap: round; }
+.rb-rotor.is-lost { stroke: var(--ee-semantic-down); }
+.rb-band { fill: none; stroke: var(--ee-color-copper, #a8562a); stroke-linecap: round; }
+.rb-band.is-lost { stroke-width: 4; }
+.rb-hub, .rb-tip { fill: var(--ee-color-ink); }
+.rb-tip.is-rotor { fill: var(--ee-color-primary); }
+.rb-tip.is-rotor.is-lost { fill: var(--ee-semantic-down); }
+.cx-chart .rb-angle { font-size: 24px; font-weight: 650; fill: var(--ee-color-ink); }

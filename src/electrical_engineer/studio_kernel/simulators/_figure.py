@@ -62,7 +62,7 @@ def _mpl_svg(fig) -> str:
 def _theme(body: dict[str, Any]):
     from electrical_engineer.visual_kit.design_tokens import get_theme
 
-    name = "dark" if str(body.get("theme") or "light") == "dark" else "light"
+    name = "dark" if str(body.get("theme", "light")) == "dark" else "light"
     return get_theme(name)
 
 

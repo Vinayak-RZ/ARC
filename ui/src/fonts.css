@@ -1,0 +1,24 @@
+/* Fonts ship with Arc, so it looks the same offline and asks no other server for them. */
+@font-face { font-family: Geist; font-weight: 100 900; font-display: swap; src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 100 900; font-display: swap; src: url("@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: Inter; font-weight: 100 900; font-display: swap; src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2"); }
+/* Greek letters are everywhere in EE and Geist has none, so they fall through to this one. */
+@font-face { font-family: Inter; font-weight: 100 900; font-display: swap; src: url("@fontsource-variable/inter/files/inter-greek-wght-normal.woff2") format("woff2"); unicode-range: U+0370-03FF; }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-display: swap; src: url("@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 600 700; font-display: swap; src: url("@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); }
+
+/* ---- Appearance settings (shell/appearance.js sets these attributes) ---- */
+:root { --ee-font-sans: Geist, Inter, system-ui, sans-serif; --ee-text-zoom: 1; font-family: var(--ee-font-sans); }
+:root[data-font="inter"] { --ee-font-sans: Inter, system-ui, sans-serif; }
+:root[data-font="readable"] { --ee-font-sans: "Atkinson Hyperlegible", Inter, system-ui, sans-serif; }
+:root[data-font="system"] { --ee-font-sans: system-ui, -apple-system, "Segoe UI", sans-serif; }
+:root[data-text="small"] { --ee-text-zoom: 0.92; }
+:root[data-text="large"] { --ee-text-zoom: 1.12; }
+:root[data-text="xlarge"] { --ee-text-zoom: 1.25; }
+/* Sizes are in px across the app, so text size scales the reading surfaces. Canvases keep their own zoom. */
+.page-column, .hd-panel { zoom: var(--ee-text-zoom); }
+.page-column .rm-canvas { zoom: calc(1 / var(--ee-text-zoom)); }
+.sidebar-label, .app-topbar-crumb { font-size: calc(14px * var(--ee-text-zoom)); }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+}

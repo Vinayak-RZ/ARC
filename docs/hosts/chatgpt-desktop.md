@@ -1,6 +1,6 @@
 # ChatGPT desktop
 
-First-class host **on the desktop app**. Same lab as Cursor / Claude Code /
+First-class host **on the ChatGPT desktop app**. (Arc itself has no desktop app yet.) Same lab as Cursor / Claude Code /
 Codex: same tools, same gates, unverified numbers labeled. Weaker native repo
 editing than Cursor; that is expected. First-class does not mean identical IDE UX.
 
@@ -45,7 +45,7 @@ a graph body), `label` (read the labeled result). Replay a named recipe is
 control-diagram still return a window link. The chat never waits. Pack skills
 stay out of this product repo’s `.cursor/skills/`.
 
-Target contract: [`../PRD.md`](../PRD.md) FR17.
+Target contract: [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §2.2.
 
 ## Must not
 

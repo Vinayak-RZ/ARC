@@ -38,10 +38,18 @@
 .rd-branch .rd-topics { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .rd-branch .rd-topic { height: 100%; font-size: 14.5px; }
 .rd-branch::before { content: ""; position: absolute; top: 50%; right: 100%; width: 32px; border-top: 3px dotted var(--ee-color-primary); }
-.rd-builds { grid-column: 1; margin: 0; font-size: 14px; line-height: 20px; color: var(--ee-color-muted); text-align: right; }
+.rd-beside { grid-column: 1; justify-self: end; display: grid; gap: 8px; width: min(100%, 320px); }
+.rd-builds { margin: 0; font-size: 14px; line-height: 20px; color: var(--ee-color-muted); }
+.rd-lesson { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px; border: 1px solid var(--ee-color-hairline); border-radius: 12px; background: var(--ee-color-surface-card); color: var(--ee-color-ink); font: inherit; text-align: left; cursor: pointer; }
+.rd-lesson:hover { border-color: var(--ee-color-primary); }
+.rd-lesson:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 2px; }
+.rd-lesson .cx-art { width: 92px; height: 64px; }
+.rd-lesson > span { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
+.rd-lesson strong { font-size: 15px; font-weight: 600; line-height: 20px; }
+.rd-lesson > span > span { display: inline-flex; align-items: center; gap: 4px; color: var(--ee-color-primary-ink); }
 .rd-stage.is-left .rd-branch { grid-column: 1; }
 .rd-stage.is-left .rd-branch::before { right: auto; left: 100%; }
-.rd-stage.is-left .rd-builds { grid-column: 3; text-align: left; }
+.rd-stage.is-left .rd-beside { grid-column: 3; justify-self: start; }
 
 /* with details open, or on a narrow page, the line moves to the left edge */
 .has-aside .rd-spine { margin-left: 0; }
@@ -50,7 +58,7 @@
 .has-aside .rd-stage .rd-stage-name { grid-column: 1; justify-content: flex-start; }
 .has-aside .rd-stage .rd-branch { grid-column: 2; }
 .has-aside .rd-stage .rd-branch::before { left: auto; right: 100%; width: 32px; }
-.has-aside .rd-builds { display: none; }
+.has-aside .rd-beside { display: none; }
 
 /* ---- version 2: the board ---- */
 .rd-board { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-bottom: 40px; }
@@ -81,11 +89,11 @@
   .rd-stage, .has-aside .rd-stage { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
   .rd-stage > *, .rd-stage.is-left > *, .has-aside .rd-stage > * { grid-column: 1 !important; grid-row: auto !important; }
   .rd-stage-name { justify-content: flex-start; }
-  .rd-branch, .rd-builds { margin-left: 40px; }
+  .rd-branch, .rd-beside { margin-left: 40px; }
   .rd-branch .rd-topics { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
   .rd-branch .rd-topic { padding: 8px 10px; font-size: 14px; }
   .rd-stage .rd-branch::before, .rd-stage.is-left .rd-branch::before { left: auto; right: 100%; width: 20px; }
-  .rd-stage .rd-builds { text-align: left; }
+  .rd-beside { justify-self: stretch !important; width: auto; }
   .rd-board { grid-template-columns: minmax(0, 1fr); }
   .rd-lines { display: none; }
 }

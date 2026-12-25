@@ -1,0 +1,26 @@
+/* The feeder, disc and race pictures only. Classes start with rt-; everything else comes from the kit. */
+.rt-wire { stroke: var(--ee-color-ink); stroke-width: 3; fill: none; }
+.rt-wire.is-dead { stroke: var(--ee-color-muted); stroke-width: 2; stroke-dasharray: 3 5; }
+.rt-bus { stroke: var(--ee-color-ink); stroke-width: 5; stroke-linecap: round; }
+.rt-source { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 2; }
+.rt-box { fill: var(--ee-color-ink); stroke: var(--ee-color-ink); stroke-width: 2.5; }
+.rt-box.is-open { fill: var(--ee-color-surface-card); }
+.rt-box.is-stuck { fill: var(--ee-semantic-down); stroke: var(--ee-semantic-down); }
+.rt-house { fill: var(--ee-color-primary); stroke: var(--ee-color-primary); stroke-width: 2; stroke-linejoin: round; }
+.rt-house.is-dark { fill: var(--ee-color-surface-card); stroke: var(--ee-color-muted); }
+.rt-window { fill: var(--ee-color-surface-card); }
+.rt-house.is-dark + .rt-window { fill: var(--ee-color-muted); }
+.rt-bolt { fill: var(--ee-semantic-down); stroke: var(--ee-color-surface-card); stroke-width: 1.5; stroke-linejoin: round; }
+.cx-chart .rt-label { font-size: 13px; fill: var(--ee-color-body); }
+.rt-disc { fill: var(--ee-color-surface-card); stroke: var(--ee-color-hairline-strong); stroke-width: 10; }
+.rt-travel { fill: none; stroke: var(--ee-color-primary); stroke-width: 10; }
+.rt-arm { stroke: var(--ee-color-ink); stroke-width: 4; stroke-linecap: round; }
+.rt-stop { stroke: var(--ee-semantic-down); stroke-width: 7; stroke-linecap: round; }
+.rt-hub { fill: var(--ee-color-ink); }
+.rt-count { fill: var(--ee-color-primary); }
+.rt-count.is-second { fill: var(--ee-color-copper, #a8562a); }
+.rt-count.is-bad { fill: var(--ee-semantic-down); }
+.rt-coast { opacity: 0.35; }
+.rt-need { fill: var(--ee-color-muted); opacity: 0.14; }
+.rt-pin { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 2.5; }
+.rt-pin.is-hit { fill: var(--ee-color-ink); }

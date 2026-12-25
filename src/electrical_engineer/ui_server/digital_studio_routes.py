@@ -115,8 +115,8 @@ def register_digital_studio_routes(app: FastAPI, *, root: Path) -> None:
         target = body.get("target")
         detail = body.get("detail") if isinstance(body.get("detail"), dict) else None
         diagram = body.get("diagram") or body
-        sync = str((diagram.get("meta") or {}).get("sync") or "from_fsm")
         try:
+            sync = str((diagram.get("meta") or {}).get("sync") or "from_fsm")
             if sync == "from_table":
                 diagram = fsm_from_table(diagram)
             elif sync == "from_fsm":
@@ -133,6 +133,8 @@ def register_digital_studio_routes(app: FastAPI, *, root: Path) -> None:
             )
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
+        except (TypeError, AttributeError):
+            return JSONResponse({"error": "the diagram has a value of the wrong type"}, status_code=400)
 
     @app.post("/api/digital-studio/sessions/{session_id}/undo")
     async def ds_undo(session_id: str, request: Request) -> dict:

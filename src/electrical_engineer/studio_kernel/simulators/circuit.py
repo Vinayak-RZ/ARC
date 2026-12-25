@@ -22,15 +22,22 @@ PARAMS: dict[str, dict[str, Any]] = {
 }
 
 
+IS, VT = 1e-14, 0.02585  # a small silicon diode at 300 K: about 0.7 V at a few milliamps
+
+
+def _diode(v: float) -> float:
+    return IS * math.expm1(min(v / VT, 700.0))
+
+
 def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
-    kind = str(body.get("kind") or "thevenin")
+    kind = str(body.get("kind", "thevenin"))
     if kind == "thevenin":
-        vin = float(body.get("vin") or 10)
-        r1 = float(body.get("r1") or 1000)
-        r2 = float(body.get("r2") or 1000)
+        vin = float(body.get("vin", 10))
+        r1 = float(body.get("r1", 1000))
+        r2 = float(body.get("r2", 1000))
         vth = vin * r2 / (r1 + r2)
-        rth = 1 / (1 / r1 + 1 / r2)
-        isc = vth / rth if rth else 0.0
+        rth = r1 * r2 / (r1 + r2)
+        isc = vin / r1
         return {
             "ok": True,
             "tool": "lumped-circuit-sim",
@@ -39,33 +46,58 @@ def circuit_study(body: dict[str, Any]) -> dict[str, Any]:
             "isc_a": isc,
             "figures": [
                 _wave(
-                    [0, rth],
+                    [0, isc],
                     [vth, 0],
-                    title="Thevenin load line",
-                    x_label="R",
-                    x_unit="Ω",
+                    title="Voltage at the terminals",
+                    x_label="I",
+                    x_unit="A",
                     y_label="V",
                     y_unit="V",
                 )
             ],
         }
     if kind == "load_line":
-        vin = float(body.get("vin") or 5)
-        r = float(body.get("r_ohm") or 1000)
-        xs = [i * vin / 20 for i in range(21)]
-        line = [(vin - v) / r for v in xs]
+        vin = float(body.get("vin", 5))
+        r = float(body.get("r_ohm", 1000))
+        if not (vin > 0 and r > 0):
+            raise ValueError("vin and r_ohm must be positive")
+        # Shockley diode at room temperature. The current rises with v and the line falls, so they cross once.
+        low, high = 0.0, vin
+        for _ in range(100):
+            v = (low + high) / 2
+            low, high = (low, v) if _diode(v) > (vin - v) / r else (v, high)
+        xs = [i * vin / 200 for i in range(201)]
         return {
             "ok": True,
             "tool": "lumped-circuit-sim",
-            "figures": [_wave(xs, line, title="Diode load line")],
+            "v_d": v,
+            "i_a": (vin - v) / r,
+            "figures": [
+                _wave(
+                    xs,
+                    None,
+                    series=[
+                        {"id": "line", "label": "supply and resistor", "y": [(vin - u) / r for u in xs]},
+                        {"id": "diode", "label": "diode", "y": [min(_diode(u), 1.2 * vin / r) for u in xs]},
+                    ],
+                    title="Diode load line",
+                    x_label="V",
+                    x_unit="V",
+                    y_label="I",
+                    y_unit="A",
+                    markers=[{"x": v, "label": "works here"}],
+                )
+            ],
         }
     if kind == "ac":
-        v = float(body.get("v_rms") or 10)
-        r = float(body.get("r_ohm") or 10)
-        x = float(body.get("x_ohm") or 10)
+        v = float(body.get("v_rms", 10))
+        r = float(body.get("r_ohm", 10))
+        x = float(body.get("x_ohm", 10))
         z = math.hypot(r, x)
-        i = v / z if z else 0.0
-        pf = r / z if z else 1.0
+        if z == 0:
+            raise ValueError("r_ohm and x_ohm cannot both be 0")
+        i = v / z
+        pf = r / z
         return {
             "ok": True,
             "tool": "lumped-circuit-sim",

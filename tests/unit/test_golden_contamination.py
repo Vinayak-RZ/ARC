@@ -41,9 +41,9 @@ def test_audit_golden_declared_paths_documented() -> None:
         except OSError:
             continue
         if "derived_value" in text and "golden" in text:
-            hits.append(str(path.relative_to(_REPO)))
+            hits.append(path.relative_to(_REPO).as_posix())
         if "declared_gold" in text:
-            hits.append(str(path.relative_to(_REPO)))
+            hits.append(path.relative_to(_REPO).as_posix())
     assert any("nodes/sim.py" in h for h in hits)
     assert any("collab/workflow.py" in h for h in hits)
 

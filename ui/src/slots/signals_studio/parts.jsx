@@ -9,6 +9,8 @@ import { WorkspaceBar } from "./WorkspaceBar.jsx";
 import { HelpButton } from "../../components/HelpButton.jsx";
 import { HELP } from "./help.js";
 import { fmt } from "./Plot.jsx";
+import { useResizable } from "../../shell/useResizable.js";
+import { Splitter } from "../../shell/Splitter.jsx";
 
 /** True while the studio's Start/Stop clock runs. */
 export const ClockContext = createContext(false);
@@ -218,15 +220,17 @@ export function Readouts({ readouts }) {
           <div key={r.id} className="ss-readout">
             <dt>{r.label}</dt>
             <dd className="tabular-nums">
-              {r.text ?? (typeof r.value === "boolean" ? (r.value ? "yes" : "no") : fmt(inW ? r.value * k : r.value, 4))}
+              {r.text ?? (typeof r.value === "boolean" ? (r.value ? "yes" : "no") : fmt(r.unit === "dB" && Math.abs(r.value) < 1e-6 ? 0 : inW ? r.value * k : r.value, 4))}
               {unit ? <span className="ss-unit"> {unit}</span> : null}
             </dd>
-            <span
-              className={`ss-chip ${pending ? "is-pending" : verified ? "is-verified" : "is-unchecked"}`}
-              title={pending ? "Checking…" : verified ? `Matches ${c.solver}` : c?.reason || "Not checked by a solver"}
-            >
-              {pending ? "Checking" : verified ? "Verified" : "Unchecked"}
-            </span>
+            <dd className="ss-check">
+              <span
+                className={`ss-chip ${pending ? "is-pending" : verified ? "is-verified" : "is-unchecked"}`}
+                title={pending ? "Checking…" : verified ? `Matches ${c.solver}` : c?.reason || "Not checked by a solver"}
+              >
+                {pending ? "Checking" : verified ? "Verified" : "Unchecked"}
+              </span>
+            </dd>
           </div>
         );
       })}
@@ -240,8 +244,13 @@ export function Readouts({ readouts }) {
  */
 export function ViewLayout({ formula, children, inspector, readouts, note, help }) {
   const fonts = useFontsReady();
+  const bodyRef = useRef(null);
+  const sideSplit = useResizable({
+    key: "signals.inspector", cssVar: "--ss-inspector-w", axis: "x", defaultPx: 340, minPx: 260, maxPx: 640,
+    side: "end", containerRef: bodyRef, minOtherPx: 400,
+  });
   return (
-    <div className="ss-body">
+    <div className="ss-body" ref={bodyRef}>
       <section className="ss-stage" aria-label="Plots">
         {formula ? <div className={`ss-formula${fonts ? "" : " is-loading"}`}>{formula}</div> : null}
         {note ? <p className="ss-note">{note}</p> : null}
@@ -271,6 +280,12 @@ export function ViewLayout({ formula, children, inspector, readouts, note, help 
         </div>
         <WorkspaceBar />
       </aside>
+      <Splitter
+        resizable={sideSplit}
+        label="Resize parameters panel"
+        media="(min-width: 901px)"
+        frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--ss-inspector-w)" }}
+      />
     </div>
   );
 }
@@ -675,7 +690,7 @@ export function CursorSlider({ label, value, min, max, step, unit, onChange, rea
       <p className="ss-cursor-values tabular-nums" aria-live="polite">
         {readings.map((r) => (
           <span key={r.label}>
-            {r.label} = <b>{r.text ?? fmt(r.value, 4)}</b>
+            {r.label} = <b>{r.text ?? fmt(r.unit === "dB" && Math.abs(r.value) < 1e-6 ? 0 : r.value, 4)}</b>
             {r.unit ? ` ${r.unit}` : ""}
           </span>
         ))}

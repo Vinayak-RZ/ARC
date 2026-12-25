@@ -1,0 +1,4 @@
+.br-wire { fill: none; stroke: var(--ee-color-ink); stroke-width: 3; }
+.br-box { fill: var(--ee-color-primary-tint); stroke: var(--ee-color-primary); stroke-width: 2.6; }
+.br-more { fill: var(--ee-color-muted); }
+.cx-chart .br-big { font-size: 20px; font-weight: 650; fill: var(--ee-color-ink); font-variant-numeric: tabular-nums; }

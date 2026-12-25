@@ -29,3 +29,16 @@ def test_two_port_z_to_y() -> None:
 def test_resonance_series() -> None:
     out = _solve("resonance", r=10, l=0.01, c=1e-6, config="series")
     assert out["value"] == pytest.approx(1591.55, rel=1e-3)
+
+
+def test_two_port_abcd_to_z_keeps_port_order() -> None:
+    # V1 = A V2 + B I2', I1 = C V2 + D I2'. Port 2 open: z11 = V1/I1 = A/C, z21 = 1/C.
+    # Port 1 open: z22 = D/C, z12 = (AD - BC)/C. A T of 5, 3 (shunt), 2 ohm gives z = [[8, 3], [3, 5]].
+    z = [[8, 3], [3, 5]]
+    abcd = [[8 / 3, 31 / 3], [1 / 3, 5 / 3]]
+    out = _solve("two_port_convert", from_set="abcd", to_set="z", m=abcd)["result"]["matrix"]
+    for got, want in zip(out, z):
+        assert got == pytest.approx(want, rel=1e-9)
+    back = _solve("two_port_convert", from_set="z", to_set="abcd", m=z)["result"]["matrix"]
+    for got, want in zip(back, abcd):
+        assert got == pytest.approx(want, rel=1e-9)

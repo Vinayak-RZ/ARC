@@ -16,7 +16,7 @@ export function AnswerLine({ parts, checked }) {
       )}
       <span className="answer-eq"> = </span>
       <span className="answer-num tabular-nums">{value}</span>
-      {unit ? <span className="answer-unit"> {unit}</span> : null}
+      {unit ? <span className="answer-unit">{unit === "%" || unit === "°" ? "" : " "}{unit}</span> : null}
     </p>
   );
 }
@@ -58,7 +58,7 @@ export function VerificationStrip({
       <div className="verification-strip verification-stale" role="status">
         <AlertTriangle size={16} strokeWidth={1.5} className="verification-icon" aria-hidden="true" />
         <span className="verification-body">
-          Out of date. Values changed after the last check. Run again to re-check.
+          This answer is for the old values. Run with your new ones to see the change.
         </span>
       </div>
     );
@@ -80,9 +80,6 @@ export function VerificationStrip({
       <span className="verification-body">
         {note || "Numeric check passed."} Checked {relativeTimeShort(modifiedAt)}.
       </span>
-      <button type="button" className="verification-link">
-        View engine output
-      </button>
     </div>
   );
 }

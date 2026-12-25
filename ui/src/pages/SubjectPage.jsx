@@ -1,17 +1,54 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { useResizable } from "../shell/useResizable.js";
+import { Splitter } from "../shell/Splitter.jsx";
 import { useCurriculum, useAchievements, postProgress, tryRecipe } from "../hooks/useLearn.js";
 import { MascotState } from "../components/MascotState.jsx";
+import { LessonLink } from "../explore/ExplorePage.jsx";
+import { lessonsForCourse } from "../explore/registry.js";
+import { enough, kindsFor, newNumber } from "../revision/paper.js";
+import { useForms } from "../solve/useForms.js";
+import { useRevisionGraph } from "../revision/useRevision.js";
 
 const CONTENT_TABS = [
   { id: "notes", label: "Notes" },
+  { id: "topics", label: "Topics" },
   { id: "practice", label: "Practice" },
   { id: "labs", label: "Labs" },
 ];
+
+/** SDSLabs' StudyPortal (IIT Roorkee) files material under the same course codes. Arc links there and copies nothing. */
+function studyPortalUrl(code) {
+  return /^[A-Z]{3}-\d{3}$/.test(code || "") ? `https://studyportal.sdslabs.co/files/${code}` : null;
+}
 
 function syncEmbeddedTheme(event) {
   event.currentTarget.contentWindow?.postMessage(
     { type: "arc-theme", theme: document.documentElement.dataset.theme || "light" },
     "*",
+  );
+}
+
+/** The course's topics from the revision map, in study order, each opening its formulas there. */
+function CourseTopics({ topics, heading, onNavigate }) {
+  if (!topics.length) return null;
+  return (
+    <section aria-label="Topics to revise">
+      {heading ? <h2 className="learn-group-label">Topics to revise</h2> : null}
+      <ul className="rv-rows learn-topic-rows">
+        {topics.map((t) => (
+          <li key={t.id}>
+            <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: t.id })}>
+              <span className="rv-row-main">
+                <span className="rv-row-title">{t.title}</span>
+                <span className="rv-row-meta">{t.idea}</span>
+              </span>
+              <ArrowRight size={14} aria-hidden className="rv-row-go" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -35,6 +72,12 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
     return null;
   }, [data, subjectId]);
 
+  const layoutRef = useRef(null);
+  const navSplit = useResizable({
+    key: "learn.nav", cssVar: "--learn-nav-w", axis: "x", defaultPx: 280, minPx: 200, maxPx: 520,
+    side: "start", containerRef: layoutRef, minOtherPx: 420, enabled: Boolean(subject?.topics?.length),
+  });
+
   useEffect(() => {
     if (subject?.topics?.length && !topicId) setTopicId(subject.topics[0].id);
   }, [subject, topicId]);
@@ -50,6 +93,11 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
   const notesFile = notesFiles.find((n) => n.url === selectedNotesUrl) || notesFiles[0];
   const practiceFiles = (subject?.notes || []).filter((n) => n.kind === "practice" && n.available);
   const originalLabs = (subject?.notes || []).filter((n) => n.kind === "lab" && n.available);
+  const { data: map } = useRevisionGraph();
+  const { forms } = useForms();
+  const mapTopics = (map?.concepts || []).filter((c) => c.subject === subjectId);
+  // With nothing of its own to show, a course page is just its lessons and topics.
+  const hasMaterial = Boolean(subject?.topics?.length || notesFiles.length || practiceFiles.length || originalLabs.length);
   const iframeSrc = notesFile
     ? notesFile.url + (topic?.anchor ? `#${topic.anchor}` : "")
     : null;
@@ -98,7 +146,7 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
 
   if (loading) {
     return (
-      <div className="learn-subject-page" aria-busy="true" aria-label="Loading subject">
+      <div className="learn-subject-page" role="status" aria-busy="true" aria-label="Loading subject">
         <header className="learn-subject-header">
           <div className="learn-bone learn-bone-code" />
           <div className="learn-bone learn-bone-title" />
@@ -121,7 +169,11 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
         <button type="button" className="text-link" onClick={onBack}>
           ← Learn
         </button>
-        <MascotState kind="error" title="Subject not found" actionLabel="Back" onAction={onBack} />
+        {error ? (
+          <MascotState kind="error" title="This course did not load" actionLabel="Try again" onAction={reload} />
+        ) : (
+          <MascotState kind="error" title="There is no such course" actionLabel="Back" onAction={onBack} />
+        )}
       </div>
     );
   }
@@ -138,23 +190,54 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
           {subject.code ? ` · ${subject.code}` : ""}
         </p>
         <h1>{subject.title}</h1>
-        <button type="button" className="rv-link" style={{ marginTop: 10 }} onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: `subject:${subject.id}` })}>
-          What this builds on
-        </button>
-        <p className="home-lede">
-          {(subject.notes || []).some((n) => n.available)
-            ? "Study material available"
-            : subject.source === "provided"
-              ? "Syllabus only"
-              : "Inferred syllabus"}
-          {" · "}
-          {subject.progress?.total
-            ? `${subject.progress?.done || 0} / ${subject.progress.total} topics`
-            : "Not started"}
+        <p className="learn-subject-links">
+          <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: `subject:${subject.id}` })}>
+            What this builds on
+          </button>
+          {mapTopics.some((t) => t.formulas?.length) ? (
+            <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "formulas", focus: subject.id })}>
+              Formula sheet
+            </button>
+          ) : null}
+          {forms && enough(kindsFor(forms, mapTopics, subject.id)) ? (
+            <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "paper", focus: `${subject.id}:${newNumber()}` })}>
+              Practice paper
+            </button>
+          ) : null}
+          {studyPortalUrl(subject.code) ? (
+            <a className="rv-link" href={studyPortalUrl(subject.code)} target="_blank" rel="noreferrer">
+              Past papers and notes on StudyPortal
+            </a>
+          ) : null}
         </p>
+        {hasMaterial ? (
+          <p className="home-lede">
+            {(subject.notes || []).some((n) => n.available)
+              ? "Study material available"
+              : subject.source === "provided"
+                ? "Syllabus only"
+                : "Inferred syllabus"}
+            {" · "}
+            {subject.progress?.total
+              ? `${subject.progress?.done || 0} / ${subject.progress.total} topics`
+              : "Not started"}
+          </p>
+        ) : null}
       </header>
 
-      <div className={subject.topics?.length ? "learn-subject-layout" : "learn-subject-layout is-single"}>
+      {lessonsForCourse(subject.code).length ? (
+        <section aria-label="Interactive lessons">
+          <h2 className="learn-group-label">Learn by dragging</h2>
+          <div className="cx-course-lessons">
+            {lessonsForCourse(subject.code).map((l) => <LessonLink key={l.id} lesson={l} onNavigate={onNavigate} />)}
+          </div>
+        </section>
+      ) : null}
+
+      {hasMaterial ? null : <CourseTopics topics={mapTopics} heading onNavigate={onNavigate} />}
+
+      {hasMaterial ? (
+      <div ref={layoutRef} className={subject.topics?.length ? "learn-subject-layout" : "learn-subject-layout is-single"}>
         {subject.topics?.length ? (
           <aside className="learn-outline" aria-label="Topics">
             <ol>
@@ -183,6 +266,7 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
           <div className="tabs" role="tablist">
             {CONTENT_TABS.map((t) => {
               if (t.id === "notes" && !notesFile) return null;
+              if (t.id === "topics" && !mapTopics.length) return null;
               return (
                 <button
                   key={t.id}
@@ -229,6 +313,8 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
               />
             )
           ) : null}
+
+          {tab === "topics" ? <CourseTopics topics={mapTopics} onNavigate={onNavigate} /> : null}
 
           {tab === "practice" ? (
             <div className="learn-practice">
@@ -307,7 +393,15 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
             </div>
           ) : null}
         </div>
+        <Splitter
+          resizable={navSplit}
+          label="Resize topics column"
+          media="(min-width: 901px)"
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, left: 0, width: "var(--learn-nav-w, 280px)" }}
+        />
       </div>
+
+      ) : null}
 
       {toast ? (
         <div className="learn-toast" role="status">

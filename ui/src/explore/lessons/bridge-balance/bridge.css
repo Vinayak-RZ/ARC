@@ -1,0 +1,14 @@
+.cx-wire { fill: none; stroke: var(--ee-color-body); stroke-width: 2; }
+.cx-joint { fill: var(--ee-color-body); }
+.cx-part { fill: var(--ee-color-surface-card); stroke: var(--ee-color-body); stroke-width: 2; }
+.cx-part.is-mystery { stroke: var(--ee-color-copper, #a8562a); stroke-width: 2.6; stroke-dasharray: 5 3; }
+.cx-part.is-turned { stroke: var(--ee-color-primary); stroke-width: 2.6; }
+.cx-meter { fill: var(--ee-color-surface-card); stroke: var(--ee-color-body); stroke-width: 2; }
+.cx-meter-scale, .cx-meter-zero { fill: none; stroke: var(--ee-color-muted); stroke-width: 1.6; }
+.cx-needle { stroke: var(--ee-semantic-down); stroke-width: 3; stroke-linecap: round; transition: transform 120ms; }
+.cx-needle.is-zero { stroke: var(--ee-semantic-up); }
+.cx-needle-pin { fill: var(--ee-color-ink); }
+.cx-column { fill: var(--ee-color-primary); opacity: 0.8; }
+.cx-column.is-mystery { fill: var(--ee-color-copper, #a8562a); }
+.cx-level { stroke: var(--ee-semantic-down); stroke-width: 2.4; stroke-dasharray: 4 4; }
+.cx-level.is-same { stroke: var(--ee-semantic-up); stroke-dasharray: none; }

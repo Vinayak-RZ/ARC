@@ -1,0 +1,28 @@
+.km { display: grid; grid-template-columns: 64px repeat(4, minmax(44px, 64px)); gap: 6px; justify-content: center; padding: 14px 0; }
+.km-axis, .km-head { display: grid; place-items: center; font-size: 13px; color: var(--ee-color-muted); font-variant-numeric: tabular-nums; }
+.km-cell { position: relative; min-height: 52px; border: 1px solid var(--ee-color-hairline-strong); border-radius: 8px; background: var(--ee-color-surface-card); font: inherit; font-size: 17px; color: var(--ee-color-muted); cursor: pointer; }
+.km-cell.is-one { color: var(--ee-color-ink); font-weight: 650; }
+.km-cell.is-kept { background: var(--ee-color-surface-soft); }
+.km-cell:hover { border-color: var(--ee-color-primary); }
+.km-cell[aria-pressed="true"] { border-color: var(--ee-color-primary); box-shadow: inset 0 0 0 2px var(--ee-color-primary); }
+.km-marks { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; gap: 4px; }
+.km-mark { display: inline-block; width: 12px; height: 5px; border-radius: 3px; background: var(--ee-color-primary); }
+.km-mark.is-1 { background: var(--ee-color-copper, #a8562a); }
+.km-mark.is-2 { background: var(--ee-color-ink); }
+.km-mark.is-3 { background: var(--ee-color-muted); }
+.km-inputs, .km-kept ul { list-style: none; margin: 0; padding: 14px 0; display: grid; gap: 10px; }
+.km-inputs li { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border: 1px solid var(--ee-color-hairline); border-radius: 8px; color: var(--ee-color-muted); font-size: 15px; }
+.km-inputs strong { font-size: 17px; width: 18px; }
+.km-inputs .is-used { border-color: var(--ee-color-primary); color: var(--ee-color-ink); font-weight: 600; }
+.km-kept li { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--ee-color-body); }
+.km-kept p { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--ee-color-body); }
+.km-term { display: inline-flex; gap: 5px; min-width: 84px; font-size: 18px; font-weight: 600; color: var(--ee-color-ink); }
+.km-term .is-not { border-top: 2px solid currentColor; line-height: 1.1; }
+.km-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.km-digits { list-style: none; margin: 0; padding: 14px 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 8px; }
+.km-digits li { display: grid; justify-items: center; gap: 4px; padding: 8px 0; border: 1px solid transparent; border-radius: 8px; font-size: 13px; color: var(--ee-color-muted); }
+.km-digits li.is-wrong { border-color: var(--ee-color-error, #b42318); }
+.km-digits svg { width: 46px; height: 74px; }
+.km-digits path { fill: none; stroke: var(--ee-color-hairline); stroke-width: 5; stroke-linecap: round; }
+.km-digits path.is-on { stroke: var(--ee-color-ink); }
+.km-digits path.is-on.is-ours { stroke: var(--ee-color-primary); }

@@ -2,23 +2,19 @@
 
 from __future__ import annotations
 
+from functools import cache
 from typing import Any
 
-from electrical_engineer.control_studio.library import dc_motor_tf, first_order_tf, pid_tf
-from electrical_engineer.control_studio.schema import StudioError, parse_diagram
+import numpy as np
+
+from electrical_engineer.control_studio.library import (
+    dc_motor_tf,
+    first_order_tf,
+    num_param,
+    pid_tf,
+)
+from electrical_engineer.control_studio.schema import SOURCE_TYPES, StudioError, parse_diagram
 from electrical_engineer.engines.block_diagram import _parse_tf, compose_plant, plant_problem_dict
-
-
-def _wire_index(diagram: dict[str, Any]) -> dict[str, list[dict[str, str]]]:
-    """Map block_id -> list of {port, peer_block, peer_port, direction in|out}."""
-    ins: dict[str, list[dict[str, str]]] = {}
-    outs: dict[str, list[dict[str, str]]] = {}
-    for w in diagram.get("wires") or []:
-        fb, fp = w["from"].split(":", 1)
-        tb, tp = w["to"].split(":", 1)
-        outs.setdefault(fb, []).append({"port": fp, "peer": tb, "peer_port": tp})
-        ins.setdefault(tb, []).append({"port": tp, "peer": fb, "peer_port": fp})
-    return {"in": ins, "out": outs}
 
 
 def _block_tf(block: dict[str, Any]):
@@ -26,10 +22,10 @@ def _block_tf(block: dict[str, Any]):
 
     btype = block["type"]
     p = block.get("params") or {}
-    if btype in ("step", "ramp", "sine", "scope"):
+    if btype in ("scope", "sum", "saturation"):  # saturation: gain 1 between its limits, see reduce_diagram
         return control.tf([1.0], [1.0])
     if btype == "gain":
-        k = float(p.get("k") or p.get("gain") or 1.0)
+        k = num_param(p, "k", "gain", default=1.0)
         return control.tf([k], [1.0])
     if btype == "transfer_function":
         return _parse_tf({"tf": p.get("tf"), "num": p.get("num"), "den": p.get("den")})
@@ -40,18 +36,18 @@ def _block_tf(block: dict[str, Any]):
     if btype == "pid":
         return pid_tf(p)
     if btype == "lead":
-        alpha = float(p.get("alpha") or 2.0)
-        tau = float(p.get("tau") or 0.1)
+        alpha = num_param(p, "alpha", default=2.0)
+        tau = num_param(p, "tau", default=0.1)
         return control.tf([alpha * tau, 1.0], [tau, 1.0])
     if btype == "lag":
-        beta = float(p.get("beta") or 5.0)
-        tau = float(p.get("tau") or 1.0)
+        beta = num_param(p, "beta", default=5.0)
+        tau = num_param(p, "tau", default=1.0)
         return control.tf([tau, 1.0], [beta * tau, 1.0])
     if btype == "lead_lag":
-        alpha = float(p.get("alpha") or 2.0)
-        beta = float(p.get("beta") or 5.0)
-        tau_lead = float(p.get("tau") or 0.1)
-        tau_lag = float(p.get("tau_lag") or 1.0)
+        alpha = num_param(p, "alpha", default=2.0)
+        beta = num_param(p, "beta", default=5.0)
+        tau_lead = num_param(p, "tau", default=0.1)
+        tau_lag = num_param(p, "tau_lag", default=1.0)
         lead = control.tf([alpha * tau_lead, 1.0], [tau_lead, 1.0])
         lag = control.tf([tau_lag, 1.0], [beta * tau_lag, 1.0])
         return control.series(lead, lag)
@@ -60,256 +56,216 @@ def _block_tf(block: dict[str, Any]):
     if btype == "derivative":
         return control.tf([1.0, 0.0], [1.0])
     if btype == "delay":
-        tau = float(p.get("tau_s") or p.get("tau") or 0.1)
+        tau = num_param(p, "tau_s", "tau", default=0.1)
         order = max(1, int(p.get("order") or 1))
         num, den = control.pade(tau, order)
         return control.tf(num, den)
     if btype == "state_space" and "A" in p and "B" in p and "C" in p and "D" in p:
-        return control.ss(p["A"], p["B"], p["C"], p["D"])
-    if btype == "sum":
-        raise StudioError("sum is a junction, not a transfer block")
-    return control.tf([1.0], [1.0])
+        return control.tf(control.ss(p["A"], p["B"], p["C"], p["D"]))
+    raise StudioError(f"block {block['id']} ({btype}) has no linear model, so this diagram cannot be reduced")
 
 
-def _find_blocks(diagram: dict[str, Any], btype: str) -> list[dict[str, Any]]:
-    return [b for b in diagram.get("blocks") or [] if b.get("type") == btype]
+def _input_sign(block: dict[str, Any], port: str) -> float:
+    """Sign a block gives the signal at ``port``: position n of ``signs`` belongs to input n of a sum."""
+    if block["type"] != "sum":
+        return 1.0
+    raw = str((block.get("params") or {}).get("signs") or "+-")
+    signs = "++" if raw == "trap_plus_plus" else [c for c in raw if c in "+-"]
+    names = {"in": 0, "ref": 0, "pos": 0, "feedback": 1, "fb": 1, "neg": 1}
+    idx = int(port[2:]) - 1 if port[:2] == "in" and port[2:].isdigit() else names.get(port, -1)
+    if not 0 <= idx < len(signs):
+        raise StudioError(f"sum {block['id']} has no sign for input '{port}': use in1, in2 (or feedback)")
+    return -1.0 if signs[idx] == "-" else 1.0
 
 
-def as_legacy_problem(diagram: dict[str, Any]) -> dict[str, Any]:
-    """Map simple unity-feedback studio layouts to existing compose_plant format."""
-    meta = diagram.get("meta") or {}
-    if meta.get("unity_feedback"):
-        return meta["unity_feedback"]
-    blocks = diagram.get("blocks") or []
-    by_id = {b["id"]: b for b in blocks}
-    wires = _wire_index(diagram)
-    sums = [b for b in blocks if b["type"] == "sum"]
-    plants = [b for b in blocks if b["type"] in ("plant_first_order", "transfer_function", "plant_dc_motor")]
-    if len(sums) == 1 and plants:
-        s = sums[0]
-        sid = s["id"]
-        forward = None
-        feedback = None
-        for link in wires["in"].get(sid, []):
-            peer = by_id.get(link["peer"])
-            if peer and peer["type"] in ("step", "ramp", "sine"):
-                continue
-            if link["port"] in ("feedback", "in2", "neg"):
-                feedback = link["peer"]
-            else:
-                forward = _forward_plant_id(link["peer"], by_id, wires)
-        if forward and not feedback:
-            for w in diagram.get("wires") or []:
-                if w["to"].startswith(f"{sid}:") and "plant" in w["from"]:
-                    feedback = w["from"].split(":", 1)[0]
-        neg = str((s.get("params") or {}).get("signs") or "+-").startswith("+-")
-        g_block = by_id.get(forward or plants[0]["id"], plants[0])
-        h_block = by_id.get(feedback) if feedback else {"tf": "1"}
-        g_tf = _tf_str(g_block)
-        h_tf = _tf_str(h_block)
-        return {
-            "blocks": [
-                {"id": "G", "tf": g_tf},
-                {"id": "H", "tf": h_tf},
-            ],
-            "unity_feedback": {"forward": "G", "feedback": "H", "negative": neg},
-        }
-    raise StudioError("diagram is not reducible to unity feedback; set meta.unity_feedback")
+def _reach(starts: list[str], edges: dict[str, list[str]]) -> dict[str, str | None]:
+    """Breadth-first from ``starts``: {block: the block it was reached from}, nearest first."""
+    parent: dict[str, str | None] = dict.fromkeys(starts)
+    queue = list(parent)
+    for cur in queue:
+        for nxt in edges.get(cur, []):
+            if nxt not in parent:
+                parent[nxt] = cur
+                queue.append(nxt)
+    return parent
 
 
-def _tf_str(block: dict[str, Any]) -> str:
-    p = block.get("params") or {}
-    if p.get("tf"):
-        return str(p["tf"])
-    if block["type"] == "plant_first_order":
-        k = p.get("k", 1)
-        tau = p.get("tau", 1)
-        return f"{k}/(s+{1/tau})" if tau else f"{k}/(s+1)"
-    if block["type"] == "pid":
-        return f"pid kp={p.get('kp',1)}"
-    return "1"
+def _det(rows: list[dict[int, Any]]):
+    """Determinant of a sparse polynomial matrix, rows as {column: coefficients, highest power first}.
 
+    Row expansion with shared minors. Taking next the row that leaves the fewest columns half used
+    keeps the number of distinct minors small, even for deeply nested loops.
+    """
+    left = set(range(len(rows)))
+    order: list[int] = []
+    seen: set[int] = set()
+    while left:
+        best = min(left, key=lambda r: (len(seen | set(rows[r])), r))
+        order.append(best)
+        left.remove(best)
+        seen |= set(rows[best])
+        seen -= {c for c in seen if not any(c in rows[r] for r in left)}
+    # The same permutation on rows and columns leaves the determinant unchanged.
+    place = {r: i for i, r in enumerate(order)}
+    grid = [{place[c]: poly for c, poly in rows[r].items()} for r in order]
+    last = {c: i for i, row in enumerate(grid) for c in row}
 
-def _forward_plant_id(start: str, by_id: dict[str, dict], wires: dict) -> str | None:
-    cur = start
-    seen: set[str] = set()
-    while cur and cur not in seen:
-        seen.add(cur)
-        b = by_id.get(cur)
-        if not b:
-            return None
-        if b["type"] in ("plant_first_order", "transfer_function", "plant_dc_motor"):
-            return cur
-        nxt = None
-        for link in wires["out"].get(cur, []):
-            if link["port"] == "out":
-                nxt = link["peer"]
+    @cache
+    def minor(i: int, used: frozenset[int]):
+        if i == len(grid):
+            return np.array([1.0])
+        total = np.array([0.0])
+        free = [c for c in grid[i] if c not in used]
+        due = [c for c in free if last[c] == i]  # no later row can cover these
+        for col in due or free:
+            if len(due) > 1:
                 break
-        cur = nxt
-    return None
+            term = np.polymul(grid[i][col], minor(i + 1, used | {col}))
+            odd = (col - sum(u < col for u in used)) % 2
+            total = np.polysub(total, term) if odd else np.polyadd(total, term)
+        return total
+
+    return minor(0, frozenset())
 
 
-def _unity_from_wired(diagram: dict[str, Any]):
-    import control
+def reduce_diagram(diagram: dict[str, Any]) -> dict[str, Any]:
+    """Solve the wired block graph.
 
+    Every block obeys den*y = num*(signed sum of its inputs), a linear system in polynomials of s.
+    Its determinant is the characteristic polynomial of the whole diagram (every inner loop, no
+    cancellation), and Cramer's rule gives the output. The answer does not depend on wire order.
+    """
+    diagram = parse_diagram(diagram)
     by_id = {b["id"]: b for b in diagram["blocks"]}
-    wires = _wire_index(diagram)
-    sums = [b for b in diagram["blocks"] if b["type"] == "sum"]
-    if not sums:
-        raise StudioError("no sum block")
-    s = sums[0]
-    sid = s["id"]
-    neg = str((s.get("params") or {}).get("signs") or "+-").startswith("+-")
-    sign = -1 if neg else 1
-    forward_start = None
-    feedback_id = None
-    for link in wires["in"].get(sid, []):
-        peer = link["peer"]
-        if by_id.get(peer, {}).get("type") in ("step", "ramp", "sine"):
-            continue
-        if link["port"] in ("feedback", "in2"):
-            feedback_id = peer
-        else:
-            forward_start = peer
-    if not forward_start:
-        for link in wires["out"].get(sid, []):
-            if link["port"] in ("out", "y"):
-                forward_start = link["peer"]
+    succ: dict[str, list[str]] = {}
+    pred: dict[str, list[str]] = {}
+    inputs: dict[str, list[tuple[str, str]]] = {}
+    for w in diagram["wires"]:
+        src = w["from"].split(":", 1)[0]
+        dst, port = w["to"].split(":", 1)
+        inputs.setdefault(dst, []).append((port, src))
+        succ.setdefault(src, []).append(dst)
+        pred.setdefault(dst, []).append(src)
+
+    # The output is the signal a scope shows. A scope may also overlay the reference or the error.
+    shown = [s for b in diagram["blocks"] if b["type"] == "scope" for _, s in inputs.get(b["id"], [])]
+    shown.sort(key=lambda s: by_id[s]["type"] in ("sum", *SOURCE_TYPES))
+    if not shown:
+        raise StudioError("wire a scope to the output signal")
+    output = shown[0]
+    upstream = _reach([output], pred)
+    sources = [b["id"] for b in diagram["blocks"] if b["type"] in SOURCE_TYPES and b["id"] in upstream]
+    entry = sources[:1]
+    if not any(b["type"] in SOURCE_TYPES for b in diagram["blocks"]):
+        # No source drawn at all: the reference is a unit step into the first sum.
+        entry = [b["id"] for b in diagram["blocks"] if b["type"] == "sum" and b["id"] in upstream][:1]
+    if not entry or output in sources:
+        raise StudioError("no block between a source and the scope")
+    keep = [bid for bid in _reach(entry, succ) if bid in upstream and bid not in sources]
+    col = {bid: i for i, bid in enumerate(keep)}
+
+    reasons = [f"only the response to {entry[0]} is shown, not {s}" for s in sources[1:]]
+    rows, drive = [], []
+    for bid in keep:
+        block = by_id[bid]
+        if block["type"] == "saturation":
+            reasons.append(f"saturation {bid} is treated as gain 1: valid only while its input stays inside the limits")
+        sys = _block_tf(block)
+        num, den = sys.num[0][0], sys.den[0][0]
+        row = {col[bid]: den}
+        ref = np.array([0.0]) if sources else num * float(bid == entry[0])
+        wired = inputs.get(bid, [])
+        if len({port for port, _ in wired} if block["type"] == "sum" else wired[:1]) < len(wired):
+            raise StudioError(f"block {bid} has two wires on one input: join them with a sum block")
+        for port, src in wired:
+            signed = num * _input_sign(block, port)
+            if src == entry[0] and sources:
+                ref = np.polyadd(ref, signed)
+            elif src in col:
+                row[col[src]] = np.polysub(row.get(col[src], [0.0]), signed)
+        rows.append(row)
+        drive.append(ref)
+
+    den = _det(rows)
+    if not np.any(den):
+        raise StudioError("algebraic loop with gain 1 has no solution")
+    out = col[output]
+    num = _det([{**row, out: ref} for row, ref in zip(rows, drive)])
+
+    # Loop gain: cut the loop at the output of the first sum the reference meets. The determinant is
+    # linear in that sum's row, so 1 + L = (own term + fed-back terms) / own term.
+    loop, sum_id = None, None
+    for i, bid in enumerate(keep):
+        if by_id[bid]["type"] == "sum":
+            fed_back = _det([*rows[:i], {c: p for c, p in rows[i].items() if c != i}, *rows[i + 1 :]])
+            if np.any(fed_back):
+                loop, sum_id = (fed_back, _det([*rows[:i], {i: rows[i][i]}, *rows[i + 1 :]])), bid
                 break
-    if not forward_start:
-        raise StudioError("sum has no forward path")
-    chain = _collect_series_from(forward_start, by_id, wires)
-    g = control.tf([1.0], [1.0])
-    for bid in chain:
-        g = control.series(g, _block_tf(by_id[bid]))
-    if feedback_id and feedback_id in by_id:
-        fb_block = by_id[feedback_id]
-        # Output tap from plant or scope path is unity feedback (sensor), not the plant TF again.
-        if feedback_id in chain or fb_block["type"] in ("scope", "plant_dc_motor", "plant_first_order"):
-            h = control.tf([1.0], [1.0])
-        else:
-            h = _block_tf(fb_block)
+    chain: list[str] = []
+    feedback = None
+    if sum_id:
+        parent = _reach([sum_id], succ)
+        feedback = next((s for _, s in inputs[sum_id] if s in parent), None)
     else:
-        h = control.tf([1.0], [1.0])
-    sys = control.feedback(g, h, sign=sign)
-    return sys, {"mode": "wired_unity", "forward_chain": chain, "feedback": feedback_id}
-
-
-def _collect_series_from(start: str, by_id: dict[str, dict], wires: dict) -> list[str]:
-    out: list[str] = []
-    cur: str | None = start
-    seen: set[str] = set()
-    while cur and cur not in seen:
-        seen.add(cur)
-        b = by_id.get(cur)
-        if not b:
-            break
-        if b["type"] == "scope":
-            break
-        if b["type"] not in ("step", "ramp", "sine", "sum"):
-            out.append(cur)
-        nxt = None
-        for link in wires["out"].get(cur, []):
-            if link["port"] in ("out", "y"):
-                nxt = link["peer"]
-        if not nxt:
-            break
-        if by_id.get(nxt, {}).get("type") == "scope":
-            break
-        cur = nxt
-    return out
+        parent = _reach(entry, succ)
+    cur: str | None = output
+    while cur:
+        if by_id[cur]["type"] not in ("sum", "scope", *SOURCE_TYPES):
+            chain.insert(0, cur)
+        cur = parent[cur]
+    return {
+        "num": num,
+        "den": den,
+        "loop": loop,
+        "forward_chain": chain,
+        "feedback": feedback,
+        "source": by_id[sources[0]] if sources else None,
+        "output": output,
+        "unchecked_reasons": reasons,
+    }
 
 
 def compose_closed_loop(diagram: dict[str, Any]):
-    """Return (lti_sys, summary dict)."""
+    """Return (lti_sys, summary dict). A non-empty ``unchecked_reasons`` means the result is not checked."""
     import control
 
     diagram = parse_diagram(diagram)
-    meta = diagram.get("meta") or {}
-    if isinstance(meta.get("unity_feedback"), dict):
-        legacy = meta["unity_feedback"]
-        sys, meta_c = compose_plant(legacy)
-        return sys, {"mode": "unity_feedback_meta", **meta_c, **plant_problem_dict(legacy)}
     try:
-        return _unity_from_wired(diagram)
-    except StudioError:
-        pass
-    try:
-        legacy = as_legacy_problem(diagram)
-        sys, meta = compose_plant(legacy)
-        return sys, {"mode": "unity_feedback", **meta, **plant_problem_dict(legacy)}
-    except StudioError:
-        pass
-    meta = diagram.get("meta") or {}
-    if isinstance(meta.get("num"), list) and isinstance(meta.get("den"), list):
-        return control.tf(meta["num"], meta["den"]), {"mode": "explicit_tf", "num": meta["num"], "den": meta["den"]}
-    raise StudioError("cannot compose diagram: add unity-feedback wiring or meta.num/den")
-
-
-def series_blocks_from_diagram(diagram: dict[str, Any]):
-    """Open-loop product along forward path (controller * plant) when wired step->sum->...->scope."""
-    import control
-
-    diagram = parse_diagram(diagram)
-    by_id = {b["id"]: b for b in diagram["blocks"]}
-    wires = _wire_index(diagram)
-    scopes = _find_blocks(diagram, "scope")
-    if not scopes:
-        raise StudioError("scope block required")
-    scope_id = scopes[0]["id"]
-    preds = wires["in"].get(scope_id, [])
-    if not preds:
-        raise StudioError("scope input unwired")
-    chain = _collect_series(preds[0]["peer"], by_id, wires)
-    sys = control.tf([1.0], [1.0])
-    for bid in chain:
-        sys = control.series(sys, _block_tf(by_id[bid]))
-    return sys, {"chain": chain}
-
-
-def _collect_series(start: str, by_id: dict[str, dict], wires: dict) -> list[str]:
-    out: list[str] = []
-    cur: str | None = start
-    seen: set[str] = set()
-    while cur and cur not in seen:
-        seen.add(cur)
-        b = by_id.get(cur)
-        if not b:
-            break
-        if b["type"] == "sum":
-            break
-        if b["type"] not in ("step", "ramp", "sine", "scope"):
-            out.append(cur)
-        nxt = None
-        for link in wires["out"].get(cur, []):
-            if link["port"] in ("out", "y"):
-                nxt = link["peer"]
-        cur = nxt
-    return list(reversed(out))
+        r = reduce_diagram(diagram)
+        mode = "wired_unity" if r["loop"] else "wired_open"
+        keys = ("forward_chain", "feedback", "source", "output", "unchecked_reasons")
+        return control.tf(r["num"], r["den"]), {"mode": mode, **{k: r[k] for k in keys}}
+    except StudioError as exc:
+        # A model stated in meta still answers, but nothing ties it to the blocks on the canvas.
+        reasons = [f"{exc}; the model in meta is used instead of the blocks"] if diagram["blocks"] else []
+        meta = diagram["meta"]
+        source = next((b for b in diagram["blocks"] if b["type"] in SOURCE_TYPES), None)
+        if isinstance(meta.get("unity_feedback"), dict):
+            legacy = meta["unity_feedback"]
+            sys, meta_c = compose_plant(legacy)
+            return sys, {
+                "mode": "unity_feedback_meta",
+                **meta_c,
+                **plant_problem_dict(legacy),
+                "source": source,
+                "unchecked_reasons": reasons,
+            }
+        if isinstance(meta.get("num"), list) and isinstance(meta.get("den"), list):
+            return control.tf(meta["num"], meta["den"]), {
+                "mode": "explicit_tf",
+                "num": meta["num"],
+                "den": meta["den"],
+                "source": source,
+                "unchecked_reasons": reasons,
+            }
+        raise StudioError(f"cannot compose diagram: {exc}") from exc
 
 
 def open_loop_with_controller(diagram: dict[str, Any]):
-    """Open-loop L(s) = C(s)G(s) along the forward path from the sum output (feedback broken)."""
+    """Loop gain L(s) = C(s)G(s)H(s) around the outer loop, cut at the sum output."""
     import control
 
-    diagram = parse_diagram(diagram)
-    by_id = {b["id"]: b for b in diagram["blocks"]}
-    wires = _wire_index(diagram)
-    sums = [b for b in diagram["blocks"] if b["type"] == "sum"]
-    if not sums:
-        raise StudioError("no sum block for open-loop break")
-    sid = sums[0]["id"]
-    forward_start = None
-    for link in wires["out"].get(sid, []):
-        if link["port"] in ("out", "y"):
-            forward_start = link["peer"]
-            break
-    if not forward_start:
-        raise StudioError("sum has no forward output")
-    chain = _collect_series_from(forward_start, by_id, wires)
-    if not chain:
-        raise StudioError("empty forward chain from sum")
-    g = control.tf([1.0], [1.0])
-    for bid in chain:
-        g = control.series(g, _block_tf(by_id[bid]))
-    return g, {"mode": "open_loop_cg", "forward_chain": chain}
+    r = reduce_diagram(diagram)
+    if not r["loop"]:
+        raise StudioError("no feedback loop to break")
+    return control.tf(*r["loop"]), {"mode": "open_loop_cg", "forward_chain": r["forward_chain"]}
