@@ -169,3 +169,7 @@
 
 /* Light-theme preview screenshots sit softer on a dark canvas. */
 [data-theme="dark"] .studio-showcase-preview img { filter: brightness(0.88) saturate(0.95); }
+
+/* Settings buttons match the text beside them; the toast sits clear of the header buttons. */
+.settings-page .button-secondary, .settings-panel .button-secondary { font-size: 14px; }
+.learn-unlock-toast { top: auto; bottom: 20px; right: 20px; }
