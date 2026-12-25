@@ -61,3 +61,12 @@ def test_server_started_in_a_subfolder_uses_the_project_runs(tmp_path: Path, mon
     assert (tmp_path / "runs" / run_id).is_dir()
     assert client.get(f"/api/runs/{run_id}").status_code == 200
     assert [r["id"] for r in client.get("/api/runs").json()["runs"]] == [run_id]
+
+
+def test_a_run_that_stopped_early_is_not_listed_and_nothing_is_verified_without_a_record(tmp_path: Path) -> None:
+    (tmp_path / "runs" / "aaaa-20260101T000000Z" / "nodes").mkdir(parents=True)
+    started = tmp_path / "runs" / "bbbb-20260101T000000Z"
+    started.mkdir()
+    (started / "problem.json").write_text('{"prompt": "Half done"}', encoding="utf-8")
+    listed = TestClient(create_app(tmp_path)).get("/api/runs").json()["runs"]
+    assert [(r["id"], r["unchecked"]) for r in listed] == [("bbbb-20260101T000000Z", True)]

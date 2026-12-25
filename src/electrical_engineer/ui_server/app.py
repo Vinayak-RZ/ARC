@@ -82,6 +82,11 @@ def _read_json_file(path: Path) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def _unchecked(evid: dict) -> bool:
+    """Only a run that says it was checked is verified. A run with no record is not."""
+    return evid.get("unchecked") is not False
+
+
 def _opaque_title(title: str, folder_name: str) -> bool:
     text = (title or "").strip()
     if not text or text == folder_name:
@@ -105,7 +110,7 @@ def _human_run_title(folder: Path, evid: dict) -> str:
         label = run_title(recipe_id or "simulate-circuit", problem)
         return label or "Series RLC step"
     saved = (evid.get("quantity"), evid.get("unit"))
-    headline = run_headline(recipe_id, problem, evid.get("value"), bool(evid.get("unchecked")), *saved)
+    headline = run_headline(recipe_id, problem, evid.get("value"), _unchecked(evid), *saved)
     if headline:
         return headline
     title = str(evid.get("title") or "").strip()
@@ -122,7 +127,7 @@ def _human_run_title(folder: Path, evid: dict) -> str:
         return "PID on DC motor"
     val = evid.get("value")
     if recipe_id:
-        return title_with_value(recipe_id, problem, val, bool(evid.get("unchecked")), *saved)
+        return title_with_value(recipe_id, problem, val, _unchecked(evid), *saved)
     return "Untitled run"
 
 
@@ -188,6 +193,8 @@ def _run_list_hidden(folder: Path) -> bool:
     if name.startswith(("_", "unmatched")):
         return True
     evid = _read_json(folder / "evidentiary.json") or _read_json(folder / "summary.json")
+    if not evid and not any((folder / f).is_file() for f in ("problem.json", "graph.json", "control_diagram.json", "lab_meta.json")):
+        return True  # it stopped before it had anything to show
     title = str(evid.get("title") or "").strip()
     recipe = str(evid.get("recipe_id") or "")
     if name.startswith("cs-") and (not title or title == name):
@@ -224,7 +231,7 @@ def _run_list_item(folder: Path) -> dict:
         "display_title": display_title,
         "subject": _subject_tag(recipe_id, name),
         "relative_time": _relative_time_label(folder, evid),
-        "unchecked": bool(evid.get("unchecked")),
+        "unchecked": _unchecked(evid),
         "recipe_id": recipe_id,
         "modified_at": modified_at,
         "is_studio_session": name.startswith("cs-"),
@@ -869,7 +876,7 @@ def create_app(root: Path | None = None) -> FastAPI:
             "capabilities": obs_obj.get("capabilities") or [],
             "providers": obs_obj.get("providers") or [],
             "retrieve_empty": bool((obs_obj.get("retrieve") or {}).get("empty")),
-            "unchecked": bool(evid_obj.get("unchecked")),
+            "unchecked": _unchecked(evid_obj),
             "token": evid_obj.get("token"),
         }
         trace_excerpt: list[dict] = []
