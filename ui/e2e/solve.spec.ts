@@ -57,6 +57,6 @@ test("a lesson and a revision topic both lead to solving one", async ({ page }) 
   await page.locator(".cx-solve").getByRole("button", { name: "Op-amp circuit" }).click();
   await expect(page.getByRole("heading", { name: "Op-amp circuit" })).toBeVisible();
   await page.goto(`${BASE}/?view=learn&tab=revision&focus=routh`);
-  await page.getByRole("button", { name: "Solve: Routh stability test" }).click();
+  await page.getByRole("button", { name: "Practise: Routh stability test" }).click();
   await expect(page.getByRole("heading", { name: "Routh stability test" })).toBeVisible();
 });

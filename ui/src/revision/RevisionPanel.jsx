@@ -218,8 +218,8 @@ export function ConceptPanel({
           </button>
         ))}
         {(forms || []).filter((f) => f.topic === id).map((f) => (
-          <button key={f.id} type="button" className="rm-btn" onClick={() => onNavigate({ view: "solve", focus: f.id })}>
-            Solve: {f.title} <ArrowRight size={14} aria-hidden />
+          <button key={f.id} type="button" className="rm-btn" onClick={() => onNavigate({ view: "solve", focus: f.practice ? `practice-${f.id}` : f.id })}>
+            {f.practice ? "Practise" : "Solve"}: {f.title} <ArrowRight size={14} aria-hidden />
           </button>
         ))}
         {studio ? (
