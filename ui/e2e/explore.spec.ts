@@ -73,3 +73,13 @@ test("a solved step keeps its tick, and a finished lesson says Done in the list"
   await page.getByRole("button", { name: "More lessons" }).click();
   await expect(page.getByRole("button", { name: /Two coils and some iron/ })).toContainText("Done");
 });
+
+test("the lesson list is searched by textbook name, and says so when there is nothing", async ({ page }) => {
+  await page.goto(`${BASE}/?view=learn&tab=explore`);
+  const box = page.getByRole("searchbox", { name: "Find a lesson or topic" });
+  await box.fill("symmetrical");
+  await expect(page.locator(".cx-lesson")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Three tidy sets/ })).toBeVisible();
+  await box.fill("zzz");
+  await expect(page.getByRole("status").filter({ hasText: "No lesson" })).toBeVisible();
+});

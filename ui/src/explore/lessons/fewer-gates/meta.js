@@ -1,6 +1,7 @@
 export default {
   title: "Fewer gates",
   question: "How can drawing circles around ones save you chips?",
+  covers: "Karnaugh maps",
   area: "Electronics",
   courses: ["ECE-101"],
   topics: ["boolean"], // concept ids from learn/revision_graph.yaml

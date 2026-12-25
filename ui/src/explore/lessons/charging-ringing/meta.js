@@ -1,6 +1,7 @@
 export default {
   title: "Charging and ringing",
   question: "Why does a circuit take time, and why does it sometimes bounce?",
+  covers: "RC, RLC and resonance",
   area: "Circuits",
   courses: ["EEC-201"],
   topics: ["rlc"], // concept ids from learn/revision_graph.yaml

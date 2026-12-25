@@ -1,6 +1,7 @@
 export default {
   title: "From wall socket to amplifier",
   question: "How do a few one-way parts turn AC into sound?",
+  covers: "Diodes, rectifiers, transistors",
   area: "Electronics",
   courses: ["ECE-101"],
   topics: ["diodes", "bjt-fet"], // concept ids from learn/revision_graph.yaml

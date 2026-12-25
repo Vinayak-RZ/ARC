@@ -1,6 +1,7 @@
 export default {
   title: "What a pole really is",
   question: "What does the Laplace transform actually look for?",
+  covers: "Laplace transform, final value",
   area: "Signals",
   courses: ["EEC-104", "MAI-102"],
   topics: ["laplace", "odes"], // concept ids from learn/revision_graph.yaml

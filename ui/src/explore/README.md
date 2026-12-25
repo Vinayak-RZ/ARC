@@ -9,7 +9,7 @@ Short interactive lessons. A student learns one idea by dragging something and w
 | `registry.js` | Finds every lesson folder. The Learn page and the course pages are built from it |
 | `ExplorePage.jsx` | Learn → Explore: the list, or one open lesson |
 | `kit/` | Parts every lesson shares: `Lesson` (steps and layout), `Slider`, `Choice`, `LineChart`, `plot.js`, `explore.css` |
-| `lessons/<id>/meta.js` | Title, question, area, course codes, revision map topics, `art` (a small line drawing), minutes, and `order` within the area |
+| `lessons/<id>/meta.js` | Title, question, `covers` (the textbook names, under 40 characters), area, course codes, revision map topics, `art` (a small line drawing), minutes, and `order` within the area |
 | `lessons/<id>/index.jsx` | The steps of one lesson |
 | `lessons/<id>/maths.js` | Its calculations, with no React |
 | `lessons/<id>/maths.test.js` | Those calculations checked against worked answers |

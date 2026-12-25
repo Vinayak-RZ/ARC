@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { useForms } from "../solve/useForms.js";
 import { isFinished, LessonId, useDone } from "./progress.js";
@@ -24,7 +24,7 @@ export function LessonLink({ lesson, onNavigate }) {
       <span>
         <strong>{lesson.title}</strong>
         <span className="cx-lesson-q">{lesson.question}</span>
-        <span className="cx-lesson-meta">{lesson.courses.join(", ")} · {finished ? <span className="cx-finished"><Check size={13} strokeWidth={2.5} aria-hidden /> Done</span> : `about ${lesson.minutes} min`}</span>
+        <span className="cx-lesson-meta">{lesson.covers} · {finished ? <span className="cx-finished"><Check size={13} strokeWidth={2.5} aria-hidden /> Done</span> : `${lesson.minutes}\u00a0min`}</span>
       </span>
     </button>
   );
@@ -45,6 +45,7 @@ function SolveLinks({ topics, onNavigate }) {
 
 /** Learn, Explore: the list of lessons, or one open lesson. */
 export function ExplorePage({ lessonId, onNavigate }) {
+  const [find, setFind] = useState("");
   const lesson = lessonById(lessonId);
   const toList = () => onNavigate?.({ view: "learn", tab: "explore" });
   if (lesson) {
@@ -61,10 +62,15 @@ export function ExplorePage({ lessonId, onNavigate }) {
       </div>
     );
   }
+  const areas = lessonAreas(find);
   return (
     <div className="cx-page">
-      <p className="cx-lede">Short lessons you learn by dragging things. Each one asks a few questions and takes a few minutes.</p>
-      {lessonAreas().map(({ area, lessons }) => (
+      <div className="cx-top">
+        <p className="cx-lede">Short lessons you learn by dragging things. Each one asks a few questions and takes a few minutes.</p>
+        <input type="search" className="rv-field" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a lesson or topic" aria-label="Find a lesson or topic" />
+      </div>
+      {areas.length ? null : <p className="cx-none" role="status">No lesson on “{find}” yet. <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>Look on the revision map</button></p>}
+      {areas.map(({ area, lessons }) => (
         <section key={area} className="cx-area-list" aria-label={area}>
           <h2>{area}</h2>
           <div>{lessons.map((l) => <LessonLink key={l.id} lesson={l} onNavigate={onNavigate} />)}</div>

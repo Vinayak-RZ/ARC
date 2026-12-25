@@ -1,6 +1,7 @@
 export default {
   title: "Arrows that refuse to turn",
   question: "What is an eigenvector, really?",
+  covers: "Eigenvectors, determinants",
   area: "Maths",
   courses: ["MAI-101"],
   topics: ["matrices"], // concept ids from learn/revision_graph.yaml

@@ -1,6 +1,7 @@
 export default {
   title: "The motor that pushes back",
   question: "Why does a motor draw most current when it is standing still?",
+  covers: "DC motor, starting, field weakening",
   area: "Machines",
   courses: ["EEC-206"],
   topics: ["dc-machine", "energy-conv"], // concept ids from learn/revision_graph.yaml

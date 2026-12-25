@@ -183,9 +183,9 @@ export function CommandPalette({ runs, onNavigate }) {
             {query.trim() ? (
                 <Command.Group heading="Lessons">
                   {LESSONS.map((l) => (
-                    <Command.Item key={l.id} value={`lesson ${l.id}`} keywords={[l.title, l.question, l.area, ...l.courses]} onSelect={() => go({ view: "learn", tab: "explore", focus: l.id })}>
+                    <Command.Item key={l.id} value={`lesson ${l.id}`} keywords={[l.title, l.question, l.covers, l.area, ...l.courses]} onSelect={() => go({ view: "learn", tab: "explore", focus: l.id })}>
                       <Compass size={16} strokeWidth={1.5} className="cmdk-row-icon" aria-hidden />
-                      <span>{l.title}</span>
+                      <span>{l.title}</span><span className="cmdk-row-note">{l.covers}</span>
                     </Command.Item>
                   ))}
                 </Command.Group>

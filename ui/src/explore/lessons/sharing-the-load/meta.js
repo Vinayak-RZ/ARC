@@ -1,6 +1,7 @@
 export default {
   title: "Sharing the load",
   question: "How do power stations agree without talking to each other?",
+  covers: "Droop, load frequency, dispatch",
   area: "Power systems",
   courses: ["EEC-301"],
   topics: ["econ", "lfc"], // concept ids from learn/revision_graph.yaml

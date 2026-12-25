@@ -1,6 +1,7 @@
 export default {
   title: "Relay timing",
   question: "Which relay trips first?",
+  covers: "IDMT relays, grading",
   area: "Power systems",
   courses: ["EEC-301"], // codes from learn/curriculum.yaml
   topics: ["relaying"], // concept ids from learn/revision_graph.yaml

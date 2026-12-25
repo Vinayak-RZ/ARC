@@ -763,6 +763,7 @@ textarea::placeholder {
   outline-offset: 2px;
 }
 
+.cmdk-row-note { margin-left: auto; font-size: 13px; color: var(--ee-color-muted); }
 .cmdk-row-icon {
   flex-shrink: 0;
   color: var(--ee-color-body);

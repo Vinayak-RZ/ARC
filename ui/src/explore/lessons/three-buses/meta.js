@@ -1,6 +1,7 @@
 export default {
   title: "A town with two roads",
   question: "Who decides which wire the power takes?",
+  covers: "Load flow, admittance matrix",
   area: "Power systems",
   courses: ["EEC-301"],
   topics: ["load-flow", "short-circuit"], // concept ids from learn/revision_graph.yaml

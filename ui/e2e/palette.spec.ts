@@ -34,6 +34,6 @@ test("search finds a kind of problem to solve", async ({ page }) => {
   await page.goto(`${BASE}/?view=home`);
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox").fill("op-amp circuit");
-  await page.getByRole("option", { name: "Op-amp circuit" }).click();
+  await page.getByRole("option", { name: "Op-amp circuit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Op-amp circuit" })).toBeVisible();
 });

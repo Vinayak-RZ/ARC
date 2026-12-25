@@ -1,6 +1,7 @@
 export default {
   title: "The distance relay",
   question: "How does a relay know where the fault is?",
+  covers: "Distance protection, mho zones",
   area: "Power systems",
   courses: ["EEC-301"], // codes from learn/curriculum.yaml
   topics: ["relaying"], // concept ids from learn/revision_graph.yaml

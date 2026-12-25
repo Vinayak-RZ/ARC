@@ -1,6 +1,7 @@
 export default {
   title: "Spinning arrows",
   question: "How can three wires carry power and one carry nothing?",
+  covers: "Phasors, power factor, three-phase",
   area: "Circuits",
   courses: ["EEC-102", "EEC-201"],
   topics: ["phasors", "three-phase"], // concept ids from learn/revision_graph.yaml

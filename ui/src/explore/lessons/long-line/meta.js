@@ -1,6 +1,7 @@
 export default {
   title: "Power down a long line",
   question: "Why can switching on more heaters give everyone less heat?",
+  covers: "Line models, voltage collapse",
   area: "Power systems",
   courses: ["EEC-208", "EEC-301"],
   topics: ["line-models", "load-flow"], // concept ids from learn/revision_graph.yaml

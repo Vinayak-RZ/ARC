@@ -1,3 +1,4 @@
+import { matches } from "./find.js";
 import { lazy } from "react";
 
 // Each folder in ./lessons is one lesson: meta.js says what it is, index.jsx is the lesson itself.
@@ -18,7 +19,11 @@ export const LESSONS = Object.entries(metas)
 export const lessonById = (id) => LESSONS.find((l) => l.id === id) || null;
 export const lessonsForCourse = (code) => LESSONS.filter((l) => l.courses.includes(code));
 export const lessonsForTopic = (id) => LESSONS.filter((l) => l.topics?.includes(id));
-export const lessonAreas = () => [...new Set(LESSONS.map((l) => l.area))].map((area) => ({ area, lessons: LESSONS.filter((l) => l.area === area) }));
+/** Lessons by area. With `find`, only those where every word appears in the title, question, textbook names, area or course code. */
+export function lessonAreas(find = "") {
+  const list = LESSONS.filter((l) => matches(l, find));
+  return [...new Set(list.map((l) => l.area))].map((area) => ({ area, lessons: list.filter((l) => l.area === area) }));
+}
 
 /** Two lessons to show on Home. They change each day, and come from different areas. */
 export function todaysLessons(day = Math.floor(Date.now() / 86_400_000)) {

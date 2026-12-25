@@ -1,6 +1,7 @@
 export default {
   title: "Three tidy sets",
   question: "How do you solve a fault when the three lines no longer match?",
+  covers: "Symmetrical components, earthing",
   area: "Power systems",
   courses: ["EEC-201", "EEC-301"],
   topics: ["symcomp", "short-circuit"], // concept ids from learn/revision_graph.yaml

@@ -1,6 +1,7 @@
 export default {
   title: "Two coils and some iron",
   question: "How can parts that never touch pass on power?",
+  covers: "Turns ratio, saturation, losses",
   area: "Machines",
   courses: ["EEC-206"],
   topics: ["xf", "magnetic-circuits"], // concept ids from learn/revision_graph.yaml

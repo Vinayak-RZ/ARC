@@ -110,3 +110,8 @@
   .cx-pictures figure { padding: 12px 6px 6px; }
   .cx-inner .cx-pictures .cx-chart text { font-size: 17px; }
 }
+.cx-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 24px; }
+.cx-top .cx-lede { flex: 1 1 420px; }
+.cx-top input { flex: 0 1 280px; min-width: 200px; margin-bottom: 20px; }
+.cx-none { font-size: 15px; color: var(--ee-color-body); }
+@media (max-width: 560px) { .cx-top input { flex: 1 1 100%; } }

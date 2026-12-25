@@ -1,6 +1,7 @@
 export default {
   title: "Sampling and false waves",
   question: "Why do wheels spin backwards in films?",
+  covers: "Sampling, aliasing",
   area: "Signals",
   courses: ["EEC-104", "ECC-201"],
   topics: ["fourier-transform"], // concept ids from learn/revision_graph.yaml
