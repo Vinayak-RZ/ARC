@@ -166,8 +166,8 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: #ffffff;
   overflow: hidden;
@@ -181,7 +181,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transform: translate(2px, 2.5px);
+  transform: translate(1.5px, 2px);
 }
 .bc-sidebar-logo .brand-mascot.arc-mascot,
 .bc-sidebar-logo .arc-mascot {
@@ -192,9 +192,17 @@
 }
 .sidebar-brand-btn {
   color: #ffffff !important;
-  height: 38px !important;
+  height: 36px !important;
   background: transparent !important;
   transition: none !important;
+}
+.is-sidebar-collapsed .sidebar-brand-btn {
+  padding: 0 !important;
+  justify-content: center !important;
+  gap: 0 !important;
+}
+.is-sidebar-collapsed .sidebar-brand-name {
+  display: none !important;
 }
 .sidebar-brand-btn:hover,
 .sidebar-brand-btn:active {
