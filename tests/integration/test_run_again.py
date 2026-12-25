@@ -55,7 +55,7 @@ def test_bad_changes_are_refused(client, tmp_path):
 def test_a_problem_with_its_own_netlist_has_nothing_to_edit(client, tmp_path):
     """Changing r_ohm would leave the netlist, and so the simulated answer, as it was."""
     _saved(tmp_path, "rlc-1", "series-rlc-transient", {"r_ohm": 10, "cir": "* rlc\n.end\n"})
-    assert client.get("/api/runs/rlc-1").json()["rerun"] == {"recipe_id": "series-rlc-transient", "editable": [], "fixed": True}
+    assert client.get("/api/runs/rlc-1").json()["rerun"] == {"recipe_id": "series-rlc-transient", "editable": [], "names": {}, "fixed": True}
     assert client.post("/api/runs/rlc-1/run-again", json={"changes": {"r_ohm": 20}}).status_code == 400
 
 
@@ -70,3 +70,21 @@ def test_runs_land_where_the_server_reads_them(tmp_path, monkeypatch):
     run_id = client.post(f"/api/examples/{example}/run").json()["run_id"]
     assert client.get(f"/api/runs/{run_id}").status_code == 200
     assert not (tmp_path / "runs").exists()
+
+
+def test_a_new_answer_is_not_compared_with_the_old_one(client, tmp_path):
+    """The sample says 1591.549 Hz for 10 mH and 1 uF. Four times the inductance gives half that, and it is right."""
+    from electrical_engineer.catalog import load_recipe_meta
+
+    sample = load_recipe_meta("resonance-study")["sample_problem"]
+    assert "expected" in sample
+    _saved(tmp_path, "old-1", "resonance-study", sample)
+    rerun = client.get("/api/runs/old-1").json()["rerun"]
+    assert not {"expected", "tol"} & set(rerun["editable"])
+    assert rerun["names"]["l"] == {"label": "Inductance", "unit": "H"}
+    before = client.post("/api/runs/old-1/run-again", json={}).json()
+    after = client.post("/api/runs/old-1/run-again", json={"changes": {"l": sample["l"] * 4}}).json()
+    assert before["unchecked"] is False
+    assert after["unchecked"] is False
+    value = [json.loads((tmp_path / "runs" / r["run_id"] / "evidentiary.json").read_text(encoding="utf-8"))["value"] for r in (before, after)]
+    assert value[1] == pytest.approx(value[0] / 2)

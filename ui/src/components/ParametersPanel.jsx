@@ -56,7 +56,7 @@ export function ParametersPanel({ problem, rerun, busy, onChange, onRun, onOpenC
     <form className="parameters-panel" onSubmit={(e) => { e.preventDefault(); if (!busy && !bad.length) onRun?.(changes); }}>
       <ul className="param-fields">
         {keys.map((k) => {
-          const { label, unit } = paramLabel(k);
+          const { label, unit } = rerun.names?.[k] || paramLabel(k);
           const wrong = bad.includes(k);
           return (
             <li key={k} className="param-field">
