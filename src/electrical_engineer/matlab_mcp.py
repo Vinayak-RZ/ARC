@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 import os
 import select
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+from electrical_engineer.programs import find_program
 
 PROTOCOL = "2024-11-05"
 DEFAULT_TIMEOUT = 120.0
@@ -27,11 +28,9 @@ def matlab_bin() -> str | None:
     env = os.environ.get("EE_MATLAB_MCP_BIN")
     if env:
         path = Path(env)
-        if path.is_file():
-            return str(path)
-        found = shutil.which(env)
-        return found
-    return shutil.which("matlab-mcp-server")
+        # A full path is used as given; a plain name is looked up on PATH.
+        return str(path) if path.is_absolute() and path.is_file() else find_program(env)
+    return find_program("matlab-mcp-server")
 
 
 def timeout_s() -> float:
@@ -55,7 +54,7 @@ def spawn_cmd(run_dir: str | None = None) -> list[str]:
     if root:
         cmd.append(f"--matlab-root={root}")
     if run_dir:
-        cmd.append(f"--initial-working-folder={run_dir}")
+        cmd.append(f"--initial-working-folder={os.path.abspath(run_dir)}")
     ext = simulink_extension()
     if ext:
         cmd.append(f"--extension-file={ext}")
@@ -73,7 +72,7 @@ def simulink_extension() -> str | None:
         return None
     path = raw.split(":")[0].split(";")[0].strip()
     if path and Path(path).is_file():
-        return path
+        return os.path.abspath(path)
     return None
 
 
@@ -116,6 +115,8 @@ def call_tool(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            # The server starts in its own folder.
+            cwd=Path(cmd[0]).parent,
         )
     except OSError as exc:
         raise MatlabMissing(str(exc)) from exc

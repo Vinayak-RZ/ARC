@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from electrical_engineer.runner.runs import project_root
+from electrical_engineer.runner.runs import project_root, safe_join
 from electrical_engineer.signals_studio.schema import (
     VIEWS,
     SignalsStudioError,
@@ -202,9 +202,9 @@ def _flat(payload: dict[str, Any], sid: str) -> dict[str, Any]:
 
 
 def load_state(root: Path | None = None, *, workspace: str | None = None) -> dict[str, Any]:
-    """A workspace's state (created with defaults the first time it is named)."""
+    """A workspace's state; the defaults, not yet saved, when nobody has changed it."""
     sid = workspace_id(workspace)
-    return _flat(_ensure(sid, root), sid)
+    return _flat(_ensure(sid, root, write=False), sid)
 
 
 def _author(author: str) -> str:
@@ -313,8 +313,9 @@ def open_workspace(
 
 
 def list_workspaces(root: Path | None = None, *, limit: int = 20) -> list[dict[str, Any]]:
-    _ensure(PREFIX + DEFAULT, root)
     rows = STORE.list(root, limit=limit)
+    if not STORE.path(PREFIX + DEFAULT, root).is_file():
+        rows.append({"session_id": PREFIX + DEFAULT, "title": "Default workspace", "relative_time": "", "revision": 1, "updated_at_ms": 0})
     for row in rows:
         row["workspace"] = _short(row.pop("session_id"))
     return rows
@@ -342,9 +343,7 @@ def add_note(text: str, *, author: str, view: str | None = None, workspace: str 
 
 
 def _results_path(sid: str, root: Path | None) -> Path:
-    d = studio_dir("signals_studio", _root(root)) / "results"
-    d.mkdir(exist_ok=True)
-    return d / f"{sid}.json"
+    return safe_join(studio_dir("signals_studio", _root(root)), "results", f"{sid}.json")
 
 
 def save_results(view: str, revision: int, readouts: list[dict[str, Any]], root: Path | None = None, *, workspace: str | None = None) -> None:
@@ -359,6 +358,7 @@ def save_results(view: str, revision: int, readouts: list[dict[str, Any]], root:
         if isinstance(r, dict)
     ]
     path = _results_path(workspace_id(workspace), root)
+    path.parent.mkdir(parents=True, exist_ok=True)
     data = load_results(root, workspace=workspace)
     data[view] = {"revision": int(revision), "at_ms": _now_ms(), "readouts": clean}
     write_file(path, json.dumps(data, indent=2))

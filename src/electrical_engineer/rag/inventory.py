@@ -19,9 +19,7 @@ from electrical_engineer.runner.runs import project_root
 
 
 def rag_root(cwd: Path | None = None) -> Path:
-    d = project_root(cwd) / ".electrical-engineer" / "rag"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    return project_root(cwd) / ".electrical-engineer" / "rag"
 
 
 def corpus_dir(cwd: Path | None = None) -> Path:
@@ -30,11 +28,8 @@ def corpus_dir(cwd: Path | None = None) -> Path:
         p = Path(env)
         if not p.is_absolute():
             p = project_root(cwd) / p
-        p.mkdir(parents=True, exist_ok=True)
         return p
-    d = project_root(cwd) / ".electrical-engineer" / "corpus"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    return project_root(cwd) / ".electrical-engineer" / "corpus"
 
 
 def inventory_path(cwd: Path | None = None) -> Path:
@@ -106,12 +101,15 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
         upsert_node(graph, chapter_node, "chapter", book_id=book_id, chapter_id=chapter_id)
         add_edge(graph, edge_type="belongs_to", src=chapter_node, dst=book_node)
 
+    # The same file name in two books must not share chunk files. The inventory stores full paths, so
+    # chunks written before this name was used are still found.
+    chunk_stem = f"{src.stem[:50]}-{_stable_id(src.resolve())}"
     index_recs: list[dict] = []
     last: dict | None = None
     bodies = chunks or [text]
     chunk_ids: list[str] = []
     for i, body in enumerate(bodies):
-        dest = chunk_dir / f"{src.stem}-{i}.txt"
+        dest = chunk_dir / f"{chunk_stem}-{i}.txt"
         dest.write_text(body)
         cid = _stable_id(path, i, body[:64])
         node_id = f"chunk:{cid}"
@@ -150,7 +148,7 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
             add_edge(graph, edge_type="part_of_example", src=node_id, dst=ex_id)
             sol_cid = _stable_id(path, i, "sol")
             sol_node = f"chunk:{sol_cid}"
-            sol_dest = chunk_dir / f"{src.stem}-{i}-sol.txt"
+            sol_dest = chunk_dir / f"{chunk_stem}-{i}-sol.txt"
             sol_dest.write_text(sol)
             upsert_node(
                 graph,
@@ -203,7 +201,7 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
             add_edge(graph, edge_type="illustrates", src=fid, dst=chunk_ids[0])
         if fig.caption:
             cap_id = f"chunk:{_stable_id(path, 'cap', fi)}"
-            cap_dest = chunk_dir / f"{src.stem}-cap-{fi}.txt"
+            cap_dest = chunk_dir / f"{chunk_stem}-cap-{fi}.txt"
             cap_dest.write_text(fig.caption)
             upsert_node(graph, cap_id, "caption", path=str(cap_dest), figure_id=fid)
             add_edge(graph, edge_type="caption_of", src=cap_id, dst=fid)

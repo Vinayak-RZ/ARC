@@ -12,8 +12,8 @@ from electrical_engineer.benchmark_v01.public_schema import values_close
 from electrical_engineer.engines.spice_runner import (
     _ensure_control_block,
     _interp_series_at_t,
+    _ngspice_executable,
     _parse_tran_series,
-    spice_available,
 )
 
 # Fine step for RLC transients (well under 1 µs); cap points for long t.
@@ -67,7 +67,8 @@ def parallel_rlc_vc_independent(
 def parallel_rlc_vc_ngspice(
     r: float, l: float, c: float, vc0: float, i0: float, t: float
 ) -> float | None:
-    if not spice_available() or t <= 0:
+    exe = _ngspice_executable()
+    if exe is None or t <= 0:
         return None
     probe = "v(1)"
     body = parallel_rlc_ngspice_netlist(r, l, c, vc0, i0, t)
@@ -76,7 +77,8 @@ def parallel_rlc_vc_ngspice(
         path.write_text(body, encoding="utf-8")
         try:
             proc = subprocess.run(
-                ["ngspice", "-b", str(path)],
+                [exe, "-n", "-b", str(path)],
+                cwd=td,
                 capture_output=True,
                 text=True,
                 timeout=60,

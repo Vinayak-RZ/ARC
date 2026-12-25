@@ -20,7 +20,13 @@ from electrical_engineer.catalog import list_workflow_ids
 from electrical_engineer.compose.graph import ComposeError, compose
 from electrical_engineer.rag.retrieve import retrieve
 from electrical_engineer.runner.fsm import parse_recipe
-from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+from electrical_engineer.runner.runs import (
+    UnsafePathError,
+    create_run_dir,
+    new_run_id,
+    project_root,
+    safe_join,
+)
 from electrical_engineer.studio_kernel import registry
 from electrical_engineer.unchecked import UNCHECKED
 
@@ -238,6 +244,13 @@ def _graph_recipe(data: dict[str, Any]):
 
 
 def handle(method: str, params: dict[str, Any] | None) -> Any:
+    try:
+        return _handle(method, params)
+    except UnsafePathError as exc:
+        return _ok({"error": str(exc), "waits": False}, error=True)
+
+
+def _handle(method: str, params: dict[str, Any] | None) -> Any:
     params = params or {}
     if method == "initialize":
         return {
@@ -339,8 +352,9 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             )
         if name in {"label", "summary"}:
             rid = str(args.get("run_id") or "")
-            path = project_root() / "runs" / rid / "evidentiary.json"
-            alias = project_root() / "runs" / rid / "summary.json"
+            run_dir = safe_join(project_root() / "runs", rid)
+            path = run_dir / "evidentiary.json"
+            alias = run_dir / "summary.json"
             target = path if path.is_file() else alias
             if not target.is_file():
                 return _ok({"error": "missing", "token": UNCHECKED, "waits": False}, error=True)
@@ -387,7 +401,7 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             return _ok({"run_id": rid, "paths": [out["png"]], "meta": out["meta"], "waits": False})
         if name == "arc_web_evidence_request":
             rid = str(args.get("run_id") or "")
-            req = project_root() / "runs" / rid / "evidence" / "host_request.json"
+            req = safe_join(project_root() / "runs", rid) / "evidence" / "host_request.json"
             if not req.is_file():
                 return _ok({"error": "no_pending_request", "waits": False}, error=True)
             data = json.loads(req.read_text())
@@ -400,7 +414,7 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             )
 
             rid = str(args.get("run_id") or "")
-            run_dir = project_root() / "runs" / rid
+            run_dir = safe_join(project_root() / "runs", rid)
             payload = {
                 "web_sources": args.get("web_sources") or {},
                 "similar_problems": args.get("similar_problems") or {},

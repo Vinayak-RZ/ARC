@@ -15,7 +15,9 @@ def project_memory(root: Path) -> Path:
 
 
 def user_memory() -> Path:
-    d = Path.home() / ".local" / "share" / "electrical-engineer" / "memory"
+    from electrical_engineer.paths import user_dir
+
+    d = user_dir() / "memory"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

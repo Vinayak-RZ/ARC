@@ -13,13 +13,16 @@ from electrical_engineer.circuit.graph import (
     write_graph,
 )
 from electrical_engineer.circuit.netlist import compile_netlist
-from electrical_engineer.runner.runs import project_root
+from electrical_engineer.runner.runs import UnsafePathError, project_path, project_root, safe_join
 
 
 def propose_netlist_from_image(image_path: Path, *, cwd: Path | None = None) -> dict[str, Any]:
     """Fixture-aware path: uses linked graph.json when this is a gold photo fixture."""
     root = project_root(cwd)
-    path = image_path if image_path.is_absolute() else root / image_path
+    try:
+        path = project_path(image_path, base=root)
+    except UnsafePathError as exc:
+        return {"ok": False, "error": str(exc), "low_confidence": True}
     if not path.is_file():
         return {"ok": False, "error": f"missing image {path}", "low_confidence": True}
     fixture_graph = _fixture_graph_for_image(path, root)
@@ -52,7 +55,7 @@ def propose_netlist_from_component(component_id: str, *, cwd: Path | None = None
     root = project_root(cwd)
     if component_id == "schematic.divider":
         graph = divider_graph(vin=10.0, r1=1000.0, r2=1000.0)
-        png_dir = root / "runs" / "_mm_smoke"
+        png_dir = safe_join(root / "runs", "_mm_smoke")
         png_dir.mkdir(parents=True, exist_ok=True)
         try:
             from electrical_engineer.visual_kit.render_circuit import render_schematic_divider
@@ -74,7 +77,7 @@ def propose_netlist_from_component(component_id: str, *, cwd: Path | None = None
     if component_id == "schematic.rlc_series":
         graph = series_rlc_graph(vin=10.0, r_ohm=1000.0, l_h=1e-3, c_f=1e-6)
         cir = compile_netlist(graph)
-        png_dir = root / "runs" / "_mm_smoke"
+        png_dir = safe_join(root / "runs", "_mm_smoke")
         png_dir.mkdir(parents=True, exist_ok=True)
         try:
             from electrical_engineer.visual_kit.render_circuit import render_schematic_rlc_series

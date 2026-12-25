@@ -78,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     hsub.add_parser("doctor", help="Report engines and optional backends")
     smoke = hsub.add_parser("smoke", help="Install smoke + contract JSON for CI")
-    smoke.add_argument("--into", default=None, help="Temp homework dir (default: .vertical-pack-smoke)")
+    smoke.add_argument("--into", default=None, help="Parent for the fresh test folder (default: the system temp folder)")
     cs = sub.add_parser("control-studio", help="Control Studio CLI (same model as UI/MCP)")
     cs.add_argument("action", nargs="?", default="create", choices=("create", "validate", "simulate", "analyze", "export"))
     cs.add_argument("--session", dest="session_id")
@@ -270,7 +270,8 @@ def main(argv: list[str] | None = None) -> int:
         from electrical_engineer.control_studio import session as cs_session
         from electrical_engineer.control_studio import simulate as cs_simulate
         from electrical_engineer.control_studio.validate import validate
-        from electrical_engineer.runner.runs import project_root
+        from electrical_engineer.runner.runs import project_root, safe_join
+        from electrical_engineer.studio_kernel.session import write_export
 
         root = project_root()
         sid = args.session_id
@@ -287,7 +288,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "validate":
             print(json.dumps(validate(diagram), indent=2))
             return 0
-        run_dir = root / "runs" / sid
+        run_dir = safe_join(root / "runs", sid)
         if args.action == "simulate":
             print(json.dumps(cs_simulate.simulate(diagram, run_dir=run_dir), indent=2))
             return 0
@@ -296,8 +297,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.action == "export":
             dest = Path(args.out) if args.out else Path(f"{sid}.diagram.json")
-            dest.write_text(json.dumps(diagram, indent=2), encoding="utf-8")
-            print(dest)
+            print(write_export(dest, diagram))
             return 0
         return 2
     if args.cmd == "digital-studio":
@@ -309,6 +309,7 @@ def main(argv: list[str] | None = None) -> int:
         from electrical_engineer.digital_studio.simulate import simulate_sequence
         from electrical_engineer.digital_studio.validate import validate
         from electrical_engineer.runner.runs import project_root
+        from electrical_engineer.studio_kernel.session import write_export
 
         root = project_root()
         sid = args.session_id
@@ -334,8 +335,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.action == "export":
             dest = Path(args.out) if args.out else Path(f"{sid}.diagram.json")
-            dest.write_text(json.dumps(diagram, indent=2), encoding="utf-8")
-            print(dest)
+            print(write_export(dest, diagram))
             return 0
         return 2
     if args.cmd == "lab":
@@ -344,11 +344,16 @@ def main(argv: list[str] | None = None) -> int:
 
         from electrical_engineer.circuit import mcp_lab
         from electrical_engineer.collab.workflow import finish_circuit_lab
-        from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+        from electrical_engineer.runner.runs import (
+            create_run_dir,
+            new_run_id,
+            project_root,
+            safe_join,
+        )
 
         root = project_root()
         rid = args.run_id or new_run_id()
-        run_dir = root / "runs" / rid
+        run_dir = safe_join(root / "runs", rid)
         if not run_dir.is_dir():
             create_run_dir(root, rid)
         if args.action == "get":
@@ -413,23 +418,29 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.cmd == "hosts":
         import json
-        from pathlib import Path as _Path
+        from pathlib import Path
 
         from electrical_engineer import vertical_pack
+        from electrical_engineer.hosts_install import BACKUP_MARK
 
         if args.hosts_cmd == "install":
-            for path in vertical_pack.install_pack(_Path(args.into), host=args.host):
-                print(path)
+            for path in vertical_pack.install_pack(Path(args.into), host=args.host):
+                print(f"backup of the file above: {path}" if path.name.endswith(BACKUP_MARK) else path)
             return 0
         if args.hosts_cmd == "uninstall":
-            for path in vertical_pack.uninstall_pack(_Path(args.into)):
+            removed, left, backups = vertical_pack.uninstall_pack(Path(args.into))
+            for path in removed:
                 print(path)
+            for path in backups:
+                print(f"settings kept, Arc's entry taken out; backup: {path}")
+            for note in left:
+                print(f"left alone: {note}", file=sys.stderr)
             return 0
         if args.hosts_cmd == "doctor":
             print(json.dumps(vertical_pack.doctor(), indent=2))
             return 0
         if args.hosts_cmd == "smoke":
-            into = _Path(args.into) if args.into else None
+            into = Path(args.into) if args.into else None
             print(json.dumps(vertical_pack.smoke_contract(into), indent=2))
             return 0
         print("electrical-engineer hosts install|uninstall|doctor|smoke", file=sys.stderr)

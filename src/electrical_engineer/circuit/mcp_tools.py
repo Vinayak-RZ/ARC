@@ -41,11 +41,6 @@ TOOL_DEFS: list[dict[str, Any]] = [
             },
         },
     },
-    {
-        "name": "circuit_studio_unit_benchmark",
-        "description": "Return frontier B4 contract JSON (circuit_unit_pass_rate, multimodal_path_smoke).",
-        "inputSchema": {"type": "object", "properties": {}},
-    },
 ]
 
 
@@ -85,27 +80,6 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         prop["paths"] = [str(run_dir / "draft.cir"), str(run_dir / "confirmed.json")]
         prop["waits"] = not bool(args.get("confirm"))
         return prop
-    if name == "circuit_studio_unit_benchmark":
-        import subprocess
-        import sys
-
-        root = project_root()
-        script = root / "scripts" / "run_circuit_benchmark.py"
-        proc = subprocess.run(
-            [sys.executable, str(script)],
-            capture_output=True,
-            text=True,
-            cwd=root,
-            check=False,
-        )
-        if proc.returncode != 0:
-            return {"error": proc.stderr or proc.stdout, "waits": False}
-        try:
-            contract = json.loads(proc.stdout.strip().splitlines()[-1])
-        except json.JSONDecodeError:
-            contract = {"raw": proc.stdout}
-        contract["waits"] = False
-        return contract
     return {"error": f"unknown tool {name}", "waits": False}
 
 

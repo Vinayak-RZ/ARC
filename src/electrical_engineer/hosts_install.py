@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import os
+import re
+import shutil
 from pathlib import Path
+
+from electrical_engineer.runner.runs import stay_inside
 
 PACKS = (
     "circuits",
@@ -20,6 +24,52 @@ PACKS = (
 )
 
 HOSTS = ("cursor", "codex", "claude")
+BACKUP_MARK = ".arc-backup"
+
+
+def _back_up(path: Path) -> Path:
+    """Copy ``path`` to this user's private folder. Settings can hold tokens, so never in a project."""
+    from electrical_engineer.paths import user_dir
+
+    folder = user_dir() / "backups"
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o700)  # on Windows the user profile already keeps other users out
+    (folder / ".gitignore").write_text("*\n", encoding="utf-8")  # a home folder can be a git repo
+    # The end of the path, short enough for Windows; index.txt has all of it.
+    name = re.sub(r"[^\w.-]+", "-", str(path.absolute()))[-80:].strip("-")
+    n = 1
+    while (backup := folder / f"{name}.{n}{BACKUP_MARK}").exists():
+        n += 1
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(backup, flags, 0o600), "wb") as fh:
+        fh.write(path.read_bytes())
+    with (folder / "index.txt").open("a", encoding="utf-8") as fh:
+        fh.write(f"{backup.name}\t{path.absolute()}\n")
+    return backup
+
+
+def write_keeping_backup(path: Path, text: str, into: Path) -> list[Path]:
+    """Write ``text`` atomically, never outside ``into``. A file that would change is backed up first.
+
+    Returns the paths written: the file, then the backup when one was made.
+    """
+    real = stay_inside(into, path).resolve()  # a linked settings file stays a link
+    data = text.encode("utf-8")
+    written = [path]
+    if real.exists():
+        if real.read_bytes().replace(b"\r\n", b"\n") == data.replace(b"\r\n", b"\n"):
+            return written
+        written.append(_back_up(path))
+    real.parent.mkdir(parents=True, exist_ok=True)
+    tmp = real.with_name(f".{real.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_bytes(data)
+        if real.exists():
+            shutil.copymode(real, tmp)
+        os.replace(tmp, real)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return written
 
 
 def pack_slug(pack: str) -> str:
@@ -122,7 +172,5 @@ def install(into: Path, host: str = "all") -> list[Path]:
             else:
                 path = target / ".codex" / "agents" / f"{cursor.replace('-', '_')}.toml"
                 text = _codex_toml(meta, body)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-            written.append(path)
+            written.extend(write_keeping_backup(path, text, target))
     return written

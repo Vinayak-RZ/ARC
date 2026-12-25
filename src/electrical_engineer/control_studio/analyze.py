@@ -13,6 +13,7 @@ from electrical_engineer.control_studio.margins import extract_margins
 from electrical_engineer.control_studio.plotting import plot_bode, plot_nyquist, plot_root_locus
 from electrical_engineer.control_studio.schema import StudioError
 from electrical_engineer.engines.control_runner import control_available
+from electrical_engineer.runner.runs import safe_join
 
 
 def _plot_path(base: Path, theme: str) -> Path:
@@ -32,7 +33,7 @@ def analyze(diagram: dict[str, Any], *, run_dir: Path | None = None) -> dict[str
     from electrical_engineer.visual_kit.design_tokens import get_theme
 
     closed, meta = compose_closed_loop(diagram)
-    run_dir = run_dir or Path("runs") / "_control_studio_scratch"
+    run_dir = run_dir or safe_join(Path("runs"), "_control_studio_scratch")
     run_dir.mkdir(parents=True, exist_ok=True)
     num = [float(x) for x in closed.num[0][0].tolist()]
     den = [float(x) for x in closed.den[0][0].tolist()]

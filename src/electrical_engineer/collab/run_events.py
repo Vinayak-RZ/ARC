@@ -28,9 +28,9 @@ def publish(run_id: str, event: dict[str, Any]) -> None:
 
 def _lab_meta_stamp(run_id: str) -> int | None:
     """Latest mtime of the shared lab files; agents editing over MCP run in another process."""
-    from electrical_engineer.runner.runs import project_root
+    from electrical_engineer.runner.runs import project_root, safe_join
 
-    run_dir = project_root() / "runs" / run_id
+    run_dir = safe_join(project_root() / "runs", run_id)
     stamps = []
     for name in ("lab_meta.json", "lab_verify.json", "lab_simulate.json"):
         try:
@@ -41,9 +41,9 @@ def _lab_meta_stamp(run_id: str) -> int | None:
 
 
 def _lab_revision(run_id: str) -> int:
-    from electrical_engineer.runner.runs import project_root
+    from electrical_engineer.runner.runs import project_root, safe_join
 
-    path = project_root() / "runs" / run_id / "lab_meta.json"
+    path = safe_join(project_root() / "runs", run_id) / "lab_meta.json"
     try:
         return int(json.loads(path.read_text(encoding="utf-8")).get("revision") or 0)
     except (OSError, ValueError, TypeError):
