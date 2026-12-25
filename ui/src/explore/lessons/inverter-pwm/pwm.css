@@ -1,0 +1,4 @@
+/* Bars for the "Making AC from DC" lesson. Classes start with pw-. */
+.pw-before { fill: none; stroke: var(--ee-color-muted); stroke-width: 1; stroke-dasharray: 3 2; }
+.pw-after { fill: var(--ee-color-primary); }
+.pw-after.is-unwanted { fill: var(--ee-semantic-down); }
