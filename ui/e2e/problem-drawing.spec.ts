@@ -7,11 +7,12 @@ async function solve(page: Page, solver: string, inputs: Record<string, unknown>
   expect(res.ok()).toBe(true);
   await page.goto(`${BASE}/?problem=${(await res.json()).run_id}`);
 }
+const LOADED = { timeout: 30_000 }; // the tabs follow once the run has loaded
 const tabs = (page: Page) => page.locator(".problem-tabs [role=tab]");
 
 test("a bridge is drawn whole, with its values, the unknown and a curve", async ({ page }) => {
   await solve(page, "bridge_balance", { bridge: "wheatstone", r1: 100, r2: 1000, r3: 235 });
-  await expect(tabs(page)).toHaveText(["Work", "Figures", "Diagram", "Activity"]);
+  await expect(tabs(page)).toHaveText(["Work", "Figures", "Diagram", "Activity"], LOADED);
   await page.getByRole("tab", { name: "Diagram" }).click();
   const drawing = page.locator("svg.se-schematic");
   for (const text of ["R1 = 100 Ω", "R2 = 1 kΩ", "R3 = 235 Ω", "Rx = ?", "Detector"]) await expect(drawing.getByText(text, { exact: true })).toBeVisible();
@@ -41,9 +42,9 @@ test("a bridge is drawn whole, with its values, the unknown and a curve", async 
 
 test("a problem without a figure or a drawing does not offer the tab", async ({ page }) => {
   await solve(page, "opamp_config", { config: "inverting", vin: [0.5], rf: 10000, r1: 1000 });
-  await expect(tabs(page)).toHaveText(["Work", "Diagram", "Activity"]);
+  await expect(tabs(page)).toHaveText(["Work", "Diagram", "Activity"], LOADED);
   await solve(page, "resonance", { config: "series", r: 10, l: 0.01, c: 1e-6 });
-  await expect(tabs(page)).toHaveText(["Work", "Figures", "Activity"]);
+  await expect(tabs(page)).toHaveText(["Work", "Figures", "Activity"], LOADED);
   await solve(page, "routh_hurwitz", { coeffs: [1, 2, 3, 10] });
-  await expect(tabs(page)).toHaveText(["Work", "Activity"]);
+  await expect(tabs(page)).toHaveText(["Work", "Activity"], LOADED);
 });

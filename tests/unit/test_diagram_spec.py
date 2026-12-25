@@ -82,6 +82,7 @@ def test_changed_circuit_is_drawn_with_its_new_values(tmp_path) -> None:
     problem = {"kind": "series_rlc", "v_step": 10, "r_ohm": 10, "l_h": 0.01, "c_f": 1e-4}
     parts = diagram_for_run(tmp_path, "series-rlc-transient", problem)["panels"][0]["components"]
     assert {p["id"]: p.get("value") for p in parts if p["id"] in "vrlc"} == {"v": "5 V", "r": "20 Ω", "l": "0.02 H", "c": "1 µF"}
+    assert [p["kind"] for p in diagram_for_run(tmp_path, "simulate-circuit", {})["panels"]] == ["schematic", "waveform"]
 
 
 def test_drawing_survives_a_figure_that_cannot_be_made() -> None:
