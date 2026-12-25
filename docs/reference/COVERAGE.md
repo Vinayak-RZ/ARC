@@ -2,7 +2,7 @@
 
 **41** active records (post-audit). Full audit: [`REFERENCE_LIBRARY_AUDIT.md`](REFERENCE_LIBRARY_AUDIT.md).
 
-Learn course notes (EEC-301, EEC-303, EET-123, rectifier lab HTML) live under `knowledge/courses/` and are indexed by `INDEX.yaml` for the Learn page — separate from this reference-engine table. Recipe catalog size: **80** (`electrical-engineer workflows`).
+Learn course notes (EEC-301, EEC-303, EET-123, rectifier lab HTML) live under `knowledge/courses/` and are indexed by `INDEX.yaml` for the Learn page — separate from this reference-engine table. Recipe catalog size: **81** (`electrical-engineer workflows`).
 
 | Domain | Records | Engines |
 | --- | ---: | --- |

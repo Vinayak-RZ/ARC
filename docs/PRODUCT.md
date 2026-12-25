@@ -10,12 +10,12 @@ Finish and understand a UG EE assignment: method, a verified number or an unveri
 
 ## Done looks like
 
-`electrical-engineer --help`; `electrical-engineer run simulate-circuit`; omitted-id classifier; `electrical-engineer mcp` `tools/list` shows 5–7 verbs including `propose_composition` and **no MATLAB or Simulink tools**; `electrical-engineer ui` on `127.0.0.1` shows evidentiary + argument; a non-circuits pack question takes a capability path or `unchecked` without auto-SPICE; clone search finds 12 EE specialist cards under `hosts/agents/`; host can spawn at most two of those from homework adapters after `hosts install`.
+`electrical-engineer --help`; `electrical-engineer run simulate-circuit`; omitted-id classifier; `electrical-engineer mcp` `tools/list` shows the core verbs including `propose_composition`, one group of tools per studio, and **no MATLAB or Simulink tools**; `electrical-engineer ui` on `127.0.0.1` shows evidentiary + argument; a non-circuits pack question takes a capability path or `unchecked` without auto-SPICE; clone search finds 12 EE specialist cards under `hosts/agents/`; host can spawn at most two of those from homework adapters after `hosts install`.
 
 ## P0 (this graph)
 
 - Bind allowlisted capability ids to an installed provider, or fail closed to `unchecked` plus a cannot-do id
-- Expose 5–7 MCP verbs including `propose_composition`; never wait on stdio
+- Expose a short set of core MCP verbs including `propose_composition` (14 tools today), plus the tools of each studio; never wait on stdio
 - Write two-band run artifacts and `observation.json`
 - Stop `solve-explain` from minting checked ohms
 - Classify omitted workflow id on the CLI-without-host path
@@ -30,9 +30,20 @@ Finish and understand a UG EE assignment: method, a verified number or an unveri
 - Arc mediates Simulink Agentic Toolkit the same way: kernel `--extension-file` behind `run-simulink-if-present`; missing toolkit → `unchecked` + `CD-SIMULINK-PLANT`; host never lists `model_*`
 - Host-harness trials across cores; UI MATLAB and Simulink chips honesty; impeccable critique without `teach`; whole-tree harden
 
-## Kernel harden graph (live overlay)
+## Since then: the workspace (December 2026)
 
-Active execution overlay: [`docs/planning/PRODUCT_KERNEL_HARDEN.md`](planning/PRODUCT_KERNEL_HARDEN.md) (JSONL tracing, host-heavy corpus, Unagent/Improveness critique). Base user/job above still hold.
+The page became the main way to use Arc, with or without an assistant:
+
+- **Learn:** 44 lessons by dragging, a revision map of 53 topics, formula sheets and practice papers
+- **Practise and Solve:** 71 kinds of question, and 36 kinds of problem with your own numbers, with no AI
+- **Studios:** Circuit, Control, Digital and Signals, and nine small ones
+- **Circuit direction:** Arc's own screen in front of ngspice, or the student's copy of LTspice. No simulator written by Arc
+
+What works and what does not: [`STATE_OF_ARC.md`](STATE_OF_ARC.md). Requirements: [`PRD.md`](PRD.md). There is no desktop installer yet.
+
+## Kernel harden graph
+
+Finished in November 2026 (JSONL tracing, host-heavy corpus, Unagent/Improveness critique). Its audit is [`docs/planning/AUDIT_KERNEL_HARDEN.md`](planning/AUDIT_KERNEL_HARDEN.md). Base user/job above still hold.
 
 ## Later (not this graph)
 
@@ -41,8 +52,9 @@ Active execution overlay: [`docs/planning/PRODUCT_KERNEL_HARDEN.md`](planning/PR
 - C5 simulate-after-confirm
 - Large gold bank
 - PyPI publish
+- Desktop app and installer
 - Real retrieval over `knowledge/`
-- Live MATLAB / Simulink on a licensed desktop (CI stays stub)
+- Live MATLAB / Simulink on a licensed desktop (tests use a stand-in)
 - Electives as first-class packs
 
 ## Non-goals
@@ -54,7 +66,6 @@ Active execution overlay: [`docs/planning/PRODUCT_KERNEL_HARDEN.md`](planning/PR
 - Binding the UI to `0.0.0.0`
 - Shipping copyrighted textbooks in git
 - Inventing capability or provider ids
-- Replacing DESIGN-coinbase
 - Host-attached MATLAB MCP or Simulink Agentic Toolkit as the recommended path
 - EE pack agents inside this product’s `.cursor/agents/`
 - 48–88 SDLC role agents copied from generic Cursor orchestrators
