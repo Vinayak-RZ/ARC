@@ -8,6 +8,7 @@ import { useAgain } from "./again.js";
 import { Practice } from "./Practice.jsx";
 import { useForms } from "./useForms.js";
 import "./solve.css";
+import { bcSubject } from "../bcSubject.js";
 
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -156,7 +157,7 @@ export function SolvePage({ onNavigate, onSaved }) {
         </section>
       ) : null}
       {subjects.map((s) => (
-        <section key={s} className="sv-subject" aria-label={s}>
+        <section key={s} className="sv-subject" data-subject={bcSubject(s)} aria-label={s}>
           <h2>{s}</h2>
           <div>{hits.filter((f) => f.subject === s).map((f) => <button key={f.id} type="button" onClick={() => onNavigate({ view: "solve", focus: practice ? `practice-${f.id}` : f.id })}>{f.title}</button>)}</div>
         </section>

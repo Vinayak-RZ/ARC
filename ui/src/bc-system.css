@@ -1,0 +1,592 @@
+/* Arc Big colour design system layer (Dec 2026).
+   Canonical source: docs/design/big-colour/bc.css.
+   Pill buttons/chips/nav, square panels/tiles/stages, 12px inputs, flat solid subject colours, Geist ink #1b2430. */
+
+:root {
+  --bc-ink: #1b2430;
+  --bc-body: #465568;
+  --bc-paper: #ffffff;
+  --bc-rule: #d5dde6;
+  --bc-font: Geist, Inter, system-ui, sans-serif;
+  --bc-mono: "Geist Mono", ui-monospace, monospace;
+  --bc-t-hero: clamp(36px, 5.4vw, 76px);
+  --bc-t-goal: clamp(30px, 4vw, 56px);
+  --bc-t-section: clamp(30px, 4.4vw, 58px);
+  --bc-t-number: clamp(40px, 5.8vw, 84px);
+  --bc-t-lead: 19px;
+  --bc-t-body: 17px;
+  --bc-t-small: 15px;
+  --bc-ease: cubic-bezier(.2, .8, .2, 1);
+  --bc-fast: 150ms;
+  --bc-move: 450ms;
+  --bc-edge: clamp(18px, 3.6vw, 48px);
+  --bc-max: 1280px;
+  --bc-line: 9px;
+  --bc-line-soft: 5px;
+
+  /* Map Big colour onto existing --ee-* light tokens */
+  --ee-color-canvas: #ffffff;
+  --ee-color-ink: #1b2430;
+  --ee-color-body: #465568;
+  --ee-color-muted: #526174;
+  --ee-color-faint: #526174;
+  --text-muted: #526174;
+  --text-faint: #526174;
+  --ee-color-primary: #285fc5;
+  --ee-color-primary-active: #204c9e;
+  --ee-color-primary-ink: #1d47a3;
+  --ee-color-primary-tint: #e8efff;
+  --ee-color-hairline: #d5dde6;
+  --ee-color-hairline-strong: #b9c5d3;
+  --ee-color-surface-card: #ffffff;
+  --ee-color-surface-soft: #f2f5f9;
+  --ee-color-surface-strong: #e4eaf2;
+  --ee-border-input: #6b7a8c;
+  --ee-border-input-hover: #1b2430;
+  --ee-radius-xl: 0px;
+  --ee-radius-input: 12px;
+  --ee-radius-pill: 999px;
+  --ee-shadow: none;
+}
+
+/* Keep dark mode working cleanly and legibly without redesigning it. */
+:root[data-theme="dark"] {
+  --ee-color-canvas: #0f151e;
+  --ee-color-ink: #eef2f7;
+  --ee-color-body: #c4cedb;
+  --ee-color-muted: #9aa7b8;
+  --ee-color-faint: #9aa7b8;
+  --text-muted: #9aa7b8;
+  --text-faint: #9aa7b8;
+  --ee-color-surface-card: #161e2b;
+  --ee-color-surface-soft: #1b2535;
+  --ee-color-surface-strong: #233044;
+  --ee-color-hairline: #283649;
+  --ee-color-hairline-strong: #3a4c64;
+  --ee-color-primary: #5b8ff0;
+  --ee-color-primary-active: #477ee6;
+  --ee-color-primary-ink: #9cc0ff;
+  --ee-color-primary-tint: #1d2d4a;
+  --ee-border-input: #4f627d;
+  --ee-border-input-hover: #8ca0bc;
+}
+
+/* Settled Big colour subject palette (exact values from docs/design/big-colour/bc.css). */
+[data-subject] { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
+[data-subject="circuits"]    { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
+[data-subject="electronics"] { --bg: #17706f; --on: #ffffff; --hi: #ffe08a; --block: #125a59; }
+[data-subject="signals"]     { --bg: #dc6d34; --on: #1b2430; --hi: #ffffff; --block: #e8a07a; }
+[data-subject="control"]     { --bg: #b93832; --on: #ffffff; --hi: #ffd9a0; --block: #942d28; }
+[data-subject="machines"]    { --bg: #2f7340; --on: #ffffff; --hi: #ffe27a; --block: #265c33; }
+[data-subject="power"]       { --bg: #ffc53d; --on: #1b2430; --hi: #8f1f1a; --block: #ffd982; }
+[data-subject="pe"]          { --bg: #80502f; --on: #ffffff; --hi: #ffcf8a; --block: #664026; }
+[data-subject="power_electronics"] { --bg: #80502f; --on: #ffffff; --hi: #ffcf8a; --block: #664026; }
+[data-subject="measure"]     { --bg: #4a596c; --on: #ffffff; --hi: #8fd4ff; --block: #3b4756; }
+[data-subject="measurements"]{ --bg: #4a596c; --on: #ffffff; --hi: #8fd4ff; --block: #3b4756; }
+[data-subject="maths"]       { --bg: #6c5ba8; --on: #ffffff; --hi: #ffd77a; --block: #564986; }
+[data-subject="comms"]       { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
+[data-subject="em"]          { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
+[data-subject="ml"]          { --bg: #56671f; --on: #ffffff; --hi: #ffd36b; --block: #455219; }
+[data-subject] {
+  --tint: color-mix(in srgb, #fff 72%, var(--bg));
+  --shade: color-mix(in srgb, var(--bg) 55%, var(--bc-ink));
+  --alt: var(--hi);
+}
+[data-subject="signals"] { --tint: #f0925f; }
+[data-subject="machines"] { --alt: #e07a3f; }
+
+/* ---- Shared Big colour controls ---- */
+.bc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bc-ink);
+  color: #ffffff;
+  font: 600 16px/1 var(--bc-font);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform var(--bc-fast) var(--bc-ease), opacity var(--bc-fast) var(--bc-ease);
+}
+.bc-btn:hover:not(:disabled) { transform: translateY(-1px); opacity: 0.94; }
+.bc-btn:active:not(:disabled) { transform: translateY(0); }
+.bc-btn:disabled { opacity: 0.55; cursor: default; }
+.bc-btn:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.bc-btn.is-white { background: #ffffff; color: var(--bc-ink); }
+.bc-btn.is-sun { background: #ffc53d; color: var(--bc-ink); }
+.bc-btn.is-deep { background: var(--block, #204c9e); color: #ffffff; }
+.bc-btn.is-outline { background: transparent; color: currentColor; border: 2px solid currentColor; }
+.bc-btn.is-ghost { background: transparent; color: var(--ee-color-ink); border: 1.5px solid var(--ee-color-hairline-strong); }
+
+/* ---- Shell & Navigation (Big colour geometry: square frames, pill items, flat ink) ---- */
+.product-sidebar,
+.product-icon-rail {
+  background: var(--ee-color-surface-card);
+  border-right: 1px solid var(--ee-color-hairline);
+  box-shadow: none;
+}
+.sidebar-brand-name {
+  font-family: var(--bc-font);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.sidebar-nav-item {
+  border-radius: 999px !important;
+  font-weight: 600;
+  transition: background 120ms, color 120ms;
+}
+.sidebar-nav-item[aria-current="page"] {
+  background: var(--bc-ink) !important;
+  color: #ffffff !important;
+}
+:root[data-theme="dark"] .sidebar-nav-item[aria-current="page"] {
+  background: #ffffff !important;
+  color: var(--bc-ink) !important;
+}
+.app-topbar {
+  background: var(--ee-color-surface-card);
+  border-bottom: 1px solid var(--ee-color-hairline);
+  box-shadow: none;
+}
+.product-shell.is-bc-bleed .app-topbar {
+  background: var(--bc-topbar-bg, #285fc5);
+  color: var(--bc-topbar-on, #ffffff);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+.product-shell.is-bc-bleed .app-topbar .app-topbar-crumb,
+.product-shell.is-bc-bleed .app-topbar .breadcrumb-current,
+.product-shell.is-bc-bleed .app-topbar .app-topbar-icon,
+.product-shell.is-bc-bleed .app-topbar a,
+.product-shell.is-bc-bleed .app-topbar button {
+  color: var(--bc-topbar-on, #ffffff) !important;
+}
+.product-shell.is-bc-bleed .app-topbar .app-topbar-icon:hover,
+.product-shell.is-bc-bleed .app-topbar a:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.product-shell.is-bc-bleed.is-bc-roadmap .app-topbar {
+  --bc-topbar-bg: #6c5ba8;
+  --bc-topbar-on: #ffffff;
+}
+.product-workspace.is-bleed {
+  padding: 0 !important;
+  overflow-x: clip;
+}
+.mobile-bottom-nav {
+  background: var(--ee-color-surface-card);
+  border-top: 1px solid var(--ee-color-hairline);
+  box-shadow: none;
+}
+.mobile-bottom-nav-item {
+  border-radius: 999px;
+  font-weight: 600;
+}
+.mobile-bottom-nav-item[aria-current="page"] {
+  color: var(--ee-color-primary);
+}
+
+/* ---- Buttons, Chips, Panels, Inputs across the entire app ---- */
+.button-primary,
+.button-secondary,
+.rv-chip,
+.chip,
+.tag,
+.learn-semester-chip,
+.rm-seg-mini button,
+.rv-segmented button,
+.rv-badge,
+.app-topbar-icon,
+.studio-back-btn {
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+.button-primary {
+  background: var(--bc-ink) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.01em;
+}
+.button-primary:hover:not(:disabled) {
+  background: var(--ee-color-primary) !important;
+}
+:root[data-theme="dark"] .button-primary {
+  background: #ffffff !important;
+  color: var(--bc-ink) !important;
+}
+:root[data-theme="dark"] .button-primary:hover:not(:disabled) {
+  background: #ffd77a !important;
+  color: var(--bc-ink) !important;
+}
+.button-secondary {
+  border: 1.5px solid var(--ee-color-hairline-strong) !important;
+  background: var(--ee-color-surface-card) !important;
+  color: var(--ee-color-ink) !important;
+  font-weight: 600 !important;
+}
+.button-secondary:hover:not(:disabled) {
+  border-color: var(--ee-color-ink) !important;
+  background: var(--ee-color-surface-soft) !important;
+}
+
+/* Panels, cards, tiles and stages are square (0px radius), flat, zero shadows */
+.rv-panel,
+.learn-subject-card,
+.sv-panel,
+.sv-subject button,
+.rv-card,
+.rv-shot,
+.ws-card,
+.ws-panel,
+.pr-card,
+.pd-panel,
+.st-card,
+.st-tile,
+.bn-panel,
+.ex-card,
+.fs-card,
+.pp-card,
+.settings-panel,
+.setup-guide {
+  border-radius: 0px !important;
+  box-shadow: none !important;
+}
+
+/* Inputs are 12px radius */
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+input[type="url"],
+select,
+textarea,
+.rv-field,
+.rv-select,
+.sv-search,
+.rm-search input {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+
+/* Clear keyboard focus everywhere */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--ee-color-primary);
+  outline-offset: 2px;
+}
+
+/* ---- Big colour section banner helper for inner pages ---- */
+.bc-stage-band {
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  padding: clamp(24px, 4vw, 44px) clamp(18px, 3.6vw, 40px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  border-radius: 0;
+}
+.bc-stage-band h2,
+.bc-stage-band-title {
+  margin: 0;
+  font-family: var(--bc-font);
+  font-size: clamp(28px, 4.2vw, 52px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  color: var(--on, #ffffff);
+}
+.bc-stage-band p {
+  margin: 8px 0 0;
+  max-width: 52ch;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--on, #ffffff);
+  opacity: 0.94;
+}
+.bc-stage-band-eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hi, #ffd77a);
+}
+.bc-stage-band .bc-stage-band-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---- Learn page Big colour polish ---- */
+.learn-subject-grid {
+  gap: 0 !important;
+  border-top: 1px solid var(--ee-color-hairline);
+  border-left: 1px solid var(--ee-color-hairline);
+}
+.learn-subject-card {
+  border: 0 !important;
+  border-right: 1px solid var(--ee-color-hairline) !important;
+  border-bottom: 1px solid var(--ee-color-hairline) !important;
+  border-top: 5px solid var(--ee-color-primary) !important;
+  padding: 22px 20px !important;
+  background: var(--ee-color-surface-card) !important;
+  transition: background 120ms, transform 120ms;
+}
+.learn-subject-card[data-subject] {
+  border-top-color: var(--bg) !important;
+}
+.learn-subject-card:hover {
+  background: var(--ee-color-surface-soft) !important;
+}
+.learn-subject-title {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.15 !important;
+}
+.learn-code-label {
+  font-family: var(--bc-mono);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.learn-semester-rail button[aria-pressed="true"],
+.learn-tabs [role="tab"][aria-selected="true"] {
+  background: var(--bc-ink) !important;
+  color: #ffffff !important;
+  border-color: var(--bc-ink) !important;
+  border-radius: 999px !important;
+}
+:root[data-theme="dark"] .learn-semester-rail button[aria-pressed="true"],
+:root[data-theme="dark"] .learn-tabs [role="tab"][aria-selected="true"] {
+  background: #ffffff !important;
+  color: var(--bc-ink) !important;
+}
+.learn-progress-bar > * {
+  background: var(--ee-color-primary) !important;
+}
+
+/* ---- Solve & Practice Big colour polish ---- */
+.sv h1 {
+  font-size: clamp(28px, 4vw, 44px) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.04em !important;
+  line-height: 1 !important;
+}
+.sv-subject {
+  border-top: 2px solid var(--ee-color-ink) !important;
+  padding: 20px 0 !important;
+}
+.sv-subject button {
+  border: 1px solid var(--ee-color-hairline-strong) !important;
+  border-left: 4px solid var(--ee-color-primary) !important;
+  font-weight: 600;
+  background: var(--ee-color-surface-card) !important;
+}
+.sv-subject button:hover {
+  background: var(--ee-color-surface-soft) !important;
+  border-color: var(--ee-color-ink) !important;
+}
+
+/* ---- Studios & Bench Big colour polish ---- */
+.studio-home-grid,
+.st-grid {
+  gap: 0 !important;
+}
+.studio-card,
+.st-card {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.studio-primary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+}
+.studio-primary-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 220px;
+  padding: 24px 24px 22px;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--bc-font);
+  transition: filter 120ms;
+}
+.studio-primary-tile:hover { filter: brightness(0.96); }
+.studio-primary-tile:focus-visible { outline: 4px solid var(--on); outline-offset: -6px; }
+.studio-primary-tile strong {
+  font-size: clamp(24px, 3vw, 38px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.studio-primary-tile span {
+  font-size: 16px;
+  font-weight: 550;
+  opacity: 0.94;
+}
+@media (max-width: 720px) {
+  .studio-primary-grid { grid-template-columns: 1fr; }
+  .studio-primary-tile { min-height: 150px; padding: 20px; }
+}
+
+/* ---- Subject page Big colour polish ---- */
+.subject-bc-stage {
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  padding: clamp(20px, 3.6vw, 40px);
+  margin-bottom: 16px;
+}
+.subject-bc-stage h2 {
+  margin: 0;
+  font-size: clamp(32px, 5vw, 60px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  color: var(--on, #ffffff);
+}
+.subject-bc-stage p {
+  margin: 8px 0 0;
+  font-size: 16px;
+  color: var(--on, #ffffff);
+  opacity: 0.94;
+}
+
+/* ---- Problems, Settings, Workspaces, Library ---- */
+.rv-row:hover {
+  background: var(--ee-color-surface-soft);
+}
+.page-bar-lede {
+  font-size: 15px;
+  color: var(--ee-color-body);
+}
+.page-column h2 {
+  letter-spacing: -0.025em;
+}
+.rv-badge {
+  background: var(--ee-color-surface-soft);
+  border: 1px solid var(--ee-color-hairline-strong);
+  font-weight: 600;
+}
+.bn-panel,
+.bn-value input,
+.bn-result {
+  box-shadow: none !important;
+}
+.bn-panel { border-radius: 0 !important; }
+.bn-value input, .bn-value select { border-radius: 12px !important; }
+.ws-file, .ws-row { border-radius: 0 !important; }
+.ws-filter, .ws-chip { border-radius: 999px !important; }
+.settings-nav button { border-radius: 999px !important; font-weight: 600; }
+.settings-nav button[aria-current="page"],
+.settings-nav button[aria-selected="true"] {
+  background: var(--bc-ink) !important;
+  color: #ffffff !important;
+}
+:root[data-theme="dark"] .settings-nav button[aria-current="page"],
+:root[data-theme="dark"] .settings-nav button[aria-selected="true"] {
+  background: #ffffff !important;
+  color: var(--bc-ink) !important;
+}
+
+/* ---- Revision Map (node graph view) polish ---- */
+.rm-toolbar {
+  border-radius: 0;
+  background: var(--ee-color-surface-card);
+  border-bottom: 1px solid var(--ee-color-hairline);
+}
+.rm-concept-panel,
+.rd-aside {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.rm-formula {
+  border-radius: 0 !important;
+}
+
+/* ---- Explore lessons Big colour accents ---- */
+.cx-steps button span { border-radius: 999px; font-weight: 700; }
+.cx-switch { background: var(--ee-color-surface-card); }
+
+/* Contrast guarantees inside Big colour stage bands */
+.bc-stage-band h1,
+.bc-stage-band .page-eyebrow,
+.bc-stage-band .rv-link {
+  color: var(--on, #ffffff) !important;
+}
+.bc-stage-band .learn-subject-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 12px;
+}
+.bc-stage-band .bc-btn.is-white {
+  color: #1b2430 !important;
+}
+.sv-subject[data-subject] button {
+  border-left-color: var(--bg) !important;
+}
+.rv-studio {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.rv-studio-thumb {
+  border-radius: 0 !important;
+}
+
+/* Square cards & panels inside Bench, SubjectPage, Explore, ProblemDetail */
+.bn-wrap > *,
+.bn-controls,
+.bn-stage,
+.bn-card,
+.bn-side,
+.bn-plot-box,
+.learn-explore-card,
+.learn-lesson-card,
+.learn-topic-card,
+.learn-topic-list,
+.learn-outline,
+.ex-card,
+.cx-card,
+.learn-sticky {
+  border-radius: 0px !important;
+  box-shadow: none !important;
+}
+.learn-sticky {
+  background: var(--ee-color-surface-card) !important;
+  background-image: none !important;
+  border-bottom: 1px solid var(--ee-color-hairline) !important;
+}
+.product-shell.is-bc-bleed .learn-sticky {
+  padding-inline: 16px;
+}
+/* Crisp flat surface inside Workspaces & Settings without faint grid lines */
+.page-column,
+.product-workspace {
+  background-image: none !important;
+}
+
+.rm-formula {
+  overflow-x: auto !important;
+  max-width: 100%;
+}
+.rm-formula .katex-display {
+  margin: 4px 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+}

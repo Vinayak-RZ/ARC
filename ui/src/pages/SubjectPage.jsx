@@ -9,6 +9,7 @@ import { lessonsForCourse } from "../explore/registry.js";
 import { enough, kindsFor, newNumber } from "../revision/paper.js";
 import { useForms } from "../solve/useForms.js";
 import { useRevisionGraph } from "../revision/useRevision.js";
+import { bcSubject } from "../bcSubject.js";
 
 const CONTENT_TABS = [
   { id: "notes", label: "Notes" },
@@ -184,14 +185,14 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
 
   return (
     <div className="page-column learn-subject-page">
-      <header className="page-header learn-subject-header">
+      <header className="page-header learn-subject-header bc-stage-band" data-subject={bcSubject(subject.pack || subject.title)} style={{ display: "block", marginBottom: 16 }}>
         <p className="page-eyebrow">
           Semester {subject.semester}
           {subject.code ? ` · ${subject.code}` : ""}
         </p>
         <h1>{subject.title}</h1>
         <p className="learn-subject-links">
-          <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: `subject:${subject.id}` })}>
+          <button type="button" className="bc-btn is-white" style={{ minHeight: 36, paddingInline: 14, fontSize: 13 }} onClick={() => onNavigate?.({ view: "learn", tab: "revision", focus: `subject:${subject.id}` })}>
             What this builds on
           </button>
           {mapTopics.some((t) => t.formulas?.length) ? (

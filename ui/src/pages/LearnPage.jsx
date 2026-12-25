@@ -3,6 +3,7 @@ import { BookMarked, Compass } from "lucide-react";
 import { MascotState } from "../components/MascotState.jsx";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { packLabel } from "../lib/packLabels.js";
+import { bcSubject } from "../bcSubject.js";
 import { useCurriculum } from "../hooks/useLearn.js";
 import { useLayout } from "../store.js";
 import { ExplorePage } from "../explore/ExplorePage.jsx";
@@ -86,6 +87,7 @@ function SubjectCard({ subj, onOpenSubject }) {
       key={subj.id}
       type="button"
       className="learn-subject-card"
+      data-subject={bcSubject(subj.pack || subj.title)}
       onClick={() => onOpenSubject(subj.id)}
     >
       <span className="learn-code-label">

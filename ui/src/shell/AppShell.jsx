@@ -273,8 +273,17 @@ export function AppShell() {
   else if (view === "gallery") workspace = renderSlot("visual.gallery");
   else if (view === "library") workspace = renderSlot("rag.inventory");
   else if (view === "settings") workspace = <SettingsPage onRunsChange={reload} initialTab={settingsTab} />;
+  const learnTab = useLayout((s) => s.learnTab);
+  const isHomeBleed = view === "home";
+  const isRoadmapBleed = view === "learn" && !learnSubjectId && learnTab === "revision";
+  const shellClasses = [
+    "product-shell",
+    sidebarCollapsed ? "is-sidebar-collapsed" : "",
+    isHomeBleed ? "is-bc-bleed" : "",
+    isRoadmapBleed ? "is-bc-bleed is-bc-roadmap" : "",
+  ].filter(Boolean).join(" ");
   return (
-    <div className={sidebarCollapsed ? "product-shell is-sidebar-collapsed" : "product-shell"}>
+    <div className={shellClasses}>
       <a className="skip" href="#workspace">
         Skip to workspace
       </a>
@@ -282,7 +291,7 @@ export function AppShell() {
       <div className="product-main">
         <AppTopBar onNavigate={navigate} runMeta={runMeta} />
         <ServerStatus onBack={onServerBack} />
-        <main id="workspace" className="workspace product-workspace">
+        <main id="workspace" className={isHomeBleed || isRoadmapBleed ? "workspace product-workspace is-bleed" : "workspace product-workspace"}>
           <Suspense key={visit} fallback={<WorkspaceFallback view={view} />}>{workspace}</Suspense>
         </main>
       </div>

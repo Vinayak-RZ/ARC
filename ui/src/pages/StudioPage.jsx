@@ -9,6 +9,7 @@ import { Bench } from "../studio-engine/bench/Bench.jsx";
 import { BENCH } from "../studio-engine/bench/fields.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY, LAB_TITLES } from "../studio-engine/labs/registry.js";
+import { bcSubject } from "../bcSubject.js";
 
 const LAB_LOADERS = {
   rectifier: () => import("../studio-engine/labs/RectifierLab.jsx"),
@@ -36,7 +37,7 @@ const BUILD_ICON = { circuits: CircuitBoard, control: SlidersHorizontal, digital
 
 function BuildStudio({ studio, onOpen }) {
   return (
-    <article className="rv-studio">
+    <article className="rv-studio" data-subject={bcSubject(studio.tab)} style={{ borderTop: "6px solid var(--bg)", borderRadius: 0 }}>
       <button type="button" className="rv-studio-thumb" onClick={onOpen} tabIndex={-1} aria-hidden="true">
         <img src={studio.preview} alt="" decoding="async" />
       </button>
