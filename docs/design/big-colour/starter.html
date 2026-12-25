@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big colour starter: a wheel on film</title>
+<link rel="stylesheet" href="bc.css">
+</head>
+<body class="bc" data-subject="signals">
+<header class="bc-top bc-in">
+  <a class="bc-logo" href="#" aria-label="Arc home"><span><img src="assets/arc-icon.png" alt=""></span>Arc</a>
+  <nav class="bc-nav" aria-label="Main"><a href="#">Home</a><a href="#" aria-current="page">Learn</a><a href="#">Map</a><a href="#">Practise</a><a href="#">Studios</a></nav>
+</header>
+<main>
+  <!-- One thing to do. "split" puts a tall or round object beside the words. Leave it out for a picture that runs left to right. -->
+  <section class="bc-stage split" id="stage">
+    <div class="bc-tell bc-in">
+      <h1 class="bc-goal" id="goal" tabindex="-1"></h1>
+      <div class="bc-nums">
+        <div class="bc-num"><b id="real"></b><span>real turns a second</span></div>
+        <div class="bc-num card" style="min-width: min(236px, 56vw)"><b id="seen"></b><span id="way"></span></div>
+      </div>
+      <p class="bc-say" id="say" aria-live="polite"></p>
+      <div class="bc-acts bc-later" id="won"><button class="bc-btn big" id="why" type="button">See why</button></div>
+    </div>
+    <div class="bc-pic">
+      <!-- Four layers, largest first: outer mass, inner face, the part that moves, the detail that shows the cause. -->
+      <svg viewBox="-312 -312 624 624" id="pic">
+        <g class="bc-hold" id="wheel">
+          <circle r="300" class="bc-solid"/>
+          <circle r="252" class="bc-deep"/><circle r="243" class="bc-tint"/><circle r="172" class="bc-deep"/><circle r="164" class="bc-tint"/>
+          <g id="turn"><rect x="-23" y="-246" width="46" height="212" rx="23" class="bc-solid"/><rect x="-14" y="-237" width="28" height="196" rx="14" class="bc-lit"/><circle cy="-276" r="14" class="bc-lit"/></g>
+          <circle r="50" class="bc-solid"/><circle r="15" class="bc-tint"/>
+          <circle r="308" class="ring"/>
+        </g>
+      </svg>
+    </div>
+    <div class="bc-drive bc-in"><label for="speed">Wheel speed</label><input class="bc-slider" id="speed" type="range" min="0" max="30" step="0.5"><button class="bc-btn line" id="film" type="button"></button><button class="bc-btn line" id="next" type="button">Next picture</button></div>
+  </section>
+  <section class="bc-read bc-in">
+    <h2 class="bc-h2" id="head" tabindex="-1">Your eye takes the short way</h2>
+    <p>A film is 24 still pictures a second. You never see the turning in between, so your eye joins each picture to the next by the shortest turn. <b id="between"></b></p>
+    <div class="bc-acts"><button class="bc-btn" id="again" type="button"></button><button class="bc-link" id="show" type="button" aria-expanded="false" aria-controls="maths">Show the maths</button></div>
+    <div class="bc-maths" id="maths" hidden>
+      <p><b id="sum"></b>The film cannot tell a speed from the same speed with whole 24s taken off. You see the slowest one. This is called aliasing.</p>
+      <p><b>24 &gt; 2f</b>The film only tells the truth with more than two pictures for every turn. Here that means slower than 12 turns a second.</p>
+    </div>
+    <a class="bc-next" data-subject="signals" href="#"><span><small>Next lesson</small>What a pole really is</span><svg viewBox="0 0 64 44" aria-hidden="true"><path class="bc-line" style="stroke-width:3" d="M6 6V38H60M8 10C18 28 34 34 58 35"/><path class="bc-hi" style="stroke-width:3.5" d="M34 14L44 24M44 14L34 24"/></svg></a>
+  </section>
+</main>
+<script src="stage.js"></script>
+<script>
+/* A wheel with one white spoke, filmed at 24 pictures a second with a very short exposure. Between two pictures it really turns
+   f / 24 of a turn. A whole turn looks like no turn, so the speed you see is f - 24 k, with k the nearest whole number to f / 24. */
+const $ = (id) => document.getElementById(id), FILM = 24, MAX = 30;
+const seen = (f) => f - FILM * Math.round(f / FILM);
+/* A goal needs an end: a test that is either true or not. Then an explanation, then one harder goal. */
+const GOALS = [
+  { ask: "Make the wheel spin backwards on film.", done: (f) => seen(f) < 0 && seen(f) >= -5, again: "Now make it stand still" },
+  { ask: "Now make it stand still on film while it keeps turning.", done: (f) => f === FILM, again: "Start again" },
+];
+let f = 3, round = 0, touched = false, angle = 0, shot = 0;
+const sentence = () => {
+  const a = seen(f), half = Math.abs(a) === FILM / 2;
+  if (GOALS[round].done(f)) return round ? "Frozen, at 24 turns every second." : "Got it. The wheel never changed direction. Only the film did.";
+  if (f === 0) return round ? "This one really has stopped. Keep it turning." : "It has stopped. It still has to go backwards.";
+  if (half) return "Half a turn between pictures. You cannot tell which way it goes.";
+  if (round) return a > 0 && f > FILM ? "Forwards again. You went past it." : a < 0 && a >= -5 ? "Creeping backwards. You are close." : "Not still yet.";
+  if (a < 0) return "It has flipped, but it is too quick to follow. A little faster.";
+  if (f >= FILM) return a ? "Too far. It creeps forwards again." : "Frozen. You went just past backwards.";
+  return touched ? "The film still tells the truth. Try faster." : "A film is 24 pictures a second. Push the wheel to the right to spin it faster.";
+};
+const hear = BC.push($("wheel"), { label: "Wheel, turns a second", min: 0, max: MAX, step: 0.5, get: () => f, set, done: check, text: (v) => `${v} turns a second. ${sentence()}` });
+function set(v) { f = v; touched = true; draw(); }
+function draw() {
+  const a = seen(f), half = Math.abs(a) === FILM / 2, turn = Math.round((f / FILM) * 360), look = Math.round((Math.abs(a) / FILM) * 360);
+  $("speed").value = f; $("speed").setAttribute("aria-valuetext", `${f} turns a second. ${sentence()}`); hear();
+  $("real").textContent = f; $("seen").textContent = half ? "?" : Math.abs(a);
+  $("way").textContent = half ? "on film, either way" : !f ? "on film" : !a ? "on film, standing still" : a < 0 ? "on film, backwards" : "on film, forwards";
+  $("say").textContent = sentence();
+  $("between").textContent = !f ? "Right now it is not turning at all." : f === FILM ? "At 24 turns a second it makes one full turn between pictures, so every picture looks the same." : half ? "At 12 turns a second that is half a turn, and both ways round are equally short." : `At ${f} turns a second it really turns ${turn}° between two pictures. You see ${look}°${a < 0 ? " the other way" : ""}.`;
+  $("sum").textContent = `seen = ${f} − ${FILM * Math.round(f / FILM)} = ${String(a).replace("-", "−")}`;
+}
+/* The goal counts when they let go, so sliding past the answer does not win. */
+function check() { if (GOALS[round].done(f)) $("won").classList.remove("bc-later"); }
+function begin(r) { round = r; $("goal").textContent = GOALS[r].ask; $("again").textContent = GOALS[r].again; $("won").classList.add("bc-later"); if (!r) { f = 3; touched = false; } draw(); }
+const smooth = () => (BC.calm.matches ? "auto" : "smooth");
+const picture = () => { angle = (angle + (f / FILM) * 360) % 360; $("turn").setAttribute("transform", `rotate(${angle.toFixed(1)})`); };
+$("speed").oninput = (e) => set(+e.target.value); $("speed").onchange = check;
+$("why").onclick = () => { $("head").scrollIntoView({ behavior: smooth() }); $("head").focus({ preventScroll: true }); };
+$("again").onclick = () => { begin((round + 1) % GOALS.length); scrollTo({ top: 0, behavior: smooth() }); $("goal").focus({ preventScroll: true }); };
+$("show").onclick = () => { const open = $("maths").hidden; $("maths").hidden = !open; $("show").setAttribute("aria-expanded", open); $("show").textContent = open ? "Hide the maths" : "Show the maths"; };
+begin(0);
+const film = BC.loop($("pic"), (t) => { const n = Math.floor(t * FILM); if (n > shot) { while (shot < n) { picture(); shot++; } } });
+const label = () => { $("film").textContent = film.playing ? "Pause the film" : "Play the film"; $("next").hidden = film.playing; };
+$("film").onclick = () => { film.playing = !film.playing; label(); };
+$("next").onclick = picture; label(); BC.calm.addEventListener("change", label);
+</script>
+</body>
+</html>

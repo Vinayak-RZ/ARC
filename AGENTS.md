@@ -34,7 +34,9 @@ Every studio (Control, Digital, Signals, Circuit, syllabus simulators, lab colla
 
 ## UI and visual design
 
-Product UI work must follow [`docs/design/DESIGN.md`](docs/design/DESIGN.md) (Learning Lab / Cobalt tokens) and the `.cursor/skills/product-thinking` skill before changing layout or copy. Encode tokens once in `ui/src/tokens.css` and `ui/src/tokens.js`; keep `src/electrical_engineer/visual_kit/design_tokens.py` aligned for matplotlib output.
+**Start with [`docs/design/README.md`](docs/design/README.md).** It says which design applies to which page. New product pages use [Big colour](docs/design/big-colour/README.md); pages not moved over yet keep the current look.
+
+For pages in the current look, product UI work must follow [`docs/design/DESIGN.md`](docs/design/DESIGN.md) (Learning Lab / Cobalt tokens) and the `.cursor/skills/product-thinking` skill before changing layout or copy. Encode tokens once in `ui/src/tokens.css` and `ui/src/tokens.js`; keep `src/electrical_engineer/visual_kit/design_tokens.py` aligned for matplotlib output.
 
 ## Architecture (when designing)
 

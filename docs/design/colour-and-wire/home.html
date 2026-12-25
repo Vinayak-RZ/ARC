@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arc: home</title>
+<link rel="icon" href="../big-colour/assets/arc-icon.png">
+<link rel="stylesheet" href="../big-colour/bc.css">
+<link rel="stylesheet" href="wire.css">
+<style>
+.hero { display: flex; flex-direction: column; min-height: 100svh; background: var(--bg); color: var(--on); }
+.hero .bc-tell { position: relative; z-index: 3; padding-bottom: 40px; }
+.hero .bc-hero { max-width: 11.5em; }
+.hero .bc-say { grid-column: 1; min-height: 3em; max-width: none; }
+.go { display: grid; grid-template-columns: auto 1fr; gap: 10px; width: 350px; grid-row: 1 / 3; grid-column: 2; margin-right: 12px; }
+.go > :first-child { grid-column: 1 / -1; }
+.bc-btn.sun { background: #ffc53d; color: var(--bc-ink); } .bc-btn.deep { background: var(--block); }
+#pic { flex: 1; min-height: 430px; }
+#wire text { font: 650 18px var(--bc-font); }
+.flip { cursor: pointer; pointer-events: auto; outline: none; }
+.flip:focus-visible .halo, .flip:hover .halo { stroke: #fff; }
+#wire .bc-grip { pointer-events: auto; }
+
+.ring { background: var(--bg); color: var(--on); padding-block: 72px 0; }
+.ring .bc-in { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 0 64px; }
+.ring h2 { font-size: clamp(48px, 7vw, 96px); font-weight: 700; line-height: .96; letter-spacing: -.05em; grid-column: 1 / -1; margin-bottom: 26px; }
+.vals { display: flex; gap: 30px; margin-bottom: 26px; }
+.vals b { display: block; font-size: 38px; line-height: 1.05; font-weight: 700; letter-spacing: -.035em; white-space: nowrap; } .vals span { font-size: 16px; font-weight: 550; }
+.ans { min-height: 5.6em; margin: 20px 0 0 !important; font-size: 20px; font-weight: 600; }
+#plot { min-height: 330px; }
+.under { height: 84px; }
+
+.head { padding-block: 104px 40px; } .head h2 { font-size: clamp(44px, 7vw, 96px); font-weight: 700; line-height: .96; letter-spacing: -.05em; }
+.subs { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+.sub { position: relative; height: 300px; padding: 26px 20px 0 46px; background: var(--bg); color: var(--on); text-decoration: none; }
+.sub b { display: block; font-size: 25px; line-height: 1.08; font-weight: 700; letter-spacing: -.03em; } .sub span { display: block; margin-top: 6px; font-size: 16px; font-weight: 550; }
+.sub:hover b, .sub:focus-visible b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+.sub:focus-visible { outline-offset: -8px !important; }
+.sub.all { background: var(--bc-ink); color: #fff; }
+
+.studios { display: grid; grid-template-columns: 5fr 4fr 4fr; grid-template-rows: 290px 290px; }
+.studios a { position: relative; overflow: hidden; background: var(--bg); color: var(--on); text-decoration: none; }
+.studios a:first-child { grid-row: 1 / 3; } .studios a:nth-child(2) { grid-column: 2 / 4; }
+.studios b { position: absolute; left: 32px; top: 22px; z-index: 1; font-size: 34px; font-weight: 700; letter-spacing: -.035em; } .studios a:first-child b { font-size: 62px; left: 56px; top: 24px; letter-spacing: -.045em; }
+.studios a:hover b { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 7px; } .studios a:focus-visible { outline-offset: -8px !important; }
+.studios small { position: absolute; right: 28px; top: 34px; z-index: 1; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; } .studios a:first-child small { right: 40px; top: 58px; } .studios a, .sub { touch-action: pan-y; user-select: none; -webkit-user-select: none; } .sub span { font-variant-numeric: tabular-nums; }
+.studios svg { position: absolute; inset: 0; width: 100%; height: 100%; } .studios a:first-child svg { inset: 90px 40px 30px 60px; width: calc(100% - 100px); height: calc(100% - 120px); }
+.end { padding-block: 64px 96px; font-size: 20px; } .end .bc-in { display: flex; flex-wrap: wrap; gap: 14px 40px; align-items: center; } .end p { margin-right: auto; font-weight: 600; }
+
+@media (min-width: 1241px) and (max-width: 1500px) { .sub { padding-right: 6px; } .sub b { font-size: 22px; } }
+@media (max-width: 720px) {
+  .hero .bc-tell { padding-right: 34px; } .hero .bc-say { min-height: 4.6em; } .go { grid-column: 1; grid-row: auto; width: 100%; } #pic { min-height: 446px; }
+  .ring { padding-top: 52px; } .ring .bc-in { grid-template-columns: 1fr; padding-inline: 34px; } #plot { min-height: 150px; } .ring .bc-acts { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 10px; } .ring .bc-btn { padding-inline: 18px; } .vals { gap: 20px; } .vals b { font-size: 30px; } .ans { min-height: 4.8em; font-size: 18px; }
+  .head { padding: 72px 34px 30px; } .sub { height: 220px; padding: 18px 12px 0 34px; } .sub b { font-size: 20px; } .sub:nth-child(even) { padding-left: 18px; }
+  .studios { grid-template: 400px 230px 230px / 1fr 1fr; margin-left: 32px; } .studios a:first-child, .studios a:nth-child(2) { grid-row: auto; grid-column: 1 / -1; } .studios b { font-size: 27px; left: 20px; } .studios small { right: 16px; top: 30px; font-size: 16px; } .studios a:first-child small { right: 20px; top: 46px; } .studios a:nth-child(n+3) small { right: auto; left: 20px; top: 54px; } .studios a:first-child b { font-size: 48px; left: 20px; } .studios a:first-child svg { inset: 90px 24px 30px; width: calc(100% - 48px); }
+  .end .bc-in { padding-left: 46px; } .end p { width: 100%; }
+}
+@media (max-width: 380px) { .go .bc-btn { padding-inline: 14px; } .sub b { font-size: 18px; } }
+</style>
+</head>
+<body class="bc">
+<main id="page">
+<section class="hero" data-subject="circuits">
+  <header class="bc-top bc-in"><a class="bc-logo" href="home.html" aria-label="Arc home"><span><img src="../big-colour/assets/arc-icon.png" alt=""></span>Arc</a>
+  <nav class="bc-nav" aria-label="Main"><a href="home.html" aria-current="page">Home</a><a href="../big-colour/references/pages/learn/c.html">Learn</a><a href="map.html">Map</a><a href="../big-colour/references/pages/practise/c.html">Practise</a><a href="../big-colour/references/pages/studios/c.html">Studios</a></nav></header>
+  <div id="pic"></div>
+  <div class="bc-tell bc-in">
+    <h1 class="bc-hero">Electrical engineering you can touch.</h1>
+    <p class="bc-say" id="say" aria-live="polite"></p>
+    <div class="go"><a class="bc-btn white" href="../big-colour/references/pages/learn/c.html">Continue: Charging and ringing</a><a class="bc-btn sun" href="#ring">Practise</a><a class="bc-btn deep" href="../big-colour/references/pages/practise/c.html">Your own numbers</a></div>
+  </div>
+</section>
+<section class="ring" id="ring" data-subject="power">
+  <div class="bc-in"><h2>Will it ring?</h2>
+    <div><div class="vals" id="vals"></div><div class="bc-acts" id="acts"></div><p class="ans" id="ans" aria-live="polite"></p></div>
+    <div id="plot"></div></div>
+  <div class="under"></div>
+</section>
+<section class="head bc-in"><h2>Pick a subject.</h2></section>
+<nav class="subs" id="subs" aria-label="Subjects"></nav>
+<section class="head bc-in"><h2>Build something.</h2></section>
+<nav class="studios" id="studios" aria-label="Studios"></nav>
+<footer class="end"><div class="bc-in"><p>One wire, from the battery to ground.</p><a class="bc-link" href="map.html">The map</a><a class="bc-link" href="../big-colour/references/pages/practise/c.html" id="kinds"></a></div></footer>
+<svg id="wire" aria-label="A battery, a switch, a resistor you can drag, a coil and a capacitor" role="group"></svg>
+</main>
+<script src="../big-colour/references/pages/kit/data.js"></script>
+<script src="../big-colour/stage.js"></script>
+<script src="wire.js"></script>
+<script>
+/* The circuit is real. Series R, L, C, so w0 = 1/sqrt(LC) and it rings while R < 2 sqrt(L/C). It starts at 40 ohm, 10 mH and 1 uF: w0 = 10,000 rad/s, edge 200 ohm.
+   With x the capacitor voltage and time counted in 1/w0:  x'' + 2z x' + x = u,  z = R / edge,  u = 5 V or 0 V (the switch).
+   Shown 2,500 times slower than life, so w0 starts at 4 rad/s on screen. A coil with more turns at the same spacing has more inductance, and a wider plate has more capacitance, both in proportion. A bead's distance along the wire is the charge that has passed (C x v), so the
+   beads run back and forth while it rings and stand still once it settles. */
+const $ = (s, el = document) => el.querySelector(s), { svg, clamp, calm } = BC, A = ARC, INK = "#1b2430", SUN = "#ffc53d";
+const STEP = 1 / 120, SPAN = 7.2, VS = 5;
+let R = 40, L = 10, C = 1, /* ohm, mH, uF */ up = 1, x = 5, dx = 0, since = 0, touched = false, trail = [];
+const w0 = () => 1 / Math.sqrt(L * 1e-3 * C * 1e-6) / 2500, edge = () => 2 * Math.sqrt(L * 1e-3 / (C * 1e-6)), hold = () => Math.max(5.4, 21.6 / w0());
+const advance = () => { const u = up ? VS : 0, w = w0(); /* dx is x' per 1/w0 */
+  dx += (u - x - 2 * (R / edge()) * dx) * w * STEP; x += dx * w * STEP; since += STEP; trail.push(x); if (trail.length > SPAN / STEP) trail.shift(); };
+const flip = () => { up = up ? 0 : 1; since = 0; };
+const peak = () => { const z = R / edge(); return z < 1 ? VS * (1 + Math.exp(-Math.PI * z / Math.sqrt(1 - z * z))) : VS; };
+const still = () => { trail = []; x = 0; dx = 0; up = 1; for (let i = 0; i < SPAN / STEP; i++) { if (i < .25 / STEP) trail.push(0); else advance(); } };
+const seed = () => { up = 0; x = 5; dx = 0; for (let i = 0; i < SPAN / STEP; i++) { if (since > hold()) flip(); advance(); } };
+
+/* ---------- things that only need building once ---------- */
+const NAMES = { circuits: "Circuits", electronics: "Electronics", signals: "Signals", control: "Control", machines: "Machines", power: "Power systems", pe: "Power electronics", measure: "Measurements", maths: "Maths", ml: "Machine learning", comms: "Communication" };
+$("#subs").innerHTML = Object.entries(NAMES).map(([k, n]) => { const c = A.lessons.filter((l) => l.area === n).length; return `<a class="sub" data-subject="${k}" href="../big-colour/references/pages/learn/c.html"><b>${n}</b><span>${c} ${c === 1 ? "lesson" : "lessons"}</span></a>`; }).join("") + `<a class="sub all" href="../big-colour/references/pages/learn/c.html"><b>All ${A.lessons.length} lessons</b><span>One after another</span></a>`;
+for (const el of $("#subs").children) { const k = el.dataset.subject, note = $("span", el), count = note.textContent; if (k) requestAnimationFrame(() => playable(el, SHAPE[k].at, (v, on) => { setting[k] = v ?? SHAPE[k].at; note.textContent = on || v != null ? SHAPE[k].say(setting[k]) : count; redraw[k]?.(); })); }
+$("#kinds").textContent = `All ${A.kinds.filter((k) => k.practice).length} kinds of question`;
+/* The wire becomes each subject's own shape. u and the result run 0 to 1 across the tile, height in units of the swing.
+   Each shape has one quantity to change by moving across the tile: k runs 0 to 1, at is where it starts, say puts it in words. */
+const S = Math.sin, PI = Math.PI, win = (u, a = .12) => clamp(Math.min(u, 1 - u) / a, 0, 1), mid = (u, a = .16) => clamp((u - a) / (1 - 2 * a), 0, 1), mix = (k, a, b) => a + (b - a) * k;
+const zig = (k) => 1 + Math.round(k * 4), duty = (k) => mix(k, .15, .85), damp = (k) => mix(k, .04, .9), turns = (k) => 2 + Math.round(k * 5), volts = (k) => mix(k, .5, 1.3), modul = (k) => mix(k, .1, 1), wide = (k) => mix(k, .085, .2), depth = (k) => k;
+const SHAPE = {
+  circuits: { at: .5, say: (k) => zig(k) * 10 + " Ω", pts: (k) => { const n = zig(k) * 2, p = [[0, 0], [.2, 0]]; for (let i = 0; i < n; i++) p.push([.2 + .6 * (i + .5) / n, i % 2 ? -1 : 1]); return [...p, [.8, 0], [1, 0]]; } },
+  electronics: { at: 0, say: (k) => (k < .05 ? "No smoothing" : k < .5 ? "Small capacitor" : "Large capacitor"), pts: (k) => { let v = 0; return Array.from({ length: 181 }, (_, i) => { const u = i / 180, m = mid(u), r = Math.max(0, S(m * 6 * PI)) * 1.25; v = m > .9 ? Math.max(r, v * .8) : Math.max(r, v * (k < .05 ? 0 : 1 - .09 * (1 - k) ** 2 - .004)); return [u, u > .9 ? 0 : v]; }); } },
+  signals: { at: .5, say: (k) => `On for ${Math.round(duty(k) * 100)} %`, pts: (k) => { const d = duty(k) * .36, p = [[0, 0], [.14, 0]]; for (const s of [.14, .5]) p.push([s, 1], [s + d, 1], [s + d, -1], [s + .36, -1]); return [...p, [.86, 0], [1, 0]]; } },
+  control: { at: .12, say: (k) => "Damping " + damp(k).toFixed(2), f: (u, k) => { const z = damp(k), t = mid(u, .12) * 5; return 1.75 * Math.exp(-t * 5.2 * z / Math.sqrt(1 - z * z)) * S(t * 5.2) * clamp((5 - t) * 2, 0, 1); } },
+  machines: { at: .4, say: (k) => turns(k) + " turns", xy: (t, k) => { const n = turns(k), a = t * n * 2 * PI; return [.19 + .62 * t - .06 * S(a), .75 * (1 - Math.cos(a))]; } },
+  power: { at: .62, say: (k) => volts(k).toFixed(2) + " per unit", f: (u, k) => 1.15 * volts(k) * S(u * 4 * PI) },
+  pe: { at: .72, say: (k) => "Modulation " + modul(k).toFixed(2), pts: (k) => { const p = [[0, 0]], n = 6; for (let i = 0; i < n; i++) { const c = .1 + .8 * (i + .5) / n, w = .133 * (.18 + .74 * modul(k) * S(PI * (i + .5) / n)); p.push([c - w / 2, 0], [c - w / 2, 1.3], [c + w / 2, 1.3], [c + w / 2, 0]); } return [...p, [1, 0]]; } },
+  measure: { at: .68, say: (k) => Math.round(k * 100) + " V", xy: (t) => [.5 - .3 * Math.cos(t * PI), 1.45 * S(t * PI)], needle: (k, a) => [-Math.cos(k * PI) * a * 1.13, -S(k * PI) * a * 1.13] },
+  maths: { at: .4, say: (k) => "Spread " + (wide(k) * 10).toFixed(1), f: (u, k) => .221 / wide(k) * Math.exp(-(((u - .5) / wide(k)) ** 2)) },
+  ml: { at: .4, say: (k) => "Learning rate " + mix(k, .01, .1).toFixed(2), f: (u, k) => { const t = mid(u, .14); return t <= 0 || t >= 1 ? 0 : 1.6 * Math.min(1, t * 14) * Math.exp(-t * mix(k, .9, 7.6)) * (1 + mix(k, .06, .6) * S(t * 46)) * clamp((1 - t) * 6, 0, 1); } },
+  comms: { at: .68, say: (k) => `Depth ${Math.round(k * 100)} %`, f: (u, k) => S(u * 26 * PI) * .775 * (1 - depth(k) * Math.cos(u * 4 * PI)) * win(u, .1) },
+};
+const setting = Object.fromEntries(Object.entries(SHAPE).map(([k, s]) => [k, s.at]));
+function shape(k, x0, w, y, a) { // points from left to right, in page pixels
+  const s = SHAPE[k], q = setting[k]; if (!s) return [[x0, y], [x0 + w, y]];
+  const P = s.pts ? s.pts(q) : s.f ? Array.from({ length: 181 }, (_, i) => [i / 180, s.f(i / 180, q)]) : [[0, 0], ...Array.from({ length: 161 }, (_, i) => s.xy(i / 160, q)), [1, 0]];
+  return P.map(([u, v]) => [x0 + u * w, y - v * a]);
+}
+/* Move across a tile (or drag sideways on a phone, or use the left and right keys) to change it. It goes back by itself, and a drag never opens the link. */
+function playable(el, start, set) {
+  let k = start, x0 = 0, moved = false, timer = 0; const put = (v) => { k = clamp(v, 0, 1); set(k, true); }, rest = () => { cancelAnimationFrame(timer); if (k === start) return set(null, false); timer = requestAnimationFrame(function f() { k += (start - k) * .16; if (Math.abs(start - k) < .01 || calm.matches) { k = start; set(null, false); } else { set(k, false); timer = requestAnimationFrame(f); } }); };
+  const from = (e) => { cancelAnimationFrame(timer); const r = el.getBoundingClientRect(); put(clamp((e.clientX - r.left) / r.width * 1.16 - .08, 0, 1)); };
+  el.draggable = false; el.addEventListener("pointerdown", (e) => { x0 = e.clientX; moved = false; });
+  el.addEventListener("pointermove", (e) => { if (e.buttons && Math.abs(e.clientX - x0) > 8) moved = true; if (e.pointerType === "mouse" || moved) from(e); });
+  el.addEventListener("pointerleave", rest); el.addEventListener("pointercancel", rest); el.addEventListener("blur", rest); el.addEventListener("click", (e) => { if (moved) e.preventDefault(); });
+  el.addEventListener("keydown", (e) => { const by = { ArrowRight: .1, ArrowLeft: -.1 }[e.key]; if (by) { e.preventDefault(); put(k + by); } });
+}
+
+/* ---------- the page is one wire ---------- */
+const wire = WIRE($("#wire")), page = $("#page"); const redraw = {}; let live = null, W = 0, H = 0;
+const box = (el) => { const r = el.getBoundingClientRect(), p = page.getBoundingClientRect(); return { l: r.left - p.left, t: r.top - p.top, r: r.right - p.left, b: r.bottom - p.top, w: r.width, h: r.height }; };
+function build() {
+  W = page.clientWidth; H = page.scrollHeight; const root = $("#wire"); root.setAttribute("viewBox", `0 0 ${W} ${H}`); wire.clear();
+  const sm = W <= 720, m = sm ? 14 : 25, p = box($("#pic")), k = sm ? .6 : 1, rail = p.t + (sm ? 58 : 70), blue = { line: "#fff", bead: SUN, bg: "#285fc5" };
+  /* switch: blade up feeds the 5 V battery in, blade down connects to ground, so the capacitor empties */
+  const X = (f) => m + (W - 2 * m) * f, gx = sm ? 24 : 62, bx = sm ? 58 : 132, br = sm ? 20 : 34, cA = [sm ? 98 : 226, rail - 26 * k], cB = [cA[0], rail + 34 * k], pv = [cA[0] + 62 * k, rail];
+  const g = svg("g", {}, root), ln = (d, o = {}) => svg("path", { class: "w", stroke: "#fff", d, ...o }, g);
+  const gy = rail + 96 * k; ln(`M${bx - br} ${cA[1]}H${gx}V${gy}M${gx} ${cB[1]}H${cB[0]}M${bx + br} ${cA[1]}H${cA[0]}`); ground(g, gx, gy, k, "#fff");
+  svg("circle", { cx: bx, cy: cA[1], r: br, fill: "#fff" }, g); svg("text", { x: bx, y: cA[1] + 6, "text-anchor": "middle", fill: "#1d47a3", style: sm ? "font-size:14px" : "" }, g).textContent = "5 V";
+  const sw = svg("g", { class: "flip", role: "switch", tabindex: 0, "aria-label": "Switch the battery in or out" }, g);
+  svg("rect", { class: "halo", x: cA[0] - 24, y: cA[1] - 22, width: pv[0] - cA[0] + 44, height: cB[1] - cA[1] + 44, rx: 14, fill: "transparent", stroke: "transparent", "stroke-width": 3 }, sw);
+  for (const c of [cA, cB, pv]) svg("circle", { cx: c[0], cy: c[1], r: 9 * (sm ? .75 : 1), fill: "#fff" }, sw);
+  const blade = svg("path", { class: "w", stroke: SUN, "stroke-width": sm ? 8 : 11 }, sw), press = () => { touched = true; calm.matches ? 0 : flip(); mark(); };
+  sw.onclick = press; sw.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); press(); } };
+  /* resistor with a sliding contact: only the part left of the contact is in the circuit */
+  const r0 = X(sm ? .46 : W < 1180 ? .33 : .27), r1 = X(sm ? .74 : .5), amp = 27 * k, zig = (a, b, col) => { const n = 9; let d = ""; for (let i = 0; i <= n * 2; i++) { const u = i / (n * 2), xx = r0 + (r1 - r0) * u, yy = i === 0 || i === n * 2 ? rail : rail + (i % 2 ? -amp : amp); d += (i ? "L" : "M") + xx + " " + yy; } return d; };
+  const rAt = (v) => r0 + (r1 - r0) * (v - 10) / 390, over = rail - 64 * k;
+  ln(zig(), { opacity: .4 }); const clip = svg("clipPath", { id: "used" }, g), cr = svg("rect", { x: r0 - 10, y: rail - 80, height: 160 }, clip); ln(zig(), { "clip-path": "url(#used)" });
+  /* coil: one loop is 2 mH. It runs along the rail, or down the lead on a phone. */
+  const tap = ln(""), coilW = ln(""), l0 = X(.585), lr = sm ? 9 : (X(.74) - l0) / 10, c0 = rail + 24, nMax = sm ? 5 : Math.min(9, Math.floor((W - 150 - 56 - l0) / lr / 2));
+  const lEnd = () => (sm ? [W - 62, c0 + L * lr] : [l0 + L * lr, rail]);
+  const coil = () => { let d = sm ? `H${W - 62}V${c0}` : `H${l0}`; for (let i = 0; i < L / 2; i++) d += sm ? `a${lr * 1.25} ${lr} 0 0 0 0 ${2 * lr}` : `a${lr} ${lr * 1.25} 0 0 1 ${2 * lr} 0`; return d + (sm ? "" : `H${W - 150}`) + `V${top}`; };
+  /* capacitor: two plates, and between them a bar that is its voltage, on the same scale as the trace */
+  const cx = W - (sm ? 62 : 150), cw = sm ? 62 : 168, plateR = cx + cw / 2, plateL = () => plateR - cw * C, top = p.t + (sm ? 228 : 158), bot = p.b - (sm ? 26 : 34), v = (q) => bot - 16 - (q + 3.6) / 12.4 * (bot - top - 32), right = W - m;
+  ln(`M${pv[0]} ${rail}H${r0}M${cx} ${bot}V${bot + 18}`);
+  const plates = svg("path", { stroke: "#fff", "stroke-width": sm ? 9 : 14 }, g);
+  svg("path", { d: `M0 ${v(0)}H${plateR}`, stroke: "#fff", "stroke-width": 3, opacity: .4 }, g); svg("path", { d: `M0 ${v(5)}H${plateR}`, stroke: "#fff", "stroke-width": 3, opacity: .4, "stroke-dasharray": "2 12", "stroke-linecap": "round" }, g);
+  const flow = svg("path", { class: "beads", stroke: SUN, "stroke-dasharray": `0 ${sm ? 44 : 70}` }, g);
+  const bar = svg("rect", { fill: SUN }, g), trace = svg("path", { fill: "none", stroke: SUN, "stroke-width": sm ? 7 : 10, "stroke-linejoin": "round", "stroke-linecap": "round" }, g), num = svg("text", { "text-anchor": "middle", style: `font-size:${sm ? 17 : 32}px;font-weight:700;letter-spacing:-.03em` }, g);
+  const rt = svg("text", { "text-anchor": "middle", fill: "#fff" }, g);
+  const [lt, ct] = [0, 1].map(() => svg("text", { "text-anchor": "middle", fill: "#fff" }, g));
+  /* after any change, show a fresh swing as soon as the last one has settled */
+  const change = (f) => { const w = w0(); f(); dx *= w / w0(); touched = true; if (calm.matches) still(); else if (Math.abs(x - (up ? 5 : 0)) < .12 && since > 1) flip(); mark(); };
+  const place = BC.grip(g, { label: "Resistor", min: 10, max: 400, step: 5, get: () => R, set: (q) => change(() => (R = q)), toValue: (px) => 10 + (px - r0) / (r1 - r0) * 390, text: (q) => q + " ohms" });
+  const placeL = BC.grip(g, { label: "Coil", min: 4, max: nMax * 2, step: 2, get: () => L, set: (q) => change(() => (L = q)), toValue: (px, py) => (sm ? py - c0 : px - l0) / lr, text: (q) => q + " millihenries" });
+  const cMin = sm ? .8 : .6; const placeC = BC.grip(g, { label: "Capacitor", min: cMin * 10, max: 16, step: 1, get: () => Math.round(C * 10), set: (q) => change(() => (C = q / 10)), toValue: (px) => (plateR - px) / cw * 10, text: (q) => q / 10 + " microfarads" });
+  L = Math.min(L, nMax * 2); C = Math.max(C, cMin);
+  g.append(rt);
+  /* the wire leaves the capacitor and runs down the page */
+  const q = box($("#ring")), pl = box($("#plot")), base = q.b - 84, segs = [], later = [];
+  segs.push([`M${cx} ${bot + 18}Q${cx} ${bot + 30} ${cx + 12} ${bot + 30}H${right - 12}Q${right} ${bot + 30} ${right} ${bot + 42}V${q.t}`, blue]);
+  const sun = { line: INK, bead: "#fff" }, white = { line: "#285fc5", bead: SUN };
+  segs.push([`M${right} ${q.t}V${base - 14}Q${right} ${base} ${right - 14} ${base}H${m + 14}Q${m} ${base} ${m} ${base + 14}V${q.b}`, sun]);
+  const tiles = [...$("#subs").children].map((el) => ({ el, k: el.dataset.subject, ...box(el) })), cols = Math.round(W / tiles[0].w), a = sm ? 24 : 42;
+  segs.push([`M${m} ${q.b}V${tiles[0].t}`, white]);
+  for (let row = 0; row < tiles.length / cols; row++) {
+    const back = row % 2 === 1, line = tiles.slice(row * cols, row * cols + cols).sort((s, t) => (back ? t.l - s.l : s.l - t.l)), y = line[0].t + line[0].h * .67;
+    line.forEach((t, i) => {
+      const cs = getComputedStyle(t.el), ink = { line: cs.getPropertyValue("--on").trim(), bead: cs.getPropertyValue("--hi").trim() }; if (!t.k) Object.assign(ink, { line: "#fff", bead: SUN });
+      const first = i === 0, last = i === line.length - 1, inX = back ? right : m, outX = back ? m : right, more = row + 1 < tiles.length / cols, sx = first ? inX : back ? t.r : t.l, ex = last ? outX : back ? t.l : t.r;
+      const s0 = Math.min(sx, ex), at = segs.length, path = () => { const pts = shape(t.k, s0, Math.abs(ex - sx), y, a); if (back) pts.reverse(); return (first ? `M${inX} ${t.t}V${y}` : `M${pts[0]}`) + pts.map((pp) => `L${pp[0].toFixed(1)} ${pp[1].toFixed(1)}`).join("") + (last ? `V${t.b}` : ""); };
+      segs.push([path(), ink]); let needle = null, nx = s0 + Math.abs(ex - sx) / 2;
+      if (SHAPE[t.k]?.needle) { needle = svg("path", { class: "w", stroke: ink.bead }, g); svg("circle", { cx: nx, cy: y, r: 9, fill: ink.bead }, g); }
+      redraw[t.k] = () => { wire.set(at, path()); needle?.setAttribute("d", `M${nx} ${y}l${SHAPE[t.k].needle(setting[t.k], a)}`); }; later.push(redraw[t.k]);
+    });
+  }
+  const st = box($("#studios")), end = box($(".end")), lastX = Math.ceil(tiles.length / cols) % 2 ? right : m, tb = tiles.at(-1).b, y2 = st.t - 24;
+  segs.push([lastX === m ? `M${m} ${tb}V${st.t}` : `M${right} ${tb}V${y2 - 14}Q${right} ${y2} ${right - 14} ${y2}H${m + 8}Q${m} ${y2} ${m} ${y2 + 14}V${st.t}`, white]);
+  segs.push([`M${m} ${st.t}V${st.b}`, sm ? white : blue]);
+  const gy2 = end.t + 74; segs.push([`M${m} ${end.t}V${gy2}`, white]);
+  wire.lay(segs, sm); later.forEach((f) => f()); ground(root, m, gy2, sm ? .5 : .82, "#285fc5");
+  live = () => {
+    cr.setAttribute("width", Math.max(0, rAt(R) - r0 + 10)); tap.setAttribute("d", `M${rAt(R)} ${rail}V${over}H${r1}V${rail}`); place(rAt(R), rail);
+    const cl = plateL(), le = lEnd(), mid = (cl + plateR) / 2; coilW.setAttribute("d", `M${r1} ${rail}${coil()}`); placeL(...le); placeC(cl, top); plates.setAttribute("d", `M${cl} ${top}H${plateR}M${cl} ${bot}H${plateR}`);
+    lt.textContent = L + " mH"; lt.setAttribute("x", sm ? le[0] - 58 : le[0]); lt.setAttribute("y", sm ? le[1] + 6 : rail + 58); ct.textContent = C.toFixed(1) + " µF"; ct.setAttribute("x", sm ? cl - 58 : cl - 64); ct.setAttribute("y", top + 6);
+    flow.setAttribute("d", `M${rAt(R)} ${rail}V${over}H${r1}V${rail}${coil()}`); flow.setAttribute("stroke-dashoffset", (-x * C * (sm ? 14 : 22)).toFixed(1));
+    rt.textContent = R + " Ω"; rt.setAttribute("x", rAt(R)); rt.setAttribute("y", rail + (sm ? 50 : 58));
+    blade.setAttribute("d", `M${pv}L${up ? cA : cB}`); sw.setAttribute("aria-checked", !!up);
+    const n = trail.length, x1 = cl + 8, sc = x1 / (SPAN / STEP); let d = ""; for (let i = 0; i < n; i += 3) d += `${d ? "L" : "M"}${(x1 - (n - 1 - i) * sc).toFixed(1)} ${v(trail[i]).toFixed(1)}`;
+    trace.setAttribute("d", d + `L${x1} ${v(x).toFixed(1)}`); bar.setAttribute("x", x1); bar.setAttribute("width", plateR - cl - 16); num.setAttribute("x", mid); bar.setAttribute("y", Math.min(v(x), v(0))); bar.setAttribute("height", Math.max(2, Math.abs(v(x) - v(0))));
+    num.textContent = (Math.abs(x) < .05 ? 0 : x).toFixed(1) + " V"; const inBar = x > 2.6; num.setAttribute("y", inBar ? v(x / 2) + 10 : v(sm ? 1.6 : 1.3)); num.setAttribute("fill", inBar ? INK : "#fff");
+    wire.run(x * C * (sm ? 14 : 22));
+  };
+  live(); curve();
+}
+function mark() { const p = peak(); $("#say").textContent = `${R < edge() ? (p < 5.05 ? `At ${R} Ω it only just swings past 5 V.` : `At ${R} Ω it swings up to ${p.toFixed(1)} V before it settles at 5.`) : `At ${R} Ω it goes to 5 V and stays.`} ${touched ? `It rings below ${Math.round(edge())} Ω. Shown 2,500 times slower.` : "Drag the resistor, the coil or the capacitor."}`; live && live(); }
+
+/* ---------- will it ring? the wire is the plot's 0 V line ---------- */
+const pick = (a) => a[Math.floor(Math.random() * a.length)], unit = (q, u) => { const [s, k] = q >= 1 ? ["", 1] : q >= .9e-3 ? ["m", 1e3] : q >= .9e-6 ? ["µ", 1e6] : ["n", 1e9]; return `${+(q * k).toPrecision(3)} ${s}${u}`; };
+let ask = null;
+function question(first) {
+  const L = first ? 1e-3 : pick([1e-3, 2.2e-3, 4.7e-3, 10e-3, 22e-3]), C = first ? 100e-9 : pick([10e-9, 47e-9, 100e-9, 220e-9, 1e-6]), edge = 2 * Math.sqrt(L / C), rings = first || Math.random() < .5;
+  const E = [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2], want = edge * (first ? .13 : rings ? pick([.12, .2, .35]) : pick([1.6, 2.4, 3.5])), dec = 10 ** Math.floor(Math.log10(want)), Rq = +(E.reduce((a, b) => (Math.abs(b * dec - want) < Math.abs(a * dec - want) ? b : a)) * dec).toPrecision(2);
+  ask = { L, C, R: Rq, edge, rings: Rq < edge, done: false, t: 1 };
+  $("#vals").innerHTML = [[Rq + " Ω", "resistor"], [unit(L, "H"), "coil"], [unit(C, "F"), "capacitor"]].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+  $("#acts").innerHTML = `<button class="bc-btn big" type="button">It rings</button><button class="bc-btn big" type="button">It just settles</button>`; $("#ans").textContent = "Same circuit, new numbers. Your answer draws the curve.";
+  [...$("#acts").children].forEach((b, i) => (b.onclick = () => answer(i === 0))); curve();
+}
+function answer(said) {
+  ask.done = true; const e = Math.round(ask.edge), ok = said === ask.rings; $("#ans").textContent = `${ok ? "Yes." : "Not this time."} The line is at 2√(L/C) = ${e.toLocaleString("en")} Ω. ${ask.R.toLocaleString("en")} Ω is ${ask.rings ? "below it, so it rings" : "above it, so it just settles"}.`;
+  $("#acts").innerHTML = `<button class="bc-btn big" type="button">Another one</button>`; $("#acts button").onclick = () => question(); $("#acts button").focus({ preventScroll: true });
+  ask.t = calm.matches ? 1 : 0; const t0 = performance.now(), go = (n) => { ask.t = Math.min(1, (n - t0) / 1500); curve(); if (ask.t < 1) requestAnimationFrame(go); }; calm.matches ? curve() : requestAnimationFrame(go);
+}
+function curve() {
+  if (!ask || !W) return; const root = $("#wire"); $("#curve")?.remove(); const g = svg("g", { id: "curve" }, root), pl = box($("#plot")), base = box($("#ring")).b - 84, sm = W <= 720, x0 = pl.l, x1 = W - (sm ? 14 : 25) - (sm ? 24 : 40), h = (base - pl.t) / 1.95, y5 = base - h;
+  svg("path", { d: `M${x0} ${y5}H${x1}`, stroke: INK, "stroke-width": 4, "stroke-dasharray": "2 13", "stroke-linecap": "round", opacity: .6 }, g);
+  for (const [t, y] of [["5 V", y5 - 12], ["0 V", base - 16]]) svg("text", { x: x1, y, "text-anchor": "end", fill: INK }, g).textContent = t;
+  if (!ask.done) return;
+  const z = ask.R / ask.edge, f = (t) => { if (z < 1) { const w = Math.sqrt(1 - z * z); return 1 - Math.exp(-z * t) * (Math.cos(w * t) + z / w * S(w * t)); } const s = Math.sqrt(z * z - 1), a = z - s, b = z + s; return 1 - (b * Math.exp(-a * t) - a * Math.exp(-b * t)) / (b - a); };
+  svg("path", { d: BC.curve((xx) => base - h * f((xx - x0) / (x1 - x0) * 30), x0, x0 + (x1 - 44 - x0) * Math.max(.002, ask.t)), fill: "none", stroke: INK, "stroke-width": sm ? 7 : 11, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+}
+
+/* ---------- studios ---------- */
+const st = $("#studios"), pen = (p, c = "#fff", w = 8) => svg("path", { fill: "none", stroke: c, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, p);
+const state = (k) => Math.min(5, Math.floor(k * 6)), waves = (k) => 1 + Math.round(k * 9), SAY = { circuit: (k) => (k * 5).toFixed(1) + " V", control: (k) => "Damping " + damp(k).toFixed(2), digital: (k) => `State ${state(k) + 1} of 6`, signals: (k) => (waves(k) === 1 ? "1 sine wave" : waves(k) + " sine waves") }, held = {};
+const runs = [
+  ["circuit", "Circuit", "circuits", "60 40 420 420", (s) => { pen(s).setAttribute("d", "M110 210V90H190l10-24 20 48 20-48 20 48 20-48 20 48 10-24H410V240M360 240H460M360 280H460M410 280V440H110V310"); svg("circle", { cx: 110, cy: 260, r: 50, fill: "none", stroke: "#fff", "stroke-width": 8 }, s); svg("text", { x: 110, y: 276, "text-anchor": "middle", fill: "#fff", style: "font:700 46px var(--bc-font)" }, s).textContent = "V"; const d = pen(s, SUN, 15); d.setAttribute("stroke-dasharray", "0 40"); d.setAttribute("d", "M110 210V90H190M330 90H410V236M410 284V440H110V310"); return (t, k) => { const u = t % 6, q = k ?? (u < 3 ? 1 - Math.exp(-u * 1.8) : Math.exp(-(u - 3) * 1.8)); d.setAttribute("stroke-dashoffset", -200 * q); }; }],
+  ["control", "Control", "control", "0 0 900 290", (s) => { const p = pen(s); svg("path", { d: "M0 130H900", stroke: "#fff", "stroke-width": 4, "stroke-dasharray": "2 14", "stroke-linecap": "round", opacity: .5 }, s); return (t, k) => { const z = k == null ? .12 + .55 * (.5 - .5 * Math.cos(t * .8)) : damp(k), w = Math.sqrt(1 - z * z); p.setAttribute("d", BC.curve((xx) => { const q = (xx - 300) / 600 * 20; return q < 0 ? 250 : 250 - 120 * (1 - Math.exp(-z * q) * (Math.cos(w * q) + z / w * S(w * q))); }, 0, 900, 300)); }; }],
+  ["digital", "Digital", "electronics", "0 -58 450 310", (s) => { pen(s).setAttribute("d", "M104 90H156M224 90H276M344 90C420 90 420 200 344 200M276 200H224M156 200H104M70 166V124"); const c = [[70, 90], [190, 90], [310, 90], [310, 200], [190, 200], [70, 200]].map((p) => svg("circle", { cx: p[0], cy: p[1], r: 34, stroke: "#fff", "stroke-width": 8 }, s)); return (t, k) => c.forEach((e, i) => e.setAttribute("fill", i === (k == null ? Math.floor(t * 1.3) % 6 : state(k)) ? "#ffe08a" : "#17706f")); }],
+  ["signals", "Signals", "signals", "0 -62 450 300", (s) => { const b = pen(s, INK, 4), p = pen(s, "#fff", 9); b.setAttribute("opacity", .45); b.setAttribute("d", "M0 70H112V210H225V70H337V210H450"); return (t, k) => { const n = k == null ? 1 + Math.floor(t / 1.3) % 6 : waves(k); p.setAttribute("d", BC.curve((xx) => { let y = 0; for (let k = 0; k < n; k++) y += S((2 * k + 1) * 4 * PI * xx / 450) / (2 * k + 1); return 140 - 70 * 4 / PI * y; }, 0, 450, 320)); }; }],
+].map(([k, n, sub, vb, f]) => { const a = document.createElement("a"); a.dataset.subject = sub; a.href = "../big-colour/references/pages/studios/c.html#" + k; a.innerHTML = `<b>${n}</b><small></small>`; st.append(a); let now = 0; const s = svg("svg", { viewBox: vb, "aria-hidden": true, preserveAspectRatio: k === "control" ? "none" : k === "signals" ? "xMidYMid slice" : "xMidYMid meet" }, a), u = f(s), note = $("small", a); playable(a, .5, (v, on) => { held[k] = on ? v : null; note.textContent = on ? SAY[k](v) : ""; u(now, held[k]); }); return (t) => u((now = t), held[k]); });
+BC.loop(st, (t) => runs.forEach((f) => f(t)), 2.2);
+
+calm.matches ? still() : seed(); question(true); build(); mark();
+new ResizeObserver(() => { if (page.clientWidth !== W || Math.abs(page.scrollHeight - H) > 1) build(); }).observe(page); document.fonts.ready.then(build);
+let last = 0, owed = 0; requestAnimationFrame(function tick(now) {
+  if (!calm.matches && !document.hidden) { owed += Math.min(.05, (now - last) / 1000); let moved = false; while (owed > STEP) { if (since > hold()) flip(); advance(); owed -= STEP; moved = true; } if (moved) live(); } last = now; requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

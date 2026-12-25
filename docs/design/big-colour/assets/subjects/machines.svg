@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" role="img" aria-label="Load the motor">
+  <rect width="600" height="320" fill="#2f7340"/>
+  <path d="M150 160a150 150 0 1 0 300 0a150 150 0 1 0 -300 0" fill="none" stroke="#fff" stroke-width="6" opacity="0.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M208 160a92 92 0 1 0 184 0a92 92 0 1 0 -184 0M360.0 158.9L384.0 158.4M343.2 201.6L360.5 218.2M301.1 220.0L301.6 244.0M258.4 203.2L241.8 220.5M240.0 161.1L216.0 161.6M256.8 118.4L239.5 101.8M298.9 100.0L298.4 76.0M341.6 116.8L358.2 99.5M300.0 160.0L348.0 159.1M330.6 169.0L348.0 159.1L330.3 149.8" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M198.9 184.6L158.1 194.5M172.9 181.0L158.1 194.5L177.4 199.7" fill="none" stroke="#ffe27a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

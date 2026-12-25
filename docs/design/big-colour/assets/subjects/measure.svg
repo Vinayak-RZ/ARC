@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" role="img" aria-label="Known resistor">
+  <rect width="600" height="320" fill="#4a596c"/>
+  <path d="M114.8 145.3A235 235 0 0 1 485.2 145.3" fill="none" stroke="#fff" stroke-width="6" opacity="0.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M114.8 145.3L132.9 159.5M197.0 78.8L207.1 99.5M300.0 55.0L300.0 94.0M403.0 78.8L392.9 99.5M485.2 145.3L467.1 159.5" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M300 290L216.6 88.6" fill="none" stroke="#8fd4ff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="300.0" cy="290.0" r="13" fill="#8fd4ff"/>
+</svg>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arc: map</title>
+<link rel="icon" href="../big-colour/assets/arc-icon.png">
+<link rel="stylesheet" href="../big-colour/bc.css">
+<link rel="stylesheet" href="wire.css">
+<style>
+#page { background: var(--bc-paper); } .lane:last-child { padding-bottom: 250px !important; }
+.open { background: var(--bg); color: var(--on); }
+.open > div.bc-in { display: flex; align-items: end; gap: 20px 48px; flex-wrap: wrap; padding-block: 14px 8px; }
+.open h1 { margin-right: auto; max-width: 9.5em; }
+.look { display: flex; gap: 10px; width: 430px; } .look .bc-field { flex: 1; min-width: 0; border-color: transparent; color: var(--bc-ink); } .look .bc-btn { white-space: nowrap; }
+.lane { display: grid; grid-template-columns: clamp(290px, 29vw, 400px) minmax(0, 1fr); padding: 0 40px 0 max(var(--bc-edge), calc((100% - var(--bc-max)) / 2)); background: var(--bg); color: var(--on); }
+.lane h2 { padding-top: 40px; font-size: clamp(36px, 3.8vw, 54px); font-weight: 700; line-height: .96; letter-spacing: -.045em; } .lane h2 small { display: block; margin-top: 12px; font-size: 17px; font-weight: 550; letter-spacing: 0; }
+.stops { position: relative; }
+.bc .stop { position: absolute; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; font-size: 16px; line-height: 1.15; font-weight: 600; }
+.stop i { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: #fff; transition: transform .26s var(--bc-ease), background .2s; } .stop svg { width: 58px; height: 40px; overflow: visible; transition: opacity .15s; }
+.stop span { max-width: 100%; padding: 0 4px; text-wrap: balance; transition: transform .26s var(--bc-ease); }
+.stop path { fill: none; stroke: var(--ring); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .stop path + path { stroke: var(--bc-ink); }
+.lane { --ring: var(--bg); } .lane[data-subject="power"] { --ring: #8f1f1a; } .lane[data-subject="signals"] { --ring: #b14f1a; }
+.stop:hover i { transform: scale(1.12); } .stop:focus-visible { outline: none !important; } .stop:focus-visible i { outline: 4px solid var(--on); outline-offset: 4px; }
+.stop.known i { background: var(--bc-ink); } .stop.known path { stroke: #fff; } .stop.known path + path { stroke: #ffc53d; }
+.trip .stop:not(.step) i { transform: scale(.34); } .trip .stop:not(.step) svg { opacity: 0; } .trip .stop:not(.step) span { transform: translateY(-28px); font-weight: 500; }
+.stop.goal span { transform: translateY(10px); } .stop.goal i { transform: scale(1.16); box-shadow: 0 0 0 7px var(--hi); } .miss i { transform: scale(.34); } .miss svg { opacity: 0; } .miss span { transform: translateY(-28px); font-weight: 500; }
+.stop em { position: absolute; left: calc(50% - 54px); top: -4px; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 99px; background: var(--bc-ink); color: #fff; font: 700 17px/32px var(--bc-font); }
+#arc { position: absolute; left: 0; top: 0; z-index: 4; width: 0; height: 0; cursor: grab; touch-action: none; outline: none !important; } #arc:active { cursor: grabbing; }
+#arc b { position: absolute; left: 14px; top: -72px; display: grid; place-items: center; width: 66px; height: 66px; border: 5px solid var(--bc-ink); border-radius: 50%; background: #fff; transition: transform .16s; } #arc img { width: 58px; pointer-events: none; }
+#arc:hover b { transform: scale(1.1); } #arc:focus-visible b { outline: 4px solid #fff; outline-offset: 3px; }
+#arc span { position: absolute; left: 88px; top: -66px; padding: 6px 14px; border-radius: 99px; background: var(--bc-ink); color: #fff; font-size: 16px; font-weight: 600; white-space: nowrap; pointer-events: none; } .toured #arc span { display: none; }
+#wire .hot { fill: none; stroke-width: 18px; stroke-linejoin: round; }
+
+/* what Arc is standing on */
+#sheet { position: fixed; inset: auto 0 0; z-index: 6; max-height: 74vh; overflow: auto; background: #fff; color: var(--bc-ink); border-top: 8px solid var(--bg); }
+#sheet .bc-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 48px; padding-block: 20px 24px; align-items: center; }
+#sheet h3 { font-size: 34px; font-weight: 700; line-height: 1.05; letter-spacing: -.035em; } #sheet p { max-width: 74ch; } #sheet .of { font-size: 16px; font-weight: 600; color: var(--bc-body); }
+#sheet .bc-acts { justify-content: flex-end; max-width: 660px; } #sheet label { display: inline-flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; } #sheet label input { width: 22px; height: 22px; accent-color: var(--bc-ink); }
+#more { grid-column: 1 / -1; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 28px 48px; padding-top: 22px; } #more h4 { margin: 0 0 10px; font-size: 18px; } #more .f { margin-bottom: 14px; } #more .f small { display: block; font-size: 16px; color: var(--bc-body); } #more .f div { overflow-x: auto; font-size: 20px; } #more math { display: inline-block; display: inline math; math-style: normal; }
+#more .bc-chip { margin: 0 8px 8px 0; border: 0; cursor: pointer; text-align: left; background: var(--bc-ink); color: #fff; }
+@media (max-width: 720px) {
+  .lane:last-child { padding-bottom: 280px !important; } .open > div.bc-in { padding-inline: 34px; } .look { width: 100%; }
+  .lane { display: block; padding: 0 14px; } .lane h2 { padding: 34px 20px 30px; font-size: 40px; } .bc .stop { font-size: 15px; } .stop i { width: 70px; height: 70px; } .stop svg { width: 46px; height: 32px; } .stop em { left: calc(50% - 44px); }
+  #arc b { width: 54px; height: 54px; top: -62px; } #arc img { width: 46px; } #arc span { left: 74px; top: -58px; }
+  #sheet { max-height: 60vh; } #sheet .bc-in { grid-template-columns: 1fr; padding-block: 14px 18px; } #sheet h3 { font-size: 26px; } #sheet .bc-acts { justify-content: flex-start; gap: 4px 18px; } #sheet .of { display: none; } #more { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body class="bc">
+<main id="page">
+<section class="open" data-subject="maths">
+  <header class="bc-top bc-in"><a class="bc-logo" href="home.html" aria-label="Arc home"><span><img src="../big-colour/assets/arc-icon.png" alt=""></span>Arc</a>
+  <nav class="bc-nav" aria-label="Main"><a href="home.html">Home</a><a href="../big-colour/references/pages/learn/c.html">Learn</a><a href="map.html" aria-current="page">Map</a><a href="../big-colour/references/pages/practise/c.html">Practise</a><a href="../big-colour/references/pages/studios/c.html">Studios</a></nav></header>
+  <div class="bc-in"><h1 class="bc-hero">Your whole degree on one wire.</h1><div class="look"><input class="bc-field" type="search" id="find" placeholder="Find a topic" aria-label="Find a topic"><button class="bc-btn" id="next" type="button">What next?</button></div></div>
+</section>
+<div id="lanes"></div>
+<svg id="wire" aria-hidden="true"></svg>
+<div id="arc" role="slider" tabindex="0" aria-label="Arc's place on the wire"><b><img src="../big-colour/assets/arc-icon.png" alt=""></b><span>Drag me</span></div>
+</main>
+<aside id="sheet" aria-live="polite" aria-label="About this stop"></aside>
+<script src="../big-colour/references/pages/kit/data.js"></script>
+<script src="formulas.js"></script>
+<script src="../big-colour/stage.js"></script>
+<script src="wire.js"></script>
+<script>
+/* Topics, their order and what each one needs all come from ARC.graph (links of kind "needs"). The ordering rules are the ones in the Live wire mockup. */
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)], { svg, clamp, calm } = BC, A = ARC, INK = "#1b2430", SUN = "#ffc53d";
+const TOPICS = A.graph.concepts, T = new Map(TOPICS.map((c) => [c.id, c])), LINKS = A.graph.edges.filter((e) => e.kind === "needs"), laneName = Object.fromEntries(A.graph.lanes.map((l) => [l.id, l.label]));
+const needs = (id) => LINKS.filter((e) => e.to === id).map((e) => e.from), opens = (id) => LINKS.filter((e) => e.from === id).map((e) => e.to);
+const RANK = (() => { const left = TOPICS.map((c, i) => [c, i]).sort((a, b) => a[0].sem - b[0].sem || a[1] - b[1]).map((x) => x[0].id), rank = new Map(); while (left.length) { const at = left.findIndex((id) => needs(id).every((n) => rank.has(n))); rank.set(left.splice(Math.max(0, at), 1)[0], rank.size); } return rank; })();
+const LANES = A.areaOrder.map((l) => ({ l, list: TOPICS.filter((c) => c.lane === l).sort((a, b) => RANK.get(a.id) - RANK.get(b.id)).map((c) => c.id) })), STUDY = LANES.flatMap((x) => x.list), PLACE = new Map(STUDY.map((id, i) => [id, i]));
+const reach = (id, step) => { const seen = new Set(), walk = (x) => step(x).forEach((n) => { if (!seen.has(n)) { seen.add(n); walk(n); } }); walk(id); return seen; };
+const pathTo = (id) => [...reach(id, needs), id].sort((a, b) => PLACE.get(a) - PLACE.get(b)), lessonOf = (id) => A.lessons.filter((l) => (l.topics || []).includes(id)).sort((a, b) => a.topics.indexOf(id) - b.topics.indexOf(id) || a.topics.length - b.topics.length)[0];
+let known = new Set(); try { known = new Set(JSON.parse(localStorage.getItem("arc-map-known") || "[]").filter((id) => T.has(id))); } catch {}
+const setKnown = (id, on) => { (on ? [id, ...reach(id, needs)] : [id, ...reach(id, opens)]).forEach((x) => (on ? known.add(x) : known.delete(x))); try { localStorage.setItem("arc-map-known", JSON.stringify([...known])); } catch {} };
+const say = (t) => t.replace(/d2delta\/dt2/g, "d²δ/dt²").replace(/\(delta\)/g, "(δ)").replace(/\b(omega|phi|lambda|alpha|pi)\b/g, (w) => ({ omega: "ω", phi: "φ", lambda: "λ", alpha: "α", pi: "π" })[w]).replace(/\bj ω/g, "jω").replace(/\bk φ/g, "kφ").replace(/\broot 3\b/g, "√3").replace(/\b(ω|φ) (?=[ω=LC])/g, "$1");
+
+/* Topics that share a lesson share its picture, so the second and third of each get their own. */
+const PIC = {
+  "bjt-fet": ["M8 22H26M26 8V36M26 17L44 6M26 27L44 38", "M34 37L44 38L40 29"], laplace: ["M8 22H56M32 4V40", "M14 9l8 8M22 9l-8 8M14 27l8 8M22 27l-8 8"],
+  "three-phase": ["M4 22q7-26 14 0t14 0t14 0t14 0", "M4 10q9 26 18 14t14-14t14 14t10 8"], "magnetic-circuits": ["M14 6H50V38H14ZM24 15H40V29H24Z", "M9 14H19M9 22H19M9 30H19"],
+  twoport: ["M18 6H46V38H18Z", "M4 13H18M4 31H18M46 13H60M46 31H60"], tf: ["M14 6H50V38H14ZM4 22H14M50 22H60", "M22 22H42M32 12V16M27 31H37"],
+  "root-locus": ["M6 22H26M26 22Q30 22 32 14T38 4M26 22Q30 22 32 30T38 40", "M3 19l6 6M9 19l-6 6M46 4V40"], "freq-resp": ["M8 4V38H58", "M8 12H28L52 34"],
+  "short-circuit": ["M4 22H22M42 22H60", "M36 3L24 23H36L28 41"], lfc: ["M6 12H58", "M6 12H18Q22 38 28 30T42 20T58 19"], "dc-machine": ["M32 7a15 15 0 1 0 .1 0M4 22H17M47 22H60", "M25 29V15L32 24L39 15V29"],
+  "p-devices": ["M6 22H22M42 22H58M22 9V35L42 22ZM42 9V35", "M42 26L52 38"], drives: ["M32 7a15 15 0 1 0 .1 0", "M12 34A24 24 0 0 1 12 10M8 14L12 9L17 13M52 10A24 24 0 0 1 52 34M56 30L52 35L47 31"],
+};
+$("#lanes").innerHTML = LANES.map(({ l, list }) => `<section class="lane" data-subject="${l}"><h2>${laneName[l]}<small>${list.length} topics</small></h2><div class="stops">${list.map((id) => `<button class="stop" type="button" data-id="${id}"><i><svg viewBox="0 0 64 44" aria-hidden="true">${(PIC[id] || lessonOf(id)?.art || []).map((d) => `<path d="${d}"/>`).join("")}</svg></i><span>${T.get(id).title}</span></button>`).join("")}</div></section>`).join("");
+const page = $("#page"), arc = $("#arc"), root = $("#wire"), sheet = $("#sheet"), stops = $$(".stop"), wire = WIRE(root);
+let W = 0, full, len = 0, spot = [], cuts = [], hots = [], at = 0, place = 0, goal = null, trip = [], samples = [], wide = false, anim = 0;
+
+function build() {
+  W = page.clientWidth; const sm = W <= 720, cols = sm ? 3 : W < 1180 ? 4 : 6, ROW = sm ? 156 : 158, dot = sm ? 35 : 44, R = 24; wire.clear(); hots = [];
+  let d = "", y0 = 0, back = false, x0, x1; spot = []; const tops = [], P = page.getBoundingClientRect().top;
+  LANES.forEach(({ list }, li) => {
+    const sec = $("#lanes").children[li], area = $(".stops", sec), rows = Math.ceil(list.length / cols), per = Array.from({ length: rows }, (_, r) => Math.floor(list.length / rows) + (r < list.length % rows ? 1 : 0));
+    area.style.height = rows * ROW + (sm ? 26 : 62) + "px"; const b = area.getBoundingClientRect(), left = b.left, w = b.width; x0 = sm ? 14 : left - 14; x1 = sm ? W - 14 : W - 25; tops.push(sec.getBoundingClientRect().top - P);
+    let i = 0; per.forEach((n, r) => {
+      const y = b.top - P + (sm ? 4 : 36) + dot + r * ROW, cw = w / n, from = back ? x1 : x0, to = back ? x0 : x1, s = back ? -1 : 1;
+      if (!d) d = `M${from} ${tops[0] - (sm ? 10 : 10)}V${y - R}`; else d += `V${y - R}`;
+      d += `Q${from} ${y} ${from + s * R} ${y}H${to - s * R}Q${to} ${y} ${to} ${y + R}`;
+      for (let k = 0; k < n; k++, i++) { const c = back ? n - 1 - k : k, x = left + cw * (c + .5), el = area.children[i], bw = Math.min(cw - 6, 190); el.style.cssText = `left:${x - left - bw / 2}px;top:${y - dot - (b.top - P)}px;width:${bw}px`; spot.push({ x, y }); }
+      back = !back;
+    });
+  });
+  const last = $("#lanes").getBoundingClientRect().bottom - P, gy = last - (sm ? 245 : 190), gx = back ? x1 : x0; full = svg("path", { d: d + `V${gy}`, fill: "none" }, root); len = full.getTotalLength();
+  /* where along the wire each stop and each colour change is */
+  samples = []; for (let s = 0; s <= len; s += 6) { const p = full.getPointAtLength(s); samples.push([p.x, p.y, s]); }
+  spot.forEach((p) => { let best = 1e9; for (const [x, y, s] of samples) { const q = Math.abs(x - p.x) + Math.abs(y - p.y) * 3; if (q < best) { best = q; p.s = s; } } });
+  tops.push(last); cuts = tops.map((t, i) => (i ? samples.find((p) => p[1] >= t - 3)?.[2] ?? len : 0));
+  const g = svg("g", {}, root); LANES.forEach((_, i) => { const cs = getComputedStyle($("#lanes").children[i]), a = cuts[i], b = cuts[i + 1], part = { d: full.getAttribute("d"), "stroke-dasharray": `0 ${a} ${b - a} ${len}`, style: "stroke-linecap:butt" };
+    svg("path", { class: "w", stroke: cs.getPropertyValue("--on"), ...part }, g); hots.push([svg("path", { class: "hot", stroke: cs.getPropertyValue("--hi") }, g), a, b, full.getAttribute("d")]); });
+  svg("path", { class: "w", stroke: "#fff", d: `M${gx - 26 + (sm ? 16 : 0)} ${gy}h${sm ? 36 : 52}M${gx - (sm ? 5 : 16)} ${gy + 13}h${sm ? 20 : 32}M${gx - (sm ? 0 : 6)} ${gy + 26}h${sm ? 8 : 12}` }, g);
+  beads = LANES.map(({ l }, i) => { const id = "band" + i, y = i ? tops[i] : 0; svg("rect", { x: 0, y, width: W, height: tops[i + 1] - y }, svg("clipPath", { id }, g));
+    return svg("path", { class: "beads", "clip-path": `url(#${id})`, d: full.getAttribute("d"), stroke: l === "power" ? "#fff" : SUN, "stroke-dasharray": `0 ${sm ? 90 : 130}` }, g); });
+  if (sm) root.style.setProperty("--x", 1); put(goal ? spot[PLACE.get(goal)].s : spot[at].s); paint();
+}
+let beads = [];
+const hot = () => { const a0 = goal ? spot[PLACE.get(trip[0])].s : 0, b0 = goal ? Math.min(place, spot[PLACE.get(goal)].s) : 0; for (const [p, a, b, d] of hots) { const x = Math.max(a, a0), y = Math.min(b, b0); if (y - x > 1) { p.setAttribute("d", d); p.setAttribute("stroke-dasharray", `0 ${x} ${y - x} ${len}`); } else p.removeAttribute("d"); } };
+function put(s) { place = clamp(s, 0, len); const p = full.getPointAtLength(place); arc.style.transform = `translate(${p.x}px,${p.y}px)`; let n = 0; spot.forEach((q, i) => { if (Math.abs(q.s - place) < Math.abs(spot[n].s - place)) n = i; }); if (n !== at) { at = n; if (!goal) paint(); } if (goal) hot(); }
+function paint() {
+  const q = $("#find").value.trim().toLowerCase(); page.classList.toggle("trip", !!goal);
+  stops.forEach((el, i) => { const id = el.dataset.id, n = trip.indexOf(id), c = el.classList; c.toggle("step", goal && n >= 0); c.toggle("goal", id === goal); c.toggle("known", known.has(id)); c.toggle("miss", !goal && !!q && !T.get(id).title.toLowerCase().includes(q)); $("em", el)?.remove(); if (goal && n >= 0 && id !== goal) el.insertAdjacentHTML("beforeend", `<em>${n + 1}</em>`); el.setAttribute("aria-pressed", id === goal); });
+  hot(); const id = goal || STUDY[at], t = T.get(id), l = lessonOf(id), first = reach(id, needs).size; sheet.dataset.subject = t.lane;
+  arc.setAttribute("aria-valuemin", 1); arc.setAttribute("aria-valuemax", STUDY.length); arc.setAttribute("aria-valuenow", at + 1); arc.setAttribute("aria-valuetext", t.title);
+  const chips = (list) => list.map((x) => `<button class="bc-chip" type="button" data-go="${x}">${T.get(x).title}</button>`).join("");
+  sheet.innerHTML = `<div class="bc-in"><div><p class="of">${laneName[t.lane]}, ${first ? `${first} ${first === 1 ? "topic" : "topics"} first` : "needs nothing earlier"}</p><h3>${t.title}</h3></div>
+    <div class="bc-acts"><label><input type="checkbox" id="know" ${known.has(id) ? "checked" : ""}>I know this</label>${goal ? `<button class="bc-link" type="button" id="all">Whole wire</button>` : first ? `<button class="bc-link" type="button" data-go="${id}">Show the way here</button>` : ""}<button class="bc-link" type="button" id="open" aria-expanded="${wide}">${wide ? "Less" : "Formulas"}</button>${l ? `<a class="bc-btn" href="../big-colour/references/pages/learn/c.html#${l.id}">Open lesson, ${l.minutes} min</a>` : ""}</div>
+    ${wide ? `<div id="more"><div><h4>Formulas</h4>${(FX[id] || []).map(([a, m]) => `<div class="f"><small>${a}</small><div>${m}</div></div>`).join("")}</div><div><h4>In short</h4><p>${say(t.idea)}</p></div><div>${needs(id).length ? `<h4>Needs first</h4>${chips(needs(id))}` : ""}${opens(id).length ? `<h4>Opens up</h4>${chips(opens(id))}` : ""}</div></div>` : ""}</div>`;
+  if (goal || known.size) page.classList.add("toured");
+}
+const see = (y, k = 1) => { const want = innerHeight * .42, d = y - page.scrollTop + page.getBoundingClientRect().top - want; if (Math.abs(d) > 40) scrollBy(0, d * k); };
+function go(id) {
+  cancelAnimationFrame(anim); $("#find").value = ""; if (!id) { goal = null; trip = []; paint(); return; }
+  goal = id; trip = pathTo(id); const a = spot[PLACE.get(trip[0])].s, b = spot[PLACE.get(id)].s, t0 = performance.now(), ms = Math.min(4200, 700 + (b - a) * .6); at = PLACE.get(id); history.replaceState(null, "", "#" + id);
+  if (calm.matches) { put(b); paint(); see(spot[at].y); return; } put(a); at = PLACE.get(id); paint(); let free = false; const stop = () => (free = true); addEventListener("wheel", stop, { once: true, passive: true }); addEventListener("touchstart", stop, { once: true, passive: true });
+  anim = requestAnimationFrame(function step(n) { const k = clamp((n - t0) / ms, 0, 1), e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; put(a + (b - a) * e); if (!free) see(full.getPointAtLength(place).y, .16); if (k < 1 || (!free && n - t0 < ms + 600)) anim = requestAnimationFrame(step); });
+}
+$("#lanes").addEventListener("click", (e) => { const s = e.target.closest(".stop"); if (s) go(s.dataset.id === goal ? null : s.dataset.id); });
+sheet.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); else if (e.target.id === "all") go(null); else if (e.target.id === "open") { wide = !wide; paint(); $("#open").focus(); } });
+sheet.addEventListener("change", (e) => { if (e.target.id === "know") { setKnown(goal || STUDY[at], e.target.checked); paint(); $("#know").focus(); } });
+$("#next").onclick = () => { const id = STUDY.find((x) => !known.has(x) && needs(x).every((n) => known.has(n))); if (id) go(id); };
+$("#find").oninput = () => { const v = $("#find").value; if (goal) { go(null); $("#find").value = v; } paint(); }; $("#find").onkeydown = (e) => { const q = e.target.value.trim().toLowerCase(), hit = e.key === "Enter" && q && STUDY.find((id) => T.get(id).title.toLowerCase().includes(q)); if (hit) go(hit); };
+addEventListener("keydown", (e) => { if (e.key === "Escape") wide ? ((wide = false), paint()) : goal && go(null); });
+arc.addEventListener("pointerdown", (e) => { e.preventDefault(); arc.focus({ preventScroll: true }); arc.setPointerCapture(e.pointerId); cancelAnimationFrame(anim); if (goal) go(null); page.classList.add("toured"); });
+arc.addEventListener("pointermove", (e) => { if (!arc.hasPointerCapture(e.pointerId)) return; const r = page.getBoundingClientRect(), x = e.clientX - r.left - 30, y = e.clientY - r.top + 34; let best = 1e9, s = place; for (const p of samples) { const q = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (q < best) { best = q; s = p[2]; } } put(s); if (e.clientY > innerHeight * .7) scrollBy(0, 10); else if (e.clientY < 110) scrollBy(0, -10); });
+arc.addEventListener("pointerup", () => put(spot[at].s));
+arc.addEventListener("keydown", (e) => { const n = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: STUDY.length - 1 }[e.key]; if (n == null) return; e.preventDefault(); if (goal) go(null); put(spot[clamp(n, 0, STUDY.length - 1)].s); see(spot[at].y); });
+build(); new ResizeObserver(() => page.clientWidth !== W && build()).observe(page); document.fonts.ready.then(build); { const id = location.hash.slice(1); if (T.has(id)) go(id); }
+BC.loop(root, (t) => beads.forEach((b) => b.setAttribute("stroke-dashoffset", (-t * 36).toFixed(1))));
+</script>
+</body>
+</html>
