@@ -223,7 +223,7 @@ export function Readouts({ readouts }) {
               {r.text ?? (typeof r.value === "boolean" ? (r.value ? "yes" : "no") : fmt(r.unit === "dB" && Math.abs(r.value) < 1e-6 ? 0 : inW ? r.value * k : r.value, 4))}
               {unit ? <span className="ss-unit"> {unit}</span> : null}
             </dd>
-            <dd className="ss-status">
+            <dd className="ss-check">
               <span
                 className={`ss-chip ${pending ? "is-pending" : verified ? "is-verified" : "is-unchecked"}`}
                 title={pending ? "Checking…" : verified ? `Matches ${c.solver}` : c?.reason || "Not checked by a solver"}

@@ -15,7 +15,7 @@ from electrical_engineer.control_studio import analyze as analyze_mod
 from electrical_engineer.control_studio import session as session_mod
 from electrical_engineer.control_studio import simulate as simulate_mod
 from electrical_engineer.control_studio.library import PALETTE, PALETTE_GROUPS
-from electrical_engineer.control_studio.schema import StudioError
+from electrical_engineer.control_studio.schema import StudioError, parse_diagram
 from electrical_engineer.control_studio.validate import validate
 from electrical_engineer.ui_server.studio_events import sse_stream
 
@@ -128,10 +128,19 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             body = await request.json()
         except Exception:  # noqa: BLE001
             body = {}
-        t_final = body.get("t_final", "auto") if isinstance(body, dict) else "auto"
+        body = body if isinstance(body, dict) else {}
+        t_final = body.get("t_final", "auto")
+        # Live tuning sends the diagram as it stands on the page. It is simulated, not saved.
+        unsaved = body.get("diagram")
+        try:
+            unsaved = parse_diagram(unsaved) if unsaved is not None else None
+        except StudioError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
 
         def work() -> dict:
             payload = session_mod.load_session(session_id, root)
+            if unsaved is not None:
+                payload = {**payload, "diagram": unsaved}
             run_dir = root / "runs" / session_id
             # One analysis serves both the simulated time span and the reported margins.
             # The plots are drawn when the page asks for one, from this copy, so they always match these numbers.

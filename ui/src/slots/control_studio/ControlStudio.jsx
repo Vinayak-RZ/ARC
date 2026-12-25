@@ -200,6 +200,11 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
   const activeSidRef = useRef(null);
   const [connecting, setConnecting] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
+  // Live: every change is simulated as it is made. Off unless chosen, and remembered.
+  const [live, setLive] = useState(() => readLive());
+  const [liveBusy, setLiveBusy] = useState(false);
+  const liveTried = useRef(null);
+  const slideSave = useRef(null);
   const [presetPick, setPresetPick] = useState(null);
   const [bootPreset, setBootPreset] = useState(PRESETS[0]);
   const [wireHintOpen, setWireHintOpen] = useState(() => {
@@ -699,10 +704,44 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     session?.presence?.agent_editing ||
     (session?.presence?.agent_editing_until_ms && session.presence.agent_editing_until_ms > Date.now());
   const currentSig = useMemo(() => flowSignature(nodes, edges), [nodes, edges]);
-  const resultsStale = !simRunning && lastSimSig != null && currentSig !== lastSimSig;
+  const changed = !simRunning && lastSimSig != null && currentSig !== lastSimSig;
+  const livePending = live && changed && (liveBusy || liveTried.current !== currentSig);
+  const resultsStale = changed && !livePending;
+  const sid = session?.session_id;
+  useEffect(() => {
+    if (!livePending || liveBusy || !sid) return undefined;
+    const timer = setTimeout(() => {
+      liveTried.current = currentSig;
+      setLiveBusy(true);
+      fetch(`/api/control-studio/sessions/${sid}/simulate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ diagram: flowToDiagram(nodes, edges, diagramBase.current) }),
+      })
+        .then((r) => r.json())
+        .then((sim) => applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMsg, () => setLastSimSig(currentSig), activeSidRef))
+        .catch(() => setMsg("Arc is not answering."))
+        .finally(() => setLiveBusy(false));
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [livePending, liveBusy, sid, currentSig, nodes, edges]);
+
+  /** A slider moves many times a second: the page follows at once, and the value is saved when it rests. */
+  function slideSelected(params) {
+    if (!selected) return;
+    const next = nodes.map((n) => (n.id === selected.id ? { ...n, data: { ...n.data, params: { ...n.data.params, ...params } } } : n));
+    setNodes(next);
+    clearTimeout(slideSave.current);
+    slideSave.current = setTimeout(() => persist(flowToDiagram(next, edges, diagramBase.current), { op: "set_param", target: selected.id, detail: params }), 400);
+  }
+  function toggleLive() {
+    liveTried.current = null;
+    writeLive(!live);
+    setLive(!live);
+  }
   const presetFromLog = (session?.op_log || []).find((o) => o.op === "create" && PRESETS.some((p) => p.id === o.target))?.target;
   const presetId = presetFromLog || presetPick || "";
-  const runStatus = simRunning ? "Checking" : results?.verified && !resultsStale ? "Verified" : "Unchecked";
+  const runStatus = simRunning || livePending ? "Checking" : results?.verified && !resultsStale ? "Verified" : "Unchecked";
   const narrowViewport = useNarrowViewport();
   const inspectorFloating = Boolean(selected) && narrowViewport;
 
@@ -831,6 +870,8 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
           onUndo={undo}
           onRedo={redo}
           onSimulate={runSim}
+          live={live}
+          onLive={toggleLive}
           onFit={() => fitRef.current?.()}
           onZoomIn={() => zoomApi.current.in?.()}
           onZoomOut={() => zoomApi.current.out?.()}
@@ -902,7 +943,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
         <StudioInspector
           selected={selected}
           blockIssues={blockIssues}
-          onPatch={patchSelected}
+          onPatch={patchSelected} onSlide={live ? slideSelected : null}
           floating={inspectorFloating}
         />
         </div>
@@ -934,6 +975,22 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
     </section>
     </>
   );
+}
+
+const LIVE_KEY = "arc.control.live";
+function readLive() {
+  try {
+    return localStorage.getItem(LIVE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeLive(on) {
+  try {
+    localStorage.setItem(LIVE_KEY, on ? "1" : "0");
+  } catch {
+    /* lasts until the page closes */
+  }
 }
 
 export function ControlStudio({ autoBoot = false }) {

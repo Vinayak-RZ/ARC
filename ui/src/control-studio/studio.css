@@ -2663,3 +2663,19 @@
 /* A plot that is still being drawn */
 .cs-ctl .studio-export-plot-frame { position: relative; }
 .cs-ctl .cs-plot-wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--cs-text-secondary); }
+
+/* In a narrow results column the Expand button keeps only its icon; its name stays for screen readers. */
+.cs-ctl .studio-results { container: csresults / inline-size; }
+@container csresults (max-width: 470px) {
+  .studio-step-chart-head-right .cs-expand-btn span { display: none; }
+}
+
+/* Live: a switch beside Simulate, and sliders in the inspector */
+.cs-ctl .cs-live { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; height: var(--cs-ctl-h); padding: 0 6px; border: 0; border-radius: var(--cs-ctl-radius); background: none; color: var(--cs-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.cs-ctl .cs-live i { position: relative; width: 30px; height: 18px; border-radius: 9px; background: var(--cs-text-secondary); transition: background 120ms; }
+.cs-ctl .cs-live i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform 120ms; }
+.cs-ctl .cs-live[aria-checked="true"] i { background: var(--ee-color-primary); }
+.cs-ctl .cs-live[aria-checked="true"] i::after { transform: translateX(12px); }
+.cs-ctl .cs-live:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 2px; }
+.cs-ctl .cs-live + .cs-simulate-btn { margin-left: 0; }
+.cs-ctl .studio-field input[type="range"] { height: 20px; min-width: 120px; padding: 0; border: 0; background: none; accent-color: var(--ee-color-primary); }

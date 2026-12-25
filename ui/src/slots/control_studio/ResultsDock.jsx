@@ -25,16 +25,34 @@ function ExpandButton({ onClick, label, buttonRef }) {
   );
 }
 
-/** Arc draws a plot when it is first asked for, which takes a moment. */
+/** Arc draws a plot when it is first asked for, which takes a moment. The last one stays until the next is ready. */
 function PlotImage({ src, ts, theme, name }) {
   const url = src ? `${src}?t=${ts}&theme=${encodeURIComponent(theme)}` : "";
   const [shown, setShown] = useState({});
+  const have = shown.src === src;
+  useEffect(() => {
+    if (!url) return undefined;
+    const next = new Image();
+    // While values are being tuned live, only the ones that are rested on are drawn.
+    const timer = setTimeout(() => {
+      next.onload = () => setShown({ src, url });
+      next.onerror = () => setShown({ src, failed: true });
+      next.src = url;
+    }, have ? 250 : 0);
+    return () => {
+      clearTimeout(timer);
+      next.onload = null;
+      next.onerror = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `have` only sets the delay
+  }, [url, src]);
   if (!src) return <p className="cs-margins-hint">No plot.</p>;
-  const state = shown.url === url ? shown.state : "drawing";
+  const waiting = !have || (!shown.failed && shown.url !== url);
   return (
-    <div className="studio-export-plot-frame" aria-busy={state === "drawing" || undefined}>
-      {state === "failed" ? <p className="cs-margins-hint">This plot could not be drawn. Simulate again.</p> : <img key={url} src={url} alt={`${name} plot`} loading="eager" onLoad={() => setShown({ url, state: "ready" })} onError={() => setShown({ url, state: "failed" })} />}
-      {state === "drawing" ? <span className="cs-plot-wait">Drawing…</span> : null}
+    <div className="studio-export-plot-frame" aria-busy={waiting || undefined}>
+      {have && shown.url ? <img src={shown.url} alt={`${name} plot`} loading="eager" /> : null}
+      {have && shown.failed ? <p className="cs-margins-hint">This plot could not be drawn. Simulate again.</p> : null}
+      {have ? null : <span className="cs-plot-wait">Drawing…</span>}
     </div>
   );
 }

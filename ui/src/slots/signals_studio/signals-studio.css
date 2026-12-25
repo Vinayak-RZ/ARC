@@ -990,4 +990,4 @@
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 10px 20px;
 }
-.ss-readout dd.ss-status { display: contents; font: inherit; }
+.ss-readout dd.ss-check { display: contents; font: inherit; }
