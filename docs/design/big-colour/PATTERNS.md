@@ -51,7 +51,7 @@ The object is huge and its main reading is the largest text on the page. The fir
 
 [Reference](references/pages/map/c.html#circuits) · [screenshot](references/shots/subject.jpg)
 
-Subject name very large, "Builds on" chips, one live toy with a slider, then topic tiles that touch. The roadmap's front page is waiting for the Live wire mix, so do not build it from this file.
+Subject name very large, "Builds on" chips, one live toy with a slider, then topic tiles that touch. The roadmap's front page is a different design: see [colour-and-wire](../colour-and-wire/README.md).
 
 ## Empty, loading and error
 

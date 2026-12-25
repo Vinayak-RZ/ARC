@@ -2,7 +2,7 @@
 
 **The page is a circuit, and it is switched on.** One wire runs through the page and does real work. Follow it and you pass everything you need.
 
-Used for one part of the **product home and the roadmap**, mixed with Big colour. How they mix is still being drawn, so treat this as a description of the ingredient, not as a recipe. For status see [which design applies where](../README.md).
+Used for one part of the **product home and the roadmap**, mixed with Big colour. This describes the ingredient. The recipe for the mix is in [colour-and-wire](../colour-and-wire/README.md). For status see [which design applies where](../README.md).
 
 ![Home page as a live circuit](home.jpg)
 

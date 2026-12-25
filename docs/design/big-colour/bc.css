@@ -75,6 +75,7 @@
 .bc-solid { fill: var(--on); } .bc-shade { fill: var(--block); } .bc-lit { fill: var(--hi); }
 .bc-pic text { fill: var(--on); font: 600 17px var(--bc-font); }
 .bc-grip { cursor: grab; touch-action: none; outline: none; }
+.bc .bc-grip:focus-visible { outline: none; }
 .bc-grip:active { cursor: grabbing; }
 .bc-grip .hit { fill: transparent; }
 .bc-grip .knob { fill: var(--on); stroke: var(--bg); stroke-width: 8; }

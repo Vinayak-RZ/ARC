@@ -123,6 +123,6 @@ So copy the **feel** of the reference pages and take **values** from `bc.css`.
 
 ## Not decided yet
 
-- **Home and roadmap mix.** See [which design applies where](../README.md).
+- **Home and roadmap mix.** Drawn, waiting for approval: [colour-and-wire](../colour-and-wire/README.md).
 - **Dark mode.** The stages already work in the dark. The white reading area has no dark version. Until it is designed, leave it white and raise it if your page needs one.
 - **Moving into the app.** `bc.css` is not loaded by the app today. When it is, the values belong in `ui/src/tokens.css`, with `tokens.js` and `design_tokens.py` kept in step.
