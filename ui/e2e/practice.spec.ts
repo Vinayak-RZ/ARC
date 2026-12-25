@@ -45,3 +45,28 @@ test("practise fits a phone and passes the accessibility scan", async ({ page })
     expect((await new AxeBuilder({ page }).include(".sv").analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
   }
 });
+
+test("practise: a missed question waits under To try again, and leaves once one is right first time", async ({ page, request }) => {
+  let url = "";
+  page.on("request", (r) => { if (r.method() === "GET" && r.url().includes("/api/practice/")) url = new URL(r.url()).pathname + new URL(r.url()).search; });
+  await page.goto(`${BASE}/?view=solve&focus=practice`);
+  await expect(page.getByRole("heading", { level: 1, name: "Practise" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "To try again" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Relay operating time" }).click();
+  const box = page.getByLabel("Your answer");
+  await box.fill("123456789");
+  await box.press("Enter");
+  await expect(page.getByRole("button", { name: /Learn it by dragging/ })).toBeVisible();
+  await page.getByRole("button", { name: "Practise something else" }).click();
+  await page.reload(); // remembered on this computer
+  await page.getByRole("region", { name: "To try again" }).getByRole("button", { name: "Relay operating time" }).click();
+  await expect(box).toHaveValue("");
+  await expect(page.locator(".sv-given")).toBeVisible();
+  const right = (await (await request.post(`${BASE}${url}`, { data: { show: true } })).json()).answer.value;
+  await box.fill(String(right));
+  await box.press("Enter");
+  await expect(page.getByText("That is right.")).toBeVisible();
+  await page.getByRole("button", { name: "Practise something else" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Practise" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "To try again" })).toHaveCount(0);
+});

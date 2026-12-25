@@ -40,6 +40,9 @@
 .sv-try .sv-input { flex: 1 1 auto; max-width: 300px; }
 .sv-note { margin: 0; }
 .sv-right { display: flex; align-items: center; gap: 7px; margin: 0 0 12px; font-size: 16px; font-weight: 600; color: var(--ee-semantic-up); }
-.sv-next { display: flex; margin-top: 14px; }
+.sv-next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 14px; }
+.sv-subject.is-again { padding: 14px 16px; border: 1px solid var(--ee-color-hairline); border-radius: var(--rv-radius-surface); background: var(--ee-color-surface-card); margin-bottom: 14px; }
+.sv-subject.is-again p { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--ee-color-muted); }
+.sv-subject.is-again p .rv-link { padding: 0; border: 0; background: none; color: var(--ee-color-primary); }
 .sv-next:empty { display: none; }
 .sv-about { margin: 0 0 14px; font-size: 15.5px; line-height: 23px; color: var(--ee-color-ink); }

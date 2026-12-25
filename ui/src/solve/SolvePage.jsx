@@ -4,6 +4,7 @@ import { MascotState } from "../components/MascotState.jsx";
 import { showQuantity } from "../formatAnswer.js";
 import { useLayout } from "../store.js";
 import { draftFrom, emptyDraft, isUsed, readDraft } from "./inputs.js";
+import { useAgain } from "./again.js";
 import { Practice } from "./Practice.jsx";
 import { useForms } from "./useForms.js";
 import "./solve.css";
@@ -121,16 +122,18 @@ export function SolvePage({ onNavigate, onSaved }) {
   const picked = useLayout((s) => s.revisionFocus);
   const { forms, failed, reload } = useForms();
   const [query, setQuery] = useState("");
+  const again = useAgain();
   if (failed) return <MascotState kind="error" title="The problems did not load" message="Check that Arc is running, then try again." actionLabel="Try again" onAction={reload} />;
   if (!forms) return <div className="rv-loading" aria-busy="true" />;
   const practice = picked?.startsWith("practice");
   const kind = practice ? picked.slice("practice-".length) : picked;
   const form = forms.find((f) => f.id === kind && (practice ? f.practice : !f.basic));
-  if (practice && (form || kind === "mix")) return <Practice key={picked} forms={forms} kind={form?.id} onNavigate={onNavigate} />;
+  if (practice && (form || kind === "mix" || kind === "again")) return <Practice key={picked} forms={forms} kind={form?.id} only={kind === "again" ? again : []} onNavigate={onNavigate} />;
   if (form) return <Solver key={form.id} form={form} onNavigate={onNavigate} onSaved={onSaved} />;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = forms.filter((f) => (practice ? f.practice : !f.basic) && words.every((w) => `${f.title} ${f.subject} ${f.fields.map((x) => x.label).join(" ")}`.toLowerCase().includes(w)));
   const subjects = [...new Set(hits.map((f) => f.subject))];
+  const missed = practice && !words.length ? again.map((id) => forms.find((f) => f.id === id && f.practice)).filter(Boolean) : [];
   return (
     <div className="page-column sv">
       <h1>{practice ? "Practise" : "Solve with your own numbers"}</h1>
@@ -143,6 +146,15 @@ export function SolvePage({ onNavigate, onSaved }) {
         {practice ? <button type="button" className="rv-link" onClick={() => onNavigate({ view: "solve", focus: "practice-mix" })}>Surprise me</button> : null}
       </div>
       <input className="rv-field sv-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search, for example relay or op-amp" aria-label="Search problems to solve" />
+      {missed.length ? (
+        <section className="sv-subject is-again" aria-label="To try again">
+          <h2>To try again</h2>
+          <div>
+            {missed.map((f) => <button key={f.id} type="button" onClick={() => onNavigate({ view: "solve", focus: `practice-${f.id}` })}>{f.title}</button>)}
+            <p>These went wrong last time. One leaves the list when you get a new question right first time. {missed.length > 1 ? <button type="button" className="rv-link" onClick={() => onNavigate({ view: "solve", focus: "practice-again" })}>Mix them</button> : null}</p>
+          </div>
+        </section>
+      ) : null}
       {subjects.map((s) => (
         <section key={s} className="sv-subject" aria-label={s}>
           <h2>{s}</h2>

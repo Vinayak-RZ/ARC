@@ -2,15 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { MascotState } from "../components/MascotState.jsx";
 import { findThe, showQuantity } from "../formatAnswer.js";
+import { lessonsForTopic } from "../explore/registry.js";
 import { FormulaList } from "../revision/Formulas.jsx";
 import { parseValue } from "../units/paramFields.js";
+import { noteAnswer } from "./again.js";
 
 const fresh = () => Math.floor(Math.random() * 1e6);
 const pickFrom = (kinds, not) => { const rest = kinds.filter((k) => k !== not); return rest[Math.floor(Math.random() * rest.length)] || not; };
 
-/** One kind of question after another, or a mix. The answer stays with Arc until it is found or asked for. */
-export function Practice({ forms, kind, onNavigate }) {
-  const kinds = forms.filter((f) => f.practice).map((f) => f.id);
+/** One kind of question after another, or a mix of `only` (all kinds, if empty). The answer stays with Arc until it is found or asked for. */
+export function Practice({ forms, kind, only = [], onNavigate }) {
+  const [kinds] = useState(() => { const all = forms.filter((f) => f.practice).map((f) => f.id); const some = all.filter((id) => only.includes(id)); return some.length ? some : all; });
+  const missed = useRef(false);
   const [q, setQ] = useState(() => ({ id: kind || pickFrom(kinds), seed: fresh() }));
   const [asked, setAsked] = useState(null);
   const [text, setText] = useState("");
@@ -22,7 +25,7 @@ export function Practice({ forms, kind, onNavigate }) {
 
   const load = useCallback(() => {
     const stop = new AbortController();
-    setAsked(null); setText(""); setResult({});
+    setAsked(null); setText(""); setResult({}); missed.current = false;
     fetch(url, { signal: stop.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad reply"))))
       .then(setAsked)
@@ -37,6 +40,10 @@ export function Practice({ forms, kind, onNavigate }) {
       const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const d = await r.json();
       setResult(r.ok ? { ...d, shown: Boolean(body.show), tried: true } : { tried: true, error: d.error });
+      if (r.ok) {
+        noteAnswer(q.id, { right: Boolean(d.right), first: !missed.current });
+        missed.current ||= !d.right;
+      }
       if (r.ok && !d.answer) input.current?.focus();
     } catch {
       setResult({ tried: true, error: "Arc is not answering. Check that it is still running." });
@@ -51,6 +58,7 @@ export function Practice({ forms, kind, onNavigate }) {
 
   if (asked?.failed) return <MascotState kind="error" title="The question did not load" message="Check that Arc is running, then try again." actionLabel="Try again" onAction={load} />;
   const { answer, right, hint, error, tried, shown } = result;
+  const lesson = missed.current && form.topic ? lessonsForTopic(form.topic)[0] : null;
   return (
     <div className="page-column sv">
       <button type="button" className="rv-link sv-back" onClick={() => onNavigate({ view: "solve", focus: "practice" })}><ArrowLeft size={14} aria-hidden /> Practise something else</button>
@@ -89,6 +97,7 @@ export function Practice({ forms, kind, onNavigate }) {
             <div className="sv-next">
               {answer ? <button type="button" className="button-primary rv-btn" onClick={() => setQ({ id: kind || pickFrom(kinds, q.id), seed: fresh() })}>Next question</button> : null}
               {tried && !answer ? <button type="button" className="rv-link" onClick={() => send({ show: true })}>Show the answer</button> : null}
+              {lesson ? <button type="button" className="rv-link" onClick={() => onNavigate({ view: "learn", tab: "explore", focus: lesson.id })}>Learn it by dragging: {lesson.title}</button> : null}
             </div>
           </section>
         </div>

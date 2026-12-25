@@ -68,6 +68,7 @@ export function AppTopBar({ onNavigate, runMeta }) {
   const learnSubjectId = useLayout((s) => s.learnSubjectId);
   const studioTab = useLayout((s) => s.studioTab) || "home";
   const studioLab = useLayout((s) => s.studioLab);
+  const practising = useLayout((s) => s.view === "solve" && Boolean(s.revisionFocus?.startsWith("practice")));
   const currentRunId = useLayout((s) => s.currentRunId);
 
   let crumb = null;
@@ -110,7 +111,7 @@ export function AppTopBar({ onNavigate, runMeta }) {
       <Crumb>
         <CrumbLink onClick={() => onNavigate({ view: "problems" })}>Problems</CrumbLink>
         <CrumbSep />
-        <span className="breadcrumb-current">Solve</span>
+        <span className="breadcrumb-current">{practising ? "Practise" : "Solve"}</span>
       </Crumb>
     );
   } else if (view === "problems") {
