@@ -227,7 +227,7 @@ test.describe("Workspaces (desktop)", () => {
 
   test("a plain browser has no Workspaces, even on the same server", async ({ page }) => {
     await page.goto(`${BASE}/?view=workspaces`);
-    await expect(page.getByRole("heading", { name: "Your engineering workspace." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Electrical engineering you can touch." })).toBeVisible();
     await expect(page.getByRole("button", { name: "Workspaces", exact: true })).toHaveCount(0);
     expect((await page.request.get(`${BASE}/api/workspaces`)).status()).toBe(403);
   });

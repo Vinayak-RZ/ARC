@@ -34,7 +34,7 @@ test.describe("product navigation", () => {
 
   test("a mistyped address opens Home, and view=agents opens Agents", async ({ page }) => {
     await page.goto(`${BASE}/?view=nonsense`);
-    await expect(page.getByRole("heading", { level: 1, name: "Your engineering workspace." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Electrical engineering you can touch." })).toBeVisible();
     await page.goto(`${BASE}/?view=agents`);
     await expect(page.locator(".product-sidebar [aria-current='page']")).toHaveText("Agents");
   });

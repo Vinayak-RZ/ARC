@@ -1,0 +1,550 @@
+/* Reworked Big colour + Live wire Roadmap.
+   Design fixes:
+   - 9 bands with >=200px tall live subject pictures (no 53 uniform icon circles)
+   - Plain dots for topics, big circle ONLY for the selected topic
+   - Unrelated topics fold away by default when a topic is selected (toggle to show all 53)
+   - Every row runs left-to-right; wire returns down the left margin
+   - Starts at a battery symbol (not under "What next?"), ends at unclipped ground symbol
+   - High-contrast #8f1f1a beads on yellow power band
+   - >=12px gap between labels and wire, compact mobile bar, zero sideways scroll. */
+
+.rd-bc-root {
+  width: 100%;
+  background: var(--bc-paper);
+  color: var(--bc-ink);
+  font-family: var(--bc-font);
+  overflow-x: clip;
+  position: relative;
+}
+.rd-bc-hero {
+  background: #6c5ba8;
+  color: #ffffff;
+  padding: clamp(28px, 4.5vw, 56px) clamp(18px, 4vw, 48px) clamp(24px, 3vw, 40px);
+}
+.rd-bc-hero-in {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.rd-bc-hero h1,
+.rd-bc-hero-title {
+  margin: 0;
+  font-size: clamp(36px, 5.6vw, 72px);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+  color: #ffffff;
+}
+.rd-bc-hero-sub {
+  margin: 12px 0 22px;
+  font-size: clamp(16px, 1.5vw, 20px);
+  line-height: 1.4;
+  max-width: 54ch;
+  color: #ffffff;
+  opacity: 0.94;
+}
+.rd-bc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.rd-bc-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 320px;
+  min-width: 220px;
+  background: #ffffff;
+  color: #1b2430;
+  border-radius: 12px;
+  padding: 0 14px;
+  min-height: 46px;
+}
+.rd-bc-search input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 10px 8px;
+  font: 500 16px/1.2 var(--bc-font);
+  color: #1b2430;
+  outline: none;
+}
+.rd-bc-search:focus-within {
+  outline: 3px solid #ffd77a;
+  outline-offset: 2px;
+}
+.rd-bc-battery-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 12px;
+}
+.rd-bc-battery-note {
+  font-size: 14px;
+  font-weight: 650;
+  color: #ffd77a;
+}
+
+/* Band stack */
+.rd-bc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rd-bc-root.has-aside .rd-bc-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+}
+.rd-bc-bands {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rd-bc-band {
+  position: relative;
+  background: var(--bg);
+  color: var(--on);
+  padding: clamp(28px, 4vw, 44px) clamp(18px, 4vw, 48px);
+}
+.rd-bc-band-in {
+  position: relative;
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 24px 40px;
+  align-items: center;
+  padding-left: 34px;
+}
+/* Return wire running straight down the left margin of every band */
+.rd-bc-return-wire {
+  position: absolute;
+  left: 0;
+  top: calc(-1 * clamp(28px, 4vw, 44px));
+  bottom: calc(-1 * clamp(28px, 4vw, 44px));
+  width: 8px;
+  background: var(--on);
+}
+.rd-bc-return-wire::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--hi);
+}
+.rd-bc-band-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.rd-bc-stage-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  color: var(--on);
+}
+.rd-bc-stage-num {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--on);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.rd-bc-builds {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.92;
+  color: var(--on);
+}
+
+/* Large >=200px tall live subject picture */
+.rd-bc-pic {
+  position: relative;
+  min-height: 204px;
+  background: var(--block);
+  padding: 12px 14px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.rd-bc-pic svg {
+  width: 100%;
+  height: 170px;
+  display: block;
+}
+.rd-bc-pic-cap {
+  position: absolute;
+  left: 14px;
+  bottom: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--on);
+  opacity: 0.95;
+}
+
+/* Keep .rd-lesson contract for e2e tests */
+.rd-bc-band .rd-lesson {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--block);
+  color: var(--on);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.rd-bc-band .rd-lesson:hover {
+  filter: brightness(1.08);
+}
+.rd-bc-band .rd-lesson strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.rd-bc-band .rd-lesson span > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  opacity: 0.92;
+}
+
+/* Left-to-right topic wire row inside each band */
+.rd-bc-wire-list {
+  list-style: none;
+  margin: 0;
+  padding: 20px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px 20px;
+  position: relative;
+}
+.rd-bc-topic-li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-width: 136px;
+  max-width: 185px;
+  flex: 1 1 140px;
+}
+/* Horizontal wire segment running left-to-right behind plain dots with >=14px label gap */
+.rd-bc-topic-li::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  top: 21px;
+  height: 7px;
+  background: var(--on);
+  opacity: 0.9;
+  z-index: 0;
+}
+.rd-bc-topic-li.is-route::before {
+  height: 14px;
+  top: 17.5px;
+  background: var(--hi);
+  opacity: 1;
+}
+.rd-bc-topic-li.is-dim::before {
+  height: 4px;
+  top: 22.5px;
+  opacity: 0.35;
+}
+.rd-bc-root .rd-topic {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px; /* >=12px gap between dot/wire and label! */
+  width: 100%;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--on);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  min-height: 44px;
+}
+.rd-bc-dot {
+  width: 20px;
+  height: 20px;
+  margin-top: 14px;
+  border-radius: 50%;
+  background: var(--on);
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--bg);
+  flex-shrink: 0;
+  transition: transform 150ms;
+}
+/* Plain dot grows into big circle ONLY for the selected topic */
+.rd-bc-root .rd-topic.is-selected .rd-bc-dot {
+  width: 48px;
+  height: 48px;
+  margin-top: 0;
+  background: var(--hi);
+  color: #1b2430;
+  font-size: 15px;
+  outline: 4px solid var(--on);
+}
+.rd-bc-root .rd-topic.is-step .rd-bc-dot {
+  width: 34px;
+  height: 34px;
+  margin-top: 7px;
+  background: var(--hi);
+  color: #1b2430;
+  font-size: 14px;
+}
+.rd-bc-root .rd-topic.is-dim {
+  opacity: 0.42;
+}
+.rd-bc-topic-label {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.28;
+  color: var(--on);
+  overflow-wrap: break-word;
+}
+.rd-bc-root .rd-topic.is-selected .rd-bc-topic-label {
+  font-size: 17px;
+  font-weight: 800;
+}
+.rd-bc-root .rd-topic:hover .rd-bc-topic-label,
+.rd-bc-root .rd-topic:focus-visible .rd-bc-topic-label {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.rd-bc-root .rd-next {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--hi);
+  color: #1b2430;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.rd-bc-folded-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--ee-color-surface-card);
+  color: var(--ee-color-ink);
+  padding: 12px clamp(18px, 4vw, 48px);
+  border-bottom: 1px solid var(--ee-color-hairline);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Aside panel */
+.rd-bc-root .rd-aside {
+  background: var(--ee-color-surface-card);
+  border-left: 1px solid var(--ee-color-hairline);
+  color: var(--ee-color-ink);
+}
+.rd-bc-root .rd-aside-scroll {
+  padding: 16px;
+}
+
+/* Ending ground footer */
+.rd-bc-end {
+  background: var(--bc-paper);
+  color: var(--bc-ink);
+  padding: 28px clamp(18px, 4vw, 48px) 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.rd-bc-end p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--bc-body);
+}
+
+/* Compact phone bottom bar (<=84px, never 170px!) */
+.rd-bc-mobile-bar {
+  display: none;
+}
+
+@media (max-width: 980px) {
+  .rd-bc-root.has-aside .rd-bc-layout {
+    grid-template-columns: 1fr;
+  }
+  .rd-bc-band-in {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .rd-bc-pic {
+    min-height: 168px;
+  }
+  .rd-bc-pic svg {
+    height: 136px;
+  }
+}
+
+@media (max-width: 720px) {
+  .rd-bc-hero {
+    padding: 24px 16px 20px;
+  }
+  .rd-bc-band {
+    padding: 24px 16px 24px 16px;
+  }
+  .rd-bc-band-in {
+    padding-left: 24px;
+  }
+  .rd-bc-return-wire {
+    width: 6px;
+    top: -24px;
+    bottom: -24px;
+  }
+  .rd-bc-wire-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 8px 0;
+  }
+  .rd-bc-topic-li {
+    max-width: none;
+    min-width: 0;
+    flex: none;
+    width: 100%;
+  }
+  .rd-bc-topic-li::before {
+    left: 9px;
+    right: auto;
+    top: -10px;
+    bottom: -10px;
+    width: 6px;
+    height: auto;
+  }
+  .rd-bc-topic-li.is-route::before {
+    width: 12px;
+    left: 6px;
+    top: -10px;
+    bottom: -10px;
+    height: auto;
+  }
+  .rd-bc-root .rd-topic {
+    flex-direction: row;
+    align-items: center;
+    gap: 18px; /* >=12px clear gap from wire on phone too! */
+    padding: 4px 0 4px 2px;
+  }
+  .rd-bc-dot {
+    margin-top: 0;
+  }
+  .rd-bc-root .rd-topic.is-selected .rd-bc-dot {
+    width: 40px;
+    height: 40px;
+  }
+  .rd-bc-end {
+    padding: 24px 20px 96px;
+  }
+  .rd-bc-end svg {
+    margin-right: 8px;
+  }
+  .rd-bc-mobile-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 60px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 54px;
+    max-height: 68px;
+    padding: 8px 14px;
+    background: #ffffff;
+    color: #1b2430;
+    border-top: 2px solid #1b2430;
+    font-size: 14px;
+  }
+  .rd-bc-mobile-bar strong {
+    display: block;
+    font-size: 14px;
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rd-bc-mobile-bar span {
+    font-size: 12px;
+    color: #465568;
+  }
+}
+
+/* Visual polish pass fixes */
+.rd-bc-band .rd-lesson strong,
+.rd-bc-band .rd-lesson span,
+.rd-bc-band .rd-lesson span > span {
+  color: var(--on) !important;
+}
+.rd-bc-band[data-subject="power"] .rd-topic.is-selected .rd-bc-dot,
+.rd-bc-band[data-subject="power"] .rd-topic.is-step .rd-bc-dot {
+  color: #ffffff !important;
+}
+.rd-bc-band[data-subject="power"] .rd-bc-dot .rd-step {
+  color: #ffffff !important;
+}
+.rd-bc-root .rd-bc-dot .rd-step {
+  color: #1b2430;
+  font-weight: 800;
+  background: transparent;
+  width: auto;
+  height: auto;
+  position: static;
+  box-shadow: none;
+  border: 0;
+}
+.rd-bc-root .rd-aside {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+.rd-bc-root .rd-aside-scroll {
+  padding: 20px;
+}
+/* Ensure battery + bottom ground symbol never clip */
+.rd-bc-hero svg,
+.rd-bc-end svg {
+  overflow: visible;
+}
