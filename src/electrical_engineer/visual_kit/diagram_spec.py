@@ -45,7 +45,7 @@ def _general(recipe_id: str, p: dict[str, Any]) -> dict[str, Any] | None:
 
 def diagram_for_run(run_dir: Path | None, recipe_id: str, problem: dict[str, Any]) -> dict[str, Any] | None:
     """The drawing of a run. A circuit changed in the studio is drawn with the values it has now."""
-    if run_dir is not None and str(problem.get("kind") or "") == "series_rlc":
+    if run_dir is not None and (problem.get("kind") == "series_rlc" or recipe_id == "simulate-circuit"):
         from electrical_engineer.circuit.graph import series_rlc_params_from_graph
         from electrical_engineer.circuit.run_session import load_graph
 
@@ -54,7 +54,7 @@ def diagram_for_run(run_dir: Path | None, recipe_id: str, problem: dict[str, Any
             params = series_rlc_params_from_graph(graph)
             if params is None:
                 return None  # no longer a series RLC circuit
-            problem = {**problem, **params}
+            problem = {**problem, **params, "kind": "series_rlc"}
     problem = {k: read_num(k, v) if isinstance(v, dict) and "value" in v else v for k, v in problem.items()}
     study = STUDY_BUILDERS.get(recipe_id)
     return study(problem) if study else _general(recipe_id, problem)
@@ -79,11 +79,14 @@ def saved_diagram(run_dir: Path, recipe_id: str, problem: dict[str, Any]) -> dic
         saved = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     except (OSError, ValueError):
         saved = {}
-    if not saved or (isinstance(saved, dict) and saved.get("version") == VERSION and problem.get("kind") != "series_rlc"):
+    if not saved or not isinstance(saved, dict):
+        return {}
+    if saved.get("version") == VERSION and problem.get("kind") != "series_rlc" and recipe_id != "simulate-circuit":
         return saved
     try:
         fresh = diagram_for_run(run_dir, recipe_id, problem)
-        write_diagram_json(run_dir, fresh)
+        if fresh:  # else keep the file: a circuit changed out of shape in the studio may be changed back
+            write_diagram_json(run_dir, fresh)
     except Exception as exc:  # noqa: BLE001 - a run must open even when its drawing cannot be made
         _LOG.warning("could not draw %s again: %s", run_dir.name, exc)
         return {}

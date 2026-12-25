@@ -71,8 +71,9 @@ export function Canvas({ id, data }) {
 }
 
 function CircuitCanvas({ id, data }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const [start] = useState(() => toFlow(data?.graph || {})); // there from the first render, so that the view fits it
+  const [nodes, setNodes, onNodesChange] = useNodesState(start.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(start.edges);
   const [msg, setMsg] = useState("");
   const past = useRef([]);
   const future = useRef([]);
@@ -265,6 +266,8 @@ function CircuitCanvas({ id, data }) {
           </p>
         ) : null}
         {capMessage ? <p className="hint">{capMessage}</p> : null}
+        {/* React Flow is 100% high whatever its style says, so the height belongs to the box around it. */}
+        <div style={{ height: 400 }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -293,11 +296,12 @@ function CircuitCanvas({ id, data }) {
           nodesConnectable={editing}
           elementsSelectable={editing}
           fitView
+          fitViewOptions={{ maxZoom: 1.25 }}
           proOptions={{ hideAttribution: true }}
-          style={{ width: "100%", height: 400 }}
         >
           <Background gap={16} color="var(--ee-color-hairline)" />
         </ReactFlow>
+        </div>
       </div>
       {editing ? (
         <div className="confirm-row">
