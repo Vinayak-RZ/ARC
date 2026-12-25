@@ -1,0 +1,57 @@
+/* First-run setup guide. Tokens only, so light and dark both work. */
+.hd-panel[data-testid="setup-guide"] { max-width: 680px; }
+/* Scoped past the help dialog's own h3 and list styles. */
+.hd-body ol.su-steps, .hd-body ul.su-engines, .hd-body ul.su-choices { padding: 0; list-style: none; }
+.hd-body h3.su-heading { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.01em; text-transform: none; color: var(--ee-color-ink); }
+.su-install .rv-command.rv-command code, .su-connect .rv-command.rv-command:not(.is-wrap) code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
+.su-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; padding: 0; list-style: none; }
+.su-steps button {
+  display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 6px;
+  border: 0; border-radius: var(--rv-radius-control); background: transparent;
+  color: var(--ee-color-muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.su-steps button > span {
+  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid var(--ee-color-hairline-strong); font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.su-steps button:hover { background: var(--ee-color-surface-strong); }
+.su-steps button[aria-current="step"] { background: var(--ee-color-primary-tint); color: var(--ee-color-primary-ink); font-weight: 600; }
+.su-steps button[aria-current="step"] > span { border-color: currentColor; }
+.su-steps button:focus-visible, .su-choices button:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 2px; }
+.su-heading { margin: 0 0 4px; font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.01em; color: var(--ee-color-ink); }
+.su-heading:focus { outline: none; }
+.su-engines { margin: 12px 0; padding: 0; list-style: none; border-top: 1px solid var(--ee-color-hairline); }
+.su-engines li { padding: 12px 0; border-bottom: 1px solid var(--ee-color-hairline); }
+.su-engines p { margin: 2px 0 0; font-size: 13px; line-height: 20px; color: var(--ee-color-muted); }
+.su-install { margin-top: 8px; width: 100%; text-align: left; }
+.su-install p { margin: 0 0 4px; font-size: 13px; line-height: 20px; color: var(--ee-color-muted); }
+.su-engine-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ee-color-ink); font-size: 14px; }
+.su-recheck { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; color: var(--ee-color-muted); }
+.su-hosts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.su-hosts .chip[aria-pressed="true"] { background: var(--ee-color-primary-tint); border-color: var(--ee-color-primary); color: var(--ee-color-primary-ink); }
+.su-note { font-size: 13px; line-height: 20px; color: var(--ee-color-muted); }
+.rv-command.is-block { align-items: flex-start; }
+.rv-command.is-block code { white-space: pre; padding: 6px 0; line-height: 20px; }
+.rv-command.is-wrap { flex-direction: column; align-items: stretch; padding: 8px 12px 12px; }
+.rv-command.is-wrap code { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow-y: auto; font-family: inherit; }
+.rv-command.is-wrap button { align-self: flex-start; }
+.su-choices { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.su-choices button {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px 16px; text-align: left;
+  border: 1px solid var(--ee-color-hairline-strong); border-radius: var(--rv-radius-surface);
+  background: var(--ee-color-surface-card); color: var(--ee-color-body); font: inherit; cursor: pointer;
+}
+.su-choices button:hover:not(:disabled) { border-color: var(--ee-color-primary); }
+.su-choices svg { flex-shrink: 0; margin-top: 2px; color: var(--ee-color-primary); }
+.su-choices strong { display: block; font-size: 14px; font-weight: 600; color: var(--ee-color-ink); }
+.su-choices strong + span { font-size: 13px; line-height: 20px; color: var(--ee-color-muted); }
+.su-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; bottom: -20px; margin: 20px 0 -20px; padding: 16px 0 20px; background: var(--ee-color-surface-card); border-top: 1px solid var(--ee-color-hairline); }
+.su-foot-end { display: flex; gap: 8px; }
+.rv-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.rv-hero-actions p { margin: 0; font-size: 14px; color: var(--ee-color-muted); }
+@media (max-width: 720px) {
+  .su-steps button, .su-foot button, .su-hosts .chip { min-height: 44px; }
+}
+.su-foot .su-skip { min-height: 36px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; color: var(--ee-color-muted); font: inherit; font-size: 14px; cursor: pointer; }
+.su-foot .su-skip:hover { color: var(--ee-color-ink); text-decoration: underline; }
+.su-foot .su-skip:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 2px; }
