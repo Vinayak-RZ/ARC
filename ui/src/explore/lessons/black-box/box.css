@@ -1,0 +1,8 @@
+.bx-box { fill: none; stroke: var(--ee-color-hairline-strong, #b7c0cc); stroke-width: 2; stroke-dasharray: 6 5; }
+.bx-box.is-shut { fill: var(--ee-color-surface-strong); stroke-dasharray: none; }
+.bx-box.is-same { stroke: var(--ee-color-primary); }
+.cx-chart .bx-ask { font-size: 44px; font-weight: 600; fill: var(--ee-color-muted); stroke: none; }
+.bx-wire { fill: none; stroke: var(--ee-color-ink); stroke-width: 1.8; }
+.bx-part { fill: none; stroke: var(--ee-color-primary); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.bx-end { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 1.8; }
+.bx-point { fill: var(--ee-color-copper, #a8562a); stroke: var(--ee-color-surface-card); stroke-width: 2; }
