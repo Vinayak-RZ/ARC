@@ -51,6 +51,7 @@ def _patiently(action: Callable[[], Any], errors: tuple[type[Exception], ...], t
 def write_file(path: Path, text: str) -> None:
     """Write next to ``path``, then swap it in, so no reader (and no crash) ever sees half a file."""
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
         tmp.write_text(text, encoding="utf-8")
         _patiently(lambda: os.replace(tmp, path), (PermissionError,), 25)
