@@ -354,7 +354,7 @@ function supply(f, s) { // complex stator current per phase
 
 const SLOW = 1 / 200; // the picture runs 200 times slower than the real motor
 const S = { mode: "run", f: 50, P: 1, load: 25, w: 0, ph: 0, th: -Math.PI / 2, slip: 1, goal: null, wf: 0, wr: 0, paused: still, on: 0 };
-if (still) { S.w = TAU * 50 * .94; S.ph = 1.1; S.th = 1.1 - Math.PI / 2 - .5; S.on = 1; }
+if (still) { S.ran = true; S.w = TAU * 50 * .94; S.ph = 1.1; S.th = 1.1 - Math.PI / 2 - .5; S.on = 1; }
 function stepMotor(dt) {
   if (S.mode === "hand") { // the field is where the hand puts it; the push on the rotor grows with the speed difference
     S.wr += ((S.wf - S.wr) * 2.4 - S.wr * .2) * dt; S.th += S.wr * dt; S.ph += S.wf * dt * S.P; S.slip = Math.abs(S.wf) > .05 ? (S.wf - S.wr) / S.wf : 0; return; }
@@ -627,7 +627,8 @@ $("pause").onclick = () => { S.paused = !S.paused; $("pause").textContent = S.pa
 let mood = ""; const setMood = (t) => { if (t !== mood) $("mood").textContent = mood = t; };
 function meters(n) {
   if (n === "top") { const ns = syncRpm(S.f, 1), s = S.slip; $("mf").textContent = Math.round(ns); $("mr").textContent = rpm(S.w); $("ms").textContent = (s * 100).toFixed(Math.abs(s) < .0995 ? 1 : 0) + "%";
-    const over = S.load > breakdown(S.f, 1).T; setMood(S.on < 1 ? "The field turns. The rotor follows." : s < -.01 ? "The rotor is ahead now, so the field holds it back." : s > .97 ? "Stalled. Take some load off." : over ? "Too much load. It is slowing to a stop." : s > .2 ? "A heavy load. The rotor falls well behind." : s > .035 ? "The rotor follows the field, a little behind." : "Little load. The rotor almost keeps up."); }
+    const over = S.load > breakdown(S.f, 1).T; const gain = torque(S.f, 1, s) - S.load; if (s > .97) S.ran = false; else if (Math.abs(gain) < 2) S.ran = true; // from standstill until the speed settles
+    setMood(!S.ran && !over && gain > 0 ? "Starting. The rotor is catching up." : s < -.01 ? "The rotor is ahead now, so the field holds it back." : s > .97 ? "Stalled. Take some load off." : over ? "Too much load. It is slowing to a stop." : s > .2 ? "A heavy load. The rotor falls well behind." : s > .035 ? "The rotor follows the field, a little behind." : "Little load. The rotor almost keeps up."); }
   if (n === "studios" && tick % 8 === 0) studio();
   hist.push([performance.now(), rpm(S.w)]); while (hist.length > 150) hist.shift();
 }
