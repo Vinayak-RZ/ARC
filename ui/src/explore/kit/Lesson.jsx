@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Tex } from "../../slots/control_studio/Tex.jsx";
+import { LessonId, markDone, stepsDone, useDone } from "../progress.js";
 import "./explore.css";
 
 /** A labelled slider. `shown` is the value with its unit, as the student reads it. */
@@ -37,8 +38,9 @@ function Picture({ title, chart }) {
   );
 }
 
-function Step({ step, note }) {
+function Step({ step, note, onSolved }) {
   const v = step.use();
+  useEffect(() => { if (v.goal.done) onSolved(); }, [v.goal.done]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className={`cx-pictures${v.right ? "" : " is-single"}`}>
@@ -72,12 +74,14 @@ function Step({ step, note }) {
 export function Lesson({ steps, note, onDone }) {
   const [i, setI] = useState(0);
   const step = steps[i];
+  const lesson = useContext(LessonId);
+  const solved = stepsDone(useDone(), lesson);
   return (
     <div className="cx-inner">
       <nav className="cx-steps" aria-label="Steps">
         {steps.map((s, n) => (
           <button key={s.id} type="button" aria-current={n === i ? "step" : undefined} onClick={() => setI(n)}>
-            <span>{n + 1}</span>{s.tab}
+            <span>{solved.includes(s.id) && n !== i ? <Check size={13} strokeWidth={2.5} aria-label="Solved, step" /> : n + 1}</span>{s.tab}
           </button>
         ))}
       </nav>
@@ -85,7 +89,7 @@ export function Lesson({ steps, note, onDone }) {
         <h2>{step.q}</h2>
         <p>{step.intro}</p>
       </header>
-      <Step key={step.id} step={step} note={note} />
+      <Step key={step.id} step={step} note={note} onSolved={() => markDone(lesson, step.id, steps.length)} />
       <footer className="cx-foot">
         {i > 0 ? <button type="button" className="button-secondary" onClick={() => setI(i - 1)}><ArrowLeft size={15} aria-hidden /> Back</button> : <span />}
         {i < steps.length - 1 ? (

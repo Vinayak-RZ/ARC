@@ -102,3 +102,5 @@
   .cx-slider { grid-template-columns: 92px minmax(0, 1fr) 72px; }
 }
 .cx-solve { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--ee-color-hairline); font-size: 14px; color: var(--ee-color-body); }
+.cx-finished { display: inline-flex; align-items: center; gap: 4px; color: var(--ee-semantic-up); font-weight: 600; }
+.cx-steps button span svg { color: var(--ee-semantic-up); }

@@ -57,3 +57,19 @@ test("The feedback loop: dragging the pole changes the answer, and every step re
   await page.getByLabel(/Phase added/).fill("50");
   await expect(goal).toContainText("Done");
 });
+
+test("a solved step keeps its tick, and a finished lesson says Done in the list", async ({ page }) => {
+  await page.goto(`${BASE}/?view=learn&tab=explore&focus=transformer`);
+  await page.getByRole("slider", { name: "Turns ratio" }).fill("10");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await expect(page.getByLabel("Steps").getByLabel("Solved, step")).toHaveCount(1);
+  await page.reload();
+  await page.getByLabel("Steps").getByRole("button").nth(1).click();
+  await expect(page.getByLabel("Steps").getByLabel("Solved, step")).toHaveCount(1);
+  await page.getByRole("button", { name: "50 Hz, India" }).click();
+  await page.getByRole("slider", { name: "Voltage" }).fill("190");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByRole("slider", { name: "Load" }).fill("50");
+  await page.getByRole("button", { name: "More lessons" }).click();
+  await expect(page.getByRole("button", { name: /Two coils and some iron/ })).toContainText("Done");
+});

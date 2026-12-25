@@ -1,6 +1,7 @@
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { useForms } from "../solve/useForms.js";
+import { isFinished, LessonId, useDone } from "./progress.js";
 import { lessonAreas, lessonById } from "./registry.js";
 import "./kit/explore.css";
 
@@ -16,13 +17,14 @@ export function LessonArt({ art }) {
 }
 
 export function LessonLink({ lesson, onNavigate }) {
+  const finished = isFinished(useDone(), lesson.id);
   return (
     <button type="button" className="cx-lesson" onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: lesson.id })}>
       <LessonArt art={lesson.art} />
       <span>
         <strong>{lesson.title}</strong>
         <span className="cx-lesson-q">{lesson.question}</span>
-        <span className="cx-lesson-meta">{lesson.courses.join(", ")} · about {lesson.minutes} min</span>
+        <span className="cx-lesson-meta">{lesson.courses.join(", ")} · {finished ? <span className="cx-finished"><Check size={13} strokeWidth={2.5} aria-hidden /> Done</span> : `about ${lesson.minutes} min`}</span>
       </span>
     </button>
   );
@@ -53,7 +55,7 @@ export function ExplorePage({ lessonId, onNavigate }) {
           <span>{lesson.title}</span>
         </p>
         <Suspense fallback={<div className="cx-inner" aria-busy="true" style={{ minHeight: 640 }} />}>
-          <lesson.Component onDone={toList} />
+          <LessonId.Provider value={lesson.id}><lesson.Component onDone={toList} /></LessonId.Provider>
         </Suspense>
         <SolveLinks topics={lesson.topics} onNavigate={onNavigate} />
       </div>
