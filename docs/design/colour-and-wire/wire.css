@@ -4,4 +4,5 @@
 #wire .w { fill: none; stroke-width: 8px; stroke-linecap: round; stroke-linejoin: round; }
 #wire .beads { fill: none; stroke-width: 14px; stroke-linecap: round; }
 .subs { --cols: 6; }
+@media (max-width: 1240px) { .subs { --cols: 3; } }
 @media (max-width: 720px) { #wire .w { stroke-width: 6px; } #wire .beads { stroke-width: 10px; } .subs { --cols: 2; } }
