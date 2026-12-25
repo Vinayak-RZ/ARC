@@ -49,12 +49,13 @@
 
 @media (min-width: 1241px) and (max-width: 1500px) { .sub { padding-right: 6px; } .sub b { font-size: 22px; } }
 @media (max-width: 720px) {
-  .hero .bc-tell { padding-right: 34px; } .hero .bc-say { min-height: 4.6em; } .go { grid-column: 1; grid-row: auto; width: 100%; } #pic { min-height: 470px; }
-  .ring { padding-top: 52px; } .ring .bc-in { grid-template-columns: 1fr; padding-inline: 34px; } #plot { min-height: 230px; } .vals { gap: 20px; } .vals b { font-size: 30px; } .ans { min-height: 7.2em; font-size: 18px; }
-  .head { padding: 72px 34px 30px; } .sub { height: 220px; padding: 18px 12px 0 34px; } .sub b { font-size: 21px; } .sub:nth-child(even) { padding-left: 18px; }
+  .hero .bc-tell { padding-right: 34px; } .hero .bc-say { min-height: 4.6em; } .go { grid-column: 1; grid-row: auto; width: 100%; } #pic { min-height: 446px; }
+  .ring { padding-top: 52px; } .ring .bc-in { grid-template-columns: 1fr; padding-inline: 34px; } #plot { min-height: 150px; } .ring .bc-acts { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 10px; } .ring .bc-btn { padding-inline: 18px; } .vals { gap: 20px; } .vals b { font-size: 30px; } .ans { min-height: 4.8em; font-size: 18px; }
+  .head { padding: 72px 34px 30px; } .sub { height: 220px; padding: 18px 12px 0 34px; } .sub b { font-size: 20px; } .sub:nth-child(even) { padding-left: 18px; }
   .studios { grid-template: 400px 230px 230px / 1fr 1fr; margin-left: 32px; } .studios a:first-child, .studios a:nth-child(2) { grid-row: auto; grid-column: 1 / -1; } .studios b { font-size: 27px; left: 20px; } .studios small { right: 16px; top: 30px; font-size: 16px; } .studios a:first-child small { right: 20px; top: 46px; } .studios a:nth-child(n+3) small { right: auto; left: 20px; top: 54px; } .studios a:first-child b { font-size: 48px; left: 20px; } .studios a:first-child svg { inset: 90px 24px 30px; width: calc(100% - 48px); }
   .end .bc-in { padding-left: 46px; } .end p { width: 100%; }
 }
+@media (max-width: 380px) { .go .bc-btn { padding-inline: 14px; } .sub b { font-size: 18px; } }
 </style>
 </head>
 <body class="bc">
@@ -164,7 +165,7 @@ function build() {
   const lEnd = () => (sm ? [W - 62, c0 + L * lr] : [l0 + L * lr, rail]);
   const coil = () => { let d = sm ? `H${W - 62}V${c0}` : `H${l0}`; for (let i = 0; i < L / 2; i++) d += sm ? `a${lr * 1.25} ${lr} 0 0 0 0 ${2 * lr}` : `a${lr} ${lr * 1.25} 0 0 1 ${2 * lr} 0`; return d + (sm ? "" : `H${W - 150}`) + `V${top}`; };
   /* capacitor: two plates, and between them a bar that is its voltage, on the same scale as the trace */
-  const cx = W - (sm ? 62 : 150), cw = sm ? 62 : 168, plateR = cx + cw / 2, plateL = () => plateR - cw * C, top = p.t + (sm ? 212 : 158), bot = p.b - (sm ? 26 : 34), v = (q) => bot - 16 - (q + 3.6) / 12.4 * (bot - top - 32), right = W - m;
+  const cx = W - (sm ? 62 : 150), cw = sm ? 62 : 168, plateR = cx + cw / 2, plateL = () => plateR - cw * C, top = p.t + (sm ? 228 : 158), bot = p.b - (sm ? 26 : 34), v = (q) => bot - 16 - (q + 3.6) / 12.4 * (bot - top - 32), right = W - m;
   ln(`M${pv[0]} ${rail}H${r0}M${cx} ${bot}V${bot + 18}`);
   const plates = svg("path", { stroke: "#fff", "stroke-width": sm ? 9 : 14 }, g);
   svg("path", { d: `M0 ${v(0)}H${plateR}`, stroke: "#fff", "stroke-width": 3, opacity: .4 }, g); svg("path", { d: `M0 ${v(5)}H${plateR}`, stroke: "#fff", "stroke-width": 3, opacity: .4, "stroke-dasharray": "2 12", "stroke-linecap": "round" }, g);

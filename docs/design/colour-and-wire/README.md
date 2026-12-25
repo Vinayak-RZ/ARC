@@ -1,6 +1,6 @@
 # Colour and wire: the home page and the roadmap
 
-**Status: proposed.** Vinayak asked for these two pages to mix Big colour with Live wire. This is the drawing of that mix. It is not approved, so don't build it into the app yet.
+**Status: the home page is approved (25 Dec 2026), the roadmap is proposed.** Vinayak asked for these two pages to mix Big colour with Live wire. These are the drawings of that mix. Build the home page as drawn, and keep everything on it interactive. Don't build the roadmap into the app until he says yes.
 
 Open [home.html](home.html) and [map.html](map.html) in a browser. Every control works.
 

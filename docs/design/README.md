@@ -5,7 +5,7 @@ Read this first before changing how any Arc page looks. Vinayak chose Big colour
 | Page | Design | State |
 |---|---|---|
 | Learn, lessons, Practise, questions, Studios, every other product page | [Big colour](big-colour/README.md) | Decided. New work uses it. |
-| Product home and roadmap (Map) | A mix of Big colour and [Live wire](live-wire/README.md) | Drawn in [colour-and-wire](colour-and-wire/README.md). **Proposed, not approved yet.** Do not build it into the app until Vinayak says yes. |
+| Product home and roadmap (Map) | A mix of Big colour and [Live wire](live-wire/README.md) | Drawn in [colour-and-wire](colour-and-wire/README.md). The home page is **approved** (25 Dec 2026). The roadmap is still **proposed**: do not build it into the app until Vinayak says yes. |
 | Landing and download page | Its own design | Separate work. None of these files apply. |
 | Pages in the app that have not been moved over yet | [Current look](DESIGN.md) | Keep small fixes in the look the page already has. Never mix two looks on one page. |
 
