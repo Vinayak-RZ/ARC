@@ -83,3 +83,21 @@ test("the lesson list is searched by textbook name, and says so when there is no
   await box.fill("zzz");
   await expect(page.getByRole("status").filter({ hasText: "No lesson" })).toBeVisible();
 });
+
+test("Home brings back a lesson that was started, and questions to try again", async ({ page }) => {
+  await page.goto(`${BASE}/`);
+  const panel = page.getByRole("region", { name: "Continue working" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText("Questions to try again")).toHaveCount(0);
+  await page.evaluate(() => {
+    localStorage.setItem("arc-lessons-done", JSON.stringify({ "charging-ringing": { steps: [0], total: 4, at: 5 } }));
+    localStorage.setItem("arc-practise-again", JSON.stringify(["resonance"]));
+  });
+  await page.reload();
+  await expect(panel.getByText("Lesson · 1 of 4 steps")).toBeVisible();
+  await panel.getByRole("button", { name: /Questions to try again/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Resonant circuit" })).toBeVisible();
+  await page.goBack();
+  await panel.getByRole("button", { name: /Charging and ringing/ }).click();
+  await expect(page).toHaveURL(/focus=charging-ringing/);
+});

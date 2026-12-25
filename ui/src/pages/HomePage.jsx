@@ -18,7 +18,9 @@ import { engineSummary } from "../lib/engineHelp.js";
 import { useResizable } from "../shell/useResizable.js";
 import { Splitter } from "../shell/Splitter.jsx";
 import { LessonArt } from "../explore/ExplorePage.jsx";
-import { todaysLessons } from "../explore/registry.js";
+import { startedLessons, stepsDone, useDone } from "../explore/progress.js";
+import { lessonById, todaysLessons } from "../explore/registry.js";
+import { useAgain } from "../solve/again.js";
 import { relativeTime } from "../units/format.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 
@@ -93,6 +95,11 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
     }
     return out;
   }, [runs]);
+
+  const lessonsDone = useDone();
+  const started = startedLessons(lessonsDone).map(lessonById).filter(Boolean).slice(0, 2);
+  const again = useAgain();
+  const waiting = started.length > 0 || again.length > 0;
 
   const subjects = useMemo(() => {
     const base = packs.length
@@ -222,14 +229,36 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
               All problems
             </button>
           </div>
-          {seeding && recent.length === 0 ? (
+          {seeding && recent.length === 0 && !waiting ? (
             <MascotState kind="loading" size={40} title="Preparing sample problems…" message="Checking a few recipes so this list is not empty." />
           ) : null}
-          {!seeding && recent.length === 0 ? (
+          {!seeding && recent.length === 0 && !waiting ? (
             <p className="rv-empty">Nothing yet. Open a worked example above, or build something in a studio.</p>
           ) : null}
           <ul className="rv-rows">
-            {recent.map((run) => (
+            {started.map((l) => (
+              <li key={l.id}>
+                <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: l.id })}>
+                  <span className="rv-row-main">
+                    <span className="rv-row-title">{l.title}</span>
+                    <span className="rv-row-meta">Lesson · {stepsDone(lessonsDone, l.id).length} of {lessonsDone[l.id].total} steps</span>
+                  </span>
+                  <span className="rv-link">Go on</span>
+                </button>
+              </li>
+            ))}
+            {again.length ? (
+              <li>
+                <button type="button" className="rv-row" onClick={() => onNavigate?.({ view: "solve", focus: again.length > 1 ? "practice-again" : `practice-${again[0]}` })}>
+                  <span className="rv-row-main">
+                    <span className="rv-row-title">Questions to try again</span>
+                    <span className="rv-row-meta">Practise · {again.length === 1 ? "one kind" : `${again.length} kinds`} went wrong last time</span>
+                  </span>
+                  <span className="rv-link">Try</span>
+                </button>
+              </li>
+            ) : null}
+            {recent.slice(0, waiting ? 4 : 5).map((run) => (
               <li key={run.id}>
                 <button type="button" className="rv-row" onClick={() => onOpenProblem(run.id)}>
                   <span className="rv-row-main">
@@ -266,7 +295,7 @@ export function HomePage({ runs, onRunsChange, onOpenProblem, onNavigate, seedin
                     <span className="rv-row-main">
                       <span className="rv-row-title">{label}</span>
                     </span>
-                    {count ? <span className="rv-row-meta">{count} workflows</span> : null}
+                    {count ? <span className="rv-row-meta">{count} kinds of problem</span> : null}
                   </button>
                 </li>
               ))}
