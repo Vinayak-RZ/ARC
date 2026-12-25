@@ -33,7 +33,7 @@ def _problem(spec: dict[str, Any]) -> dict[str, Any]:
         if path.is_file():
             import json
 
-            return json.loads(path.read_text())
+            return json.loads(path.read_text(encoding="utf-8"))
     return {}
 
 
@@ -52,7 +52,7 @@ def load_netlist(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]
     cir = problem.get("cir") or inputs.get("draft", {}).get("cir") or "* empty\n"
     run_dir = spec.get("run_dir")
     if run_dir:
-        Path(run_dir, "netlist.cir").write_text(str(cir))
+        Path(run_dir, "netlist.cir").write_text(str(cir), encoding="utf-8")
     return {"ok": True, "cir": cir}
 
 
@@ -482,7 +482,7 @@ def run_simulink_if_present(spec: dict[str, Any], inputs: dict[str, Any]) -> dic
 def _write_run_json(run_dir: Path, name: str, data: dict[str, Any]) -> None:
     import json
 
-    (run_dir / name).write_text(json.dumps(data, indent=2))
+    (run_dir / name).write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 @register("run-smib-swing")

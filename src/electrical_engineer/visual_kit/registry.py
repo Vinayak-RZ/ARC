@@ -12,7 +12,7 @@ def manifest_path() -> Path:
 
 
 def load_manifest() -> dict[str, Any]:
-    return json.loads(manifest_path().read_text())
+    return json.loads(manifest_path().read_text(encoding="utf-8"))
 
 
 def list_component_ids() -> list[str]:

@@ -14,7 +14,7 @@ def _fixture(problem: dict[str, Any], item: Path) -> dict[str, Any]:
     for name in ("problem.json", "case.json"):
         path = item / "fixtures" / name
         if path.is_file():
-            merged.update(json.loads(path.read_text()))
+            merged.update(json.loads(path.read_text(encoding="utf-8")))
     return merged
 
 

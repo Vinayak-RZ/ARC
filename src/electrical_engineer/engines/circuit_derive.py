@@ -21,10 +21,10 @@ def _load_cir(problem: dict[str, Any], item_root: Path | None = None) -> str:
     if item_root is not None:
         p = item_root / str(rel)
         if p.is_file():
-            return p.read_text()
+            return p.read_text(encoding="utf-8")
     p = Path(str(rel))
     if p.is_file():
-        return p.read_text()
+        return p.read_text(encoding="utf-8")
     raise DeriveError("missing netlist (cir, netlist_path, or fixtures/netlist.cir)")
 
 

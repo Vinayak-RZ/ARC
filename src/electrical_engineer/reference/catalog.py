@@ -54,7 +54,7 @@ def _condition_summary(rec: dict[str, Any]) -> dict[str, str]:
 def load_catalog() -> dict[str, dict[str, Any]]:
     by_id: dict[str, dict[str, Any]] = {}
     for path in _data_files():
-        raw = yaml.safe_load(path.read_text()) or []
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or []
         if not isinstance(raw, list):
             raise SchemaError(f"{path.name}: expected top-level list")
         for i, rec in enumerate(raw):

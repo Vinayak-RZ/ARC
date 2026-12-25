@@ -339,7 +339,7 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
                 run_id = new_run_id()
                 run_dir = create_run_dir(project_root(), run_id)
                 plan_path = run_dir / "plan.md"
-                plan_path.write_text(_plan_md(graph))
+                plan_path.write_text(_plan_md(graph), encoding="utf-8")
                 return _ok(
                     {
                         "run_id": run_id,
@@ -352,7 +352,7 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
 
             result = execute(str(graph.get("id") or "composed"), recipe=_graph_recipe(graph))
             plan_path = Path(result["run_dir"]) / "plan.md"
-            plan_path.write_text(_plan_md(graph))
+            plan_path.write_text(_plan_md(graph), encoding="utf-8")
             evid = Path(result["run_dir"]) / "evidentiary.json"
             return _ok(
                 {
@@ -369,7 +369,7 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             target = path if path.is_file() else alias
             if not target.is_file():
                 return _ok({"error": "missing", "token": UNCHECKED, "waits": False}, error=True)
-            data = json.loads(target.read_text())
+            data = json.loads(target.read_text(encoding="utf-8"))
             data["waits"] = False
             return _ok(data)
         if name == "run_workflow":
@@ -415,7 +415,7 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             req = project_root() / "runs" / rid / "evidence" / "host_request.json"
             if not req.is_file():
                 return _ok({"error": "no_pending_request", "waits": False}, error=True)
-            data = json.loads(req.read_text())
+            data = json.loads(req.read_text(encoding="utf-8"))
             data["waits"] = False
             return _ok(data)
         if name == "arc_web_evidence_submit":
@@ -438,7 +438,7 @@ def handle(method: str, params: dict[str, Any] | None) -> Any:
             evid = run_dir / "evidence"
             evid.mkdir(parents=True, exist_ok=True)
             submit_path = evid / "host_submit.json"
-            submit_path.write_text(json.dumps(payload, indent=2))
+            submit_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
             return _ok(
                 {
                     "run_id": rid,

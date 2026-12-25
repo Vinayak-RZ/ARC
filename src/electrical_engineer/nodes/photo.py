@@ -18,7 +18,7 @@ def _problem(spec: dict[str, Any]) -> dict[str, Any]:
     if run_dir:
         path = Path(run_dir) / "problem.json"
         if path.is_file():
-            return json.loads(path.read_text())
+            return json.loads(path.read_text(encoding="utf-8"))
     return {}
 
 
@@ -61,8 +61,8 @@ def draft_netlist(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any
     graph = prop.get("graph") or {"nodes": [], "edges": []}
     run_dir = spec.get("run_dir")
     if run_dir:
-        Path(run_dir, "draft.cir").write_text(cir)
-        Path(run_dir, "graph.json").write_text(json.dumps(graph))
+        Path(run_dir, "draft.cir").write_text(cir, encoding="utf-8")
+        Path(run_dir, "graph.json").write_text(json.dumps(graph), encoding="utf-8")
     return {"cir": cir, "graph": graph, "proposal": prop, **inputs}
 
 

@@ -74,7 +74,7 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         out = execute("derive-circuit", cwd=root, problem=problem)
         run_dir = Path(out["run_dir"])
         verify_path = run_dir / "circuit_verify.json"
-        verify = json.loads(verify_path.read_text()) if verify_path.is_file() else {}
+        verify = json.loads(verify_path.read_text(encoding="utf-8")) if verify_path.is_file() else {}
         return {
             "run_id": out["run_id"],
             "summary": out["summary"],

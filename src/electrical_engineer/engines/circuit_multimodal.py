@@ -97,12 +97,12 @@ def propose_netlist_from_component(component_id: str, *, cwd: Path | None = None
 
 def confirm_and_write(run_dir: Path, *, cir: str, graph: dict[str, Any] | None = None) -> Path:
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "draft.cir").write_text(cir)
+    (run_dir / "draft.cir").write_text(cir, encoding="utf-8")
     if graph:
         write_graph(run_dir / "graph.json", graph)
     confirmed = {"confirmed": True, "simulate": True}
     flag = run_dir / "confirmed.json"
-    flag.write_text(json.dumps(confirmed))
+    flag.write_text(json.dumps(confirmed), encoding="utf-8")
     return flag
 
 
@@ -115,7 +115,7 @@ def _fixture_graph_for_image(image_path: Path, root: Path) -> dict[str, Any] | N
     if rel and "photo-stub" in str(rel):
         gpath = root / "eval" / "gold" / "circuits" / "photo-stub-01" / "fixtures" / "graph.json"
         if gpath.is_file():
-            return json.loads(gpath.read_text())
+            return json.loads(gpath.read_text(encoding="utf-8"))
     if image_path.name == "schematic.divider.png":
         return divider_graph(vin=10.0, r1=1000.0, r2=1000.0)
     return None

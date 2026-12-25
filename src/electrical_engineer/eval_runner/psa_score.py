@@ -24,7 +24,7 @@ def _close(a: float, b: float, tol: float) -> bool:
 def _fixture_case(item: Path) -> dict[str, Any]:
     path = item / "fixtures" / "case.json"
     if path.is_file():
-        return json.loads(path.read_text())
+        return json.loads(path.read_text(encoding="utf-8"))
     return {}
 
 
