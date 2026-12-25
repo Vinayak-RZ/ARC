@@ -89,6 +89,29 @@ Under **Studios**, Arc ships **12 interactive labs** arranged as a full-bleed co
 | **Builder studios (4)** | **Circuit**, **Control**, **Digital**, **Signals** | Wire RLC schematics backed by ngspice (or LTspice); build PID and compensator loops with step, Root locus, Nyquist, and Bode plots via python-control; draw Moore/Mealy FSMs, check static hazards, and inspect flip-flop setup/hold slack; explore convolution, Fourier, Laplace, sampling/aliasing, and filters. |
 | **Focused labs (8)** | **DC to DC**, **Rectifiers**, **Inverters**, **Machines**, **Power**, **Smith chart**, **Bridges**, **Meters** | Interactive single-topic workbenches with direct sliders, units, live waveforms or vector diagrams, and direct links to matching lessons and practice problems. |
 
+<table>
+<tr>
+<td width="50%">
+<img src="docs/assets/readme/circuit-studio-rlc-light.png" alt="Circuit Studio: series RLC with a 10 V step; ngspice capacitor voltage peaks at 11.630 V at 3.628 ms with 16.30 percent overshoot">
+<br><sub><b>Circuit Studio.</b> Wire schematics backed by ngspice with live step and frequency plots.</sub>
+</td>
+<td width="50%">
+<img src="docs/assets/readme/control-pid-dc-motor-light.png" alt="Control Studio: Step, Sum, PID, DC motor, Scope loop with phase margin 94.6 degrees and step response settling in 0.43 s">
+<br><sub><b>Control Studio.</b> Build feedback loops with live step response, Bode, Root locus, and Nyquist plots.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<img src="docs/assets/readme/digital-state-machine-mealy-light.png" alt="Digital Studio: 101 sequence detector as a three-state Mealy machine with state table, D flip-flop equations, and waveform">
+<br><sub><b>Digital Studio.</b> Draw Moore/Mealy FSMs, inspect static hazards, and check flip-flop timing slack.</sub>
+</td>
+<td width="50%">
+<img src="docs/assets/readme/signals-sampling-aliasing-light.png" alt="Signals Studio: 3 Hz cosine sampled at 4 Hz aliasing to an apparent 1 Hz tone">
+<br><sub><b>Signals Studio.</b> Explore convolution, Fourier, Laplace, sampling/aliasing, and filters interactively.</sub>
+</td>
+</tr>
+</table>
+
 ---
 
 ## Library: Engineering Reading Room
