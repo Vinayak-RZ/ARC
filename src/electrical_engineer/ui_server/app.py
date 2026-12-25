@@ -700,6 +700,17 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     _start_seed_if_needed()
 
+    def _load_solvers() -> None:
+        """Arc answers at once, and the slow libraries load behind it, so the first solve need not wait for them."""
+
+        def _worker() -> None:
+            import scipy.integrate
+            import scipy.signal  # noqa: F401
+
+        threading.Thread(target=_worker, name="arc-ui-warm", daemon=True).start()
+
+    app.router.add_event_handler("startup", _load_solvers)
+
     @app.get("/arc-icon.png", response_model=None)
     def brand_icon() -> FileResponse | Response:
         path = _icon_path()
@@ -713,7 +724,7 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/engines")
     def engines_status() -> dict:
-        from importlib import import_module
+        from importlib.util import find_spec
 
         from electrical_engineer import __version__
         from electrical_engineer.engines.spice_runner import simulator_status
@@ -724,11 +735,10 @@ def create_app(root: Path | None = None) -> FastAPI:
         def probe(label: str, module: str | None = None, *, detail: str = "") -> dict:
             if module is None:
                 return {"name": label, "available": False, "detail": detail or "via Arc, not installed"}
-            try:
-                import_module(module)
+            # Looked up, not loaded: loading pandapower takes seconds, and Home asks for this list.
+            if find_spec(module) is not None:
                 return {"name": label, "available": True, "detail": ""}
-            except Exception:  # noqa: BLE001
-                return {"name": label, "available": False, "detail": detail or "Not installed"}
+            return {"name": label, "available": False, "detail": detail or "Not installed"}
 
         rows = [
             {"name": "Numeric (algebraic checks)", "available": True, "detail": ""},

@@ -8,7 +8,7 @@ import math
 import warnings
 
 import numpy as np
-from scipy import integrate, signal
+import scipy  # signal and integrate load on first use: they take two seconds, and every command imports this file
 
 from electrical_engineer.engines.solvers.spec import Param, SolverSpec
 
@@ -132,7 +132,7 @@ def sampling_alias(f_signal_hz: float, fs_hz: float) -> dict:
 def _residue_powers(num: list[float], den: list[float]) -> tuple[np.ndarray, np.ndarray, list[int], np.ndarray]:
     """scipy residues with the power of each term: a repeated pole is listed once per power, in
     increasing order, so r_i/(s − p_i)^k_i ↔ r_i·t^(k_i−1)/(k_i−1)!·e^(p_i t)."""
-    r, p, k = signal.residue(num, den)
+    r, p, k = scipy.signal.residue(num, den)
     powers: list[int] = []
     for i in range(len(p)):
         powers.append(powers[-1] + 1 if i and p[i] == p[i - 1] else 1)
@@ -152,7 +152,7 @@ def laplace_inverse_pf(num: list, den: list, t_eval: float = 1.0) -> dict:
     den_f = np.trim_zeros([float(x) for x in den], "f")
     if len(num_f) > len(den_f):
         raise ValueError("improper F(s), degree of num above den: not supported (CD-LAPLACE-IMPROPER)")
-    r, p, k = signal.residue(num_f, den_f)
+    r, p, k = scipy.signal.residue(num_f, den_f)
     # Equal degrees add direct_terms[0]*delta(t), which is 0 for t > 0: invert the strictly proper rest.
     f_t = _inverse_laplace_at_t(list(np.polydiv(num_f, den_f)[1]), den_f, t_eval)
     return {
@@ -174,10 +174,10 @@ def rational_tf(num: list, den: list, w: float = 1.0) -> dict:
     poles = np.roots(d)
     d0 = float(np.polyval(d, 0.0))
     dc = float(np.polyval(n, 0.0)) / d0 if d0 != 0 else math.inf
-    _, H = signal.freqs(n, d, worN=[float(w)])
+    _, H = scipy.signal.freqs(n, d, worN=[float(w)])
     mag = abs(H[0])
     stable = bool(np.all(poles.real < -1e-9))
-    r, _, _ = signal.residue(n, d)
+    r, _, _ = scipy.signal.residue(n, d)
     return {
         "dc_gain": dc,
         "mag_db": 20 * math.log10(mag) if mag > 0 else -math.inf,
@@ -215,9 +215,9 @@ def laplace_transform_at(expr: str, s0: float, t_max: float = 80.0) -> dict:
     edges = np.linspace(0.0, float(t_max), int(max(8, t_max)) + 1)
     total = 0.0
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", integrate.IntegrationWarning)
+        warnings.simplefilter("ignore", scipy.integrate.IntegrationWarning)
         for a, b in itertools.pairwise(edges):
-            total += integrate.quad(lambda t: x(t) * math.exp(-s0 * t), a, b, limit=200)[0]
+            total += scipy.integrate.quad(lambda t: x(t) * math.exp(-s0 * t), a, b, limit=200)[0]
     return {"X": total, "s0": float(s0)}
 
 
@@ -235,9 +235,9 @@ def laplace_response_at(num: list, den: list, expr: str, t_eval: float) -> dict:
     if t > 0:
         edges = np.linspace(0.0, t, 33)
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore", integrate.IntegrationWarning)
+            warnings.simplefilter("ignore", scipy.integrate.IntegrationWarning)
             for a, b in itertools.pairwise(edges):
-                y += integrate.quad(lambda tau: h(tau) * x(t - tau), a, b, limit=200)[0]
+                y += scipy.integrate.quad(lambda tau: h(tau) * x(t - tau), a, b, limit=200)[0]
     if k.size:
         y += float(np.real(k[0])) * x(t)
     return {"y_t": y, "t_eval_s": t}
@@ -309,7 +309,7 @@ def _quad(fn, a: float, b: float, points: tuple[float, ...] = ()) -> float:
     if not b > a:
         return 0.0
     inner = sorted({p for p in points if a < p < b})
-    return float(integrate.quad(fn, a, b, points=inner or None, **_QUAD)[0])
+    return float(scipy.integrate.quad(fn, a, b, points=inner or None, **_QUAD)[0])
 
 
 def ct_convolution_at(x: dict, h: dict, t_eval: float) -> dict:
@@ -374,12 +374,12 @@ def windowed_filter_response(
     for i, f in enumerate(fs):
         w = _TWO_PI * f
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore", integrate.IntegrationWarning)  # roundoff near 1e-9 is fine here
+            warnings.simplefilter("ignore", scipy.integrate.IntegrationWarning)  # roundoff near 1e-9 is fine here
             if w == 0:
-                re, im = integrate.quad(hw, a, b, **opts)[0], 0.0
+                re, im = scipy.integrate.quad(hw, a, b, **opts)[0], 0.0
             else:
-                re = integrate.quad(hw, a, b, weight="cos", wvar=w, **opts)[0]
-                im = -integrate.quad(hw, a, b, weight="sin", wvar=w, **opts)[0]
+                re = scipy.integrate.quad(hw, a, b, weight="cos", wvar=w, **opts)[0]
+                im = -scipy.integrate.quad(hw, a, b, weight="sin", wvar=w, **opts)[0]
         if kind == "highpass":  # δ(t − t_d) minus the low-pass part
             re += math.cos(w * delay)
             im -= math.sin(w * delay)
@@ -426,8 +426,8 @@ def fourier_series_numeric(
 
     w0 = _TWO_PI / T
     a0 = _quad(x, 0.0, T) / T + sum(w for _, w in imps) / T
-    a1 = 2 / T * (float(integrate.quad(x, 0.0, T, weight="cos", wvar=w0, limit=400)[0]) + sum(w * math.cos(w0 * t0) for t0, w in imps))
-    b1 = 2 / T * (float(integrate.quad(x, 0.0, T, weight="sin", wvar=w0, limit=400)[0]) + sum(w * math.sin(w0 * t0) for t0, w in imps))
+    a1 = 2 / T * (float(scipy.integrate.quad(x, 0.0, T, weight="cos", wvar=w0, limit=400)[0]) + sum(w * math.cos(w0 * t0) for t0, w in imps))
+    b1 = 2 / T * (float(scipy.integrate.quad(x, 0.0, T, weight="sin", wvar=w0, limit=400)[0]) + sum(w * math.sin(w0 * t0) for t0, w in imps))
     return {"a0": a0, "c1": math.hypot(a1, b1), "a1": a1, "b1": b1}
 
 
@@ -448,11 +448,11 @@ def z_system_response(
     length = max(n + 1, 1)
     imp = np.zeros(length)
     imp[0] = 1.0
-    h = signal.lfilter(bv, av, imp)
-    step = signal.lfilter(bv, av, np.ones(length))
+    h = scipy.signal.lfilter(bv, av, imp)
+    step = scipy.signal.lfilter(bv, av, np.ones(length))
     poles = np.roots(av) if av.size > 1 else np.array([])
     rmax = float(np.max(np.abs(poles))) if poles.size else 0.0
-    _, H = signal.freqz(bv, av, worN=[float(omega)])
+    _, H = scipy.signal.freqz(bv, av, worN=[float(omega)])
     out = {
         "h_n": float(h[n]) if n >= 0 else 0.0,
         "step_n": float(step[n]) if n >= 0 else 0.0,
@@ -464,7 +464,7 @@ def z_system_response(
     }
     if x:
         xv = np.asarray(x, dtype=float)
-        y = signal.lfilter(bv, av, xv)
+        y = scipy.signal.lfilter(bv, av, xv)
         i = n - int(n_start)
         out["y_n"] = float(y[i]) if 0 <= i < y.size else 0.0
         ns = int(n_start) + np.arange(xv.size)
@@ -497,9 +497,9 @@ def _panels(fn, a: float, b: float, **kw) -> float:
     edges = np.concatenate([[a], np.arange(math.floor(a) + 1, math.ceil(b)), [b]])
     total = 0.0
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", integrate.IntegrationWarning)
+        warnings.simplefilter("ignore", scipy.integrate.IntegrationWarning)
         for lo, hi in itertools.pairwise(edges):
-            total += integrate.quad(fn, lo, hi, limit=100, **kw)[0]
+            total += scipy.integrate.quad(fn, lo, hi, limit=100, **kw)[0]
     return total
 
 
@@ -563,7 +563,7 @@ def _fourier(x, w: float) -> complex:
 
 def _residue_h(num: list, den: list):
     """h(t) of num/den for t ≥ 0 from scipy.signal.residue (repeated poles included), and its δ(t) weight."""
-    r, p, k = signal.residue([float(c) for c in num], [float(c) for c in den])
+    r, p, k = scipy.signal.residue([float(c) for c in num], [float(c) for c in den])
     powers, prev = [], None
     for pi in p:
         powers.append(powers[-1] + 1 if prev is not None and abs(pi - prev) < 1e-3 * max(1.0, abs(pi)) else 0)
@@ -611,7 +611,7 @@ def lti_response_at(
         out["X_mag"] = abs(_fourier(x, float(w)))
     if part in ("H", "Y"):
         if num:
-            _, Hw = signal.freqs([float(c) for c in num], [float(c) for c in den or [1.0]], worN=[float(w)])
+            _, Hw = scipy.signal.freqs([float(c) for c in num], [float(c) for c in den or [1.0]], worN=[float(w)])
             out["H_mag"] = float(abs(Hw[0]))
         else:
             out["H_mag"] = abs(_fourier(_typed(h_expr), float(w)))
@@ -648,7 +648,7 @@ def dtft_at(expr: str, omega: float, n_start: float = 0.0, b: list | None = None
         X += _settled(_EPS, [complex(np.sum(v * np.exp(-e * m))) for e in _EPS])
     out = {"X_mag": abs(X), "Y_mag": math.nan}
     if b and a:
-        out["Y_mag"] = abs(X) * float(abs(signal.freqz(np.asarray(b, dtype=float), np.asarray(a, dtype=float), worN=[float(omega)])[1][0]))
+        out["Y_mag"] = abs(X) * float(abs(scipy.signal.freqz(np.asarray(b, dtype=float), np.asarray(a, dtype=float), worN=[float(omega)])[1][0]))
     return out
 
 
@@ -679,7 +679,7 @@ def _simulate(z, p, k, x) -> tuple[float, float]:
     Energy is nan when it does not."""
     if any(x(-_FAR - 0.37 * i) for i in range(60)):
         raise ValueError("x(t) was already on 60 s before t = 0")
-    sos = signal.zpk2sos(z, p, k, analog=True)
+    sos = scipy.signal.zpk2sos(z, p, k, analog=True)
     # Second-order sections in a row, each in its own time scale: u → (b0 s² + b1 s + b2)/(s² + a1 s + a2) → next.
     secs = []
     for b0, b1, b2, a0, a1, a2 in sos:
@@ -717,7 +717,7 @@ def _simulate(z, p, k, x) -> tuple[float, float]:
         if final:
             edges.append(a + step)
         b = edges[i + 1]
-        sol = integrate.solve_ivp(lambda t, s, a=a, b=b: rate(t, s, a, b), (a, b), state, method="LSODA", rtol=1e-6, atol=atol,
+        sol = scipy.integrate.solve_ivp(lambda t, s, a=a, b=b: rate(t, s, a, b), (a, b), state, method="LSODA", rtol=1e-6, atol=atol,
                                   max_step=min(0.25, b - a), dense_output=True)
         calls += sol.nfev
         if not sol.success or calls > 400_000:
@@ -754,9 +754,9 @@ def _analog_zpk(design: str, kind: str, W: float, f0: float, order: int, ripple_
         else:
             wn, f_ref = _TWO_PI * W, W
         if design == "butterworth":
-            z, p, k = signal.butter(N, wn, btype=kind, analog=True, output="zpk")
+            z, p, k = scipy.signal.butter(N, wn, btype=kind, analog=True, output="zpk")
         else:
-            z, p, k = signal.cheby1(N, ripple_db, wn, btype=kind, analog=True, output="zpk")
+            z, p, k = scipy.signal.cheby1(N, ripple_db, wn, btype=kind, analog=True, output="zpk")
         return z, p, k, f_ref
     if design == "rc":
         wc = _TWO_PI * W if by == "fc" else 1 / (R * C)
@@ -766,7 +766,7 @@ def _analog_zpk(design: str, kind: str, W: float, f0: float, order: int, ripple_
             b, a = [1.0, 0.0], [1.0, wc]
         else:
             raise ValueError("a first-order RC has no band-pass")
-        return (*signal.tf2zpk(b, a), wc / _TWO_PI)
+        return (*scipy.signal.tf2zpk(b, a), wc / _TWO_PI)
     if design == "rlc":
         if by == "fc":
             w0, a1 = _TWO_PI * (f0 if kind == "bandpass" else W), _TWO_PI * (f0 if kind == "bandpass" else W) / Q
@@ -774,7 +774,7 @@ def _analog_zpk(design: str, kind: str, W: float, f0: float, order: int, ripple_
             w0, a1 = 1 / math.sqrt(L * C), R / L  # series RLC: s² + (R/L)s + 1/(LC)
         den = [1.0, a1, w0 * w0]
         num = {"lowpass": [w0 * w0], "highpass": [1.0, 0.0, 0.0], "bandpass": [a1, 0.0]}[kind]
-        return (*signal.tf2zpk(num, den), w0 / _TWO_PI)
+        return (*scipy.signal.tf2zpk(num, den), w0 / _TWO_PI)
     raise ValueError(f"design must be butterworth, chebyshev1, rc or rlc, got {design!r}")
 
 
@@ -799,13 +799,13 @@ def analog_filter_response(
     z, p, k, f_ref = _analog_zpk(design, kind, W, f0, order, ripple_db, by, Q, R_ohm, L_henry, C_farad)
 
     def H(f_hz):
-        return signal.freqs_zpk(z, p, k, _TWO_PI * np.atleast_1d(np.asarray(f_hz, dtype=float)))[1]
+        return scipy.signal.freqs_zpk(z, p, k, _TWO_PI * np.atleast_1d(np.asarray(f_hz, dtype=float)))[1]
 
     out: dict = {"gain_db": float(20 * math.log10(abs(H(f_ref)[0]))), "f_ref_hz": float(f_ref)}
     wref = _TWO_PI * f_ref
     dw = 1e-6 * wref
     wt = max(_TWO_PI * f_test, 2 * dw)  # a zero at s = 0 jumps the phase at DC; step just off it
-    ph = np.unwrap(np.angle(signal.freqs_zpk(z, p, k, [wt - dw, wt + dw])[1]))
+    ph = np.unwrap(np.angle(scipy.signal.freqs_zpk(z, p, k, [wt - dw, wt + dw])[1]))
     out["group_delay_s"] = float(-(ph[1] - ph[0]) / (2 * dw))
     if design == "rc":
         from scipy.optimize import brentq
