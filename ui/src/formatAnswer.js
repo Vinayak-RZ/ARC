@@ -22,6 +22,13 @@ export function showQuantity(value, unit = "") {
   return `${q.value}${q.unit === "%" || q.unit === "°" ? "" : " "}${q.unit}`.trim();
 }
 
+/** "Average output voltage" gives "Find the average output voltage". A symbol such as Kp stands without "the". */
+export function findThe(quantity) {
+  if (/^Poles in /.test(quantity)) return `How many poles are ${quantity.slice(6)}?`;
+  if (!/[a-z]{3}/.test(quantity)) return `Find ${quantity}`;
+  return `Find the ${quantity.replace(/^([A-Z])(?=[a-z]{2})/, (c) => c.toLowerCase())}`;
+}
+
 /** Units of the few names older runs use. Newer runs save their own unit, so nothing else is guessed. */
 const KNOWN_UNITS = { vo: "V", vout: "V", vc: "V", "vc,peak": "V", i: "A", "relay time t": "s", rpm: "rpm" };
 const unitForLabel = (label) => KNOWN_UNITS[String(label || "").trim().toLowerCase()] || "";

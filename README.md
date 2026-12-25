@@ -158,6 +158,8 @@ Each readout carries a chip: **Verified** when a second solver agrees, **Uncheck
 | ![A lesson on the node method: guess the voltage of a point, and arrows show how much current flows in and out](docs/assets/readme/lesson-node-light.png) | ![A practice question on a node voltage: the answer was 1000 times too large, and Arc says the digits are right and the size is not](docs/assets/readme/practise-light.png) |
 | **Guess the node voltage** until what flows in flows out. That is the node method. | **Practise** has 71 kinds of question with new numbers each time. A wrong answer gets a hint about the slip, worked out from your number and not by an AI. |
 
+Before an exam, a course page gives you two things to print: a **formula sheet**, and a **practice paper** of six mixed questions with the answers on the last page. Every paper has a number, so a friend can open the same one.
+
 ### The revision map
 
 <p align="center">

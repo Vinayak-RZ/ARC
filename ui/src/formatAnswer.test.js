@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { answerPartsFromRow, buildAnswerRows, runHeadline } from "./formatAnswer.js";
+import { answerPartsFromRow, buildAnswerRows, runHeadline, findThe } from "./formatAnswer.js";
 
 describe("answerPartsFromRow", () => {
   it("formats Vo with volts", () => {
@@ -88,5 +88,16 @@ describe("answers that carry their own name and unit", () => {
   it("shortens large ones", () => {
     assert.equal(show(2.5e9, "Rate of rise", "V/s"), "Rate of rise = 2.50 GV/s");
     assert.equal(show(1450, "Speed", "rpm"), "Speed = 1450.00 rpm");
+  });
+});
+
+describe("a question asks for its answer in a sentence", () => {
+  it("whether the answer has a name, a symbol or is a count", () => {
+    assert.equal(findThe("Average output voltage"), "Find the average output voltage");
+    assert.equal(findThe("Gain"), "Find the gain");
+    assert.equal(findThe("Size of Y₂₂, per unit"), "Find the size of Y₂₂, per unit");
+    assert.equal(findThe("Kp"), "Find Kp");
+    assert.equal(findThe("f(t)"), "Find f(t)");
+    assert.equal(findThe("Poles in the right half plane"), "How many poles are in the right half plane?");
   });
 });

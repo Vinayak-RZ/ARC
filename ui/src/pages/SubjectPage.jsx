@@ -6,6 +6,8 @@ import { useCurriculum, useAchievements, postProgress, tryRecipe } from "../hook
 import { MascotState } from "../components/MascotState.jsx";
 import { LessonLink } from "../explore/ExplorePage.jsx";
 import { lessonsForCourse } from "../explore/registry.js";
+import { enough, kindsFor, newNumber } from "../revision/paper.js";
+import { useForms } from "../solve/useForms.js";
 import { useRevisionGraph } from "../revision/useRevision.js";
 
 const CONTENT_TABS = [
@@ -92,6 +94,7 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
   const practiceFiles = (subject?.notes || []).filter((n) => n.kind === "practice" && n.available);
   const originalLabs = (subject?.notes || []).filter((n) => n.kind === "lab" && n.available);
   const { data: map } = useRevisionGraph();
+  const { forms } = useForms();
   const mapTopics = (map?.concepts || []).filter((c) => c.subject === subjectId);
   // With nothing of its own to show, a course page is just its lessons and topics.
   const hasMaterial = Boolean(subject?.topics?.length || notesFiles.length || practiceFiles.length || originalLabs.length);
@@ -194,6 +197,11 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
           {mapTopics.some((t) => t.formulas?.length) ? (
             <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "formulas", focus: subject.id })}>
               Formula sheet
+            </button>
+          ) : null}
+          {forms && enough(kindsFor(forms, mapTopics, subject.id)) ? (
+            <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "paper", focus: `${subject.id}:${newNumber()}` })}>
+              Practice paper
             </button>
           ) : null}
           {studyPortalUrl(subject.code) ? (

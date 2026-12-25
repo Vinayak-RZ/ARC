@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { MascotState } from "../components/MascotState.jsx";
-import { showQuantity } from "../formatAnswer.js";
+import { findThe, showQuantity } from "../formatAnswer.js";
 import { FormulaList } from "../revision/Formulas.jsx";
 import { parseValue } from "../units/paramFields.js";
 
@@ -66,7 +66,7 @@ export function Practice({ forms, kind, onNavigate }) {
             <details key={`${q.id}${q.seed}`} className="sv-formulas"><summary>Show the formulas</summary><FormulaList formulas={asked.formulas} /></details>
           </section>
           <section className="sv-panel">
-            <h2>Find the {asked.quantity.replace(/^([A-Z])(?=[a-z]{2})/, (c) => c.toLowerCase())}</h2>
+            <h2>{findThe(asked.quantity)}</h2>
             <form className="sv-try" onSubmit={check}>
               <span className="sv-input">
                 <input ref={input} className="rv-field" type="text" autoComplete="off" aria-label="Your answer" placeholder="Your answer" value={text} disabled={Boolean(answer)} onChange={(e) => { setText(e.target.value); if (error || tried) setResult({}); }} />
