@@ -2867,10 +2867,10 @@ a { color: var(--ee-color-primary); }
 }
 
 .se-diagram-view { display: flex; flex-direction: column; gap: var(--ee-space-l); max-width: 960px; }
-.se-diagram-title { margin: 0; font-size: var(--ee-type-title); font-weight: 600; letter-spacing: -0.02em; }
 .se-panel { display: flex; flex-direction: column; gap: 8px; }
-.se-panel h4 { margin: 0; font-size: var(--ee-type-caption); color: var(--ee-color-muted); font-weight: 600; }
-.se-schematic, .se-block, .se-oneline { width: 100%; max-height: 420px; background: var(--ee-color-surface-card); border: 1px solid var(--ee-color-hairline); border-radius: var(--ee-radius-xl); }
+.se-panel h3 { margin: 0; font-size: var(--ee-type-body); font-weight: 600; }
+.se-drawing { overflow-x: auto; }
+.se-drawing svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .se-waveform { display: flex; flex-direction: column; gap: 8px; }
 .se-waveform-head {
   display: flex;

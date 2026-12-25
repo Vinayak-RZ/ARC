@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from electrical_engineer.ui_server.run_again import register as register_run_again
 from electrical_engineer.ui_server.run_again import rerun_info
+from electrical_engineer.ui_server.run_figures import figure_files
 from electrical_engineer.ui_server.solve_routes import register as register_solve
 
 _LOG = logging.getLogger(__name__)
@@ -877,6 +878,7 @@ def create_app(root: Path | None = None) -> FastAPI:
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str) -> dict:
         from electrical_engineer.catalog import list_workflow_ids
+        from electrical_engineer.visual_kit.diagram_spec import saved_diagram
 
         d = runs / run_id
         summary = d / "evidentiary.json"
@@ -935,8 +937,8 @@ def create_app(root: Path | None = None) -> FastAPI:
         state = "waiting-human" if waiting else "done"
         graph = _read_json(d / "graph.json")
         control_diagram = _read_json(d / "control_diagram.json")
-        diagram = _read_json(d / "diagram.json")
         problem = _read_json(d / "problem.json")
+        diagram = saved_diagram(d, str(evid_obj.get("recipe_id") or ""), problem)
         try:
             modified_at = d.stat().st_mtime
         except OSError:
@@ -1004,6 +1006,7 @@ def create_app(root: Path | None = None) -> FastAPI:
             "graph": graph,
             "control_diagram": control_diagram,
             "diagram": diagram,
+            "figure_files": figure_files(d, problem),
             "work_steps": _work_steps(d),
             "circuit_derive": _read_json_file(d / "circuit_derive.json"),
             "rlc_transient": _read_json_file(d / "rlc_transient.json"),

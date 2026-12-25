@@ -15,24 +15,11 @@ import { Palette } from "./Palette.jsx";
 import { fromFlow, MAX_EDGES, MAX_NODES, nextEdgeId, nextPartId, nextRefdes, PARTS, toFlow } from "./graph.js";
 import { nodeTypes } from "./nodes.jsx";
 import { DiagramView } from "../../studio-engine/DiagramView.jsx";
+import { drawingsOf } from "../../studio-engine/spec.js";
+import { hasDrawing, waitsForYou } from "../engine/tabs.js";
 
 const EDGE_STYLE = { stroke: "var(--ee-color-ink)", strokeWidth: 1.5 };
 const GRID = 16;
-
-function useRunGraph(id) {
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    fetch(`/api/runs/${id}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(setData)
-      .catch(() => setData(null));
-  }, [id]);
-  return data;
-}
-
-export function Canvas({ id }) {
-  return <CanvasInner id={id} />;
-}
 
 function exportDiagramSvg() {
   const svg = document.querySelector(".se-diagram-view svg");
@@ -67,9 +54,8 @@ function exportDiagramSvg() {
   URL.revokeObjectURL(url);
 }
 
-function CanvasInner({ id }) {
-  const data = useRunGraph(id);
-  if (data?.diagram?.panels?.length) {
+export function Canvas({ id, data }) {
+  if (drawingsOf(data?.diagram).length) {
     return (
       <div className="canvas-lab control-only diagram-run-view">
         <div className="diagram-run-toolbar">
@@ -81,7 +67,7 @@ function CanvasInner({ id }) {
       </div>
     );
   }
-  return <CircuitCanvas id={id} data={data} />;
+  return hasDrawing(data) ? <CircuitCanvas id={id} data={data} /> : null;
 }
 
 function CircuitCanvas({ id, data }) {
@@ -90,7 +76,6 @@ function CircuitCanvas({ id, data }) {
   const [msg, setMsg] = useState("");
   const past = useRef([]);
   const future = useRef([]);
-  const graphDirty = useLayout((s) => s.graphDirty);
   const setGraphDirty = useLayout((s) => s.setGraphDirty);
   const setSelectedNodeId = useLayout((s) => s.setSelectedNodeId);
   const setFlow = useLayout((s) => s.setFlow);
@@ -247,7 +232,7 @@ function CircuitCanvas({ id, data }) {
       setGraphDirty(false);
       setMsg("");
     } catch {
-      setMsg("Could not write graph.json. Check the run folder is writable.");
+      setMsg("The circuit could not be saved. Check that Arc is still running.");
     }
   }
 
@@ -259,25 +244,24 @@ function CircuitCanvas({ id, data }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ graph, simulate: false }),
       });
-      const body = await r.json();
+      if (!r.ok) throw new Error("confirm");
       setGraphDirty(false);
-      setMsg(JSON.stringify(body));
+      setMsg("Confirmed. Open it in Studio to solve it.");
     } catch {
-      setMsg("Could not write graph.json. Check the run folder is writable.");
+      setMsg("The circuit could not be saved. Check that Arc is still running.");
     }
   }
 
-  const empty = nodes.length === 0;
+  const editing = waitsForYou(data); // otherwise the circuit is only shown; Open in Studio changes it
 
   return (
     <ReactFlowProvider>
-    <div className="canvas-lab">
-      <Palette onAdd={addPart} />
+    <div className={editing ? "canvas-lab" : "canvas-lab control-only"}>
+      {editing ? <Palette onAdd={addPart} /> : null}
       <div className="flow-wrap">
-        {data?.state === "waiting-human" ? <p className="hint">Waiting for topology confirm</p> : null}
-        {empty ? (
+        {editing ? (
           <p className="hint canvas-hint">
-            Place parts from the palette. Confirm writes topology. It does not simulate.
+            Is this your circuit? Add, move or join parts until it is, then confirm it.
           </p>
         ) : null}
         {capMessage ? <p className="hint">{capMessage}</p> : null}
@@ -304,7 +288,10 @@ function CircuitCanvas({ id, data }) {
           connectionMode={ConnectionMode.Loose}
           snapToGrid
           snapGrid={[GRID, GRID]}
-          deleteKeyCode={["Backspace", "Delete"]}
+          deleteKeyCode={editing ? ["Backspace", "Delete"] : null}
+          nodesDraggable={editing}
+          nodesConnectable={editing}
+          elementsSelectable={editing}
           fitView
           proOptions={{ hideAttribution: true }}
           style={{ width: "100%", height: 400 }}
@@ -312,15 +299,17 @@ function CircuitCanvas({ id, data }) {
           <Background gap={16} color="var(--ee-color-hairline)" />
         </ReactFlow>
       </div>
-      <div className="confirm-row">
-        <button className="button-secondary" type="button" onClick={saveGraph}>
-          Save graph
-        </button>
-        <button className="button-primary" type="button" aria-label="Confirm topology" onClick={confirm} disabled={!graphDirty && data?.state !== "waiting-human"}>
-          Confirm topology
-        </button>
-      </div>
-      {msg ? <pre className="number-display">{msg}</pre> : null}
+      {editing ? (
+        <div className="confirm-row">
+          <button className="button-secondary" type="button" onClick={saveGraph}>
+            Save circuit
+          </button>
+          <button className="button-primary" type="button" onClick={confirm}>
+            Confirm circuit
+          </button>
+        </div>
+      ) : null}
+      {msg ? <p className="hint" role="status">{msg}</p> : null}
     </div>
     </ReactFlowProvider>
   );

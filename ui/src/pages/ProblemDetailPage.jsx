@@ -4,17 +4,17 @@ import { Splitter } from "../shell/Splitter.jsx";
 import { useLayout } from "../store.js";
 import { renderSlot } from "../slots/registry.js";
 import { EngineArtifacts } from "../slots/engine/EngineArtifacts.jsx";
+import { hasDrawing, hasFigures } from "../slots/engine/tabs.js";
 import { StepTimeline, TraceDiagnostics } from "../components/StepTimeline.jsx";
 import { ParametersPanel } from "../components/ParametersPanel.jsx";
 import { ProblemHeader } from "../components/ProblemHeader.jsx";
 import { LabVerifyPanel } from "../components/LabVerifyPanel.jsx";
 import { LabActivityPanel } from "../components/LabActivityPanel.jsx";
-import { labForRecipe, openLab } from "../studio-engine/labs/openExample.js";
 
 const TABS = [
   { id: "work", label: "Work" },
-  { id: "figures", label: "Figures" },
-  { id: "diagram", label: "Diagram" },
+  { id: "figures", label: "Figures", when: hasFigures },
+  { id: "diagram", label: "Diagram", when: hasDrawing },
   { id: "activity", label: "Activity" },
 ];
 
@@ -51,7 +51,9 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate, 
     [id, refreshRun],
   );
 
-  const tab = useLayout((s) => s.problemTab);
+  const tabs = TABS.filter((t) => !t.when || t.when(data));
+  const chosen = useLayout((s) => s.problemTab);
+  const tab = tabs.some((t) => t.id === chosen) ? chosen : "work";
   const setTab = useLayout((s) => s.setProblemTab);
   const drawer = useLayout((s) => s.parametersOpen);
   const bodyRef = useRef(null);
@@ -112,7 +114,7 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate, 
         onAcceptSimulated={() => labPost("accept-simulated")}
       />
       <div className="problem-tabs tabs-underline" role="tablist">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -128,10 +130,10 @@ export function ProblemDetailPage({ id, data: initialData, runMeta, onNavigate, 
       <div ref={bodyRef} className={`problem-detail-body${drawer ? " is-drawer-open" : ""}`}>
         <div className="problem-tab-panel">
           {tab === "work" ? <StepTimeline data={data} /> : null}
-          {tab === "figures" ? <EngineArtifacts id={id} recipeId={recipeId} /> : null}
+          {tab === "figures" ? <EngineArtifacts key={id} id={id} recipeId={recipeId} data={data} /> : null}
           {tab === "diagram" ? (
             <div className="diagram-shell">
-              {renderSlot("run.canvas", { id })}
+              {renderSlot("run.canvas", { id, data })}
             </div>
           ) : null}
           {tab === "activity" ? (
