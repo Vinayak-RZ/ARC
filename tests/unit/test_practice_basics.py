@@ -1,6 +1,7 @@
 """Every fundamentals answer, worked out a second way."""
 
 import cmath
+import itertools
 import math
 import re
 from collections.abc import Callable
@@ -60,6 +61,41 @@ def _efficiency(p: dict) -> float:
     return float(x[np.argmax(x * 1e4 / (x * 1e4 + p["pi"] + x**2 * p["pc"]))])
 
 
+MU0 = 4e-7 * math.pi
+TURN = (np.arange(400_000) + 0.5) / 400_000 * 2 * math.pi
+
+
+def _divergence(p: dict) -> float:
+    def field(q: np.ndarray) -> np.ndarray:
+        return np.array([p["a"] * q[0] ** 2, p["b"] * q[0] * q[1], p["c"] * q[2]])
+
+    at, h = np.array(p["at"], float), 1e-4 * np.eye(3)
+    return float(sum((field(at + h[i]) - field(at - h[i]))[i] / 2e-4 for i in range(3)))
+
+
+def _step_by_step(p: dict) -> float:
+    y, n = float(p["y0"]), 20_000
+    h = p["t"] / n
+    for _ in range(n):
+        y += h * (p["b"] - p["a"] * (y + h / 2 * (p["b"] - p["a"] * y)))
+    return y
+
+
+def _stored(p: dict, gap: float) -> float:
+    """Energy in the gap when the flux is held still."""
+    flux, area = p["b"] * p["a"] * 1e-4, p["a"] * 1e-4
+    return flux**2 * gap / (MU0 * area) / 2
+
+
+def _seen_at_input(p: dict) -> float:
+    """Build the T circuit that has these four numbers, and add up its resistors."""
+    a, b, c, d = p["t"]
+    assert a * d - b * c == pytest.approx(1)  # only then is there a circuit without sources
+    down = 1 / c
+    after = d * down - down + p["zl"]
+    return a * down - down + down * after / (down + after)
+
+
 SECOND_WAY: dict[str, Callable[[dict], float]] = {
     "divider": lambda p: _node(f"V1 1 0 {p['v']}\nR1 1 2 {p['r1']}\nR2 2 0 {p['r2']}"),
     "parallel": lambda p: -_node(f"V1 1 0 {p['v']}\nR1 1 0 {p['r1']}\nR2 1 0 {p['r2']}", "i(v1)"),
@@ -85,6 +121,26 @@ SECOND_WAY: dict[str, Callable[[dict], float]] = {
     "earth_fault": _earth,
     "surge": lambda p: p["v"] * (1 + (p["z2"] - p["z1"]) / (p["z2"] + p["z1"])),
     "dispatch": _dispatch,
+    "divergence": _divergence,
+    "ode_first": _step_by_step,
+    "truth_table": lambda p: sum(all(row[: p["k"]]) for row in itertools.product([0, 1], repeat=p["n"])),
+    "sequence_conv": lambda p: float(np.convolve(p["x"], p["h"])[2]),
+    "square_harmonic": lambda p: 2 * float(np.mean(p["a"] * np.sign(np.sin(TURN)) * np.sin(p["n"] * TURN))),
+    "gap_current": lambda p: (p["b"] * 1e-4) * (p["g"] * 1e-3 / (MU0 * 1e-4)) / p["n"],  # flux times reluctance, for 1 cm²
+    "magnet_pull": lambda p: (_stored(p, 1.001e-3) - _stored(p, 0.999e-3)) / 2e-6,
+    "trap_frequency": lambda p: abs(np.roots([p["l"], 0, 1 / p["c"]])[0]) / (2 * math.pi),
+    "twoport_input": _seen_at_input,
+    "coupled_series": lambda p: float(np.ones(2) @ np.array([[p["l1"], m := p["k"] * math.sqrt(p["l1"] * p["l2"])], [m, p["l2"]]]) @ np.ones(2)),
+    "natural_frequency": lambda p: float(max(np.linalg.eigvals(np.array([[0, 1], [-p["k"] / p["m"], 0]])).imag)) / (2 * math.pi),
+    "closed_loop": lambda p: float(np.linalg.solve([[1, p["h"]], [-p["g"], 1]], [1, 0])[1]),
+    "locus_centre": lambda p: float(np.mean(np.roots([1, p["p1"] + p["p2"], p["p1"] * p["p2"], 1e6]).real)),
+    "delta_star": lambda p: abs(p["v"] / p["a"] * (1 - cmath.exp(-2j * math.pi / 3))),
+    "ferranti": lambda p: abs(p["v"] * (z := 1 / (0.5e-3j * p["y"])) / (z + 1j * p["x"])),
+    "ct_burden": lambda p: p["i"] * (p["i"] * p["d"] * p["r"] + p["i"] * p["rm"] + p["i"] * p["d"] * p["r"]),
+    "ybus_diagonal": lambda p: abs(1 / (1j * p["x12"]) + 1 / (1j * p["x23"]) + 1j * p["b"]),
+    "two_paths": lambda p: p["p"] * (1 / p["x1"]) / (1 / p["x1"] + 1 / p["x2"]),
+    "switch_loss": lambda p: (p["i"] ** 2 * p["r"] / (p["f"] * 1e3) + p["e"] * 1e-3) * p["f"] * 1e3,  # energy in one period
+    "vf_drive": lambda p: p["v"] * p["n"] / (60 * p["f"] / (p["poles"] / 2)),  # speed over synchronous speed
 }
 
 
