@@ -327,6 +327,8 @@ Maintainers compiling UG method notes (not the RAG index): [`knowledge/README.md
 
 The workspace is `electrical-engineer ui` on **127.0.0.1:8765** only.
 
+To open your own course folder and read its PDFs beside Arc, use the desktop app: [`desktop/README.md`](desktop/README.md).
+
 ### Optional: uv
 
 If you use [uv](https://docs.astral.sh/uv/), the same extras apply:

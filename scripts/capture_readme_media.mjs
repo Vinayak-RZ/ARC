@@ -75,6 +75,7 @@ async function launch({ theme = "light", video = false, dsf = 1.25 } = {}) {
   await ctx.addInitScript((t) => {
     try {
       localStorage.setItem("arc-theme", t);
+      localStorage.setItem("arc.revision.view", "map"); // the README clips show the map view
       document.documentElement.setAttribute("data-theme", t);
     } catch { /* ignore */ }
   }, theme);

@@ -310,3 +310,13 @@
 .rm-root.is-full .rm-toolbar, .rm-root.is-full .rm-keys { display: none; }
 .rm-root.is-full .rm-chips { margin: 0 0 12px; }
 .rm-root.is-full .rm-chips .rm-fs-exit { margin-left: auto; }
+
+/* Topic names on the map are read at a distance */
+.rm-orb-title { flex: none; font-size: 14px; line-height: 1.2; max-width: 126px; color: var(--ee-color-ink); -webkit-line-clamp: 3; }
+.rm-orb-node.is-selected .rm-orb-title { color: var(--ee-color-ink); }
+.rm-how { margin: 0; font-size: 14px; color: var(--ee-color-body); }
+.rm-chips { margin: 0 0 4px; }
+
+/* Outline: courses of a semester side by side when there is room */
+.rm-outline-list section { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); column-gap: 24px; align-items: start; }
+.rm-outline-sem { grid-column: 1 / -1; padding-bottom: 6px; border-bottom: 1px solid var(--ee-color-hairline); font-size: 14px; letter-spacing: 0; text-transform: none; }

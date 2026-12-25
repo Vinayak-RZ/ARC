@@ -16,11 +16,11 @@ def load_graph(root: Path) -> dict:
     path = graph_path(root)
     if not path.is_file():
         return {"nodes": {}, "edges": []}
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def save_graph(graph: dict, root: Path) -> None:
-    graph_path(root).write_text(json.dumps(graph, indent=2))
+    graph_path(root).write_text(json.dumps(graph, indent=2), encoding="utf-8")
 
 
 def upsert_node(graph: dict, node_id: str, kind: str, **meta: object) -> None:
