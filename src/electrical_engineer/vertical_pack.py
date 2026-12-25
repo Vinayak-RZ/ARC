@@ -32,14 +32,19 @@ def load_manifest() -> dict[str, Any]:
     return json.loads((repo_root() / MANIFEST_REL).read_text(encoding="utf-8"))
 
 
-def _mcp_command_block(arc_root: Path) -> dict[str, Any]:
+def _mcp_command_block(arc_root: Path, into: Path) -> dict[str, Any]:
+    """How an assistant starts Arc. The project is named: not every assistant starts servers in it."""
+    into = into.resolve()
+    # Settings in the home folder serve every project, so they cannot name one.
+    serve = ["mcp"] if into == Path.home().resolve() else ["mcp", "--project", str(into)]
     exe = shutil.which("electrical-engineer")
     if exe:
-        return {"command": exe, "args": ["mcp"]}
+        return {"command": exe, "args": serve}
     # ponytail: homework may only have the checkout + uv
     return {
         "command": "uv",
-        "args": ["run", "--directory", str(arc_root), "electrical-engineer", "mcp"],
+        # uv's --project keeps the working folder; --directory would move into Arc's own.
+        "args": ["run", "--project", str(arc_root), "electrical-engineer", *serve],
     }
 
 
@@ -249,14 +254,14 @@ def install_pack(into: Path, host: str = "all") -> list[Path]:
     arc_root = repo_root()
     manifest = load_manifest()
     # Every settings file is merged before the first write, so a refusal leaves the folder alone.
-    settings = [_merged_mcp(target, name, _mcp_command_block(arc_root)) for name in chosen]
+    settings = [_merged_mcp(target, name, _mcp_command_block(arc_root, target)) for name in chosen]
     written: list[Path] = []
     written.extend(install_agents(target, host=host))
     for name in chosen:
         written.extend(install_skills(target, name, arc_root, manifest))
     for path, text in settings:
         written.extend(write_keeping_backup(path, text))
-    rel_paths = [str(p.relative_to(target)) for p in written if BACKUP_MARK not in p.name]
+    rel_paths = [str(p.relative_to(target)) for p in written if not p.name.endswith(BACKUP_MARK)]
     written.append(write_state(target, arc_root, chosen, rel_paths))
     return written
 
@@ -284,12 +289,12 @@ def _current_digests(hosts: list[str]) -> dict[str, str]:
         return out
 
 
-def uninstall_pack(into: Path) -> tuple[list[Path], list[str]]:
-    """Remove what install added. Returns (removed files, files left alone and why)."""
+def uninstall_pack(into: Path) -> tuple[list[Path], list[str], list[Path]]:
+    """Remove what install added. Returns (removed files, files left alone and why, backups made)."""
     target = Path(into)
     state = state_path(target)
     if not state.is_file():
-        return [], []
+        return [], [], []
     data = _parse_settings(state, state.read_text(encoding="utf-8"), json.loads)
     listed, recorded = data.get("installed_paths"), data.get("sha256")
     rels = [str(r).replace("\\", "/") for r in listed] if isinstance(listed, list) else []
@@ -300,6 +305,7 @@ def uninstall_pack(into: Path) -> tuple[list[Path], list[str]]:
     inside = target.resolve()
     removed: list[Path] = []
     left: list[str] = []
+    backups: list[Path] = []
     settings: list[tuple[Path, str]] = []
     remove: list[Path] = []
     for rel in rels:
@@ -322,7 +328,7 @@ def uninstall_pack(into: Path) -> tuple[list[Path], list[str]]:
             remove.append(path)
     for path, text in settings:
         if text.strip():
-            write_keeping_backup(path, text)
+            backups += write_keeping_backup(path, text)[1:]
         else:
             remove.append(path)
     for path in remove:
@@ -337,7 +343,7 @@ def uninstall_pack(into: Path) -> tuple[list[Path], list[str]]:
     state.unlink()
     if state.parent.exists() and not any(state.parent.iterdir()):
         state.parent.rmdir()
-    return removed, left
+    return removed, left, backups
 
 
 def matlab_status() -> dict[str, Any]:
@@ -411,7 +417,7 @@ def smoke_contract(into: Path | None = None) -> dict[str, bool]:
             assert (target / ".cursor/skills/arc-ee/SKILL.md").is_file()
             assert (target / ".cursor/skills/arc-ee-web-verify/SKILL.md").is_file()
             assert (target / ".cursor/agents/ee-circuits.md").is_file()
-            removed, left = uninstall_pack(target)
+            removed, left, _backups = uninstall_pack(target)
             assert removed, "uninstall removed nothing"
             assert not left, left
             assert not state_path(target).exists()
