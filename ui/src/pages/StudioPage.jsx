@@ -37,7 +37,7 @@ const BUILD_ICON = { circuits: CircuitBoard, control: SlidersHorizontal, digital
 
 function BuildStudio({ studio, onOpen }) {
   return (
-    <article className="rv-studio" data-subject={bcSubject(studio.tab)} style={{ borderTop: "6px solid var(--bg)", borderRadius: 0 }}>
+    <article className="rv-studio" data-subject={bcSubject(studio.tab)}>
       <button type="button" className="rv-studio-thumb" onClick={onOpen} tabIndex={-1} aria-hidden="true">
         <img src={studio.preview} alt="" decoding="async" />
       </button>
@@ -134,7 +134,14 @@ export function StudioPage({ onNavigate }) {
       ) : name ? <h1 className="visually-hidden">{name}</h1> : null}
 
       {tab === "home" || tab === "diagrams" ? (
-        <div className="rv-studios">
+        <>
+          <div className="bc-page-stage" data-subject="machines">
+            <div className="bc-page-stage-in">
+              <h2 className="bc-page-stage-title">Studios.</h2>
+              <p className="bc-page-stage-lede">Build circuits, tune loops, design logic, and test power systems live on this machine.</p>
+            </div>
+          </div>
+          <div className="bc-page-body rv-studios">
           <section aria-labelledby="studio-build-heading">
             <div className="rv-panel-head">
               <h2 id="studio-build-heading">Build</h2>
@@ -151,7 +158,7 @@ export function StudioPage({ onNavigate }) {
             </div>
             <div className="rv-group-grid">
               {GROUPS.map((g) => (
-                <section key={g.title} className="rv-panel" aria-label={g.title}>
+                <section key={g.title} className="rv-panel" data-subject={bcSubject(g.title)} aria-label={g.title}>
                   <h3 className="rv-group-title">{g.title}</h3>
                   <ul className="rv-rows is-tight">
                     {g.tabs
@@ -173,7 +180,8 @@ export function StudioPage({ onNavigate }) {
               ))}
             </div>
           </section>
-        </div>
+          </div>
+        </>
       ) : null}
 
       {tab === "control" ? (

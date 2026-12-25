@@ -137,32 +137,53 @@ export function SolvePage({ onNavigate, onSaved }) {
   const missed = practice && !words.length ? again.map((id) => forms.find((f) => f.id === id && f.practice)).filter(Boolean) : [];
   return (
     <div className="page-column sv">
-      <h1>{practice ? "Practise" : "Solve with your own numbers"}</h1>
-      <p className="sv-lede">{practice ? "Pick a kind of problem. Arc makes up new numbers each time, and checks your answer." : "Pick a kind of problem. Arc works it out with a tested solver, no AI needed."}</p>
-      <div className="sv-tools">
-        <div className="rv-segmented" role="group" aria-label="What to do">
-          <button type="button" aria-pressed={!practice} onClick={() => onNavigate({ view: "solve" })}>Your own numbers</button>
-          <button type="button" aria-pressed={Boolean(practice)} onClick={() => onNavigate({ view: "solve", focus: "practice" })}>Practise</button>
-        </div>
-        {practice ? <button type="button" className="rv-link" onClick={() => onNavigate({ view: "solve", focus: "practice-mix" })}>Surprise me</button> : null}
-      </div>
-      <input className="rv-field sv-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search, for example relay or op-amp" aria-label="Search problems to solve" />
-      {missed.length ? (
-        <section className="sv-subject is-again" aria-label="To try again">
-          <h2>To try again</h2>
-          <div>
-            {missed.map((f) => <button key={f.id} type="button" onClick={() => onNavigate({ view: "solve", focus: `practice-${f.id}` })}>{f.title}</button>)}
-            <p>These went wrong last time. One leaves the list when you get a new question right first time. {missed.length > 1 ? <button type="button" className="rv-link" onClick={() => onNavigate({ view: "solve", focus: "practice-again" })}>Mix them</button> : null}</p>
+      <div className="bc-page-stage" data-subject={practice ? "power" : "circuits"}>
+        <div className="bc-page-stage-in">
+          <div className="bc-stage-pills">
+            <div className="rv-segmented" role="group" aria-label="What to do">
+              <button type="button" aria-pressed={!practice} onClick={() => onNavigate({ view: "solve" })}>Your own numbers</button>
+              <button type="button" aria-pressed={Boolean(practice)} onClick={() => onNavigate({ view: "solve", focus: "practice" })}>Practise</button>
+            </div>
+            {practice ? (
+              <button type="button" className="bc-btn" style={{ minHeight: 38, paddingInline: 16, fontSize: 14 }} onClick={() => onNavigate({ view: "solve", focus: "practice-mix" })}>
+                Surprise me
+              </button>
+            ) : null}
           </div>
-        </section>
-      ) : null}
-      {subjects.map((s) => (
-        <section key={s} className="sv-subject" data-subject={bcSubject(s)} aria-label={s}>
-          <h2>{s}</h2>
-          <div>{hits.filter((f) => f.subject === s).map((f) => <button key={f.id} type="button" onClick={() => onNavigate({ view: "solve", focus: practice ? `practice-${f.id}` : f.id })}>{f.title}</button>)}</div>
-        </section>
-      ))}
-      {hits.length ? null : <p className="sv-wait">Nothing matches that. Try one word, such as motor.</p>}
+          <h1>{practice ? "Practise" : "Solve with your own numbers"}</h1>
+          <p className="bc-page-stage-lede">
+            {practice
+              ? "Pick a kind of problem. Arc makes up new numbers each time, and checks your answer."
+              : "Pick a kind of problem. Arc works it out with a tested solver, no AI needed."}
+          </p>
+          <input
+            className="rv-field sv-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search, for example relay or op-amp"
+            aria-label="Search problems to solve"
+          />
+        </div>
+      </div>
+      <div className="bc-page-body">
+        {missed.length ? (
+          <section className="sv-subject is-again" data-subject="control" aria-label="To try again">
+            <h2>To try again</h2>
+            <div>
+              {missed.map((f) => <button key={f.id} type="button" onClick={() => onNavigate({ view: "solve", focus: `practice-${f.id}` })}>{f.title}</button>)}
+              <p>These went wrong last time. One leaves the list when you get a new question right first time. {missed.length > 1 ? <button type="button" className="rv-link" onClick={() => onNavigate({ view: "solve", focus: "practice-again" })}>Mix them</button> : null}</p>
+            </div>
+          </section>
+        ) : null}
+        {subjects.map((s) => (
+          <section key={s} className="sv-subject" data-subject={bcSubject(s)} aria-label={s}>
+            <h2>{s}</h2>
+            <div>{hits.filter((f) => f.subject === s).map((f) => <button key={f.id} type="button" onClick={() => onNavigate({ view: "solve", focus: practice ? `practice-${f.id}` : f.id })}>{f.title}</button>)}</div>
+          </section>
+        ))}
+        {hits.length ? null : <p className="sv-wait">Nothing matches that. Try one word, such as motor.</p>}
+      </div>
     </div>
   );
 }

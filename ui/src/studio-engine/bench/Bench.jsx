@@ -5,6 +5,7 @@ import { BENCH, asks, brief, fromSlider, inputs, opening, starts, toSlider } fro
 import { Picture } from "./pictures.jsx";
 import "../../explore/kit/explore.css";
 import "./bench.css";
+import { bcSubject, useStageTopBar } from "../../bcSubject.js";
 
 /** One value: type it, or drag it. While the typing is not a number yet, the last good value stays. */
 function Value({ f, value, onChange }) {
@@ -64,15 +65,19 @@ export function Bench({ studio, onNavigate }) {
     return () => { clearTimeout(wait); stop.abort(); };
   }, [studio, kindId, body]);
 
+  const subjectKey = bcSubject(studio);
+  useEffect(useStageTopBar(subjectKey), [subjectKey]);
   const now = answer?.kindId === kindId ? answer : null;
   return (
     <div className="bn">
-      <h1 className="visually-hidden">{title}</h1>
-      {ids.length > 1 ? (
-        <div className="bn-kinds" role="group" aria-label="What to study">
-          {ids.map((k) => <button key={k} type="button" className={k === kindId ? "chip is-pressed" : "chip"} aria-pressed={k === kindId} onClick={() => { setProblem(""); setKindId(k); }}>{kinds[k].name}</button>)}
-        </div>
-      ) : null}
+      <div className="bn-bc-header" data-subject={subjectKey}>
+        <h1>{title}</h1>
+        {ids.length > 1 ? (
+          <div className="bn-kinds" role="group" aria-label="What to study">
+            {ids.map((k) => <button key={k} type="button" className={k === kindId ? "chip is-pressed" : "chip"} aria-pressed={k === kindId} onClick={() => { setProblem(""); setKindId(k); }}>{kinds[k].name}</button>)}
+          </div>
+        ) : null}
+      </div>
       <section className="bn-side" aria-label="Values">
         {asks(kind).map((f) => <Value key={`${kindId}-${f.key}`} f={f} value={values[f.key]} onChange={(v) => change({ [f.key]: v })} />)}
         <button type="button" className="rv-link bn-reset" onClick={() => change(starts(kind))}>Back to the starting values</button>

@@ -44,7 +44,7 @@ export function Sidebar({ onNavigate, settingsTab = "agents" }) {
           aria-label="Arc home"
           onClick={() => onNavigate({ view: "home" })}
         >
-          <ArcMascot className="brand-mark brand-mascot" size={28} label="Arc" mode="ambient" live />
+          <span className="bc-sidebar-logo"><ArcMascot className="brand-mark brand-mascot" size={24} label="Arc" mode="ambient" live /></span>
           <span className="sidebar-label sidebar-brand-name">Arc</span>
         </button>
         <button

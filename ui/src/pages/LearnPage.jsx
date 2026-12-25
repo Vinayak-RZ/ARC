@@ -82,60 +82,52 @@ export function LearnSkeleton() {
 }
 
 function SubjectCard({ subj, onOpenSubject }) {
+  const subjectKey = bcSubject(subj.pack || subj.title);
+  const resources = (subj.notes || []).filter((n) => n.available).length;
   return (
     <button
       key={subj.id}
       type="button"
       className="learn-subject-card"
-      data-subject={bcSubject(subj.pack || subj.title)}
+      data-subject={subjectKey}
       onClick={() => onOpenSubject(subj.id)}
     >
-      <span className="learn-code-label">
-        {subj.code || "No course code"}
-      </span>
-      <strong className="learn-subject-title">{subj.title}</strong>
-      {subj.pack ? <span className="tag">{packLabel(subj.pack)}</span> : null}
-      {(() => {
-        const resources = (subj.notes || []).filter((n) => n.available).length;
-        return (
-          <span className={resources ? "learn-source provided" : "learn-source inferred"}>
-            {resources ? (
-              <>
-                <BookMarked size={14} strokeWidth={1.5} aria-hidden /> {resources} study{" "}
-                {resources === 1 ? "resource" : "resources"}
-              </>
-            ) : (
-              <>
-                <Compass size={14} strokeWidth={1.5} aria-hidden />{" "}
-                {subj.source === "provided" ? "Syllabus only" : "Inferred syllabus"}
-              </>
-            )}
-          </span>
-        );
-      })()}
-      {subj.progress?.done > 0 ? (
-      <div className="learn-progress">
-        <div
-          className="learn-progress-bar"
-          role="progressbar"
-          aria-valuenow={subj.progress?.done || 0}
-          aria-valuemin={0}
-          aria-valuemax={subj.progress?.total || 0}
-        >
-          <span
-            style={{
-              width:
-                subj.progress?.total > 0
-                  ? `${(100 * subj.progress.done) / subj.progress.total}%`
-                  : "0%",
-            }}
-          />
-        </div>
-        <span className="hint">
-          {`${subj.progress?.done || 0} / ${subj.progress.total} topics`}
+      <div className="bc-course-head">
+        <span className="learn-code-label">
+          {subj.code || "No course code"}
         </span>
+        <strong className="learn-subject-title">{subj.title}</strong>
       </div>
-      ) : null}
+      <div className="bc-course-body">
+        {subj.pack ? <span className="tag" style={{ width: "fit-content" }}>{packLabel(subj.pack)}</span> : null}
+        <span className={resources ? "learn-source provided" : "learn-source inferred"}>
+          {resources ? (
+            <>
+              <BookMarked size={14} strokeWidth={1.5} aria-hidden /> {resources} study{" "}
+              {resources === 1 ? "resource" : "resources"}
+            </>
+          ) : (
+            <>
+              <Compass size={14} strokeWidth={1.5} aria-hidden />{" "}
+              {subj.source === "provided" ? "Syllabus only" : "Inferred syllabus"}
+            </>
+          )}
+        </span>
+        {subj.progress?.done > 0 ? (
+          <div className="learn-progress">
+            <div
+              className="learn-progress-bar"
+              role="progressbar"
+              aria-valuenow={subj.progress.done}
+              aria-valuemin={0}
+              aria-valuemax={subj.progress.total}
+            >
+              <span style={{ width: `${Math.round((subj.progress.done / subj.progress.total) * 100)}%` }} />
+            </div>
+            <span>{subj.progress.done} of {subj.progress.total}</span>
+          </div>
+        ) : null}
+      </div>
     </button>
   );
 }
@@ -182,119 +174,134 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
   const withMaterial = (semester?.subjects || []).filter(hasMaterial);
   const syllabusOnly = (semester?.subjects || []).filter((x) => !hasMaterial(x));
 
+  const stageSubject = tab === "revision" ? "maths" : tab === "explore" ? "signals" : "circuits";
+
   return (
-    <div className="page-column learn-page">
-      <div className="learn-sticky">
-      <PageHeader
-        className="learn-header"
-        title="Learn"
-      />
-
-      <div className="learn-toolbar">
-        <div className="rv-segmented" role="tablist" aria-label="Learn sections">
-          <button type="button" role="tab" aria-selected={tab === "semesters"} onClick={() => onNavigate?.({ view: "learn" })}>
-            Semesters
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "explore"} onClick={() => onNavigate?.({ view: "learn", tab: "explore" })}>
-            Explore
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
-            Revision map
-          </button>
-        </div>
-        {tab === "revision" ? (
-          <div className="rv-segmented" role="group" aria-label="View">
-            {views.map((v) => (
-              <button key={v.id} type="button" aria-pressed={viewMode === v.id} onClick={() => pickView(v.id)}>
-                {v.label}
+    <div className="page-column learn-page bc-learn-full">
+      <div className={`bc-page-stage${tab === "revision" ? " bc-page-stage-tight" : ""}`} data-subject={stageSubject}>
+        <div className="bc-page-stage-in">
+          <div className="bc-stage-pills">
+            <div className="rv-segmented" role="tablist" aria-label="Learn sections">
+              <button type="button" role="tab" aria-selected={tab === "semesters"} onClick={() => onNavigate?.({ view: "learn" })}>
+                Semesters
               </button>
-            ))}
-          </div>
-        ) : null}
-
-      {tab === "semesters" && !failed ? (
-      <div
-        className="learn-semester-rail"
-        role="tablist"
-        aria-label="Semesters"
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-          e.preventDefault();
-          const next = e.key === "ArrowRight" ? Math.min(8, sem + 1) : Math.max(1, sem - 1);
-          setSem(next);
-        }}
-      >
-        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="tab"
-            aria-selected={sem === n}
-            tabIndex={sem === n ? 0 : -1}
-            className={sem === n ? "chip is-pressed" : "chip"}
-            onClick={() => setSem(n)}
-          >
-            Sem {n}
-            {n === current ? (
-              <span className="learn-now">
-                Now
-              </span>
+              <button type="button" role="tab" aria-selected={tab === "explore"} onClick={() => onNavigate?.({ view: "learn", tab: "explore" })}>
+                Explore
+              </button>
+              <button type="button" role="tab" aria-selected={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
+                Revision map
+              </button>
+            </div>
+            {tab === "revision" ? (
+              <div className="rv-segmented" role="group" aria-label="View">
+                {views.map((v) => (
+                  <button key={v.id} type="button" aria-pressed={viewMode === v.id} onClick={() => pickView(v.id)}>
+                    {v.label}
+                  </button>
+                ))}
+              </div>
             ) : null}
-          </button>
-        ))}
-      </div>
-      ) : null}
+          </div>
 
-      </div>
+          {tab === "revision" ? (
+            <h1 className="visually-hidden">Learn</h1>
+          ) : tab === "explore" ? (
+            <>
+              <h1 className="bc-page-stage-title">{focus ? "Explore" : "Drag to learn."}</h1>
+              {!focus ? (
+                <p className="bc-page-stage-lede">Short lessons you learn by dragging things. Each one asks a few questions and takes a few minutes.</p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <h1 className="bc-page-stage-title">Learn</h1>
+              {!failed ? (
+                <div
+                  className="bc-sem-rail"
+                  role="tablist"
+                  aria-label="Semesters"
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                    e.preventDefault();
+                    const next = e.key === "ArrowRight" ? Math.min(8, sem + 1) : Math.max(1, sem - 1);
+                    setSem(next);
+                  }}
+                >
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="tab"
+                      aria-selected={sem === n}
+                      tabIndex={sem === n ? 0 : -1}
+                      className={sem === n ? "chip is-pressed" : "chip"}
+                      onClick={() => setSem(n)}
+                    >
+                      Sem {n}
+                      {n === current ? <span className="learn-now">Now</span> : null}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
 
       {tab === "explore" ? (
-        <ExplorePage lessonId={focus} onNavigate={onNavigate} />
+        <div className="bc-page-body">
+          <ExplorePage lessonId={focus} onNavigate={onNavigate} />
+        </div>
       ) : tab === "formulas" ? (
-        <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
-          <FormulaSheet subjectId={focus} onNavigate={onNavigate} />
-        </Suspense>
+        <div className="bc-page-body">
+          <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
+            <FormulaSheet subjectId={focus} onNavigate={onNavigate} />
+          </Suspense>
+        </div>
       ) : tab === "paper" ? (
-        <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
-          <PracticePaper focus={focus} onNavigate={onNavigate} />
-        </Suspense>
+        <div className="bc-page-body">
+          <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
+            <PracticePaper focus={focus} onNavigate={onNavigate} />
+          </Suspense>
+        </div>
       ) : tab === "revision" ? (
         <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
           <RevisionMap onNavigate={onNavigate} focus={focus} viewMode={viewMode} />
         </Suspense>
-      ) : failed ? (
-        <MascotState kind="error" title="Your courses did not load" actionLabel="Try again" onAction={reload} />
-      ) : !semester?.subjects?.length ? (
-        <p className="hint">No subjects listed for this semester.</p>
       ) : (
-        <>
-          {withMaterial.length ? (
-            <div className="learn-subject-grid">
-              {withMaterial.map((subj) => (
-                <SubjectCard key={subj.id} subj={subj} onOpenSubject={onOpenSubject} />
-              ))}
-            </div>
-          ) : null}
-          {syllabusOnly.length ? (
-            <section className="learn-muted-group" aria-label="Syllabus only">
-              <h2 className="learn-group-label">Syllabus only</h2>
-              <div className="learn-subject-grid">
-                {syllabusOnly.map((subj) => (
-                  <SubjectCard key={subj.id} subj={subj} onOpenSubject={onOpenSubject} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-        </>
+        <div className="bc-page-body">
+          {failed ? (
+            <MascotState kind="error" title="Your courses did not load" actionLabel="Try again" onAction={reload} />
+          ) : !semester?.subjects?.length ? (
+            <p className="hint">No subjects listed for this semester.</p>
+          ) : (
+            <>
+              {withMaterial.length ? (
+                <div className="learn-subject-grid">
+                  {withMaterial.map((subj) => (
+                    <SubjectCard key={subj.id} subj={subj} onOpenSubject={onOpenSubject} />
+                  ))}
+                </div>
+              ) : null}
+              {syllabusOnly.length ? (
+                <section className="learn-muted-group" aria-label="Syllabus only">
+                  <h2 className="learn-group-label">Syllabus only</h2>
+                  <div className="learn-subject-grid">
+                    {syllabusOnly.map((subj) => (
+                      <SubjectCard key={subj.id} subj={subj} onOpenSubject={onOpenSubject} />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </>
+          )}
+          <p className="learn-footer">
+            <button type="button" className="rv-link" onClick={onOpenAchievements}>
+              Achievements
+            </button>
+          </p>
+        </div>
       )}
-
-      {tab === "semesters" ? (
-      <p className="learn-footer">
-        <button type="button" className="rv-link" onClick={onOpenAchievements}>
-          Achievements
-        </button>
-      </p>
-      ) : null}
     </div>
   );
 }

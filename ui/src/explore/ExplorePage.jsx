@@ -4,6 +4,7 @@ import { useForms } from "../solve/useForms.js";
 import { isFinished, LessonId, useDone } from "./progress.js";
 import { lessonAreas, lessonById } from "./registry.js";
 import "./kit/explore.css";
+import { bcSubject } from "../bcSubject.js";
 
 /** The small line drawing on a lesson's card. */
 export function LessonArt({ art }) {
@@ -19,7 +20,7 @@ export function LessonArt({ art }) {
 export function LessonLink({ lesson, onNavigate }) {
   const finished = isFinished(useDone(), lesson.id);
   return (
-    <button type="button" className="cx-lesson" onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: lesson.id })}>
+    <button type="button" className="cx-lesson" data-subject={bcSubject(lesson.area)} onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: lesson.id })}>
       <LessonArt art={lesson.art} />
       <span>
         <strong>{lesson.title}</strong>
@@ -71,7 +72,7 @@ export function ExplorePage({ lessonId, onNavigate }) {
       </div>
       {areas.length ? null : <p className="cx-none" role="status">No lesson on “{find}” yet. <button type="button" className="rv-link" onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>Look on the revision map</button></p>}
       {areas.map(({ area, lessons }) => (
-        <section key={area} className="cx-area-list" aria-label={area}>
+        <section key={area} className="cx-area-list" data-subject={bcSubject(area)} aria-label={area}>
           <h2>{area}</h2>
           <div>{lessons.map((l) => <LessonLink key={l.id} lesson={l} onNavigate={onNavigate} />)}</div>
         </section>

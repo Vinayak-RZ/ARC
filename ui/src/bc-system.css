@@ -1,6 +1,8 @@
-/* Arc Big colour design system layer (Dec 2026).
+/* Arc Big colour unified design system (Dec 2026).
    Canonical source: docs/design/big-colour/bc.css.
-   Pill buttons/chips/nav, square panels/tiles/stages, 12px inputs, flat solid subject colours, Geist ink #1b2430. */
+   #1b2430 ink chrome (sidebar + mobile nav), seamless stage-matched topbar,
+   pill buttons/chips/tabs/nav, square (0px) panels/tiles/stages, 12px inputs,
+   zero faint gridlines, zero drop shadows, flat solid subject colours. */
 
 :root {
   --bc-ink: #1b2430;
@@ -73,20 +75,20 @@
 
 /* Settled Big colour subject palette (exact values from docs/design/big-colour/bc.css). */
 [data-subject] { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
-[data-subject="circuits"]    { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
-[data-subject="electronics"] { --bg: #17706f; --on: #ffffff; --hi: #ffe08a; --block: #125a59; }
-[data-subject="signals"]     { --bg: #dc6d34; --on: #1b2430; --hi: #ffffff; --block: #e8a07a; }
-[data-subject="control"]     { --bg: #b93832; --on: #ffffff; --hi: #ffd9a0; --block: #942d28; }
-[data-subject="machines"]    { --bg: #2f7340; --on: #ffffff; --hi: #ffe27a; --block: #265c33; }
-[data-subject="power"]       { --bg: #ffc53d; --on: #1b2430; --hi: #8f1f1a; --block: #ffd982; }
-[data-subject="pe"]          { --bg: #80502f; --on: #ffffff; --hi: #ffcf8a; --block: #664026; }
+[data-subject="circuits"]          { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
+[data-subject="electronics"]       { --bg: #17706f; --on: #ffffff; --hi: #ffe08a; --block: #125a59; }
+[data-subject="signals"]           { --bg: #dc6d34; --on: #1b2430; --hi: #ffffff; --block: #e8a07a; }
+[data-subject="control"]           { --bg: #b93832; --on: #ffffff; --hi: #ffd9a0; --block: #942d28; }
+[data-subject="machines"]          { --bg: #2f7340; --on: #ffffff; --hi: #ffe27a; --block: #265c33; }
+[data-subject="power"]             { --bg: #ffc53d; --on: #1b2430; --hi: #8f1f1a; --block: #ffd982; }
+[data-subject="pe"]                { --bg: #80502f; --on: #ffffff; --hi: #ffcf8a; --block: #664026; }
 [data-subject="power_electronics"] { --bg: #80502f; --on: #ffffff; --hi: #ffcf8a; --block: #664026; }
-[data-subject="measure"]     { --bg: #4a596c; --on: #ffffff; --hi: #8fd4ff; --block: #3b4756; }
-[data-subject="measurements"]{ --bg: #4a596c; --on: #ffffff; --hi: #8fd4ff; --block: #3b4756; }
-[data-subject="maths"]       { --bg: #6c5ba8; --on: #ffffff; --hi: #ffd77a; --block: #564986; }
-[data-subject="comms"]       { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
-[data-subject="em"]          { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
-[data-subject="ml"]          { --bg: #56671f; --on: #ffffff; --hi: #ffd36b; --block: #455219; }
+[data-subject="measure"]           { --bg: #4a596c; --on: #ffffff; --hi: #8fd4ff; --block: #3b4756; }
+[data-subject="measurements"]      { --bg: #4a596c; --on: #ffffff; --hi: #8fd4ff; --block: #3b4756; }
+[data-subject="maths"]             { --bg: #6c5ba8; --on: #ffffff; --hi: #ffd77a; --block: #564986; }
+[data-subject="comms"]             { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
+[data-subject="em"]                { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
+[data-subject="ml"]                { --bg: #56671f; --on: #ffffff; --hi: #ffd36b; --block: #455219; }
 [data-subject] {
   --tint: color-mix(in srgb, #fff 72%, var(--bg));
   --shade: color-mix(in srgb, var(--bg) 55%, var(--bc-ink));
@@ -94,6 +96,24 @@
 }
 [data-subject="signals"] { --tint: #f0925f; }
 [data-subject="machines"] { --alt: #e07a3f; }
+
+/* ---- Kill faint background graph-paper gridlines globally ---- */
+.page-column,
+.product-workspace,
+.product-main,
+.learn-page,
+.studio-page,
+.rv-studios,
+.problems-page,
+.workspaces-page,
+.settings-page,
+.sv,
+.cx-page,
+.learn-sticky,
+.learn-toolbar,
+.rm-root {
+  background-image: none !important;
+}
 
 /* ---- Shared Big colour controls ---- */
 .bc-btn {
@@ -107,12 +127,12 @@
   border-radius: 999px;
   background: var(--bc-ink);
   color: #ffffff;
-  font: 600 16px/1 var(--bc-font);
+  font: 650 16px/1 var(--bc-font);
   letter-spacing: -0.01em;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform var(--bc-fast) var(--bc-ease), opacity var(--bc-fast) var(--bc-ease);
+  transition: transform var(--bc-fast) var(--bc-ease), opacity var(--bc-fast) var(--bc-ease), background var(--bc-fast) var(--bc-ease);
 }
 .bc-btn:hover:not(:disabled) { transform: translateY(-1px); opacity: 0.94; }
 .bc-btn:active:not(:disabled) { transform: translateY(0); }
@@ -124,71 +144,223 @@
 .bc-btn.is-outline { background: transparent; color: currentColor; border: 2px solid currentColor; }
 .bc-btn.is-ghost { background: transparent; color: var(--ee-color-ink); border: 1.5px solid var(--ee-color-hairline-strong); }
 
-/* ---- Shell & Navigation (Big colour geometry: square frames, pill items, flat ink) ---- */
+/* ---- Big colour #1b2430 ink Sidebar ---- */
 .product-sidebar,
 .product-icon-rail {
-  background: var(--ee-color-surface-card);
-  border-right: 1px solid var(--ee-color-hairline);
-  box-shadow: none;
+  background: #1b2430 !important;
+  color: #ffffff !important;
+  border-right: 0 !important;
+  box-shadow: none !important;
+}
+:root[data-theme="dark"] .product-sidebar,
+:root[data-theme="dark"] .product-icon-rail {
+  background: #111821 !important;
+  border-right: 1px solid #263345 !important;
+}
+.sidebar-head {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.bc-sidebar-logo {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+.sidebar-brand-btn {
+  color: #ffffff !important;
 }
 .sidebar-brand-name {
   font-family: var(--bc-font);
   font-weight: 800;
+  font-size: 20px;
   letter-spacing: -0.03em;
+  color: #ffffff !important;
+}
+.sidebar-toggle {
+  color: rgba(255, 255, 255, 0.78) !important;
+  border-radius: 999px !important;
+}
+.sidebar-toggle:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
 }
 .sidebar-nav-item {
   border-radius: 999px !important;
   font-weight: 600;
+  color: rgba(255, 255, 255, 0.86) !important;
   transition: background 120ms, color 120ms;
 }
-.sidebar-nav-item[aria-current="page"] {
-  background: var(--bc-ink) !important;
+.sidebar-nav-item:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
   color: #ffffff !important;
 }
-:root[data-theme="dark"] .sidebar-nav-item[aria-current="page"] {
+.sidebar-nav-item[aria-current="page"] {
   background: #ffffff !important;
-  color: var(--bc-ink) !important;
+  color: #1b2430 !important;
+  font-weight: 700 !important;
 }
+.sidebar-nav-item:focus-visible,
+.sidebar-brand-btn:focus-visible,
+.sidebar-toggle:focus-visible {
+  outline: 3px solid #ffd77a !important;
+  outline-offset: 2px !important;
+}
+.sidebar-foot {
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+/* ---- Big colour #1b2430 ink Mobile Bottom Nav ---- */
+.mobile-bottom-nav {
+  background: #1b2430 !important;
+  color: #ffffff !important;
+  border-top: 0 !important;
+  box-shadow: none !important;
+  height: 60px !important;
+  padding-inline: 6px !important;
+}
+:root[data-theme="dark"] .mobile-bottom-nav {
+  background: #111821 !important;
+  border-top: 1px solid #263345 !important;
+}
+.mobile-bottom-nav-item {
+  border-radius: 999px !important;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78) !important;
+  padding: 5px 6px !important;
+  gap: 2px !important;
+}
+.mobile-bottom-nav-item[aria-current="page"] {
+  background: #ffffff !important;
+  color: #1b2430 !important;
+  font-weight: 700 !important;
+}
+.mobile-bottom-nav-item:focus-visible {
+  outline: 2px solid #ffd77a !important;
+  outline-offset: 1px !important;
+}
+
+/* ---- Seamless stage-matched TopBar ---- */
 .app-topbar {
   background: var(--ee-color-surface-card);
   border-bottom: 1px solid var(--ee-color-hairline);
   box-shadow: none;
 }
 .product-shell.is-bc-bleed .app-topbar {
-  background: var(--bc-topbar-bg, #285fc5);
-  color: var(--bc-topbar-on, #ffffff);
-  border-bottom-color: rgba(255, 255, 255, 0.14);
+  background: var(--bc-topbar-bg, #285fc5) !important;
+  color: var(--bc-topbar-on, #ffffff) !important;
+  border-bottom: 0 !important;
 }
 .product-shell.is-bc-bleed .app-topbar .app-topbar-crumb,
 .product-shell.is-bc-bleed .app-topbar .breadcrumb-current,
+.product-shell.is-bc-bleed .app-topbar .breadcrumb-link,
+.product-shell.is-bc-bleed .app-topbar .breadcrumb-sep,
 .product-shell.is-bc-bleed .app-topbar .app-topbar-icon,
 .product-shell.is-bc-bleed .app-topbar a,
 .product-shell.is-bc-bleed .app-topbar button {
   color: var(--bc-topbar-on, #ffffff) !important;
 }
 .product-shell.is-bc-bleed .app-topbar .app-topbar-icon:hover,
-.product-shell.is-bc-bleed .app-topbar a:hover {
-  background: rgba(255, 255, 255, 0.14);
+.product-shell.is-bc-bleed .app-topbar a:hover,
+.product-shell.is-bc-bleed .app-topbar .breadcrumb-link:hover {
+  background: rgba(128, 128, 128, 0.16);
 }
-.product-shell.is-bc-bleed.is-bc-roadmap .app-topbar {
-  --bc-topbar-bg: #6c5ba8;
-  --bc-topbar-on: #ffffff;
-}
+.product-shell.is-bc-bleed.is-bc-home    { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-learn   { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-explore { --bc-topbar-bg: #dc6d34; --bc-topbar-on: #1b2430; }
+.product-shell.is-bc-bleed.is-bc-roadmap { --bc-topbar-bg: #6c5ba8; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-solve   { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-practise{ --bc-topbar-bg: #ffc53d; --bc-topbar-on: #1b2430; }
+.product-shell.is-bc-bleed.is-bc-studios { --bc-topbar-bg: #2f7340; --bc-topbar-on: #ffffff; }
+
 .product-workspace.is-bleed {
   padding: 0 !important;
   overflow-x: clip;
+  background: var(--ee-color-canvas);
 }
-.mobile-bottom-nav {
-  background: var(--ee-color-surface-card);
-  border-top: 1px solid var(--ee-color-hairline);
-  box-shadow: none;
+
+/* ---- Kill ALL legacy .rv-segmented pale-grey boxes; use crisp Big colour pills ---- */
+.rv-segmented {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
 }
-.mobile-bottom-nav-item {
-  border-radius: 999px;
-  font-weight: 600;
+.rv-segmented button {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 36px !important;
+  padding: 0 16px !important;
+  border: 1.5px solid var(--ee-color-hairline-strong) !important;
+  border-radius: 999px !important;
+  background: var(--ee-color-surface-card) !important;
+  color: var(--ee-color-ink) !important;
+  font: 600 14px/1 var(--bc-font) !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 120ms, border-color 120ms, color 120ms;
 }
-.mobile-bottom-nav-item[aria-current="page"] {
-  color: var(--ee-color-primary);
+.rv-segmented button + button {
+  border-left: 1.5px solid var(--ee-color-hairline-strong) !important;
+}
+.rv-segmented button:hover {
+  border-color: var(--ee-color-ink) !important;
+  background: var(--ee-color-surface-soft) !important;
+}
+.rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: #1b2430 !important;
+  border-color: #1b2430 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+:root[data-theme="dark"] .rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #1b2430 !important;
+}
+
+/* Pills sitting directly ON a Big colour stage band (Learn, Roadmap, Explore, Solve, Bench) */
+.bc-stage-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+.bc-stage-pills .rv-segmented button {
+  background: transparent !important;
+  color: var(--on, #ffffff) !important;
+  border: 2px solid color-mix(in srgb, var(--on, #ffffff) 46%, transparent) !important;
+  min-height: 38px !important;
+  padding: 0 16px !important;
+  font-weight: 650 !important;
+}
+.bc-stage-pills .rv-segmented button:hover {
+  background: color-mix(in srgb, var(--on, #ffffff) 14%, transparent) !important;
+  border-color: var(--on, #ffffff) !important;
+}
+.bc-stage-pills .rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: var(--on, #ffffff) !important;
+  border-color: var(--on, #ffffff) !important;
+  color: var(--bg, #1b2430) !important;
+  font-weight: 750 !important;
+}
+/* High contrast active pill on bright orange / yellow stages */
+[data-subject="signals"] .bc-stage-pills .rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]),
+[data-subject="power"] .bc-stage-pills .rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: #1b2430 !important;
+  border-color: #1b2430 !important;
+  color: #ffffff !important;
 }
 
 /* ---- Buttons, Chips, Panels, Inputs across the entire app ---- */
@@ -197,12 +369,12 @@
 .rv-chip,
 .chip,
 .tag,
-.learn-semester-chip,
-.rm-seg-mini button,
-.rv-segmented button,
-.rv-badge,
 .app-topbar-icon,
-.studio-back-btn {
+.studio-back-btn,
+.ws-filter,
+.ws-chip,
+.rm-seg-mini button,
+.rv-badge {
   border-radius: 999px !important;
   box-shadow: none !important;
 }
@@ -235,25 +407,47 @@
   background: var(--ee-color-surface-soft) !important;
 }
 
-/* Panels, cards, tiles and stages are square (0px radius), flat, zero shadows */
+/* Square (0px), flat, zero shadows on every panel/card/tile/stage */
 .rv-panel,
 .learn-subject-card,
 .sv-panel,
 .sv-subject button,
 .rv-card,
 .rv-shot,
+.rv-studio,
+.rv-studio-thumb,
 .ws-card,
 .ws-panel,
+.ws-file,
+.ws-row,
 .pr-card,
 .pd-panel,
 .st-card,
 .st-tile,
-.bn-panel,
+.bn-wrap > *,
+.bn-controls,
+.bn-stage,
+.bn-card,
+.bn-side,
+.bn-main,
+.bn-picture,
+.bn-plot-box,
+.cx-lesson,
+.cx-card,
 .ex-card,
 .fs-card,
 .pp-card,
 .settings-panel,
-.setup-guide {
+.setup-guide,
+.rm-concept-panel,
+.rd-aside,
+.rm-formula,
+.learn-explore-card,
+.learn-lesson-card,
+.learn-topic-card,
+.learn-topic-list,
+.learn-outline,
+.rm-toolbar {
   border-radius: 0px !important;
   box-shadow: none !important;
 }
@@ -270,7 +464,9 @@ textarea,
 .rv-field,
 .rv-select,
 .sv-search,
-.rm-search input {
+.rm-search input,
+.bn-value input,
+.bn-value select {
   border-radius: 12px !important;
   box-shadow: none !important;
 }
@@ -281,217 +477,362 @@ textarea,
   outline-offset: 2px;
 }
 
-/* ---- Big colour section banner helper for inner pages ---- */
-.bc-stage-band {
+/* ---- Full-bleed Big colour Stage Header for Learn, Explore, Solve, Practise, Studios, Subject, Bench ---- */
+.bc-page-stage {
+  width: 100%;
   background: var(--bg, #285fc5);
   color: var(--on, #ffffff);
-  padding: clamp(24px, 4vw, 44px) clamp(18px, 3.6vw, 40px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px 32px;
-  border-radius: 0;
+  padding: clamp(16px, 2.4vw, 28px) clamp(18px, 3.8vw, 48px) clamp(22px, 3vw, 34px);
 }
-.bc-stage-band h2,
-.bc-stage-band-title {
+.bc-page-stage-in {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.bc-page-stage h1,
+.bc-page-stage h2,
+.bc-page-stage-title {
   margin: 0;
   font-family: var(--bc-font);
-  font-size: clamp(28px, 4.2vw, 52px);
+  font-size: clamp(34px, 5vw, 66px);
   font-weight: 700;
-  line-height: 0.98;
-  letter-spacing: -0.04em;
-  color: var(--on, #ffffff);
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+  color: var(--on, #ffffff) !important;
 }
-.bc-stage-band p {
-  margin: 8px 0 0;
-  max-width: 52ch;
-  font-size: 16px;
-  line-height: 1.45;
-  color: var(--on, #ffffff);
+.bc-page-stage-lede {
+  margin: 0;
+  max-width: 56ch;
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.42;
+  color: var(--on, #ffffff) !important;
   opacity: 0.94;
 }
-.bc-stage-band-eyebrow {
-  display: inline-block;
-  margin-bottom: 8px;
-  font-size: 13px;
+.bc-page-stage-tight {
+  padding-bottom: 14px;
+}
+.bc-page-stage .rv-field,
+.bc-page-stage input[type="search"] {
+  background: #ffffff !important;
+  color: #1b2430 !important;
+  border: 0 !important;
+  min-height: 46px;
+  padding: 0 16px;
+  font-size: 16px;
+  width: min(100%, 420px);
+}
+.bc-page-stage .bc-btn.is-white { color: #1b2430 !important; }
+.bc-page-stage .page-eyebrow {
+  color: var(--on, #ffffff) !important;
+  opacity: 0.9;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--hi, #ffd77a);
+  font-size: 13px;
 }
-.bc-stage-band .bc-stage-band-actions {
+.bc-page-stage .rv-link {
+  color: var(--on, #ffffff) !important;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.bc-page-body {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(24px, 3vw, 36px) clamp(18px, 3.8vw, 48px) 64px;
+}
+
+/* ---- Legacy .bc-stage-band helper (kept for SubjectPage compatibility) ---- */
+.bc-stage-band {
+  width: 100%;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  padding: clamp(22px, 3.6vw, 42px) clamp(18px, 3.8vw, 48px);
+  border-radius: 0;
+}
+.bc-stage-band h1,
+.bc-stage-band .page-eyebrow,
+.bc-stage-band .rv-link {
+  color: var(--on, #ffffff) !important;
+}
+.bc-stage-band .bc-btn.is-white {
+  color: #1b2430 !important;
+}
+.bc-stage-band .learn-subject-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 12px;
 }
 
-/* ---- Learn page Big colour polish ---- */
+/* ---- Learn -> Semesters: Big colour semester pills + bold coloured course tiles ---- */
+.bc-sem-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bc-sem-rail .chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  background: transparent;
+  color: #ffffff;
+  font-weight: 650;
+  font-size: 14px;
+  gap: 6px;
+}
+.bc-sem-rail .chip:hover {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+.bc-sem-rail .chip.is-pressed {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1b2430;
+  font-weight: 800;
+}
+.bc-sem-rail .learn-now {
+  background: #ffd77a;
+  color: #1b2430;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 .learn-subject-grid {
-  gap: 0 !important;
-  border-top: 1px solid var(--ee-color-hairline);
-  border-left: 1px solid var(--ee-color-hairline);
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important;
+  gap: 16px !important;
+  border: 0 !important;
 }
 .learn-subject-card {
-  border: 0 !important;
-  border-right: 1px solid var(--ee-color-hairline) !important;
-  border-bottom: 1px solid var(--ee-color-hairline) !important;
-  border-top: 5px solid var(--ee-color-primary) !important;
-  padding: 22px 20px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  padding: 0 !important;
   background: var(--ee-color-surface-card) !important;
-  transition: background 120ms, transform 120ms;
-}
-.learn-subject-card[data-subject] {
-  border-top-color: var(--bg) !important;
+  text-align: left !important;
+  overflow: hidden !important;
+  transition: transform 140ms var(--bc-ease), border-color 140ms;
 }
 .learn-subject-card:hover {
-  background: var(--ee-color-surface-soft) !important;
+  border-color: var(--ee-color-ink) !important;
+  transform: translateY(-2px);
 }
-.learn-subject-title {
-  font-size: 20px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.025em !important;
-  line-height: 1.15 !important;
+.bc-course-head {
+  width: 100%;
+  padding: 18px 20px 20px;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 112px;
 }
-.learn-code-label {
+.bc-course-head .learn-code-label {
   font-family: var(--bc-mono);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--on, #ffffff) !important;
+  opacity: 0.9;
 }
-.learn-semester-rail button[aria-pressed="true"],
-.learn-tabs [role="tab"][aria-selected="true"] {
-  background: var(--bc-ink) !important;
-  color: #ffffff !important;
-  border-color: var(--bc-ink) !important;
-  border-radius: 999px !important;
+.bc-course-head .learn-subject-title {
+  font-size: 21px !important;
+  font-weight: 750 !important;
+  line-height: 1.12 !important;
+  letter-spacing: -0.025em !important;
+  color: var(--on, #ffffff) !important;
 }
-:root[data-theme="dark"] .learn-semester-rail button[aria-pressed="true"],
-:root[data-theme="dark"] .learn-tabs [role="tab"][aria-selected="true"] {
-  background: #ffffff !important;
-  color: var(--bc-ink) !important;
+.bc-course-body {
+  width: 100%;
+  padding: 14px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.learn-progress-bar > * {
-  background: var(--ee-color-primary) !important;
+.learn-group-label {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  color: var(--ee-color-body) !important;
+  margin: 28px 0 12px !important;
 }
 
-/* ---- Solve & Practice Big colour polish ---- */
-.sv h1 {
-  font-size: clamp(28px, 4vw, 44px) !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.04em !important;
-  line-height: 1 !important;
+/* ---- Learn -> Explore: Bold Big colour subject sections & square lesson tiles ---- */
+.cx-page {
+  background: var(--ee-color-canvas) !important;
+}
+.cx-area-list {
+  margin-top: 24px !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
+.cx-area-list h2 {
+  display: inline-block;
+  margin: 0 0 14px !important;
+  padding: 6px 14px;
+  background: var(--bg, #1b2430);
+  color: var(--on, #ffffff);
+  font-size: 15px !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.01em !important;
+}
+.cx-lesson {
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  border-top: 5px solid var(--bg, #285fc5) !important;
+  background: var(--ee-color-surface-card) !important;
+  padding: 16px !important;
+  transition: transform 140ms var(--bc-ease), border-color 140ms;
+}
+.cx-lesson:hover {
+  border-color: var(--ee-color-ink) !important;
+  border-top-color: var(--bg, #285fc5) !important;
+  transform: translateY(-2px);
+}
+
+/* ---- Solve & Practise ---- */
+.sv {
+  padding: 0 !important;
+  max-width: none !important;
 }
 .sv-subject {
   border-top: 2px solid var(--ee-color-ink) !important;
   padding: 20px 0 !important;
 }
-.sv-subject button {
-  border: 1px solid var(--ee-color-hairline-strong) !important;
-  border-left: 4px solid var(--ee-color-primary) !important;
-  font-weight: 600;
-  background: var(--ee-color-surface-card) !important;
-}
-.sv-subject button:hover {
-  background: var(--ee-color-surface-soft) !important;
-  border-color: var(--ee-color-ink) !important;
-}
-
-/* ---- Studios & Bench Big colour polish ---- */
-.studio-home-grid,
-.st-grid {
-  gap: 0 !important;
-}
-.studio-card,
-.st-card {
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-.studio-primary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
-}
-.studio-primary-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 220px;
-  padding: 24px 24px 22px;
-  background: var(--bg, #285fc5);
-  color: var(--on, #ffffff);
-  border: 0;
-  text-align: left;
-  cursor: pointer;
-  font-family: var(--bc-font);
-  transition: filter 120ms;
-}
-.studio-primary-tile:hover { filter: brightness(0.96); }
-.studio-primary-tile:focus-visible { outline: 4px solid var(--on); outline-offset: -6px; }
-.studio-primary-tile strong {
-  font-size: clamp(24px, 3vw, 38px);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.04em;
-}
-.studio-primary-tile span {
-  font-size: 16px;
-  font-weight: 550;
-  opacity: 0.94;
-}
-@media (max-width: 720px) {
-  .studio-primary-grid { grid-template-columns: 1fr; }
-  .studio-primary-tile { min-height: 150px; padding: 20px; }
-}
-
-/* ---- Subject page Big colour polish ---- */
-.subject-bc-stage {
-  background: var(--bg, #285fc5);
-  color: var(--on, #ffffff);
-  padding: clamp(20px, 3.6vw, 40px);
-  margin-bottom: 16px;
-}
-.subject-bc-stage h2 {
-  margin: 0;
-  font-size: clamp(32px, 5vw, 60px);
-  font-weight: 700;
-  line-height: 0.98;
-  letter-spacing: -0.045em;
-  color: var(--on, #ffffff);
-}
-.subject-bc-stage p {
-  margin: 8px 0 0;
-  font-size: 16px;
-  color: var(--on, #ffffff);
-  opacity: 0.94;
-}
-
-/* ---- Problems, Settings, Workspaces, Library ---- */
-.rv-row:hover {
-  background: var(--ee-color-surface-soft);
-}
-.page-bar-lede {
-  font-size: 15px;
-  color: var(--ee-color-body);
-}
-.page-column h2 {
+.sv-subject h2 {
+  color: var(--ee-color-ink);
+  font-weight: 750;
   letter-spacing: -0.025em;
 }
-.rv-badge {
-  background: var(--ee-color-surface-soft);
-  border: 1px solid var(--ee-color-hairline-strong);
+.sv-subject button {
+  border: 1.5px solid var(--ee-color-hairline-strong) !important;
+  border-left: 6px solid var(--bg, #285fc5) !important;
+  font-weight: 650 !important;
+  background: var(--ee-color-surface-card) !important;
+  color: var(--ee-color-ink) !important;
+  padding: 12px 16px !important;
+}
+.sv-subject button:hover {
+  border-color: var(--ee-color-ink) !important;
+  border-left-color: var(--bg, #285fc5) !important;
+  background: var(--ee-color-surface-soft) !important;
+}
+
+/* ---- Studios home ---- */
+.studio-home {
+  padding: 0 !important;
+  max-width: none !important;
+}
+.rv-studio {
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  border-top: 0 !important;
+  background: var(--ee-color-surface-card) !important;
+  overflow: hidden;
+}
+.rv-studio-bc-bar {
+  height: 10px;
+  width: 100%;
+  background: var(--bg, #285fc5);
+}
+.rv-studio h3 {
+  font-weight: 750 !important;
+  letter-spacing: -0.025em !important;
+}
+.rv-group-grid .rv-panel {
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  border-top: 6px solid var(--bg, #285fc5) !important;
+}
+
+/* ---- Small Studios (Bench) ---- */
+.bn {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+.bn-bc-header {
+  grid-column: 1 / -1;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  padding: clamp(18px, 2.8vw, 32px) clamp(18px, 3.8vw, 48px) clamp(16px, 2.2vw, 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bn-bc-header h1 {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  clip: auto !important;
+  clip-path: none !important;
+  margin: 0 !important;
+  font-size: clamp(28px, 4vw, 52px) !important;
+  font-weight: 750 !important;
+  line-height: 0.98 !important;
+  letter-spacing: -0.04em !important;
+  color: var(--on, #ffffff) !important;
+}
+.bn-bc-header .bn-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+}
+.bn-bc-header .bn-kinds .chip {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 2px solid color-mix(in srgb, var(--on, #ffffff) 48%, transparent);
+  background: transparent;
+  color: var(--on, #ffffff);
+  font-weight: 650;
+}
+.bn-bc-header .bn-kinds .chip.is-pressed {
+  background: var(--on, #ffffff);
+  border-color: var(--on, #ffffff);
+  color: var(--bg, #1b2430);
+  font-weight: 750;
+}
+.bn-side {
+  padding: 24px clamp(18px, 2.5vw, 32px) !important;
+  border-right: 1px solid var(--ee-color-hairline) !important;
+  background: var(--ee-color-surface-card) !important;
+}
+.bn-main {
+  padding: 24px clamp(18px, 3vw, 40px) !important;
+  background: var(--ee-color-canvas) !important;
+}
+.bn-tell dd {
+  font-weight: 750 !important;
+  letter-spacing: -0.03em !important;
+}
+
+/* ---- Subject page ---- */
+.learn-subject-page {
+  padding: 0 !important;
+  max-width: none !important;
+}
+.learn-subject-page .learn-subject-layout,
+.learn-subject-page .learn-subject-content,
+.learn-subject-page > .learn-tabs {
+  padding-inline: clamp(18px, 3.8vw, 48px);
+}
+.learn-subject-page > .learn-tabs {
+  margin-top: 16px;
+}
+
+/* ---- Settings & Problems & Workspaces polish ---- */
+.settings-nav button {
+  border-radius: 999px !important;
   font-weight: 600;
 }
-.bn-panel,
-.bn-value input,
-.bn-result {
-  box-shadow: none !important;
-}
-.bn-panel { border-radius: 0 !important; }
-.bn-value input, .bn-value select { border-radius: 12px !important; }
-.ws-file, .ws-row { border-radius: 0 !important; }
-.ws-filter, .ws-chip { border-radius: 999px !important; }
-.settings-nav button { border-radius: 999px !important; font-weight: 600; }
 .settings-nav button[aria-current="page"],
 .settings-nav button[aria-selected="true"] {
   background: var(--bc-ink) !important;
@@ -502,85 +843,18 @@ textarea,
   background: #ffffff !important;
   color: var(--bc-ink) !important;
 }
-
-/* ---- Revision Map (node graph view) polish ---- */
+.rv-row:hover {
+  background: var(--ee-color-surface-soft);
+}
+.rv-badge {
+  background: var(--ee-color-surface-soft);
+  border: 1px solid var(--ee-color-hairline-strong);
+  font-weight: 600;
+}
 .rm-toolbar {
-  border-radius: 0;
   background: var(--ee-color-surface-card);
   border-bottom: 1px solid var(--ee-color-hairline);
 }
-.rm-concept-panel,
-.rd-aside {
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-.rm-formula {
-  border-radius: 0 !important;
-}
-
-/* ---- Explore lessons Big colour accents ---- */
-.cx-steps button span { border-radius: 999px; font-weight: 700; }
-.cx-switch { background: var(--ee-color-surface-card); }
-
-/* Contrast guarantees inside Big colour stage bands */
-.bc-stage-band h1,
-.bc-stage-band .page-eyebrow,
-.bc-stage-band .rv-link {
-  color: var(--on, #ffffff) !important;
-}
-.bc-stage-band .learn-subject-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 18px;
-  margin-top: 12px;
-}
-.bc-stage-band .bc-btn.is-white {
-  color: #1b2430 !important;
-}
-.sv-subject[data-subject] button {
-  border-left-color: var(--bg) !important;
-}
-.rv-studio {
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-.rv-studio-thumb {
-  border-radius: 0 !important;
-}
-
-/* Square cards & panels inside Bench, SubjectPage, Explore, ProblemDetail */
-.bn-wrap > *,
-.bn-controls,
-.bn-stage,
-.bn-card,
-.bn-side,
-.bn-plot-box,
-.learn-explore-card,
-.learn-lesson-card,
-.learn-topic-card,
-.learn-topic-list,
-.learn-outline,
-.ex-card,
-.cx-card,
-.learn-sticky {
-  border-radius: 0px !important;
-  box-shadow: none !important;
-}
-.learn-sticky {
-  background: var(--ee-color-surface-card) !important;
-  background-image: none !important;
-  border-bottom: 1px solid var(--ee-color-hairline) !important;
-}
-.product-shell.is-bc-bleed .learn-sticky {
-  padding-inline: 16px;
-}
-/* Crisp flat surface inside Workspaces & Settings without faint grid lines */
-.page-column,
-.product-workspace {
-  background-image: none !important;
-}
-
 .rm-formula {
   overflow-x: auto !important;
   max-width: 100%;
@@ -589,4 +863,74 @@ textarea,
   margin: 4px 0 !important;
   overflow-x: auto;
   overflow-y: hidden;
+}
+.cx-steps button span { border-radius: 999px; font-weight: 700; }
+.cx-switch { background: var(--ee-color-surface-card); }
+
+.bc-learn-full {
+  max-width: none !important;
+  padding: 0 !important;
+  width: 100% !important;
+}
+.bc-page-stage-in .rv-segmented {
+  margin: 0;
+}
+
+/* ---- Final seamless polish fixes ---- */
+/* Kill EVERY faint graph-paper gridline ::before from revamp.css */
+.rv-home::before,
+.rv-studios::before,
+.learn-page::before,
+.problems-page::before,
+.library::before,
+.rv-settings::before {
+  display: none !important;
+  content: none !important;
+}
+/* Zero flex gap inside .bc-learn-full so the purple pill bar & Roadmap hero fuse with zero white seam! */
+.bc-learn-full {
+  gap: 0 !important;
+}
+.product-workspace.is-bleed {
+  gap: 0 !important;
+}
+/* Full-width 10px subject-colour bar on Studio Build cards */
+.rv-studio {
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  border-top: 10px solid var(--bg, #285fc5) !important;
+}
+/* Hide duplicate Explore lede sentence (already shown on the orange stage header) */
+.bc-learn-full .cx-top .cx-lede {
+  display: none !important;
+}
+/* Keep mobile bottom nav active pill neatly inside the 60px dark bar */
+.mobile-bottom-nav {
+  align-items: center !important;
+}
+.mobile-bottom-nav-item {
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  align-self: center !important;
+  justify-content: center !important;
+  padding: 4px 6px !important;
+  font-size: 11px !important;
+}
+/* Bench picture: zero clipping of x-axis label */
+.bn-main {
+  padding-bottom: 48px !important;
+}
+.bn-picture {
+  overflow: visible !important;
+}
+/* Square off Problems table & Studio group panels completely */
+.problems-table,
+.problems-table thead th:first-child,
+.problems-table thead th:last-child,
+.rv-group-grid > *,
+.rv-books,
+.rv-books-empty,
+.library-form,
+.rv-group-panel {
+  border-radius: 0px !important;
 }

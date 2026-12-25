@@ -9,7 +9,7 @@ import { lessonsForCourse } from "../explore/registry.js";
 import { enough, kindsFor, newNumber } from "../revision/paper.js";
 import { useForms } from "../solve/useForms.js";
 import { useRevisionGraph } from "../revision/useRevision.js";
-import { bcSubject } from "../bcSubject.js";
+import { bcSubject, useStageTopBar } from "../bcSubject.js";
 
 const CONTENT_TABS = [
   { id: "notes", label: "Notes" },
@@ -144,6 +144,9 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
     }
     onNavigate({ view: "studio", tab: "labs", lab: labId });
   }
+
+  const _stageKey = bcSubject(subject?.pack || subject?.title);
+  useEffect(useStageTopBar(_stageKey), [_stageKey]);
 
   if (loading) {
     return (

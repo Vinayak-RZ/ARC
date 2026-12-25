@@ -47,3 +47,36 @@ export function bcSubject(raw, fallback = "circuits") {
   if (key.includes("ml") || key.includes("machine learn") || key.includes("neural")) return "ml";
   return fallback;
 }
+
+const STAGE_COLORS = {
+  circuits:    { bg: "#285fc5", on: "#ffffff" },
+  electronics: { bg: "#17706f", on: "#ffffff" },
+  signals:     { bg: "#dc6d34", on: "#1b2430" },
+  control:     { bg: "#b93832", on: "#ffffff" },
+  machines:    { bg: "#2f7340", on: "#ffffff" },
+  power:       { bg: "#ffc53d", on: "#1b2430" },
+  pe:          { bg: "#80502f", on: "#ffffff" },
+  measure:     { bg: "#4a596c", on: "#ffffff" },
+  maths:       { bg: "#6c5ba8", on: "#ffffff" },
+  comms:       { bg: "#a13c66", on: "#ffffff" },
+  ml:          { bg: "#56671f", on: "#ffffff" },
+};
+
+export function bcStageColors(raw) {
+  return STAGE_COLORS[bcSubject(raw)] || STAGE_COLORS.circuits;
+}
+
+/** Sync the topbar colour CSS variables on .product-shell while a dynamic stage is mounted. */
+export function useStageTopBar(subjectKey) {
+  const { bg, on } = bcStageColors(subjectKey);
+  return () => {
+    const shell = typeof document !== "undefined" ? document.querySelector(".product-shell") : null;
+    if (!shell) return undefined;
+    shell.style.setProperty("--bc-topbar-bg", bg);
+    shell.style.setProperty("--bc-topbar-on", on);
+    return () => {
+      shell.style.removeProperty("--bc-topbar-bg");
+      shell.style.removeProperty("--bc-topbar-on");
+    };
+  };
+}

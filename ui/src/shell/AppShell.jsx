@@ -274,13 +274,38 @@ export function AppShell() {
   else if (view === "library") workspace = renderSlot("rag.inventory");
   else if (view === "settings") workspace = <SettingsPage onRunsChange={reload} initialTab={settingsTab} />;
   const learnTab = useLayout((s) => s.learnTab);
+  const studioTabNow = useLayout((s) => s.studioTab) || "home";
+  const revFocusNow = useLayout((s) => s.revisionFocus);
   const isHomeBleed = view === "home";
-  const isRoadmapBleed = view === "learn" && !learnSubjectId && learnTab === "revision";
+  const isLearnBleed = view === "learn" && !learnSubjectId;
+  const isSubjectBleed = view === "learn" && Boolean(learnSubjectId);
+  const isSolveListBleed = view === "solve" && !revFocusNow;
+  const isSolvePracticeList = view === "solve" && revFocusNow === "practice";
+  const isStudioHomeBleed = view === "studio" && (studioTabNow === "home" || studioTabNow === "diagrams");
+  const isBenchBleed = view === "studio" && ["dcdc", "rectifier", "inverter", "power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow) && ["power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow);
+  const isAnyBleed = isHomeBleed || isLearnBleed || isSubjectBleed || isSolveListBleed || isSolvePracticeList || isStudioHomeBleed || isBenchBleed;
+  const stageClass = isHomeBleed
+    ? "is-bc-home"
+    : isLearnBleed && learnTab === "revision"
+      ? "is-bc-roadmap"
+      : isLearnBleed && learnTab === "explore"
+        ? "is-bc-explore"
+        : isLearnBleed
+          ? "is-bc-learn"
+          : isSolveListBleed
+            ? "is-bc-solve"
+            : isSolvePracticeList
+              ? "is-bc-practise"
+              : isStudioHomeBleed
+                ? "is-bc-studios"
+                : isSubjectBleed || isBenchBleed
+                  ? "is-bc-dynamic"
+                  : "";
   const shellClasses = [
     "product-shell",
     sidebarCollapsed ? "is-sidebar-collapsed" : "",
-    isHomeBleed ? "is-bc-bleed" : "",
-    isRoadmapBleed ? "is-bc-bleed is-bc-roadmap" : "",
+    isAnyBleed ? "is-bc-bleed" : "",
+    stageClass,
   ].filter(Boolean).join(" ");
   return (
     <div className={shellClasses}>
@@ -291,7 +316,7 @@ export function AppShell() {
       <div className="product-main">
         <AppTopBar onNavigate={navigate} runMeta={runMeta} />
         <ServerStatus onBack={onServerBack} />
-        <main id="workspace" className={isHomeBleed || isRoadmapBleed ? "workspace product-workspace is-bleed" : "workspace product-workspace"}>
+        <main id="workspace" className={isAnyBleed ? "workspace product-workspace is-bleed" : "workspace product-workspace"}>
           <Suspense key={visit} fallback={<WorkspaceFallback view={view} />}>{workspace}</Suspense>
         </main>
       </div>
