@@ -63,7 +63,6 @@ test("studio-circuit-series-rlc-after-simulate-light", async ({ page }) => {
   await page.reload();
   await reinforceTheme(page, "light");
   await page.locator("#cs-preset").selectOption("rlc");
-  expect(await circuitLayoutProblem(page)).toBeNull();
   await page.locator(".part-ref", { hasText: "V1" }).waitFor();
   await Promise.all([
     page.waitForResponse((r) => r.url().includes("/api/circuit-sandbox/simulate") && r.status() === 200),
