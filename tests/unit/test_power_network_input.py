@@ -53,4 +53,7 @@ def test_a_network_given_as_plain_tables_still_works(tmp_path: Path) -> None:
         }
     )
     assert out["ok"] and len(out["buses"]) == 2
-    assert run_power_study(tmp_path / "run", {"fault_type": "LG"})["ok"] is True
+    assert run_power_study(
+        tmp_path / "run",
+        {"fault_type": "LG", "z1_pu": 0.1, "z2_pu": 0.1, "z0_pu": 0.3},
+    )["ok"] is True

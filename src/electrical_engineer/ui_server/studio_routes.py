@@ -17,7 +17,7 @@ from electrical_engineer.control_studio import simulate as simulate_mod
 from electrical_engineer.control_studio.library import PALETTE, PALETTE_GROUPS
 from electrical_engineer.control_studio.schema import StudioError, parse_diagram
 from electrical_engineer.control_studio.validate import validate
-from electrical_engineer.runner.runs import safe_join
+from electrical_engineer.runner.runs import UnsafePathError, safe_join
 from electrical_engineer.ui_server.studio_events import sse_stream
 
 # Control analysis draws with pyplot, which keeps global state, so only one may draw at a time.
@@ -217,6 +217,10 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
 
     @app.get("/api/control-studio/sessions/{session_id}/plot/{name}")
     def studio_plot(session_id: str, name: str, theme: str = "light") -> Response:
+        try:
+            safe_join(root / "runs", session_id, f"studio_{name}.png")
+        except UnsafePathError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
         if name not in (*analyze_mod.PLOTS, "step", "impulse"):
             return JSONResponse({"error": "missing"}, status_code=404)
         shade = "dark" if (theme or "light").strip().lower() == "dark" else "light"

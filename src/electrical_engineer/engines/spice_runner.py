@@ -218,6 +218,8 @@ def _probe_node(problem: dict[str, Any], cir: str) -> str:
     for choice in (named, free, nodes):
         if len(choice) == 1:
             return f"v({choice[0]})"
+    if not nodes:
+        raise ValueError("Say which node to read, for example probe v(2).")
     raise ValueError(f"Say which node to read, for example probe v({(free or nodes)[-1]}). Nodes: {', '.join(nodes)}.")
 
 
@@ -553,19 +555,22 @@ def run_spice_netlist(
 
     try:
         cir = clean_deck(cir)
-        probe = str(problem.get("probe") or _probe_node(problem, cir))
-        check_probe(probe)
     except SpiceInputError as exc:
         return failed(str(exc))
     analysis = _analysis_kind(cir, problem)
     cir_body = cir.strip()
     if not cir_body.startswith("*"):
         cir_body = "* arc netlist\n" + cir_body
-    # Saved without Arc's own commands, so that reading it back never repeats an earlier probe.
-    (run_dir / "netlist.cir").write_text(cir_body + "\n", encoding="utf-8")
     reason = _netlist_problem(cir_body, analysis)
     if reason:
         return failed(reason)
+    try:
+        probe = str(problem.get("probe") or _probe_node(problem, cir))
+        check_probe(probe)
+    except (SpiceInputError, ValueError) as exc:
+        return failed(str(exc))
+    # Saved without Arc's own commands, so that reading it back never repeats an earlier probe.
+    (run_dir / "netlist.cir").write_text(cir_body + "\n", encoding="utf-8")
     metric = str(problem.get("derive_metric") or "").lower()
     try:
         t_s = number("t_s")

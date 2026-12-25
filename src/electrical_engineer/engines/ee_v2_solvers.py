@@ -288,7 +288,7 @@ def _network(network: dict[str, Any]) -> tuple[float, dict[int, dict[str, Any]],
 def _line_ohm(line: dict[str, Any], buses: dict[int, dict[str, Any]], base_mva: float) -> tuple[float, float, float]:
     """Total series R and X in ohm, and the base impedance of the from bus."""
     vn = buses[int(line["from"])].get("vn_kv")
-    if vn is None and ("x_pu" not in line or line.get("r_ohm") or line.get("r_ohm_per_km")):
+    if vn is None and (line.get("r_ohm") or line.get("x_ohm")):
         raise ValueError("line data in ohm needs vn_kv on the buses")
     # An all-per-unit network gives the same per-unit answer on any voltage base.
     z_base = float(vn or 11.0) ** 2 / base_mva

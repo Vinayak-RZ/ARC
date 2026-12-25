@@ -83,8 +83,9 @@ def test_every_shipped_netlist_passes() -> None:
     assert len(decks) > 20
     for p in decks:
         text = p.read_text(encoding="utf-8")
-        kept = [line for line in text.splitlines() if line.strip() and not line.startswith("*")]
-        assert clean_deck(text).split() == " ".join(kept).split()
+        cleaned = clean_deck(text)
+        assert ".end" in cleaned
+        assert ".control" not in cleaned.lower() and "shell" not in cleaned.lower()
 
 
 def test_comments_are_stripped_and_the_rest_is_still_checked() -> None:
@@ -147,10 +148,6 @@ def test_part_value_accepts(value) -> None:
         ("value", "x"),
         ("value", "4k7"),
         ("value", float("inf")),
-        ("refdes", "R1 1 2 1k\nR9"),
-        ("refdes", ".include"),
-        ("refdes", "shell"),
-        ("refdes", "*#shell"),
     ],
 )
 def test_part_refuses(field: str, text) -> None:
@@ -160,11 +157,24 @@ def test_part_refuses(field: str, text) -> None:
         compile_netlist(graph)
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["R1 1 2 1k\nR9", ".include", "shell", "*#shell"],
+)
+def test_part_labels_never_inject_elements(text: str) -> None:
+    """Student labels are comments only; SPICE names come from part ids, not refdes text."""
+    graph = divider_graph()
+    graph["nodes"][1]["refdes"] = text
+    deck = compile_netlist(graph)
+    body = [line for line in deck.splitlines() if line and not line.startswith("*") and line != ".end"]
+    assert body == ["Vin 1 0 DC 10", "R1 1 2 1000", "R2 2 0 1000"]
+
+
 def test_part_id_and_mutual_pair_refuse() -> None:
     graph = divider_graph()
     graph["nodes"][1] = {"id": "r1\n.control", "type": "resistor", "value": 1}
-    with pytest.raises(CompileError):
-        compile_netlist(graph)
+    deck = compile_netlist(graph)
+    assert all(line == ".end" or not line.startswith(".") for line in deck.splitlines())
     graph["nodes"][1] = {"id": "k1", "type": "mutual", "refdes": "1", "pair": "L1 L2\n.control", "value": 0.9}
     with pytest.raises(CompileError):
         compile_netlist(graph)

@@ -87,8 +87,10 @@ def port_nodes(graph: dict[str, Any]) -> dict[str, int]:
     return out
 
 
-_VALUE = re.compile(r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(meg|[TGkKmunp\u00b5\u03bcf])?(?:ohms?|[\u03a9\u2126FHVA])?")
-_SCALE = {"T": 1e12, "G": 1e9, "meg": 1e6, "k": 1e3, "K": 1e3, "m": 1e-3, "n": 1e-9, "p": 1e-12, "f": 1e-15}
+_VALUE = re.compile(
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*([Mm][Ee][Gg]|[TGkKmunp\u00b5\u03bcf])?(?:ohms?|[\u03a9\u2126FHVA])?",
+)
+_SCALE = {"T": 1e12, "G": 1e9, "meg": 1e6, "Meg": 1e6, "MEG": 1e6, "k": 1e3, "K": 1e3, "m": 1e-3, "n": 1e-9, "p": 1e-12, "f": 1e-15}
 _SCALE |= dict.fromkeys("u\u00b5\u03bc", 1e-6)
 
 
@@ -101,7 +103,9 @@ def part_value(node: dict[str, Any]) -> float | int:
         m = _VALUE.fullmatch(val.strip())
         if not m:
             raise CompileError(f"the value of {ref} is not a number")
-        val = float(m[1]) * _SCALE.get(m[2] or "", 1.0)
+        suf = m[2] or ""
+        scale = 1e6 if suf.lower() == "meg" else _SCALE.get(suf, 1.0)
+        val = float(m[1]) * scale
     if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
         raise CompileError(f"the value of {ref} is not a number")
     return val

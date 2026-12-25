@@ -131,7 +131,8 @@ def test_an_original_with_refused_parts_is_not_run(ltspice: list[str]) -> None:
 
 
 def test_mcp_tool_shares_the_run_with_the_student(project: Path, ltspice: list[str]) -> None:
-    out = _tool({"path": str(SAMPLES / "divider.net")})
+    (project / "divider.net").write_bytes((SAMPLES / "divider.net").read_bytes())
+    out = _tool({"path": "divider.net"})
     assert out["ok"] and out["complete"] and out["waits"] is False and "netlist" not in out
     graph = json.loads((project / "runs" / out["run_id"] / "graph.json").read_text())
     assert any(n["refdes"] == "R3" for n in graph["nodes"])
@@ -145,7 +146,7 @@ def test_mcp_tool_shares_the_run_with_the_student(project: Path, ltspice: list[s
     [
         ({}, "give path or text"),
         ({"path": "nope.cir"}, "could not open"),
-        ({"path": "/etc/passwd"}, "Arc imports"),
+        ({"path": "/etc/passwd"}, "inside the project folder"),
         ({"text": "t\nR1 a 0 1\n", "run_id": "../../outside"}, "run id"),
     ],
 )
@@ -159,7 +160,7 @@ def test_ngspice_is_asked_for_a_result_file(monkeypatch) -> None:
 
     def fake(cmd, **kwargs):
         calls.append(cmd)
-        raw = Path(cmd[3])
+        raw = Path(cmd[4])
         raw.write_bytes(
             b"Title: t\nPlotname: Operating Point\nFlags: real\nNo. Variables: 2\nNo. Points: 1\nVariables:\n"
             b"\t0\tout\tvoltage\n\t1\tv1#branch\tcurrent\nBinary:\n" + np.array([2.5, -0.001]).tobytes()
@@ -169,7 +170,7 @@ def test_ngspice_is_asked_for_a_result_file(monkeypatch) -> None:
     monkeypatch.setattr(import_run.subprocess, "run", fake)
     monkeypatch.setattr(spice_runner, "_ngspice_executable", lambda: "ngspice")
     out = import_run.run_original(import_circuit(b"t\nV1 in 0 5\nR1 in out 1k\nR2 out 0 1k\n", "d.cir"))
-    assert calls[0][:3] == ["ngspice", "-b", "-r"]
+    assert calls[0][:4] == ["ngspice", "-n", "-b", "-r"]
     assert out["rows"] == [{"name": "V(out)", "unit": "V", "value": 2.5}, {"name": "I(V1)", "unit": "A", "value": -0.001}]
 
 

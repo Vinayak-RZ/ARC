@@ -49,10 +49,12 @@ def _installed(into: Path) -> list[str]:
 
 @pytest.mark.parametrize("where", ["arc", "home", "project"])
 def test_installed_command_saves_in_the_project(where: str, tmp_path: Path, home: Path, monkeypatch) -> None:
-    monkeypatch.setattr(vertical_pack.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(vertical_pack, "find_program", lambda _name: None)
     project = tmp_path / "my home work"
     args = _installed(project)
+    serve = ["mcp", "--project", str(project)]
     assert args[:4] == ["run", "--project", str(ARC), "electrical-engineer"]  # uv: keeps the folder
+    assert args[4:] == serve
     hello, run_id, _err = _start(args[4:], {"arc": ARC, "home": home, "project": project}[where], home)
     assert (project / "runs" / run_id).is_dir()
     assert "instructions" not in hello
