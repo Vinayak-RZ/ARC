@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn · Live wire</title>
+<link rel="icon" href="../kit/arc-icon.png">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--blue:#285fc5;--cop:#e07a3f;--copT:#a84a14;--ink:#1b2430;--mute:#59697c;--line:#bec9d6;--ok:#1a6b45}
+html{scroll-padding-top:90px}
+body{height:auto;min-height:100dvh;overflow:visible;background:#fff;color:var(--ink);font-size:16px;line-height:1.45}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:6px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.wrap{max-width:1280px;margin:0 auto;padding:0 40px}
+
+/* the wire: a line with dots of current sliding along it */
+.wire{position:absolute;height:6px;overflow:hidden;pointer-events:none}
+.wire::before{content:"";position:absolute;left:0;right:0;top:2px;height:2px;background:var(--blue)}
+.wire i{position:absolute;top:0;bottom:0;left:-25%;width:125%;background:radial-gradient(circle 3px,var(--cop) 92%,transparent) 0 0/20% 100%;animation:flow 2.4s linear infinite paused}
+.live>.wire i,.live .wire i{animation-play-state:running}
+.wire.v{width:6px;height:auto}
+.wire.v::before{left:2px;right:auto;width:2px;height:auto;top:0;bottom:0}
+.wire.v i{left:0;right:0;width:auto;bottom:auto;top:-48px;height:calc(100% + 48px);background-size:100% 48px;animation-name:flowv}
+@keyframes flow{to{transform:translateX(20%)}}
+@keyframes flowv{to{transform:translateY(48px)}}
+
+/* navigation */
+.nav{position:sticky;top:0;z-index:20;background:#fff}
+.w-top{max-width:1280px;margin:0 auto;height:64px;padding:0 40px;display:flex;align-items:center;gap:32px}
+.w-logo{display:flex;align-items:center;gap:10px;font-weight:650;font-size:18px;text-decoration:none;color:var(--ink)}
+.w-logo img{width:30px;height:auto}
+.w-nav{display:flex;gap:4px;margin-left:auto}
+.w-nav a{padding:8px 14px;border-radius:8px;text-decoration:none;color:#465568;font-weight:500}
+.w-nav a:hover{color:var(--ink);background:#ebeff4}
+.w-nav a[aria-current]{color:#1d47a3;background:#e8efff}
+
+/* finding a lesson */
+.head{display:flex;align-items:end;gap:32px;padding:44px 0 28px 30px}
+.head h1{font-size:44px;line-height:1.05;letter-spacing:-.03em;font-weight:700}
+.head p{color:var(--mute);margin-top:10px;font-size:18px}
+.find{margin-left:auto;flex:0 1 372px}
+.find label{display:block;font-weight:600;margin-bottom:6px;font-size:15px}
+.find input{width:100%;height:48px;border:1.5px solid #75859a;border-radius:10px;padding:0 14px;background:#fff}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:40px;align-items:start}
+.list{position:relative;padding-bottom:60px}
+.list>.wire{left:5px;top:-128px;bottom:0;z-index:0}
+.term{position:absolute;left:1px;top:-134px;width:14px;height:14px;border-radius:50%;background:var(--ink)}
+.area{position:relative;display:grid;grid-template-columns:140px minmax(0,1fr);padding:14px 0 10px}
+.area h2{font-size:15px;font-weight:650;padding:11px 0 0 26px;line-height:1.2;position:relative;white-space:nowrap;z-index:1}
+.area h2::before{content:"";position:absolute;left:0;top:32px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--blue);z-index:1}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);row-gap:14px;position:relative}
+.strip>.wire{display:none}
+.les{position:relative}
+.les .wire{top:37px;left:0;right:0;}
+.les.first .wire{left:-124px}
+.les.end .wire{right:50%}
+.les button{position:relative;display:block;width:100%;background:none;border:0;padding:0 8px 8px;text-align:center}
+.les .box{display:block;width:116px;height:80px;margin:0 auto;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 14px;transition:border-color .2s,transform .2s}
+.les b{display:block;text-wrap:balance;font-weight:550;font-size:15px;line-height:1.25;margin-top:8px}
+.les button:hover .box{transform:translateY(-3px);border-color:var(--blue)}
+.les button[aria-pressed=true] .box{border-color:var(--blue);background:#e8efff}
+.les button[aria-pressed=true] b{color:#1d47a3}
+.les.solved .box{border-color:var(--ok)}
+.les .tag{display:block;color:var(--ok);font-size:14px;font-weight:600}
+svg.art{width:100%;height:100%;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+svg.art path{stroke:var(--blue)}
+svg.art path+path{stroke:var(--cop)}
+.les button:hover svg.art path,.show svg.art path{stroke-dasharray:1 1;animation:draw .55s cubic-bezier(.3,.3,.3,1) backwards}
+.les button:hover svg.art path+path,.show svg.art path+path{animation-delay:.12s}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.none{padding:60px 0 60px 30px;font-size:18px}
+
+.pick{position:sticky;top:96px;border:2px solid var(--blue);border-radius:18px;background:#fff;padding:22px 24px 24px}
+.pick .wire{left:50%;top:-34px;height:32px;margin-left:-3px}
+.pick .pic{height:190px;margin-bottom:18px;padding:4px 20px}
+.pick .pic svg.art{stroke-width:1.7}
+.pick h2{font-size:24px;line-height:1.15;letter-spacing:-.02em}
+.pick .q{font-size:17px;margin-top:8px}
+.pick .m{color:var(--mute);margin-top:8px;font-size:15px}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:48px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-weight:600;padding:0 22px;transition:background .15s,transform .15s}
+.go:hover{background:#1f4fa8}.go:active{transform:scale(.98)}
+.pick .go{margin-top:18px;width:100%}
+.note{font-size:15px;color:var(--mute);margin-top:16px}
+.shut{display:none}
+
+/* the lesson */
+.top{display:flex;gap:28px;align-items:flex-start;padding:10px 0 0}
+.back{background:none;border:0;padding:8px 0;color:var(--blue);font-weight:550}
+.back:hover{text-decoration:underline}
+#lesson{padding-bottom:72px}
+#lesson h1{font-size:38px;letter-spacing:-.03em;line-height:1.1}
+.goal{font-size:19px;margin-top:6px}
+.pic-main{margin-top:6px;touch-action:pan-y}
+.pic-main svg{display:block;width:100%;height:auto;overflow:visible;user-select:none}
+.pic-main text{font-family:Geist,system-ui,sans-serif;fill:var(--ink);font-size:15px}
+.say{font-size:24px;font-weight:600;letter-spacing:-.015em;line-height:1.3;min-height:1.3em;display:flex;gap:12px;align-items:baseline}
+.say::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;background:var(--cop);transform:translateY(-1px)}
+.say.good{color:var(--ok)}.say.good::before{background:var(--ok)}
+.why{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center;margin-top:16px;border-left:3px solid var(--ok);padding:4px 0 4px 22px;animation:rise .5s both}
+.why h2{font-size:19px;margin-bottom:4px}
+.why p{max-width:72ch;font-size:17px}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+details{margin:8px 0 0}
+summary{color:var(--blue);font-weight:550;cursor:pointer;width:max-content;padding:8px 0}
+.maths{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;padding-top:10px}
+.maths .f{font-size:21px;font-weight:550;margin-bottom:4px}
+.maths i{font-family:Georgia,serif}
+.maths p{color:#465568;font-size:16px}
+.grab{cursor:grab}.grab:active{cursor:grabbing}
+.grab:focus{outline:none}.grab:focus-visible .ring{stroke:var(--ink);stroke-width:4}
+.hint{animation:nudge 1.5s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateX(9px)}}
+.label{position:fixed;left:12px;bottom:10px;z-index:30;background:#fff;border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:13px;color:var(--mute)}
+@media(max-width:1100px) and (min-width:761px){.cols{grid-template-columns:minmax(0,1fr) 300px;gap:24px}.strip{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){
+ .wrap{padding:0 16px}
+ .w-top{height:56px;padding:0 12px;gap:8px}.w-logo span{display:none}.w-nav{gap:0;flex:1;justify-content:space-between}.w-nav a{padding:10px 8px;font-size:15px}
+ .head{display:block;padding:26px 0 14px 22px}.head h1{font-size:34px}.head p{font-size:17px}.find{margin-top:18px}
+ .cols{display:block}
+ .list>.wire{left:1px;top:-190px}.term{left:-3px;top:-196px}
+ .area{display:block;padding-left:22px}.area h2{padding:6px 0 12px 4px;font-size:19px}.area h2::before{left:-26px;top:10px}
+ .strip{grid-template-columns:repeat(2,1fr);row-gap:18px}
+ .les.first .wire{left:-18px}
+ .pick{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;border-radius:18px 18px 0 0;border-width:3px 0 0;padding:16px 20px 24px;transform:translateY(105%);visibility:hidden;transition:transform .3s,visibility .3s}
+ .pick.open{transform:none;visibility:visible}
+ .pick .wire{display:none}.pick .pic{height:130px;margin-bottom:12px}
+ .shut{display:block;position:absolute;right:10px;top:8px;min-width:44px;min-height:44px;background:#fff;border:0;color:var(--blue);font-weight:550;z-index:1}
+ .top{display:block;padding-top:8px}#lesson{padding-bottom:72px}
+#lesson h1{font-size:30px}.goal{font-size:17px}
+ .say{font-size:20px;min-height:3.9em}.why{grid-template-columns:1fr;gap:14px;margin-top:4px}.maths{grid-template-columns:1fr}
+ .label{font-size:12px;padding:2px 7px;bottom:6px;left:6px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="nav live"><header class="w-top"><a class="w-logo" href="../home/a.html" aria-label="Arc, home"><img src="../kit/arc-icon.png" alt=""><span>Arc</span></a>
+ <nav class="w-nav" aria-label="Main"><a href="../home/a.html">Home</a><a href="#" aria-current="page">Learn</a><a href="../map/a.html">Map</a><a href="../practise/a.html">Practise</a><a href="../studios/a.html">Studios</a></nav></header></div>
+
+<main id="find" class="wrap">
+ <div class="head"><div><h1>Learn by moving things</h1><p>44 short lessons. Drag something, see what happens, then find out why.</p></div>
+ <div class="find"><label for="q">Find a lesson</label><input id="q" type="search" placeholder="Try motor, diode or Fourier" autocomplete="off"></div></div>
+ <div class="cols"><div class="list" id="list"></div><aside class="pick" id="pick" aria-live="polite"></aside></div>
+</main>
+
+<main id="lesson" class="wrap" hidden>
+ <div class="top"><div><button class="back" id="back">← All lessons</button><h1 id="lt" tabindex="-1"></h1><p class="goal" id="goal"></p></div></div>
+ <div class="pic-main" id="pic"></div>
+ <p class="say" id="say" aria-live="polite"></p>
+ <section class="why" id="why" hidden></section>
+ <details><summary>Show the maths</summary><div class="maths" id="maths"></div></details>
+</main>
+<div class="label">A · Live wire · Learn</div>
+
+<script src="../kit/data.js"></script>
+<script>
+// the kit draws waves as short straight pieces; round them off so they stay smooth when big, and keep real corners sharp
+ARC.lessons.forEach(l=>l.art=l.art.map(d=>{if(!/^M[-\d. ]+(L[-\d. ]+){9,}$/.test(d))return d;const p=d.slice(1).split("L").map(s=>s.trim().split(/\s+/).map(Number));
+ const g=p.map((q,i)=>{const a=p[i-1],b=p[i+1];if(!a||!b)return[0,0];const t=Math.atan2(b[1]-q[1],b[0]-q[0])-Math.atan2(q[1]-a[1],q[0]-a[0]);return Math.cos(t)<.45?[0,0]:[(b[0]-a[0])/6,(b[1]-a[1])/6]});
+ return"M"+p[0].join(" ")+p.slice(1).map((q,i)=>`C${[p[i][0]+g[i][0],p[i][1]+g[i][1],q[0]-g[i+1][0],q[1]-g[i+1][1],...q].map(v=>v.toFixed(2)).join(" ")}`).join("")}));
+const $=s=>document.querySelector(s), still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const L=ARC.lessons, ORDER=["Circuits","Electronics","Signals","Machines","Power systems","Power electronics","Control","Measurements","Maths","Communication","Machine learning"];
+const HERE="charging-ringing", solved=new Set();
+const art=l=>`<svg class="art" viewBox="0 0 64 44" aria-hidden="true">${l.art.map(d=>`<path pathLength="1" d="${d}"/>`).join("")}</svg>`;
+let picked=HERE;
+
+/* ---------- list ---------- */
+const seen=new IntersectionObserver(es=>es.forEach(e=>{e.target.classList.toggle("live",e.isIntersecting);if(e.isIntersecting)e.target.classList.add("seen")}),{rootMargin:"0px 0px -60px"});
+const words=l=>[l.title,l.question,l.covers,l.area,...l.courses].join(" ").toLowerCase();
+function list(){
+  const q=$("#q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hit=L.filter(l=>q.every(w=>words(l).includes(w)));
+  const cols=getComputedStyle($("#find")).display&&innerWidth<=760?2:innerWidth<=1100?3:4;
+  $("#list").innerHTML=hit.length?`<div class="wire v"><i></i></div><span class="term"></span>`+ORDER.map(a=>{
+    const s=hit.filter(l=>l.area===a).sort((x,y)=>x.order-y.order); if(!s.length)return"";
+    return `<section class="area"><h2>${a}</h2><div class="strip">${s.map((l,i)=>`<div class="les${i%cols?"":" first"}${i===s.length-1?" end":""}${solved.has(l.id)?" solved":""}"><div class="wire"><i></i></div><button data-id="${l.id}" aria-pressed="${l.id===picked}"><span class="box">${art(l)}</span><b>${l.title}</b>${solved.has(l.id)?'<span class="tag">Solved</span>':""}</button></div>`).join("")}</div></section>`}).join("")
+    :`<p class="none">No lesson has those words. Try a shorter word.</p>`;
+  $("#list").classList.add("live"); document.querySelectorAll(".area").forEach(e=>{if(e.getBoundingClientRect().top<innerHeight)e.classList.add("seen","live");seen.observe(e)});
+  if(hit.length&&q.length&&!hit.some(l=>l.id===picked))pick(hit[0].id);
+}
+function pick(id,open){
+  picked=id; const l=L.find(x=>x.id===id), p=$("#pick");
+  document.querySelectorAll(".les button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===id));
+  p.innerHTML=`<div class="wire v live"><i></i></div><button class="shut">Close</button><div class="pic${open?" show":""}">${art(l)}</div><h2>${l.title}</h2><p class="q">${l.question}</p><p class="m">${l.covers} · ${l.minutes} min</p>`+
+   (id===HERE?`<button class="go" data-go>Start the lesson</button>`:`<p class="note">Only this card is ready in this preview. One lesson works here:</p><button class="go" data-go style="margin-top:8px">Open Charging and ringing</button>`);
+  p.classList.add("live"); if(open){p.classList.add("open");if(innerWidth<=760)p.querySelector(".go").focus({preventScroll:true})}
+}
+$("#list").onclick=e=>{const b=e.target.closest("[data-id]");if(b)pick(b.dataset.id,true)};
+$("#pick").onclick=e=>{if(e.target.closest("[data-go]"))location.hash="start";if(e.target.closest(".shut"))shut()};
+const shut=()=>{$("#pick").classList.remove("open");document.querySelector(`[data-id="${picked}"]`)?.focus()};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#pick").classList.contains("open"))shut()});
+$("#q").oninput=list;
+
+/* ---------- lesson: series RLC on a 5 V step ---------- */
+const V=5,C=100e-6;
+const ROUNDS=[
+ {l:1,limit:60,title:"Why does it bounce?",goal:"Slide the resistor so the voltage lands on 5 V within 60 ms and hardly shoots past."},
+ {l:.25,limit:35,title:"Now a smaller coil",goal:"The coil is four times smaller. Land on 5 V within 35 ms this time."}];
+let round=0,R=40,ghost=null,won=false,hold=false,t0=performance.now(),touched=false;
+const facts=(r,l)=>({wn:1/Math.sqrt(l*C),z:r/2*Math.sqrt(C/l),crit:2*Math.sqrt(l/C)});
+function v(t,r,l){const{wn,z}=facts(r,l),a=z*wn;
+  if(Math.abs(z-1)<1e-6)return V*(1-Math.exp(-wn*t)*(1+wn*t));
+  if(z<1){const d=wn*Math.sqrt(1-z*z);return V*(1-Math.exp(-a*t)*(Math.cos(d*t)+a/d*Math.sin(d*t)))}
+  const q=wn*Math.sqrt(z*z-1),s1=-a+q,s2=-a-q;return V*(1-(s2*Math.exp(s1*t)-s1*Math.exp(s2*t))/(s2-s1))}
+function facts2(r,l){const{z,wn}=facts(r,l);const over=z<1?Math.exp(-Math.PI*z/Math.sqrt(1-z*z)):0;const tp=z<1?Math.PI/(wn*Math.sqrt(1-z*z)):0;
+  let s=0;for(let i=4000;i>0;i--){const t=.5*i/4000;if(Math.abs(v(t,r,l)-V)>.02*V){s=t;break}}return{over,peak:V*(1+over),tp,settle:s*1e3}}
+let G;
+function geo(){const m=innerWidth<=760;
+ return m?{m,w:360,h:524,sx:175,sy:498,zy:74,ry:30,z0:52,z1:236,rx:250,c0:262,c1:334,tx:12,tw:40,g0:84,g1:328,y0:436,y9:158}
+ :{m,w:1240,h:440,sx:44,sy:250,zy:96,ry:48,z0:92,z1:352,rx:372,c0:396,c1:490,tx:536,tw:58,g0:668,g1:1226,y0:384,y9:112}}
+const Y=u=>G.y0-(G.y0-G.y9)*u/9, X=ms=>G.g0+(G.g1-G.g0)*ms/150, W=r=>G.z0+(G.z1-G.z0)*(r-20)/380;
+const curve=(r,l)=>{let d="";for(let i=0;i<=300;i++)d+=(i?"L":"M")+X(i/2).toFixed(1)+" "+Y(v(i/2000,r,l)).toFixed(1);return d};
+const zig=(a,b,n,h)=>{let d=`M${a} ${G.zy}`;const s=(b-a)/n;for(let i=0;i<n;i++)d+=`L${a+s*(i+.25)} ${G.zy-h}L${a+s*(i+.75)} ${G.zy+h}`;return d+`L${b} ${G.zy}`};
+const coil=()=>{const n=ROUNDS[round].l<1?2:4,s=(G.c1-G.c0)/4,a=(G.c0+G.c1)/2-n*s/2;let d=`M${G.c0} ${G.zy}H${a}`;for(let i=0;i<n;i++)d+=`a${s/2} ${s/2} 0 0 1 ${s} 0`;return d+`H${G.c1}`};
+function build(){
+ G=geo();const g=G,mid=g.tx+g.tw/2,top=g.y9-14,rd=ROUNDS[round];
+ g.p1=g.m?`M${g.sx-22} ${g.sy}`:`M${g.sx} ${g.sy-24}V${g.zy}H${g.z0}`;
+ // the loop, cut into the four pieces the charge slides through
+ const A=g.m?`M${g.sx+22} ${g.sy}H344V${g.zy}H${g.c1}`:g.p1, B=g.m?`M${g.z0} ${g.zy}H${mid}V${top}`:`M${g.c1} ${g.zy}H${mid}V${top}`, D=g.m?`M${mid} ${g.y0+14}V${g.sy}H${g.sx-22}`:`M${mid} ${g.y0+14}V424H${g.sx}V${g.sy+24}`;
+ const grid=[0,50,100,150].map(t=>`<text x="${X(t)}" y="${g.y0+24}" text-anchor="${t===150?"end":t?"middle":"start"}" fill="#59697c" style="fill:#59697c">${t===150?"150 ms":t}</text>`).join("");
+ $("#pic").innerHTML=`<svg viewBox="0 0 ${g.w} ${g.h}" role="group" aria-label="A battery, a sliding resistor, a coil and a capacitor. The capacitor voltage is drawn as a curve on the same scale.">
+ <g fill="none" stroke="#285fc5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path d="${A}"/><path d="${B}"/><path d="${D}"/>
+  <path d="${coil()}" stroke-width="4"/><path d="M${g.z1} ${g.zy}h0" />
+  <path d="${zig(g.z0,g.z1,g.m?11:13,13)}" stroke="#bec9d6"/>
+  <clipPath id="cut"><rect id="cutr" x="0" y="0" width="0" height="140"/></clipPath>
+  <path d="${zig(g.z0,g.z1,g.m?11:13,13)}" clip-path="url(#cut)" stroke-width="4"/>
+  <path id="rod"/>
+ </g>
+ <g fill="none" stroke="#e07a3f" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 24" class="q"><path d="${A}"/><path id="rodq"/><path d="${B}"/><path d="${D}"/></g>
+ <circle cx="${g.sx}" cy="${g.sy}" r="23" fill="#fff" stroke="#285fc5" stroke-width="3"/><text x="${g.sx}" y="${g.sy+5}" text-anchor="middle" font-weight="650">5 V</text>
+ <text x="${(g.c0+g.c1)/2}" y="${g.zy-(g.m?22:32)}" text-anchor="middle" font-weight="600">Coil</text>
+ ${g.m?"":`<text x="${(g.z0+g.z1)/2}" y="${g.zy+42}" text-anchor="middle" font-weight="600">Resistor</text>`}
+ <rect x="${g.tx}" y="${g.y9}" width="${g.tw}" height="${g.y0-g.y9}" fill="#ebeff4"/>
+ <rect id="lv" x="${g.tx}" y="${g.y9}" width="${g.tw}" height="${g.y0-g.y9}" fill="#8fafe8" style="transform-origin:0 ${g.y0}px"/>
+ <rect id="ov" x="${g.tx}" y="${g.y9}" width="${g.tw}" height="${Y(5)-g.y9}" fill="#eda177" style="transform-origin:0 ${Y(5)}px"/>
+ <path d="M${g.tx-10} ${top}h${g.tw+20}M${g.tx-10} ${g.y0+14}h${g.tw+20}" stroke="#1b2430" stroke-width="5" stroke-linecap="round"/>
+ ${g.m?`<text id="vt" x="${mid+12}" y="${top-14}" font-weight="650" font-size="17"></text>`:`<text id="vt" text-anchor="end" x="${g.tx-14}" font-weight="650" style="font-size:20px"></text><text x="${g.tx-20}" y="${g.y0+18}" text-anchor="end" font-weight="600">Capacitor</text>`}
+ <path d="M${g.g0} ${g.y0}H${g.g1}" stroke="#75859a" stroke-width="1.5"/>${grid}
+ <path d="M${g.tx+g.tw} ${Y(5)}H${g.g1}" stroke="#59697c" stroke-width="1.5" stroke-dasharray="5 5"/>
+ <text x="${g.tx+g.tw+(g.m?4:14)}" y="${Y(5)-8}" style="fill:#59697c">5 V</text>
+ <rect id="land" x="${X(rd.limit)}" y="${Y(5.1)-3}" width="${X(150)-X(rd.limit)}" height="${Y(4.9)-Y(5.1)+6}" rx="4" fill="#1a6b45" opacity=".28"/>
+ <path d="M${X(rd.limit)} ${Y(5)-24}V${g.y0}" stroke="#1a6b45" stroke-width="2"/>
+ <text x="${g.m?X(150):X(rd.limit)+12}" y="${g.y0-16}" text-anchor="${g.m?"end":"start"}" style="fill:#1a6b45" font-weight="600">Land by ${rd.limit} ms</text>
+ <path id="gh" fill="none" stroke="#e07a3f" stroke-width="2.5" opacity=".6" stroke-dasharray="2 6" stroke-linecap="round"/><text id="ght" style="fill:#a84a14"></text>
+ ${g.m?"":`<text x="${g.g0}" y="${g.zy}" font-weight="600">Voltage on the capacitor</text>`}<path id="cv" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+ <path id="tie" stroke="#1b2430" stroke-width="1.5"/><circle id="pen" r="9" stroke="#fff" stroke-width="3"/>
+ <g id="grab" class="grab" role="slider" tabindex="0" aria-label="Resistor" aria-valuemin="20" aria-valuemax="400" style="touch-action:none">
+  <rect x="-34" y="-34" width="68" height="78" fill="transparent"/><path d="M0 0V${g.zy-g.ry-14}" stroke="#285fc5" stroke-width="4"/><path d="M-7 ${g.zy-g.ry-22}L0 ${g.zy-g.ry-10}L7 ${g.zy-g.ry-22}Z" fill="#285fc5"/>
+  <rect class="ring" x="-37" y="-19" width="74" height="38" rx="19" fill="#285fc5" stroke="#fff" stroke-width="3"/><text id="rt" y="5.5" text-anchor="middle" style="fill:#fff" font-weight="650"></text></g>
+ <g id="hint"><g class="${still?"":"hint"}"><text style="fill:#1d47a3" font-weight="600">${g.m?"Slide me →":"Slide me →"}</text></g></g>
+ </svg>`;
+ bind();draw();
+}
+function text(){const rd=ROUNDS[round],f=facts2(R,rd.l),ok=f.over<=.02&&f.settle<=rd.limit;let s;
+ if(ok)s=`It lands in ${Math.round(f.settle)} ms and stays there.`;
+ else if(f.over>.02)s=`It shoots up to ${f.peak.toFixed(1)} V, then swings back.${touched&&!hold?" Give it more resistance.":""}`;
+ else s=`No bounce, but it takes ${Math.round(f.settle)} ms.${touched&&!hold?" That is too much resistance.":""}`;
+ return{s,ok,f}}
+function draw(){const g=G,rd=ROUNDS[round],{s,ok,f}=text(),x=W(R);
+ $("#cutr").setAttribute("width",g.m?0:x);if(g.m){$("#cutr").setAttribute("x",g.z0-2);$("#cutr").setAttribute("width",x-g.z0+2)}
+ const rod=`M${x} ${g.ry}H${g.rx}V${g.zy}H${g.c0}`;$("#rod").setAttribute("d",rod);$("#rodq").setAttribute("d",g.m?`M${g.c0} ${g.zy}H${g.rx}V${g.ry}H${x}`:rod);
+ $("#grab").setAttribute("transform",`translate(${x} ${g.ry})`);$("#grab").setAttribute("aria-valuenow",R);$("#grab").setAttribute("aria-valuetext",R+" ohms. "+s);$("#rt").textContent=R+" Ω";
+ $("#hint").setAttribute("transform",`translate(${x+48} ${g.ry-(g.m?22:20)})`);$("#hint").style.display=touched?"none":"";
+ $("#cv").setAttribute("d",curve(R,rd.l));const col=ok?"#1a6b45":f.over>.02?"#c9601f":"#285fc5";$("#cv").setAttribute("stroke",col);$("#pen").setAttribute("fill",col);$("#land").setAttribute("opacity",ok?.75:.28);
+ const gh=ghost!=null&&Math.abs(ghost-R)>8;$("#gh").setAttribute("d",gh?curve(ghost,rd.l):"");const k=$("#ght");k.textContent="";
+ if(gh){const o=facts2(ghost,rd.l);k.textContent=`before, ${ghost} Ω`;if(o.over>.1){k.setAttribute("x",X(o.tp*1e3)+14);k.setAttribute("y",Y(o.peak)-6)}else{k.setAttribute("x",X(g.m?30:20));k.setAttribute("y",Y(v(.02,ghost,rd.l))+34)}}
+ $("#say").textContent=s;$("#say").classList.toggle("good",ok);
+ const{z,wn,crit}=facts(R,rd.l);
+ $("#maths").innerHTML=`<div><p class="f"><i>ζ</i> = (<i>R</i> ⁄ 2) √(<i>C</i> ⁄ <i>L</i>) = ${z.toFixed(2)}</p><p>How strongly the swing is damped. Below 1 it can shoot past. Above 1 it creeps.</p></div><div><p class="f"><i>R</i> = 2 √(<i>L</i> ⁄ <i>C</i>) = ${Math.round(crit)} Ω</p><p>The edge between the two, called critical damping. <i>L</i> is ${rd.l} H and <i>C</i> is 100 µF.</p></div><div><p class="f"><i>ω</i>₀ = 1 ⁄ √(<i>LC</i>) = ${Math.round(wn)} rad/s</p><p>How fast the circuit wants to swing. Landing means staying within 2% of 5 V.</p></div>`;
+}
+function set(r){R=Math.max(20,Math.min(400,Math.round(r/2)*2));if(!touched){touched=true;ghost??=round?ghost:40}draw()}
+function commit(){draw();t0=performance.now();if(text().ok&&!won)win()}
+function win(){won=true;const w=$("#why");w.hidden=false;
+ w.innerHTML=round===0?`<div><h2>Why ${R} Ω works</h2><p>The coil keeps current flowing even after the capacitor is full. That extra push is the bounce. The resistor turns the push into heat. Too little and it swings. Too much and the charge can hardly get in.</p></div><button class="go" id="next">Now a smaller coil</button>`
+ :`<div><h2>There is no magic number</h2><p>${ghost} Ω was right for the big coil and too slow for this one. A smaller coil pushes less, so it needs less resistance. The right value always comes from the coil and the capacitor together.</p></div><button class="go" id="next">Back to all lessons</button>`;
+ $("#next").onclick=()=>{if(round===0)start(1);else{solved.add(HERE);location.hash="";}};
+ setTimeout(()=>{const b=w.getBoundingClientRect().bottom-innerHeight+44;if(b>0)scrollBy({top:b,behavior:still?"auto":"smooth"})},500)}
+function start(n){round=n;won=false;if(n===0){R=40;ghost=null;touched=false}else{ghost=R;hold=false}
+ $("#lt").textContent=ROUNDS[n].title;$("#goal").textContent=ROUNDS[n].goal;$("#why").hidden=true;build();t0=performance.now();scrollTo({top:0,behavior:still?"auto":"smooth"})}
+function bind(){const h=$("#grab");let off=0,tm;const at=e=>{const b=h.ownerSVGElement.getBoundingClientRect();return(e.clientX-b.left)*G.w/b.width},val=x=>20+(x-G.z0)/(G.z1-G.z0)*380;
+ h.onpointerdown=e=>{hold=true;off=at(e)-W(R);h.setPointerCapture(e.pointerId)};
+ h.onpointermove=e=>{if(hold)set(val(at(e)-off))};
+ h.onpointerup=h.onpointercancel=()=>{if(hold){hold=false;commit()}};
+ h.onkeydown=e=>{const d={ArrowRight:4,ArrowUp:4,ArrowLeft:-4,ArrowDown:-4,PageUp:40,PageDown:-40}[e.key];let r=d?R+d:e.key==="Home"?20:e.key==="End"?400:null;if(r==null)return;e.preventDefault();set(r);clearTimeout(tm);tm=setTimeout(commit,600)}}
+function pen(ms){const u=v(ms/1e3,R,ROUNDS[round].l),x=X(ms),y=Y(u);
+ $("#pen").setAttribute("cx",x);$("#pen").setAttribute("cy",y);$("#tie").setAttribute("d",`M${G.tx+G.tw} ${y}H${x}`);
+ $("#lv").style.transform=`scaleY(${Math.min(u,5)/9})`;$("#ov").style.transform=`scaleY(${Math.max(0,u-5)/4})`;
+ const t=$("#vt");t.textContent=u.toFixed(1)+" V";if(!G.m)t.setAttribute("y",Math.min(y+7,G.y0-14));
+ document.querySelectorAll(".q path").forEach(p=>p.style.strokeDashoffset=-u*(G.m?20:34))}
+function loop(now){if(!$("#lesson").hidden&&G){if(still)pen(facts2(R,ROUNDS[round].l).tp*1e3||ROUNDS[round].limit);else{const c=(now-t0)%5200;pen(Math.min(150,Math.max(0,c)/4200*150))}}requestAnimationFrame(loop)}
+
+/* ---------- views ---------- */
+// a link such as learn/a.html#pid-knobs asks for one lesson
+const asked=()=>{const id=decodeURIComponent(location.hash.slice(1));return L.some(l=>l.id===id)?id:null};
+function route(){const on=location.hash==="#start";$("#find").hidden=on;$("#lesson").hidden=!on;$("#pick").classList.remove("open");
+ if(on){picked=HERE;start(0);scrollTo(0,0);$("#lt").focus({preventScroll:true})}else{const id=asked();if(id){picked=id;$("#q").value=""}list();pick(picked);scrollTo(0,0);if(id){const b=document.querySelector(`[data-id="${id}"]`),r=b.getBoundingClientRect();if(r.bottom>innerHeight)b.scrollIntoView({block:"center",behavior:"instant"});if(innerWidth<=760)$("#pick").classList.add("open")}}}
+$("#lt").style.outline="none";
+$("#back").onclick=()=>location.hash="";
+addEventListener("hashchange",route);let ww=innerWidth;addEventListener("resize",()=>{if(innerWidth===ww)return;ww=innerWidth;if($("#lesson").hidden)list();else build()});
+route();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
