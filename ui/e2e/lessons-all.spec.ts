@@ -6,6 +6,27 @@ import { AxeBuilder } from "@axe-core/playwright";
 const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
 const LESSONS = readdirSync(new URL("../src/explore/lessons", import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 
+/** Text in the pictures that is tiny, sits on other text, or runs out of its card. */
+function unreadable() {
+  const found: string[] = [];
+  document.querySelectorAll<SVGSVGElement>("svg.cx-chart").forEach((svg) => {
+    const card = svg.closest("figure")!.getBoundingClientRect();
+    const zoom = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+    const words = [...svg.querySelectorAll("text")].filter((t) => t.textContent!.trim()).map((t) => {
+      const b = t.getBoundingClientRect(); // the box is taller than the letters, so trim it
+      return { say: t.textContent!.trim(), size: parseFloat(getComputedStyle(t).fontSize) * zoom, l: b.left, r: b.right, t: b.top + b.height * 0.2, b: b.bottom - b.height * 0.22 };
+    });
+    words.forEach((a, i) => {
+      if (a.size < 9.5) found.push(`"${a.say}" is ${a.size.toFixed(1)} px`);
+      if (a.l < card.left || a.r > card.right) found.push(`"${a.say}" runs out of its card`);
+      words.slice(i + 1).forEach((c) => {
+        if (Math.min(a.r, c.r) - Math.max(a.l, c.l) > 1.5 && Math.min(a.b, c.b) - Math.max(a.t, c.t) > 1) found.push(`"${a.say}" sits on "${c.say}"`);
+      });
+    });
+  });
+  return found;
+}
+
 for (const id of LESSONS) {
   test(`lesson ${id}: each step opens unsolved, fits a phone and passes the accessibility scan`, async ({ page }) => {
     const errors: string[] = [];
@@ -26,6 +47,7 @@ for (const id of LESSONS) {
         await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
         const over = await page.locator(".product-workspace").evaluate((el) => el.scrollWidth - el.clientWidth);
         expect(over, `step ${i + 1} scrolls sideways at ${width}px`).toBeLessThanOrEqual(0);
+        expect(await page.evaluate(unreadable), `step ${i + 1} at ${width}px`).toEqual([]);
         // Colours fade when the theme changes, and the scan must not read them half way.
         await page.waitForTimeout(250);
         const scan = await new AxeBuilder({ page }).include(".cx-inner").analyze();

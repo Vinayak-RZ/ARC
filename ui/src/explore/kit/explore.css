@@ -104,3 +104,9 @@
 .cx-solve { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--ee-color-hairline); font-size: 14px; color: var(--ee-color-body); }
 .cx-finished { display: inline-flex; align-items: center; gap: 4px; color: var(--ee-semantic-up); font-weight: 600; }
 .cx-steps button span svg { color: var(--ee-semantic-up); }
+
+/* On a phone a chart shrinks to about 60%, so its text is drawn larger to stay readable. */
+@media (max-width: 560px) {
+  .cx-pictures figure { padding: 12px 6px 6px; }
+  .cx-inner .cx-pictures .cx-chart text { font-size: 17px; }
+}

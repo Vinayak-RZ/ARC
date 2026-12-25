@@ -51,8 +51,8 @@ function useBattery() {
         label={`Direct reading ${Math.round(guess)} ohms, true value 640 ohms`}
         x={[4, 10]} y={[0, 800]} xLabel="battery voltage (V)" yLabel="reading (Ω)"
         lines={[{ points: Array.from({ length: 61 }, (_, i) => { const e = 4 + i / 10; const u = (e * MYSTERY) / (1000 + MYSTERY); return [e, (1000 * u) / (10 - u)]; }), tone: "second" }]}
-        marks={[{ y: MYSTERY, label: "true value" }]}
-        dots={[{ x: volts, y: guess, tone: "second", label: ohm(guess) }]}
+        marks={[{ y: MYSTERY, label: Math.abs(guess - MYSTERY) > 90 ? "true value" : "" }]}
+        dots={[{ x: volts, y: guess, tone: "second", label: Math.abs(guess - MYSTERY) < 1 ? `${ohm(guess)}, the true value` : ohm(guess) }]}
       />
     ) },
     controls: <Slider label="Battery" value={volts} min={4} max={10} step={0.1} shown={`${volts.toFixed(1)} V`} onChange={setVolts} />,
