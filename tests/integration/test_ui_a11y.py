@@ -38,12 +38,13 @@ def test_skip_link_and_no_wan() -> None:
     assert "electrical-engineer mcp" in _read("components", "AssistantConnect.jsx")
     assert "named runs · exact token unchecked" not in shell
     assert 'register("rag.inventory"' in root
-    library = _read("slots", "library.jsx")
-    assert "Add a PDF you have rights to; it stays on this machine." in library
-    assert 'aria-label="Book"' in library
-    assert "I have rights to this file." in library
-    assert "Search tagged books" in library
-    assert "No passages for that query." in library
+    library = _read("slots", "documents.jsx")
+    assert "I have the right to use" in library
+    assert "They stay on this computer." in library
+    assert 'aria-label="Search inside your documents"' in library
+    assert "Choose a subject" in library
+    assert "PDF, Markdown or text, up to 20 MB each." in library
+    assert "Nothing found for" in library
     problems = _read("pages", "ProblemsPage.jsx")
     assert "No problems yet" in problems
     assert "product-sidebar" in _read("tokens.css")

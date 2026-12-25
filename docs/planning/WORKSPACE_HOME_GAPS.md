@@ -4,7 +4,7 @@ The homepage and sidebar follow `docs/design/refs/home-dashboard-mockup.jpg`. Th
 
 | Mockup | What shipped |
 |--------|----------------|
-| Workspaces as a project container | Sidebar opens an empty Workspaces page. No project model. |
+| Workspaces as a project container | Desktop app only: a workspace is a real folder with PDFs, notes and Arc results. Problems started on Home are not grouped into it. |
 | Attach an assignment to a problem | Attach picks a file and explains it was not attached. Library ingest is separate and still requires rights confirmation. |
 | Agents online (N) | Not shown. This window cannot see a connected coding agent. Agents opens Settings with the MCP and host install commands. |
-| New Workspace creating a project | Focuses the home composer. It starts a problem, not a project. |
+| New Workspace creating a project | Workspaces opens a folder with the system picker, which can also make a new one. |

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from electrical_engineer import __version__
@@ -23,6 +24,25 @@ COMMANDS = (
     "lab",
     "reference",
 )
+
+
+def _exit_with_parent() -> None:
+    """Stop when the desktop shell goes away, even if it crashed: it holds the other end of stdin."""
+    import threading
+
+    # Keep a private copy of the pipe and give the process an empty stdin. On Windows a waiting read
+    # blocks every other call on the same handle, and loading numpy makes one, so startup would hang.
+    pipe = os.dup(0)
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, 0)
+    os.close(empty)
+
+    def wait() -> None:
+        while os.read(pipe, 1024):
+            pass
+        os._exit(0)
+
+    threading.Thread(target=wait, name="arc-desktop-parent", daemon=True).start()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -204,7 +224,9 @@ def main(argv: list[str] | None = None) -> int:
             ui_page_url,
         )
 
-        if should_open_browser():
+        if os.environ.get("ARC_DESKTOP_TOKEN"):
+            _exit_with_parent()
+        elif should_open_browser():
             webbrowser.open(ui_page_url(args.run))
         uvicorn.run(create_app(), host=BIND_HOST, port=BIND_PORT)
         return 0

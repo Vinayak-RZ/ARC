@@ -38,8 +38,8 @@ def write_index(root: Path, records: list[dict]) -> None:
     path = root / "index.json"
     existing: list[dict] = []
     if path.is_file():
-        existing = json.loads(path.read_text())
-    path.write_text(json.dumps([*existing, *records], indent=2))
+        existing = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps([*existing, *records], indent=2), encoding="utf-8")
 
 
 def split_worked_example(text: str) -> tuple[str | None, str | None]:

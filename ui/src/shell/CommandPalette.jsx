@@ -19,6 +19,7 @@ import {
 import { useLayout } from "../store.js";
 import { displayTitle } from "../runDisplay.js";
 import { applyTheme, resolveTheme } from "./theme.js";
+import { isDesktop } from "../workspaces/desktop.js";
 
 const SIDEBAR_TRANSITION_MS = 180;
 
@@ -27,6 +28,7 @@ const NAV = [
   { id: "learn", label: "Learn", keys: "G E", Icon: GraduationCap },
   { id: "problems", label: "Problems", keys: "G P", Icon: FolderOpen },
   { id: "studio", label: "Studios", keys: "G S", Icon: SlidersHorizontal },
+  ...(isDesktop ? [{ id: "workspaces", label: "Workspaces", keys: "", Icon: FolderOpen }] : []),
   { id: "agents", label: "Agents", keys: "G A", Icon: Bot },
   { id: "gallery", label: "Gallery", keys: "G G", Icon: Image },
   { id: "library", label: "Library", keys: "G L", Icon: BookOpen },

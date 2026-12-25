@@ -26,6 +26,7 @@ _BODY_MAX = 20 * 1024 * 1024
 _UPLOAD_MAX = 500 * 1024 * 1024  # a scanned book; streamed to disk
 _UPLOAD_PATH = "/api/rag/upload"
 _UPLOAD_SUFFIX = {".md", ".txt", ".pdf"}
+_NO_FILE = "This file is no longer on this computer. Add it again."
 
 
 _LOOPBACK = r"(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?"
@@ -1226,6 +1227,20 @@ def create_app(root: Path | None = None) -> FastAPI:
 
         return {"items": listed_inventory(cwd)}
 
+    @app.get("/api/rag/file")
+    def rag_file(source: str) -> Response:
+        from electrical_engineer.rag.inventory import listed_file
+
+        path = listed_file(source, cwd)
+        if path is None or path.suffix.lower() not in _UPLOAD_SUFFIX:
+            return JSONResponse({"error": _NO_FILE}, status_code=404)
+        pdf = path.suffix.lower() == ".pdf"
+        return FileResponse(
+            path,
+            media_type="application/pdf" if pdf else "text/plain; charset=utf-8",
+            headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
+        )
+
     @app.post(_UPLOAD_PATH)
     async def rag_upload(request: Request) -> dict:
         from electrical_engineer.rag.inventory import add_doc, corpus_dir
@@ -1328,11 +1343,13 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     from electrical_engineer.studio_kernel import registry as studio_registry
     from electrical_engineer.ui_server.learn_routes import register_learn_routes
+    from electrical_engineer.ui_server.workspace_routes import register_workspace_routes
 
     # Every studio's routes come from its StudioSpec (studio_kernel/registry.py); none are named here.
     for _spec, register in studio_registry.route_registrars():
         register(app, root=cwd)
     register_learn_routes(app, root=cwd)
+    register_workspace_routes(app, root=cwd)  # no-op unless the desktop shell started the server
 
     @app.get("/api/studios")
     def studios_list() -> dict:
