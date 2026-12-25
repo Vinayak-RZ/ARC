@@ -1,7 +1,7 @@
 export default {
   title: "Measuring 400 amps safely",
   question: "How can a small meter read a huge current?",
-  covers: "Current transformers, burden, ratio error",
+  covers: "Current transformers, burden, error",
   area: "Measurements",
   courses: ["EEC-202"],
   topics: ["inst-xf"], // concept ids from learn/revision_graph.yaml

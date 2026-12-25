@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { matches } from "./find.js";
 
 const lessons = await Promise.all(readdirSync(new URL("./lessons", import.meta.url)).map(async (id) => ({ id, ...(await import(`./lessons/${id}/meta.js`)).default })));
@@ -16,4 +16,13 @@ test("a student can find a lesson by its textbook name, its course or its title"
 
 test("every lesson says in textbook words what it covers, and briefly", () => {
   for (const l of lessons) assert.ok(l.covers && l.covers.length <= 40, `${l.id}: ${l.covers}`);
+});
+
+test("every topic on the revision map has a lesson, and no lesson names a topic that isn't there", () => {
+  const graph = readFileSync(new URL("../../../src/electrical_engineer/learn/revision_graph.yaml", import.meta.url), "utf8");
+  const topics = [...graph.slice(graph.indexOf("\nconcepts:")).matchAll(/^ {2}- id: (\S+)/gm)].map((m) => m[1]);
+  const covered = new Set(lessons.flatMap((l) => l.topics ?? []));
+  assert.ok(topics.length >= 53);
+  assert.deepEqual(topics.filter((t) => !covered.has(t)), []);
+  assert.deepEqual([...covered].filter((t) => !topics.includes(t)), []);
 });
