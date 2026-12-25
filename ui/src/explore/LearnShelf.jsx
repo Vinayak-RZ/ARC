@@ -170,6 +170,9 @@ export function LearnShelf({ onOpenLesson, onNavigate, navActive = "explore" }) 
         <button type="button" role="tab" className="bc-ls-tab" aria-selected={navActive === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
           Revision map
         </button>
+        <button type="button" role="tab" className="bc-ls-tab bc-mobile-only-tab" aria-selected={false} onClick={() => onNavigate?.({ view: "library" })}>
+          Library
+        </button>
       </div>
 
       <section

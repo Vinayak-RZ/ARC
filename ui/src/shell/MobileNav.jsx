@@ -1,7 +1,4 @@
 import {
-  BookOpen,
-  Bot,
-  FolderOpen,
   GraduationCap,
   Home,
   ListChecks,
@@ -9,16 +6,12 @@ import {
   Workflow,
 } from "lucide-react";
 import { useLayout } from "../store.js";
-import { isDesktop } from "../workspaces/desktop.js";
 
 const ITEMS = [
   { id: "home", label: "Home", icon: Home },
   { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "problems", label: "Problems", icon: ListChecks },
   { id: "studio", label: "Studios", icon: Workflow },
-  ...(isDesktop ? [{ id: "workspaces", label: "Workspaces", icon: FolderOpen }] : []),
-  { id: "agents", label: "Agents", icon: Bot },
-  { id: "library", label: "Library", icon: BookOpen },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
@@ -31,7 +24,13 @@ export function MobileNav({ onNavigate }) {
           key={id}
           type="button"
           className="mobile-bottom-nav-item"
-          aria-current={view === id || (view === "solve" && id === "problems") ? "page" : undefined}
+          aria-current={
+            view === id ||
+            (view === "solve" && id === "problems") ||
+            (view === "library" && id === "learn")
+              ? "page"
+              : undefined
+          }
           onClick={() => onNavigate({ view: id })}
         >
           <Icon size={20} strokeWidth={1.5} aria-hidden />

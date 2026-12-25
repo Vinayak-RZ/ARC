@@ -196,6 +196,9 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
               <button type="button" role="tab" aria-selected={tab === "revision"} onClick={() => onNavigate?.({ view: "learn", tab: "revision" })}>
                 Revision map
               </button>
+              <button type="button" role="tab" className="bc-mobile-only-tab" aria-selected={false} onClick={() => onNavigate?.({ view: "library" })}>
+                Library
+              </button>
             </div>
             {tab === "revision" ? (
               <div className="rv-segmented" role="group" aria-label="View">
