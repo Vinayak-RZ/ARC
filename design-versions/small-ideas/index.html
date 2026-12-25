@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arc · Ten small ideas</title>
+<link rel="icon" href="../kit/arc-icon.png">
+<style>
+@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url("../kit/fonts/geist-latin-wght-normal.woff2") format("woff2")}
+@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url("../kit/fonts/inter-greek-wght-normal.woff2") format("woff2");unicode-range:U+0370-03FF}
+*,*::before,*::after{box-sizing:border-box}
+:root{--ink:#1b2430;--body:#465568;--quiet:#59697c;--blue:#285fc5;--blueink:#1d47a3;--tint:#e8efff;--copper:#e07a3f;--line:#d5dde6;--soft:#ebeff4}
+html{scroll-behavior:smooth}
+body{margin:0;background:#f4f6f8;color:var(--ink);font:15px/1.45 Geist,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+.side{position:fixed;inset:0 auto 0 0;width:232px;background:#fff;border-right:1px solid var(--line);padding:16px 10px 40px;overflow:auto;display:flex;flex-direction:column}
+.side .logo{display:flex;align-items:center;gap:10px;font-weight:600;padding:0 6px 14px}
+.side .logo img{width:26px}
+.side a{display:block;padding:8px 12px;border-radius:7px;color:var(--body);text-decoration:none}
+.side a:hover{background:#f4f6f8}
+.side a[aria-current]{background:var(--tint);color:var(--blueink)}
+.side .home{margin-top:auto;color:var(--blue)}
+main{margin-left:232px;padding:32px 40px 100px;max-width:1140px}
+.head h1{font-size:40px;letter-spacing:-.03em;line-height:1.1;margin:0;font-weight:650}
+.head p{color:var(--body);font-size:17px;margin:10px 0 0}
+.jump{display:none}
+.idea{padding:44px 0 0;scroll-margin-top:0}
+.idea>header{display:grid;grid-template-columns:1fr auto;gap:4px 20px;align-items:end;margin-bottom:14px}
+.idea h2{margin:0;font-size:24px;letter-spacing:-.02em;line-height:1.2;font-weight:620}
+.idea>header p{margin:0;color:var(--body);max-width:64ch}
+.ctl{grid-column:2;grid-row:1/3;display:flex;gap:8px;align-items:center}
+.box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px;position:relative}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border:1px solid #bec9d6;border-radius:8px;background:#fff;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--quiet)}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff}.btn.main:hover{background:#1f4fa8}
+.btn:disabled,.btn:disabled:hover{background:#e1e7ee;border-color:#e1e7ee;color:var(--quiet);cursor:default}
+.btn[aria-pressed=true]{background:var(--tint);border-color:#9db8ea;color:var(--blueink)}
+.seg{display:inline-flex;border:1px solid #bec9d6;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{min-height:34px;padding:0 12px;border:0;border-left:1px solid var(--line);background:none;cursor:pointer;color:var(--body);white-space:nowrap}
+.seg button:first-child{border-left:0}.seg button:focus-visible{outline-offset:-3px}
+.seg button[aria-pressed=true]{background:#e1e7ee;color:var(--ink);font-weight:600}
+.say{font-size:18px;font-weight:600;letter-spacing:-.01em;margin:14px 0 0;min-height:27px}
+.hint{color:var(--quiet);font-size:14px;margin:0}
+.line{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+svg{display:block;max-width:100%}
+.plot{width:100%}.plot svg{width:100%;overflow:visible}
+.plot text{font:13px Geist,sans-serif;fill:var(--quiet)}
+.plot .strong{fill:var(--ink);font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+.label{position:fixed;left:0;bottom:0;z-index:4;font-size:12px;color:var(--body);background:#fff;border:1px solid var(--line);border-width:1px 1px 0 0;border-radius:0 7px 0 0;padding:4px 10px}
+
+/* 1 guess */
+#guess svg{touch-action:none;cursor:crosshair}
+/* 2 drag */
+.sentence{font-size:22px;line-height:1.75;letter-spacing:-.01em;margin:0 0 12px;text-wrap:pretty}
+.drag{display:inline-block;color:var(--blue);font-weight:650;border-bottom:2px dashed #8fadea;cursor:ew-resize;touch-action:none;user-select:none;padding:0 3px;margin:0 4px;line-height:1.25;border-radius:4px 4px 0 0;font-variant-numeric:tabular-nums}
+.drag:hover,.drag.on{background:var(--tint)}
+.drag::after{content:"↔";font-size:14px;margin-left:5px;font-weight:400}
+.fields{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
+.fields label{font-size:13px;color:var(--body);display:grid;gap:4px}
+.fields input,.txt{height:38px;width:120px;border:1px solid #778597;border-radius:8px;padding:0 10px;background:#fff}
+/* 3 slide */
+.big{font-size:52px;font-weight:650;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
+.big small{font-size:22px;letter-spacing:0;font-weight:500;color:var(--body)}
+.two{display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center}
+/* 4 formula */
+.formula{display:flex;align-items:center;justify-content:center;gap:12px;font-size:32px;font-weight:500}
+.sym{border:0;background:none;padding:2px 8px;border-radius:8px;cursor:pointer;font-weight:600;line-height:1.3}
+.sym sub{font-size:.58em}
+.sym:hover,.sym.lit{background:#fbe5d8;color:#8a3f12}
+.frac{display:grid;justify-items:center}.frac>span:first-child{border-bottom:2px solid var(--ink);padding:0 14px 4px;margin-bottom:4px}
+.half{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}
+.part{stroke:#1b2430;stroke-width:2.5;fill:none;transition:stroke .15s}
+.part.lit{stroke:#c8622a;stroke-width:4.5}
+.ptext{font:600 15px Geist,sans-serif;fill:#1b2430}.ptext.lit{fill:#8a3f12}
+.dim .part:not(.lit){stroke:#b3bfcc}
+/* 5 cards, 10 grow */
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.lesson{display:block;text-align:left;border:1px solid var(--line);border-radius:12px;background:#fff;padding:0;overflow:hidden;cursor:pointer;width:100%}
+.lesson:hover{border-color:#778597}
+.lesson .art{display:block;background:var(--soft);aspect-ratio:64/44}
+.lesson .art svg,.hero svg{width:100%;height:100%}
+.lesson b{display:block;font-weight:600;padding:12px 14px 0}
+.lesson span.q{display:block;font-size:13px;color:var(--body);padding:3px 14px 14px}
+/* 7 verified */
+.mark{display:inline-flex;align-items:center;gap:8px;min-height:34px;border:0;border-radius:99px;padding:0 14px;font-weight:600;background:#e8f5ee;color:#1a6b45;cursor:pointer}
+.mark.bad{background:#fdecea;color:#a82420}
+.checks{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
+.checks li{display:grid;grid-template-columns:24px 1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.checks .v{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.checks small{display:block;color:var(--quiet);font-size:13px}
+.tick{width:20px;height:20px}
+/* 8 error */
+.err{border-left:4px solid #d0312d;background:#fdf1f0;border-radius:0 8px 8px 0;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.err.good{border-color:#1a6b45;background:#e8f5ee}
+.err p{margin:0;font-weight:500}
+/* 9 search */
+.find{width:100%;height:46px;border:1px solid #778597;border-radius:10px;padding:0 14px;font-size:17px;background:#fff}
+.found{display:grid;grid-template-columns:300px 1fr;gap:16px;margin-top:12px;height:288px}
+.found.alone{grid-template-columns:1fr}
+.list{margin:0;padding:0;list-style:none;overflow:auto}
+.list li{padding:8px 12px;border-radius:8px;cursor:pointer}
+.list li small{display:block;color:var(--quiet);font-size:13px}
+.list li[aria-selected=true]{background:var(--tint)}
+.peek{background:var(--soft);border-radius:12px;display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:center;padding:18px;min-width:0;overflow:hidden}
+.peek h3{margin:0 0 6px;font-size:19px;letter-spacing:-.01em;line-height:1.25}.peek p{margin:0 0 6px;color:var(--body);font-size:14px}
+@keyframes ink{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.inked path{stroke-dasharray:1;animation:ink .9s ease-out both}
+/* 10 grow */
+.stage{min-height:384px;overflow:hidden}
+.page{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;align-items:center}
+.hero{background:var(--soft);border-radius:12px;aspect-ratio:64/44;overflow:hidden;transform-origin:0 0}
+.page h3{font-size:28px;letter-spacing:-.02em;line-height:1.15;margin:14px 0 8px}
+.page p{margin:0 0 8px;color:var(--body)}
+
+@media(max-width:900px){
+ .side{display:none}
+ main{margin:0;padding:22px 16px 90px}
+ .head h1{font-size:30px}.head p{font-size:16px}
+ .jump{display:flex;gap:8px;margin-top:16px}.jump select{flex:1;min-width:0;height:42px;border:1px solid #778597;border-radius:8px;background:#fff;padding:0 10px}
+ .jump a{display:inline-flex;align-items:center;color:var(--blue);font-weight:500;padding:0 6px}
+ .idea>header{grid-template-columns:1fr}.ctl{grid-column:1;grid-row:auto;margin-top:8px}
+ .box{padding:16px}
+ .two,.half,.page{grid-template-columns:minmax(0,1fr);gap:18px}
+ .cards{grid-template-columns:1fr 1fr}
+ .sentence{font-size:19px}.formula{font-size:25px;gap:6px}
+ .found{grid-template-columns:minmax(0,1fr);height:auto}.list{max-height:190px}
+ .checks li{grid-template-columns:24px 1fr}.checks .v{grid-column:2;text-align:left}
+}
+@media(max-width:480px){.peek{grid-template-columns:1fr}.lesson span.q{display:none}.lesson b{padding-bottom:12px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Ideas"><div class="logo"><img src="../kit/arc-icon.png" alt="">Small ideas</div><div id="nav"></div><a class="home" href="../index.html">Back to the designs</a></nav>
+<main>
+ <div class="head"><h1>Ten small ideas</h1><p>Each one could join today's site by itself. Try them, then press Keep on the ones you like.</p>
+ <div class="jump"><select id="jump" aria-label="Go to an idea"></select><a href="../index.html">Designs</a></div></div>
+ <div id="ideas"></div>
+</main>
+<div class="label">Today's look · Small ideas</div>
+<script src="../kit/data.js"></script>
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), BLUE = "#285fc5", COP = "#e07a3f", GREY = "#8593a5";
+const lessons = window.ARC.lessons, lesson = (id) => lessons.find((l) => l.id === id);
+const fmt = (n, d = 0) => n.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+const line = (f, a, b, n, X, Y) => { let d = ""; for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; d += (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(f(x)).toFixed(1); } return d; };
+/* run fn(progress 0..1) for ms; jumps to the end when motion is off */
+function run(ms, fn, end) { if (still.matches) { fn(1); end && end(); return () => {}; } let id, t0; const step = (t) => { t0 ??= t; const k = Math.min(1, (t - t0) / ms); fn(k); if (k < 1) id = requestAnimationFrame(step); else end && end(); }; id = requestAnimationFrame(step); return () => cancelAnimationFrame(id); }
+const ease = (k) => 1 - (1 - k) ** 3;
+
+/* ---------- choices, shared with the compare page ---------- */
+const KEY = "arc-design-choices";
+const read = () => { try { return Object.assign({ fav: {}, note: {}, ideas: [] }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { return { fav: {}, note: {}, ideas: [] }; } };
+let kept = new Set(read().ideas);
+function keep(name, on) { on ? kept.add(name) : kept.delete(name); const s = read(); s.ideas = IDEAS.map((i) => i.name).filter((n) => kept.has(n)); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
+
+/* ---------- small moving pictures, 64 x 44, each from its real formula ---------- */
+const P = (d, c, w = 1.6, x = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+const dot = (x, y, c = COP, r = 1.9) => `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r}" fill="${c}"/>`;
+const ring = (t) => { const z = .18, w = Math.sqrt(1 - z * z); return 1 - Math.exp(-z * t) * (Math.cos(w * t) + z / w * Math.sin(w * t)); };
+const PICS = {
+  "charging-ringing"(s) { // second-order step response
+    const T = 20, t = Math.min(T, (s % 4.2) / 3.4 * T), X = (v) => 7 + v / T * 50, Y = (v) => 36 - v * 17;
+    return P("M7 19H57", GREY, .8, 'stroke-dasharray="2 2"') + P("M7 6V36H57", GREY, .8) + P(line(ring, 0, Math.max(t, .01), 90, X, Y), BLUE) + dot(X(t), Y(ring(t)));
+  },
+  "sampling"(s) { // 7 cycles seen 8 times look like 1 cycle going backwards
+    const X = (v) => 5 + v * 54, Y = (v) => 22 - v * 13, n = Math.min(8, Math.floor((s % 5) / .35)), k = clamp(((s % 5) - 3) / 1.1, 0, 1);
+    let o = P(line((x) => Math.sin(14 * Math.PI * x), 0, 1, 220, X, Y), k ? "#a9bfe8" : BLUE, 1.1);
+    if (k) o += P(line((x) => -Math.sin(2 * Math.PI * x), 0, k, 60, X, Y), COP, 1.9);
+    for (let i = 0; i <= n; i++) o += dot(X(i / 8), Y(Math.sin(14 * Math.PI * i / 8)));
+    return o;
+  },
+  "waves-from-sines"(s) { // odd harmonics add up to a square wave
+    const N = [1, 2, 3, 5, 9][Math.floor(s / .9) % 5], X = (v) => 5 + v * 54, Y = (v) => 22 - v * 11;
+    const f = (x) => { let y = 0; for (let i = 0; i < N; i++) y += Math.sin((2 * i + 1) * 4 * Math.PI * x) / (2 * i + 1); return y * 4 / Math.PI; };
+    return P("M5 11H18.5V33H32V11H45.5V33H59", "#f0bd9f", 1.2) + P(line(f, 0, 1, 200, X, Y), BLUE);
+  },
+  "spinning-arrows"(s) { // three equal arrows, a third of a turn apart
+    return P("M32 22m-17 0a17 17 0 1 0 34 0a17 17 0 1 0 -34 0", "#c6d0db", .8) + [0, 1, 2].map((i) => { const a = s * 1.5 - i * 2 * Math.PI / 3, x = 32 + 17 * Math.cos(a), y = 22 - 17 * Math.sin(a), h = (q) => `L${(x - 5 * Math.cos(a + q)).toFixed(2)} ${(y + 5 * Math.sin(a + q)).toFixed(2)}`; return P(`M32 22L${x.toFixed(2)} ${y.toFixed(2)}${h(.45)}M${x.toFixed(2)} ${y.toFixed(2)}${h(-.45)}`, i ? COP : BLUE); }).join("");
+  }
+};
+const FOUR = Object.keys(PICS);
+const svg64 = (inner, cls = "") => `<svg viewBox="0 0 64 44" aria-hidden="true" class="${cls}">${inner}</svg>`;
+const rest = (id) => svg64(P(lesson(id).art[0], BLUE) + P(lesson(id).art[1] || "", COP));
+const pose = { "charging-ringing": 3.4, sampling: 4.4, "waves-from-sines": 1.9, "spinning-arrows": .3 };
+function play(host, id) { // draw a moving picture until told to stop
+  if (still.matches) { host.innerHTML = svg64(PICS[id](pose[id])); return () => {}; }
+  let on = true, t0; const step = (t) => { if (!on || !host.isConnected) return; t0 ??= t; host.innerHTML = svg64(PICS[id]((t - t0) / 1000)); requestAnimationFrame(step); }; requestAnimationFrame(step); return () => { on = false; };
+}
+
+/* a chart that redraws at the width it really has, so its words stay readable */
+function chart(host, h, draw) { host.classList.add("plot"); let W = 0; const go = () => { W = host.clientWidth; if (W) draw(W, h); }; new ResizeObserver(() => { if (host.clientWidth !== W) go(); }).observe(host); return go; }
+const axes = (X, Y, xs, ys, xl, yl, W) => ys.map((v) => `<path d="M${X(xs[0])} ${Y(v)}H${X(xs.at(-1))}" stroke="#d5dde6"/><text x="${X(xs[0]) - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("") + xs.map((v) => `<text x="${X(v)}" y="${Y(ys[0]) + 20}" text-anchor="middle">${fmt(v)}</text>`).join("") + `<text x="${X(xs[0]) + 6}" y="${Y(ys.at(-1)) - 8}">${yl}</text><text x="${X(xs.at(-1)) + 6}" y="${Y(ys[0]) + 38}" text-anchor="end">${xl}</text>`;
+
+/* ================= the ideas ================= */
+const IDEAS = [
+{ id: "guess", name: "Draw your guess first", short: "Draw your guess", why: "A guess makes you look for the real answer, and shows exactly where your picture was wrong.",
+  make(box) {
+    box.innerHTML = `<p style="margin:0 0 6px;font-weight:600;font-size:17px">A 5 V source charges a 100 µF capacitor through 10 kΩ. How does its voltage rise?</p><p class="hint">Drag across the chart to draw it. Keyboard: right arrow to go on, up and down to set the height.</p><div id="gplot" style="margin-top:14px"></div><div class="line"><button class="btn main" disabled>Show the real curve</button><button class="btn">Start again</button></div><p class="say" aria-live="polite"></p>`;
+    const host = $("#gplot", box), [showB, again] = $$(".btn", box), say = $(".say", box), N = 80, real = (t) => 5 * (1 - Math.exp(-t));
+    let v, last, shown, k = 0, cur = 0, stop = () => {}, W, X, Y;
+    const reset = () => { stop(); v = [0]; last = 0; cur = 0; shown = false; k = 0; say.textContent = ""; showB.disabled = true; go(); };
+    const go = chart(host, 270, (w, h) => {
+      W = w; X = (t) => 34 + t / 4 * (W - 46); Y = (u) => h - 44 - u / 6 * (h - 74);
+      let s = axes(X, Y, [0, 1, 2, 3, 4], [0, 2, 4, 6], "time (s)", "voltage (V)") + `<path d="M${X(0)} ${Y(5)}H${X(4)}" stroke="${GREY}" stroke-dasharray="5 5"/><text x="${X(4)}" y="${Y(5) - 7}" text-anchor="end">source</text>`;
+      if (last) s += `<path d="${v.slice(0, last + 1).map((u, i) => (i ? "L" : "M") + X(i / 20).toFixed(1) + " " + Y(u).toFixed(1)).join("")}" fill="none" stroke="${COP}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+      else s += `<text class="strong" x="${X(.12)}" y="${Y(0) - 12}">Start here</text>`;
+      if (!shown) s += `<circle cx="${X(cur / 20)}" cy="${Y(v[cur])}" r="7" fill="${COP}" stroke="#fff" stroke-width="2"/>`;
+      if (k) { s += `<path d="${line(real, 0, 4 * k, 80, X, Y)}" fill="none" stroke="${BLUE}" stroke-width="3" stroke-linecap="round"/>`; }
+      if (k === 1) { const w = worst(); s += `<path d="M${X(w.t)} ${Y(v[w.i])}V${Y(real(w.t))}" stroke="#1b2430" stroke-width="2"/>`; }
+      if (last) s += `<text class="strong" x="${X(4)}" y="${Y(6) - 8}" text-anchor="end"><tspan style="fill:#9a4615">your guess</tspan>${k ? `<tspan dx="14" style="fill:#1d47a3">the real curve</tspan>` : ""}</text>`;
+      host.innerHTML = `<svg viewBox="0 0 ${W} ${h}" height="${h}" role="application" tabindex="0" aria-label="Voltage chart. Right arrow goes on, up and down set your guess.">${s}</svg>`;
+    });
+    const worst = () => { let b = { d: -1 }; for (let i = 1; i <= N; i++) { const d = Math.abs(v[i] - real(i / 20)); if (d > b.d) b = { d, i, t: i / 20 }; } return b; };
+    const put = (i, u) => { if (shown) return; i = clamp(i, 1, N); const a = i > last ? last : clamp(cur, 0, N), from = v[a], lo = Math.min(a, i), hi = Math.max(a, i); for (let j = lo; j <= hi; j++) { if (j === 0) continue; v[j] = a === i ? u : from + (u - from) * (j - a) / (i - a); } last = Math.max(last, hi); cur = i; showB.disabled = last < N; if (last === N) say.textContent = "Good. Now see how close you are."; go(); };
+    let down = false; const at = (e) => { const r = host.firstChild.getBoundingClientRect(); put(Math.round((e.clientX - r.left - 34) / (W - 46) * N), clamp((270 - 44 - (e.clientY - r.top)) / (270 - 74) * 6, 0, 6)); };
+    host.addEventListener("pointerdown", (e) => { if (shown) return; down = true; host.setPointerCapture(e.pointerId); at(e); e.preventDefault(); host.firstChild.focus({ preventScroll: true }); });
+    host.addEventListener("pointermove", (e) => { if (down) at(e); });
+    for (const n of ["pointerup", "pointercancel"]) host.addEventListener(n, () => down = false);
+    host.addEventListener("keydown", (e) => { const m = { ArrowRight: [8, 0], ArrowLeft: [-8, 0], ArrowUp: [0, .25], ArrowDown: [0, -.25] }[e.key]; if (!m || shown) return; e.preventDefault(); if (m[0] < 0) { cur = Math.max(8, cur - 8); go(); } else if (m[0]) put(cur + 8, cur + 8 <= last ? v[cur + 8] : v[cur]); else if (cur) { const u = clamp(v[cur] + m[1], 0, 6), c = cur; cur = Math.max(0, c - 8); const was = v.slice(c + 1); put(c, u); was.forEach((q, j) => v[c + 1 + j] = q); go(); } host.firstChild.focus({ preventScroll: true }); });
+    showB.onclick = () => { shown = true; showB.disabled = true; stop = run(1300, (q) => { k = q; go(); }, () => { const w = worst(); say.textContent = w.d < .35 ? "Very close. It rises fast, then slows as it nears 5 V." : `Furthest apart at ${fmt(w.t, 1)} s: you were ${fmt(w.d, 1)} V too ${v[w.i] > real(w.t) ? "high" : "low"}. It rises fast, then slows as it nears 5 V.`; }); };
+    again.onclick = reset; reset();
+  } },
+
+{ id: "drag", name: "Drag a number in a sentence", short: "Drag a number", why: "The question itself becomes the control, so you see what each number does.", modes: ["Boxes and a button", "Drag"],
+  make(box, mode) {
+    const S = [{ k: "V", min: 1, max: 10, step: .5, u: "V", d: 1, n: "Source" }, { k: "R", min: 1, max: 30, step: .5, u: "kΩ", d: 1, n: "Resistor" }, { k: "t", min: 0, max: 4, step: .1, u: "s", d: 1, n: "Time" }];
+    const val = { V: 5, R: 10, t: 1 }, short = (s, v) => `${+v.toFixed(s.d)} ${s.u}`;
+    const vc = (t, V = val.V, R = val.R) => V * (1 - Math.exp(-t / (R * .1))); // R in kΩ x 100 µF = 0.1 R seconds
+    box.innerHTML = mode ? `<p class="sentence">A ${"<span class=drag></span>"} source charges a 100 µF capacitor through ${"<span class=drag></span>"}. After ${"<span class=drag></span>"} it holds <b class="num" id="dv"></b>.</p><div id="dplot"></div><p class="say" aria-live="polite"></p>`
+      : `<div class="fields">${S.map((s) => `<label>${s.n} (${s.u})<input type="number" inputmode="decimal" value="${val[s.k]}" min="${s.min}" max="${s.max}" step="${s.step}"></label>`).join("")}<button class="btn main">Work it out</button></div><p class="sentence">It holds <b class="num" id="dv"></b>.</p><div id="dplot"></div><p class="say"></p>`;
+    const host = $("#dplot", box);
+    const go = chart(host, 250, (W, h) => {
+      const X = (t) => 34 + t / 4 * (W - 46), Y = (u) => h - 44 - u / 10 * (h - 74), v = vc(val.t);
+      host.innerHTML = `<svg viewBox="0 0 ${W} ${h}" height="${h}" role="img" aria-label="Capacitor voltage against time">${axes(X, Y, [0, 1, 2, 3, 4], [0, 5, 10], "time (s)", "voltage (V)")}<path d="M${X(0)} ${Y(val.V)}H${X(4)}" stroke="${GREY}" stroke-dasharray="5 5"/><path d="${line(vc, 0, 4, 120, X, Y)}" fill="none" stroke="${BLUE}" stroke-width="3"/><path d="M${X(val.t)} ${Y(0)}V${Y(v)}" stroke="${COP}" stroke-width="1.5"/><circle cx="${X(val.t)}" cy="${Y(v)}" r="7" fill="${COP}" stroke="#fff" stroke-width="2"/></svg>`;
+      $("#dv", box).textContent = fmt(v, 2) + " V"; const p = Math.round(v / val.V * 100);
+      $(".say", box).textContent = mode ? `That is ${p}% of the way. ${val.R * .1 > 2 ? "A big resistor makes it slow." : val.R * .1 < .5 ? "A small resistor makes it quick." : "One time constant here is " + fmt(val.R * .1, 2) + " s."}` : "";
+    });
+    if (!mode) { const ins = $$("input", box), work = () => { S.forEach((s, i) => { const q = parseFloat(ins[i].value); val[s.k] = clamp(Number.isFinite(q) ? q : val[s.k], s.min, s.max); ins[i].value = val[s.k]; }); go(); }; $(".btn", box).onclick = work; ins.forEach((i) => i.onkeydown = (e) => { if (e.key === "Enter") work(); }); go(); return; }
+    $$(".drag", box).forEach((el, i) => {
+      const s = S[i]; el.tabIndex = 0; el.setAttribute("role", "slider"); el.setAttribute("aria-label", s.n); el.setAttribute("aria-valuemin", s.min); el.setAttribute("aria-valuemax", s.max);
+      const set = (v) => { val[s.k] = clamp(Math.round(v / s.step) * s.step, s.min, s.max); el.textContent = short(s, val[s.k]); el.setAttribute("aria-valuenow", val[s.k]); el.setAttribute("aria-valuetext", el.textContent); go(); };
+      let x0, v0; el.onpointerdown = (e) => { x0 = e.clientX; v0 = val[s.k]; el.classList.add("on"); el.setPointerCapture(e.pointerId); };
+      el.onpointermove = (e) => { if (x0 != null) set(v0 + (e.clientX - x0) / 240 * (s.max - s.min)); };
+      el.onpointerup = el.onpointercancel = () => { x0 = null; el.classList.remove("on"); };
+      el.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key]; if (d) { e.preventDefault(); set(val[s.k] + d * s.step); } else if (e.key === "Home" || e.key === "End") { e.preventDefault(); set(e.key === "Home" ? s.min : s.max); } };
+      set(val[s.k]);
+    });
+  } },
+
+{ id: "slide", name: "The answer slides to its new value", short: "Sliding answer", why: "You see which way it moved and how far. Every number on the way is a true answer too.", modes: ["Jumps", "Slides"],
+  make(box, mode) {
+    const L = .02, R = 50, f0 = (C) => 1 / (2 * Math.PI * Math.sqrt(L * C)), opts = [100, 200, 400, 800]; let C = 200, from = null, stop = () => {};
+    box.innerHTML = `<div class="two"><div><p class="hint" style="margin-bottom:4px">Resonant frequency</p><div class="big"><span></span> <small>Hz</small></div><p class="hint" style="margin:18px 0 8px">Change the capacitor</p><div class="seg" role="group" aria-label="Capacitor">${opts.map((c) => `<button data-c="${c}" aria-pressed="${c === C}">${c}</button>`).join("")}</div><p class="hint" style="margin-top:8px">nF, with 20 mH and 50 Ω in series</p></div><div id="splot"></div></div><p class="say" aria-live="polite">Pick another capacitor.</p>`;
+    const host = $("#splot", box), out = $(".big span", box);
+    const go = chart(host, 270, (W, h) => {
+      const X = (f) => 34 + f / 5000 * (W - 52), Y = (u) => h - 44 - u / 100 * (h - 74), I = (c) => (f) => { if (!f) return 0; const w = 2 * Math.PI * f, x = w * L - 1 / (w * c * 1e-9); return 100 / Math.hypot(1, x / R); }, f = f0(C * 1e-9);
+      host.innerHTML = `<svg viewBox="0 0 ${W} ${h}" height="${h}" role="img" aria-label="Current against frequency. The peak is the resonant frequency.">${axes(X, Y, W < 420 ? [0, 2500, 5000] : [0, 1000, 2000, 3000, 4000, 5000], [0, 50, 100], "frequency (Hz)", "current (% of its peak)")}${from ? `<path d="${line(I(from), 0, 5000, 400, X, Y)}" fill="none" stroke="#b9cbed" stroke-width="2"/>` : ""}<path d="${line(I(C), 0, 5000, 400, X, Y)}" fill="none" stroke="${BLUE}" stroke-width="3"/><path d="M${X(f)} ${Y(0)}V${Y(100)}" stroke="${COP}" stroke-width="1.5"/><circle cx="${X(f)}" cy="${Y(100)}" r="6" fill="${COP}"/></svg>`;
+      out.textContent = fmt(f);
+    });
+    box.querySelector(".seg").onclick = (e) => { const c = +e.target.dataset.c; if (!c) return; stop(); const a = C, start = +$("[aria-pressed=true]", box).dataset.c; if (c === start) return; from = mode ? start : null; $$(".seg button", box).forEach((b) => b.setAttribute("aria-pressed", b === e.target));
+      const done = () => { const r = c / start; $(".say", box).textContent = `${r > 1 ? `${r} times the capacitor` : `1/${1 / r} of the capacitor`} gives ${{ 4: "half", .25: "twice" }[r] || fmt(f0(c * 1e-9) / f0(start * 1e-9), 2) + " times"} the frequency.`; };
+      if (mode) stop = run(900, (k) => { C = a * (c / a) ** ease(k); go(); }, done); else { C = c; go(); done(); } };
+    go();
+  } },
+
+{ id: "formula", name: "Letters light up the drawing", short: "Letters light up", why: "A formula stops being symbols when each letter points at a real part.",
+  make(box) {
+    const T = { vin: "V<sub>in</sub> is the source. It pushes 12 V across both resistors.", r1: "R₁ is the top resistor, 2 kΩ. It uses up part of the 12 V.", r2: "R₂ is the bottom one, 1 kΩ. The output is measured across it.", sum: "One path, so the resistors add: 2 + 1 = 3 kΩ.", vout: "V<sub>out</sub> is what R₂ gets: 12 × 1 ÷ 3 = 4 V." };
+    const sym = (k, h) => `<button class="sym" data-k="${k}">${h}</button>`;
+    box.innerHTML = `<div class="half"><div class="formula">${sym("vout", "V<sub>out</sub>")}<span>=</span>${sym("vin", "V<sub>in</sub>")}<span>×</span><span class="frac"><span>${sym("r2", "R₂")}</span><span>${sym("r1", "R₁")} + ${sym("r2", "R₂")}</span></span></div>
+    <svg viewBox="0 0 380 250" role="img" aria-label="A 12 volt source across two resistors in series. The output is taken across the lower one.">
+     <g data-k="vin" class="g"><path class="part" d="M70 95V45H220V60M70 155V205H220V190"/><circle class="part" cx="70" cy="125" r="30"/><path class="part" d="M70 107v12M64 113h12M64 138h12" style="stroke-width:2"/><text class="ptext" x="26" y="130" text-anchor="end" style="font-size:14px">12 V</text></g>
+     <g data-k="r1" class="g"><path class="part" d="M220 60V66M220 108V125"/><rect class="part" x="207" y="66" width="26" height="42" rx="3"/><text class="ptext" x="194" y="92" text-anchor="end">R₁ 2 kΩ</text></g>
+     <g data-k="r2" class="g"><path class="part" d="M220 125V141M220 183V190"/><rect class="part" x="207" y="141" width="26" height="42" rx="3"/><text class="ptext" x="194" y="167" text-anchor="end">R₂ 1 kΩ</text></g>
+     <g data-k="vout" class="g"><path class="part" d="M220 125H300M220 200H300"/><path class="part" d="M300 137V188M295 145l5-8 5 8M295 180l5 8 5-8" style="stroke-width:2"/><circle class="part" cx="304" cy="125" r="4"/><circle class="part" cx="304" cy="200" r="4"/><text class="ptext" x="314" y="168">4 V out</text></g>
+     <g fill="transparent"><rect data-k="vin" x="0" y="80" width="110" height="90"/><rect data-k="r1" x="125" y="58" width="112" height="58"/><rect data-k="r2" x="125" y="134" width="112" height="56"/><rect data-k="vout" x="245" y="112" width="135" height="100"/></g>
+    </svg></div><p class="say" aria-live="polite"></p><div class="line"><button class="btn" id="fsum">Why add R₁ and R₂?</button></div>`;
+    const svg = $("svg", box), say = $(".say", box), base = "Point at a letter, or at a part of the circuit.";
+    const lit = (k) => { const on = k === "sum" ? ["r1", "r2"] : [k]; svg.classList.toggle("dim", !!k); $$(".sym", box).forEach((e) => e.classList.toggle("lit", on.includes(e.dataset.k))); $$(".g", svg).forEach((g) => $$(".part,.ptext", g).forEach((e) => e.classList.toggle("lit", on.includes(g.dataset.k)))); say.innerHTML = k ? T[k] : base; };
+    $$("[data-k]", box).forEach((e) => { e.addEventListener("pointerenter", () => lit(e.dataset.k)); e.addEventListener("focus", () => lit(e.dataset.k)); e.addEventListener("click", () => lit(e.dataset.k)); });
+    $("#fsum", box).onclick = () => lit("sum"); lit("");
+  } },
+
+{ id: "alive", name: "Lesson cards that come alive", short: "Cards come alive", why: "Two seconds of the picture moving tells you what the lesson is about before you open it.", modes: ["Still", "Alive"],
+  make(box, mode) {
+    box.innerHTML = `<div class="cards">${FOUR.map((id) => { const l = lesson(id); return `<button class="lesson" data-id="${id}" style="${mode ? "" : "cursor:default"}"><span class="art">${rest(id)}</span><b>${l.title}</b><span class="q">${l.question}</span></button>`; }).join("")}</div><p class="hint" style="margin-top:14px">${mode ? "Point at a card, tap it, or move to it with Tab." : "The cards as they are now."}</p>`;
+    if (!mode) return;
+    $$(".lesson", box).forEach((c) => { const art = $(".art", c); let stop = null; const on = () => { if (!stop) stop = play(art, c.dataset.id); }, off = () => { if (stop && !c.matches(":hover") && document.activeElement !== c) { stop(); stop = null; art.innerHTML = rest(c.dataset.id); } };
+      c.addEventListener("pointerenter", on); c.addEventListener("focus", on); c.addEventListener("click", on); c.addEventListener("pointerleave", () => setTimeout(off)); c.addEventListener("blur", () => setTimeout(off)); });
+  } },
+
+{ id: "hear", name: "Hear the wave", why: "Your ears notice harmonics at once. Add sines and hear a hum turn into a buzz.",
+  make(box) {
+    const on = new Set([1]), H = [1, 3, 5, 7, 9]; let ac, osc, gain;
+    box.innerHTML = `<div id="hplot"></div><div class="line"><button class="btn main" id="hplay">Play the sound</button><span class="hint">Add sines:</span>${H.map((n) => `<button class="btn" data-n="${n}" aria-pressed="${n === 1}">${n * 220} Hz</button>`).join("")}</div><p class="say" aria-live="polite"></p>`;
+    const host = $("#hplot", box), say = $(".say", box), b = $("#hplay", box);
+    const go = chart(host, 210, (W, h) => { const X = (x) => 4 + x * (W - 8), Y = (y) => h / 2 - y * 68, f = (x) => { let y = 0; on.forEach((n) => y += Math.sin(n * 4 * Math.PI * x) / n); return y * 4 / Math.PI; };
+      host.innerHTML = `<svg viewBox="0 0 ${W} ${h}" height="${h}" role="img" aria-label="The sum of the chosen sines, over a square wave"><path d="M${X(0)} ${h / 2}H${X(1)}" stroke="#d5dde6"/><path d="M${X(0)} ${Y(0)}V${Y(1)}H${X(.25)}V${Y(-1)}H${X(.5)}V${Y(1)}H${X(.75)}V${Y(-1)}H${X(1)}V${Y(0)}" fill="none" stroke="#f0bd9f" stroke-width="2"/><path d="${line(f, 0, 1, 500, X, Y)}" fill="none" stroke="${BLUE}" stroke-width="3"/></svg>`;
+      const n = on.size; say.textContent = n === 0 ? "No sines, no sound." : n === 1 ? "One sine: a smooth, plain tone." : n === 5 ? "Five sines: close to a square wave, and it buzzes." : `${["", "", "Two", "Three", "Four"][n]} sines: ${on.has(1) ? "steeper sides, a brighter sound." : "without 220 Hz the square shape is lost."}`; });
+    const shape = () => { if (!osc) return; const re = new Float32Array(10), im = new Float32Array(10); on.forEach((n) => im[n] = 4 / Math.PI / n); osc.setPeriodicWave(ac.createPeriodicWave(re, im, { disableNormalization: true })); };
+    const stop = () => { if (!osc) return; gain.gain.setTargetAtTime(0, ac.currentTime, .02); osc.stop(ac.currentTime + .15); osc = null; b.textContent = "Play the sound"; };
+    b.onclick = () => { if (osc) return stop(); try { ac ??= new AudioContext(); ac.resume(); osc = ac.createOscillator(); gain = ac.createGain(); gain.gain.value = 0; gain.gain.setTargetAtTime(.09, ac.currentTime, .03); osc.frequency.value = 220; shape(); osc.connect(gain).connect(ac.destination); osc.start(); b.textContent = "Stop the sound"; } catch { osc = null; say.textContent = "This browser cannot play the sound."; } };
+    $$("[data-n]", box).forEach((e) => e.onclick = () => { const n = +e.dataset.n; on.has(n) ? on.delete(n) : on.add(n); e.setAttribute("aria-pressed", on.has(n)); shape(); go(); });
+    document.addEventListener("visibilitychange", () => document.hidden && stop()); new IntersectionObserver((q) => { if (!q.at(-1).isIntersecting) stop(); }).observe(box); go();
+  } },
+
+{ id: "verified", name: "“Verified” shows what was checked", short: "What was verified", why: "A mark you can open teaches you how to check your own answers.",
+  make(box) {
+    const L = .02, C = 2e-7, f0 = 1 / (2 * Math.PI * Math.sqrt(L * C));
+    box.innerHTML = `<p style="margin:0 0 14px;font-size:17px">A 20 mH coil and a 200 nF capacitor in series with 5 Ω. At what frequency do they resonate?</p><div class="line" style="margin:0"><input class="txt num" id="vin" inputmode="decimal" aria-label="Your answer in hertz" value="${Math.round(f0)}"><span>Hz</span><button class="mark" id="vmark" aria-expanded="false" aria-controls="vlist"></button></div><div class="line"><span class="hint">Try:</span><button class="btn" data-f="${Math.round(f0)}">The right answer</button><button class="btn" data-f="${Math.round(f0 * 2 * Math.PI)}">Forgot the 2π</button><button class="btn" data-f="${(f0 / Math.sqrt(1000)).toFixed(1)}">Read nF as µF</button></div><ul class="checks" id="vlist" hidden></ul>`;
+    const inp = $("#vin", box), mark = $("#vmark", box), list = $("#vlist", box);
+    const Z = (f, r = 5) => Math.hypot(r, 2 * Math.PI * f * L - 1 / (2 * Math.PI * f * C)); let peak = 0, best = 1e99; for (let i = 0; i <= 200000; i++) { const f = 10 * 10 ** (i / 50000); if (Z(f) < best) { best = Z(f); peak = f; } }
+    const icon = (ok) => `<svg class="tick" viewBox="0 0 20 20" role="img" aria-label="${ok ? "Passed" : "Failed"}"><circle cx="10" cy="10" r="9" fill="${ok ? "#1a6b45" : "#c22a26"}"/><path d="${ok ? "M6 10.5l2.8 2.8L14.2 7.5" : "M7 7l6 6M13 7l-6 6"}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
+    const oh = (x) => (x >= 1000 ? fmt(x / 1000, 2) + " kΩ" : fmt(x, x < 100 ? 1 : 0) + " Ω");
+    const go = () => { const f = parseFloat(inp.value.replace(/,/g, "")), good = f > 0;
+      if (!good) { mark.className = "mark bad"; mark.textContent = "Type a number"; list.innerHTML = ""; return; }
+      const xl = 2 * Math.PI * f * L, xc = 1 / (2 * Math.PI * f * C), a = Math.abs(xl / xc - 1) < .042, b = Math.abs(f / peak - 1) < .02, off = Math.abs(f / f0 - 1) * 100, ok = a && b;
+      mark.className = "mark" + (ok ? "" : " bad"); mark.innerHTML = `${icon(ok).replace(/role.*?"(Passed|Failed)"/, 'aria-hidden="true"')}${ok ? "Verified" : "Not verified"}, see why`;
+      list.innerHTML = [[a, "The coil and the capacitor must cancel", a ? "At this frequency they do" : xl > xc ? "The coil is stronger, so this is too high" : "The capacitor is stronger, so this is too low", `coil ${oh(xl)}, capacitor ${oh(xc)}`], [b, "The current must be at its peak", "Found by trying 200,000 frequencies from 10 Hz to 100 kHz", `peak at ${fmt(peak)} Hz`], [off < 2, "The formula 1 ÷ (2π√(LC)) must agree", "Within 2% counts as right", `it gives ${fmt(f0)} Hz`]].map(([o, t, s, v]) => `<li>${icon(o)}<span>${t}<small>${s}</small></span><span class="v">${v}</span></li>`).join(""); };
+    mark.onclick = () => { list.hidden = !list.hidden; mark.setAttribute("aria-expanded", !list.hidden); };
+    inp.oninput = go; $$("[data-f]", box).forEach((b) => b.onclick = () => { inp.value = b.dataset.f; list.hidden = false; mark.setAttribute("aria-expanded", true); go(); }); go();
+  } },
+
+{ id: "fix", name: "An error with a one-click fix", short: "One-click fix", why: "It points at the fault, says it in plain words, and mends it. You learn the cause and keep going.", modes: ["A plain error", "Shows and fixes"],
+  make(box, mode) {
+    let fixed = false, k = 0, stop = () => {};
+    box.innerHTML = `<div class="err" role="status"><p></p><button class="btn"></button></div><div class="half"><svg viewBox="0 0 380 220" role="img" aria-label="A source, a resistor and a capacitor in a loop"><g fill="none" stroke="#1b2430" stroke-width="2.5"><path d="M60 80V40H120M180 40H214M262 40H310V96M310 112V180H60V140"/><rect x="120" y="28" width="60" height="24" rx="3"/><circle cx="60" cy="110" r="30"/><path d="M286 96H334M286 112H334" stroke-width="4"/><path d="M60 92v12M54 98h12M54 124h12" stroke-width="2"/></g><path id="gap" d="M214 40H262" stroke="${BLUE}" stroke-width="3.5" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"/><g id="ends"></g><g font-family="Geist" font-size="14" font-weight="600" fill="#1b2430"><text x="24" y="115" text-anchor="end">5 V</text><text x="150" y="74" text-anchor="middle">10 kΩ</text><text x="346" y="109">100</text><text x="346" y="125">µF</text></g><g id="dots" fill="${COP}"></g></svg><div id="fplot"></div></div><p class="say" aria-live="polite"></p>`;
+    const err = $(".err", box), msg = $("p", err), b = $(".btn", err), host = $("#fplot", box), ends = $("#ends", box), gap = $("#gap", box), dots = $("#dots", box);
+    const loop = [[60, 40], [310, 40], [310, 96], [310, 112], [310, 180], [60, 180], [60, 40]], seg = loop.slice(1).map((p, i) => Math.hypot(p[0] - loop[i][0], p[1] - loop[i][1])), total = seg.reduce((a, c) => a + c);
+    const on = (s) => { s = ((s % total) + total) % total; for (let i = 0; i < seg.length; i++) { if (s <= seg[i]) { const q = s / seg[i], a = loop[i], c = loop[i + 1]; return [a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q]; } s -= seg[i]; } return loop[0]; };
+    const go = chart(host, 220, (W, h) => { const X = (t) => 30 + t / 4 * (W - 42), Y = (v) => h - 44 - v / 6 * (h - 74), f = (t) => 5 * (1 - Math.exp(-t));
+      host.innerHTML = `<svg viewBox="0 0 ${W} ${h}" height="${h}" role="img" aria-label="Capacitor voltage">${axes(X, Y, [0, 2, 4], [0, 2, 4, 6], "time (s)", "capacitor (V)")}${fixed ? `<path d="${line(f, 0, Math.max(.01, 4 * k), 80, X, Y)}" fill="none" stroke="${BLUE}" stroke-width="3"/>` : `<path d="M${X(0)} ${Y(0)}H${X(4)}" stroke="${mode ? GREY : "none"}" stroke-width="3"/>`}</svg>`; });
+    const paint = () => { err.classList.toggle("good", fixed);
+      if (fixed) { msg.textContent = "The wire is joined. The capacitor charges."; b.textContent = "Break it again"; b.hidden = false; ends.innerHTML = ""; }
+      else { b.hidden = !mode; b.textContent = "Join the wire"; b.className = "btn"; msg.textContent = mode ? "No current can flow. The wire after the 10 kΩ resistor is broken." : "The simulation could not run. Check the circuit."; ends.innerHTML = mode ? `<circle cx="238" cy="40" r="32" fill="none" stroke="#d0312d" stroke-width="2.5"/><circle cx="214" cy="40" r="4" fill="#d0312d"/><circle cx="262" cy="40" r="4" fill="#d0312d"/>` : ""; dots.innerHTML = ""; $(".say", box).textContent = mode ? "A capacitor only fills if charge can go all the way round." : ""; }
+      gap.setAttribute("stroke-dashoffset", fixed ? 0 : 1); go(); };
+    b.onclick = () => { stop(); fixed = !fixed; k = 0; paint(); if (fixed) { let s = 0, last = 0; stop = run(4200, (q) => { k = q; gap.setAttribute("stroke-dashoffset", Math.max(0, 1 - q * 10)); s += 520 * Math.exp(-4 * q) * (q - last) * 2.2; last = q; dots.innerHTML = q < 1 ? Array.from({ length: 9 }, (_, i) => { const [x, y] = on(s + i * total / 9); if (x === 310 && y > 92 && y < 116) return ""; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5"/>`; }).join("") : ""; go(); }, () => $(".say", box).textContent = "The current dies away as the capacitor fills."); } };
+    paint();
+  } },
+
+{ id: "search", name: "Search that shows you the lesson", short: "Search preview", why: "You see the picture and the question as you type, so you open the right one first time.", modes: ["Just a list", "With a preview"],
+  make(box, mode) {
+    box.innerHTML = `<input class="find" id="find" role="combobox" aria-expanded="true" aria-controls="flist" aria-label="Find a lesson" autocomplete="off" value="wave" placeholder="Try motor, fault or resonance"><div class="found${mode ? "" : " alone"}"><ul class="list" id="flist" role="listbox" aria-label="Lessons"></ul>${mode ? `<div class="peek" aria-live="polite"></div>` : ""}</div>`;
+    const inp = $("#find", box), list = $("#flist", box), peek = $(".peek", box); let hits = [], at = 0, stop = () => {}, shown = null;
+    const show = () => { $$("li", list).forEach((li, i) => { li.setAttribute("aria-selected", i === at); if (i === at) { inp.setAttribute("aria-activedescendant", li.id); const o = li.offsetTop - list.offsetTop; if (o < list.scrollTop) list.scrollTop = o; else if (o + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = o + li.offsetHeight - list.clientHeight; } });
+      if (!peek) return; const l = hits[at]; if (l === shown && l) return; shown = l; stop(); if (!l) { peek.innerHTML = "<p>No lesson has that word. Try motor, fault or resonance.</p>"; return; }
+      peek.innerHTML = `<div class="ph"></div><div><h3></h3><p></p><p></p></div>`; const [q, c] = $$("p", peek); $("h3", peek).textContent = l.title; q.textContent = l.question; c.textContent = `${l.covers} · ${l.minutes} min`;
+      const ph = $(".ph", peek); if (PICS[l.id]) stop = play(ph, l.id); else ph.innerHTML = svg64(P(l.art[0], BLUE, 1.4, 'pathLength="1"') + P(l.art[1] || "", COP, 1.4, 'pathLength="1" style="animation-delay:.35s"'), "inked"); };
+    const go = () => { const w = inp.value.toLowerCase().trim().split(/\s+/).filter(Boolean); const score = (l) => { const t = l.title.toLowerCase(), c = (l.covers + " " + l.area).toLowerCase(), q = l.question.toLowerCase(); let s = 0; for (const x of w) { const p = t.includes(x) ? 3 : c.includes(x) ? 2 : q.includes(x) ? 1 : 0; if (!p) return 0; s += p; } return s || 1; };
+      hits = lessons.map((l) => [score(l), l]).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, 8).map(([, l]) => l); at = 0; list.innerHTML = hits.map((l, i) => `<li role="option" id="fo${i}"></li>`).join(""); $$("li", list).forEach((li, i) => { li.textContent = hits[i].title; const s = document.createElement("small"); s.textContent = hits[i].area; li.append(s); li.onpointerenter = () => { at = i; show(); }; li.onclick = () => { at = i; show(); }; }); if (!hits.length && !peek) list.innerHTML = `<li>No lesson has that word.</li>`; show(); };
+    inp.oninput = go; inp.onkeydown = (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d && hits.length) { e.preventDefault(); at = (at + d + hits.length) % hits.length; show(); } }; go();
+  } },
+
+{ id: "grow", name: "The picture grows into the page", short: "Growing picture", why: "What you clicked becomes the page, so you never lose your place, going in or coming back.", modes: ["Cuts", "Grows"],
+  make(box, mode) {
+    box.classList.add("stage"); let stop = () => {}, busy = null;
+    const fly = (el, a) => { if (!mode || still.matches || !el.animate) return; const b = el.getBoundingClientRect(); el.style.position = "relative"; el.style.zIndex = 2; el.style.transformOrigin = "0 0"; el.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width})` }, { transform: "none" }], { duration: 480, easing: "cubic-bezier(.2,.8,.2,1)" }); };
+    const fade = (els) => { if (mode && !still.matches) els.forEach((e) => e.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 160, fill: "backwards", easing: "ease-out" })); };
+    const cards = (from, id) => { stop(); box.innerHTML = `<div class="cards">${FOUR.map((i) => `<button class="lesson" data-id="${i}"><span class="art">${rest(i)}</span><b>${lesson(i).title}</b><span class="q">${lesson(i).question}</span></button>`).join("")}</div><p class="hint" style="margin-top:14px">Open a lesson, then go back.</p>`;
+      $$(".lesson", box).forEach((c) => c.onclick = () => page(c.dataset.id, $(".art", c).getBoundingClientRect()));
+      if (from) { const c = $(`[data-id="${id}"]`, box); c.style.overflow = "visible"; c.style.position = "relative"; c.style.zIndex = 2; fly($(".art", c), from); setTimeout(() => c.isConnected && c.removeAttribute("style"), 500); c.focus({ preventScroll: true }); } };
+    const page = (id, from) => { const l = lesson(id); box.innerHTML = `<div class="page"><div class="hero"></div><div class="txts"><button class="btn">All lessons</button><h3>${l.title}</h3><p style="font-size:17px">${l.question}</p><p class="hint">${l.covers} · ${l.minutes} min</p></div></div>`;
+      const hero = $(".hero", box), back = $(".btn", box); hero.innerHTML = rest(id); fly(hero, from); fade([$(".txts", box)]); const t = setTimeout(() => { if (hero.isConnected) { const s = play(hero, id); stop = s; } }, mode ? 480 : 0); stop = () => clearTimeout(t); back.onclick = () => cards(hero.getBoundingClientRect(), id); back.focus({ preventScroll: true }); };
+    cards();
+  } }
+];
+
+const wrap = $("#ideas"), nav = $("#nav"), jump = $("#jump");
+IDEAS.forEach((it) => {
+  const s = document.createElement("section"); s.className = "idea"; s.id = it.id;
+  s.innerHTML = `<header><h2>${it.name}</h2><p>${it.why}</p><div class="ctl">${it.modes ? `<div class="seg" role="group" aria-label="Before and after">${it.modes.map((m, i) => `<button data-m="${i}" aria-pressed="${i === 1}">${m}</button>`).join("")}</div>` : ""}<button class="btn keep" aria-pressed="${kept.has(it.name)}">${kept.has(it.name) ? "Kept" : "Keep"}</button></div></header><div class="box"></div>`;
+  wrap.append(s); let box = $(".box", s); it.make(box, 1);
+  s.querySelector(".ctl .seg")?.addEventListener("click", (e) => { const m = e.target.dataset.m; if (m == null) return; $$(".ctl .seg button", s).forEach((b) => b.setAttribute("aria-pressed", b === e.target)); const n = document.createElement("div"); n.className = "box"; box.replaceWith(n); box = n; it.make(box, +m); });
+  $(".keep", s).onclick = (e) => { const on = !kept.has(it.name); keep(it.name, on); e.target.setAttribute("aria-pressed", on); e.target.textContent = on ? "Kept" : "Keep"; };
+  const a = document.createElement("a"); a.href = "#" + it.id; a.textContent = it.short || it.name; nav.append(a); jump.add(new Option(it.name, it.id));
+});
+jump.onchange = () => $("#" + jump.value).scrollIntoView();
+const seen = () => { const mid = innerHeight * .4, at = scrollY + innerHeight > document.documentElement.scrollHeight - 4 ? IDEAS.at(-1) : IDEAS.findLast((i) => $("#" + i.id).getBoundingClientRect().top < mid) || IDEAS[0]; $$("a", nav).forEach((a) => a.hash === "#" + at.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")); jump.value = at.id; };
+addEventListener("scroll", seen, { passive: true }); seen(); if (location.hash) $(location.hash)?.scrollIntoView();
+})();
+</script>
+</body>
+</html>
