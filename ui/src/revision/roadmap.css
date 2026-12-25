@@ -4,6 +4,7 @@
 .has-aside .rd-layout { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); }
 
 /* ---- topic box ---- */
+.rd-topic > span { text-wrap: balance; }
 .rd-topics { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .rd-topic {
   position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 14px;
@@ -24,30 +25,40 @@
 .rd-stage-n { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--ee-color-surface-card); color: var(--ee-color-ink); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* ---- version 1: the line down the page ---- */
-.rd-spine { position: relative; display: grid; gap: 56px; width: 100%; max-width: 1080px; margin: 8px auto 48px; padding: 0; list-style: none; }
+.rd-spine { position: relative; display: grid; gap: 20px; width: 100%; max-width: 1200px; margin: 4px auto 40px; padding: 0; list-style: none; }
 .rd-spine::before { content: ""; position: absolute; left: 50%; top: 24px; bottom: 24px; width: 3px; margin-left: -1.5px; background: var(--ee-color-primary); }
-.rd-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 220px minmax(0, 1fr); column-gap: 48px; align-items: center; }
+.rd-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 204px minmax(0, 1fr); column-gap: 32px; align-items: center; }
 .rd-stage > * { grid-row: 1; }
 .rd-stage-name {
-  grid-column: 2; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; margin: 0; padding: 8px 14px;
+  grid-column: 2; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; margin: 0; padding: 8px 12px;
   border: 2px solid var(--lane); border-radius: 10px; background: color-mix(in srgb, var(--lane) 22%, var(--ee-color-surface-card));
   color: var(--ee-color-ink); font-size: 17px; font-weight: 600; line-height: 22px; letter-spacing: -0.01em;
 }
-.rd-branch { position: relative; grid-column: 3; padding: 10px; border: 1.5px solid var(--ee-color-hairline-strong); border-radius: 12px; background: var(--ee-color-surface-card); }
-.rd-branch::before { content: ""; position: absolute; top: 50%; right: 100%; width: 48px; border-top: 3px dotted var(--ee-color-primary); }
-.rd-builds { grid-column: 1; margin: 0; font-size: 14px; line-height: 21px; color: var(--ee-color-muted); text-align: right; }
+.rd-branch { position: relative; grid-column: 3; padding: 10px; border: 1.5px solid color-mix(in srgb, var(--lane) 45%, transparent); border-radius: 12px; background: var(--ee-color-surface-card); }
+.rd-branch .rd-topics { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.rd-branch .rd-topic { height: 100%; font-size: 14.5px; }
+.rd-branch::before { content: ""; position: absolute; top: 50%; right: 100%; width: 32px; border-top: 3px dotted var(--ee-color-primary); }
+.rd-beside { grid-column: 1; justify-self: end; display: grid; gap: 8px; width: min(100%, 320px); }
+.rd-builds { margin: 0; font-size: 14px; line-height: 20px; color: var(--ee-color-muted); }
+.rd-lesson { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px; border: 1px solid var(--ee-color-hairline); border-radius: 12px; background: var(--ee-color-surface-card); color: var(--ee-color-ink); font: inherit; text-align: left; cursor: pointer; }
+.rd-lesson:hover { border-color: var(--ee-color-primary); }
+.rd-lesson:focus-visible { outline: 2px solid var(--ee-color-primary); outline-offset: 2px; }
+.rd-lesson .cx-art { width: 92px; height: 64px; }
+.rd-lesson > span { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
+.rd-lesson strong { font-size: 15px; font-weight: 600; line-height: 20px; }
+.rd-lesson > span > span { display: inline-flex; align-items: center; gap: 4px; color: var(--ee-color-primary-ink); }
 .rd-stage.is-left .rd-branch { grid-column: 1; }
 .rd-stage.is-left .rd-branch::before { right: auto; left: 100%; }
-.rd-stage.is-left .rd-builds { grid-column: 3; text-align: left; }
+.rd-stage.is-left .rd-beside { grid-column: 3; justify-self: start; }
 
 /* with details open, or on a narrow page, the line moves to the left edge */
 .has-aside .rd-spine { margin-left: 0; }
 .has-aside .rd-spine::before { left: 20px; }
-.has-aside .rd-stage { grid-template-columns: 190px minmax(0, 1fr); column-gap: 32px; row-gap: 6px; }
+.has-aside .rd-stage { grid-template-columns: 190px minmax(0, 1fr); column-gap: 32px; }
 .has-aside .rd-stage .rd-stage-name { grid-column: 1; justify-content: flex-start; }
 .has-aside .rd-stage .rd-branch { grid-column: 2; }
 .has-aside .rd-stage .rd-branch::before { left: auto; right: 100%; width: 32px; }
-.has-aside .rd-stage .rd-builds { grid-column: 2; grid-row: 2; text-align: left; }
+.has-aside .rd-beside { display: none; }
 
 /* ---- version 2: the board ---- */
 .rd-board { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-bottom: 40px; }
@@ -73,14 +84,16 @@
   .rd-aside-scroll { max-height: 62dvh; padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 820px) {
-  .rd-spine { gap: 32px; }
+  .rd-spine { gap: 24px; }
   .rd-spine::before { left: 20px; }
   .rd-stage, .has-aside .rd-stage { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
-  .rd-stage > *, .rd-stage.is-left > *, .has-aside .rd-stage > * { grid-column: 1 !important; grid-row: auto !important; text-align: left !important; }
+  .rd-stage > *, .rd-stage.is-left > *, .has-aside .rd-stage > * { grid-column: 1 !important; grid-row: auto !important; }
   .rd-stage-name { justify-content: flex-start; }
-  .rd-builds { order: 1; padding-left: 40px; }
-  .rd-branch { order: 2; margin-left: 40px; }
+  .rd-branch, .rd-beside { margin-left: 40px; }
+  .rd-branch .rd-topics { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
+  .rd-branch .rd-topic { padding: 8px 10px; font-size: 14px; }
   .rd-stage .rd-branch::before, .rd-stage.is-left .rd-branch::before { left: auto; right: 100%; width: 20px; }
+  .rd-beside { justify-self: stretch !important; width: auto; }
   .rd-board { grid-template-columns: minmax(0, 1fr); }
   .rd-lines { display: none; }
 }

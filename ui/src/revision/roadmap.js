@@ -44,6 +44,12 @@ export function buildStages(index) {
   });
 }
 
+/** The lesson to offer beside a stage: the first one, in study order, that is not finished yet. */
+export function stageLesson(stage, lessonsFor, finished = () => false) {
+  const all = stage.topics.flatMap((t) => lessonsFor(t.id));
+  return all.find((l) => !finished(l.id)) || all[0] || null;
+}
+
 /** For a selected topic: the numbered steps that lead to it, and the topics that need it next. */
 export function highlight(index, id) {
   if (!id) return null;

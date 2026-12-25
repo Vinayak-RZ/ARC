@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
+import { LessonArt } from "../explore/ExplorePage.jsx";
+import { isFinished, useDone } from "../explore/progress.js";
+import { lessonsForTopic } from "../explore/registry.js";
 import "./revision.css";
+import "../explore/kit/explore.css";
 import "./roadmap.css";
 import { rescuePath, searchConcepts } from "./graph.js";
-import { buildStages, COLUMNS, highlight } from "./roadmap.js";
+import { buildStages, COLUMNS, highlight, stageLesson } from "./roadmap.js";
 import { ConceptPanel, EdgePanel } from "./RevisionPanel.jsx";
 import { PathTray } from "./PathTray.jsx";
 
@@ -49,8 +53,32 @@ function Topics({ stage, selId, lit, hits, onSelect }) {
   );
 }
 
+/** What a stage rests on, and one lesson of it to play with. */
+function Beside({ stage, labelOf, done, onNavigate }) {
+  const lesson = stageLesson(stage, lessonsForTopic, (id) => isFinished(done, id));
+  return (
+    <div className="rd-beside">
+      <p className="rd-builds">
+        {stage.buildsOn.length ? `Builds on ${stage.buildsOn.map(labelOf).join(", ")}` : stage.n === 1 ? "Start here" : "Needs nothing earlier"}
+      </p>
+      {lesson ? (
+        <button type="button" className="rd-lesson" onClick={() => onNavigate({ view: "learn", tab: "explore", focus: lesson.id })}>
+          <LessonArt art={lesson.art} />
+          <span>
+            <strong>{lesson.title}</strong>
+            <span>
+              Try it, {lesson.minutes} min <ArrowRight size={14} aria-hidden />
+            </span>
+          </span>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** One line down the page. Numbered stages sit on it and their topics branch off, side by side. */
-function Spine({ stages, labelOf, ...rest }) {
+function Spine({ stages, labelOf, onNavigate, ...rest }) {
+  const done = useDone();
   return (
     <ol className="rd-spine">
       {stages.map((s, i) => (
@@ -62,9 +90,7 @@ function Spine({ stages, labelOf, ...rest }) {
           <div className="rd-branch">
             <Topics stage={s} {...rest} />
           </div>
-          <p className="rd-builds">
-            {s.buildsOn.length ? `Builds on ${s.buildsOn.map(labelOf).join(", ")}` : "Start here. Nothing earlier is needed."}
-          </p>
+          <Beside stage={s} labelOf={labelOf} done={done} onNavigate={onNavigate} />
         </li>
       ))}
     </ol>
@@ -174,6 +200,12 @@ export function Roadmap({ index, variant, onNavigate, focus }) {
     rootRef.current?.querySelector(`[data-topic="${id}"]`)?.focus({ preventScroll: true });
   }, [select, selId]);
 
+  // Opened from a link or another view: bring the topic on screen.
+  useEffect(() => {
+    if (selId) rootRef.current?.querySelector(`[data-topic="${selId}"]`)?.scrollIntoView({ block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the view opens
+  }, []);
+
   useEffect(() => {
     if (!selId) return undefined;
     const onKey = (e) => {
@@ -197,18 +229,18 @@ export function Roadmap({ index, variant, onNavigate, focus }) {
       <div className="rm-toolbar">
         <div className="rm-search">
           <Search size={14} aria-hidden />
-          <input type="search" value={q} onChange={(e) => { setQ(e.target.value); if (selId) select(null); }} placeholder="Find a topic" aria-label="Find a topic" />
+          <input type="search" value={q} onChange={(e) => { setQ(e.target.value); if (selId) select(null); }} onKeyDown={(e) => { if (e.key === "Enter" && hits?.size) { jump([...hits][0]); setQ(""); } }} placeholder="Find a topic" aria-label="Find a topic" />
         </div>
         <p className="rd-hint" role="status">
           {hits
-            ? `${hits.size} ${hits.size === 1 ? "topic" : "topics"} found`
+            ? `${hits.size} ${hits.size === 1 ? "topic" : "topics"} found${hits.size ? ". Enter opens the best match." : ""}`
             : lit
               ? `${lit.steps.size ? "Numbered topics come first, in order" : "Nothing earlier is needed"}. ${lit.next.size ? `${lit.next.size} marked next.` : ""}`
-              : `${variant === "board" ? "Read left to right" : "Follow it from top to bottom"}, or pick a topic to see its formulas and what it needs.`}
+              : `${variant === "board" ? "Read left to right" : "Start at the top and work down"}, or pick a topic to see its formulas and what it needs.`}
         </p>
       </div>
       <div className="rd-layout">
-        {variant === "board" ? <Board index={index} {...shared} /> : <Spine labelOf={labelOf} {...shared} />}
+        {variant === "board" ? <Board index={index} {...shared} /> : <Spine labelOf={labelOf} onNavigate={onNavigate} {...shared} />}
         {selId ? (
           <aside className="rd-aside" ref={asideRef} aria-label={`${index.byId.get(selId).title} details`}>
             <div className="rd-aside-scroll">

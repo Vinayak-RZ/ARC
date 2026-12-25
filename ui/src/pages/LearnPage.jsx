@@ -147,7 +147,10 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
   const [picked, setPicked] = useState(false);
   // Only the map can filter by course, so a "What this builds on" link opens there until another view is picked.
   const courseLink = !picked && Boolean(focus?.startsWith("subject:"));
-  const viewMode = narrow ? "outline" : courseLink ? "map" : viewPref;
+  // The board and the map need a wide page; a phone offers the other two.
+  const views = narrow ? REVISION_VIEWS.filter((v) => v.id === "roadmap" || v.id === "outline") : REVISION_VIEWS;
+  const wanted = courseLink ? "map" : viewPref;
+  const viewMode = views.some((v) => v.id === wanted) ? wanted : wanted === "board" ? "roadmap" : "outline";
   function pickView(id) {
     setPicked(true);
     setViewPref(id);
@@ -197,9 +200,9 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
             Revision map
           </button>
         </div>
-        {tab === "revision" && !narrow ? (
+        {tab === "revision" ? (
           <div className="rv-segmented" role="group" aria-label="View">
-            {REVISION_VIEWS.map((v) => (
+            {views.map((v) => (
               <button key={v.id} type="button" aria-pressed={viewMode === v.id} onClick={() => pickView(v.id)}>
                 {v.label}
               </button>

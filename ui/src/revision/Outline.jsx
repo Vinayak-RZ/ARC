@@ -58,7 +58,7 @@ export function Outline({ index, data, onNavigate, focus }) {
         <div className="rm-outline-list">
           {groups.map((g) => (
             <section key={g.sem} aria-label={`Semester ${g.sem}`}>
-              <h2 className="rm-outline-sem">Sem {g.sem}</h2>
+              <h2 className="rm-outline-sem">Semester {g.sem}</h2>
               {g.subjects.map(({ s, list }) => (
                 <div key={s.id} className="rm-outline-subject">
                   <h3 className="rm-outline-subj-title">
