@@ -294,7 +294,8 @@ export function AppShell() {
   const isWorkspacesBleed = view === "workspaces";
   const isAgentsBleed = view === "agents";
   const isSettingsBleed = view === "settings";
-  const isAnyBleed = isHomeBleed || isLearnBleed || isSubjectBleed || isSolveListBleed || isSolvePracticeList || isStudioHomeBleed || isBenchBleed || isWorkspacesBleed || isAgentsBleed || isSettingsBleed;
+  const isLibraryBleed = view === "library";
+  const isAnyBleed = isHomeBleed || isLearnBleed || isSubjectBleed || isSolveListBleed || isSolvePracticeList || isStudioHomeBleed || isBenchBleed || isWorkspacesBleed || isAgentsBleed || isSettingsBleed || isLibraryBleed;
   const stageClass = isHomeBleed
     ? "is-bc-home"
     : isLearnBleed && learnTab === "revision"
@@ -315,6 +316,8 @@ export function AppShell() {
                     ? "is-bc-agents"
                     : isSettingsBleed
                       ? "is-bc-settings"
+                      : isLibraryBleed
+                        ? "is-bc-library"
                       : isSubjectBleed || isBenchBleed
                     ? "is-bc-dynamic"
                     : "";

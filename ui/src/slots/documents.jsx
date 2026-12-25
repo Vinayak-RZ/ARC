@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, FileText, FileUp, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileUp, Plus, Search, X } from "lucide-react";
 import { packLabel } from "../lib/packLabels.js";
+import { docSubjectKey, monogramOf, themeForSubject } from "../lib/libraryMeta.js";
+import { BookCoverMark } from "../components/LibraryEmblem.jsx";
 import { documentsFrom, excerpt, fileProblem, titleFrom } from "./documents.js";
 import "../workspaces/workspaces.css";
 import "./documents.css";
@@ -63,7 +65,7 @@ function DocumentView({ doc, startPage, backLabel, onBack }) {
   return (
     <section className="doc-view" aria-label="Open document">
       <div className="doc-view-head">
-        <button type="button" className="button-secondary rv-btn" onClick={onBack}>
+        <button type="button" className="lib-reset-btn" onClick={onBack}>
           <ArrowLeft size={16} aria-hidden="true" /> {backLabel}
         </button>
         <h2 ref={heading} tabIndex={-1}>
@@ -170,10 +172,10 @@ function AddDialog({ files, docs, onFiles, onClose, onAdded }) {
           <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />I have the right to use {files.length === 1 ? "this file" : "these files"}.
         </label>
         <div className="doc-actions">
-          <button type="button" className="button-secondary rv-btn" disabled={Boolean(busy)} onClick={onClose}>
+          <button type="button" className="doc-dialog-btn" disabled={Boolean(busy)} onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="button-primary rv-btn" disabled={!rights || !subject || !ready.length || Boolean(busy)}>
+          <button type="submit" className="doc-dialog-btn is-primary" disabled={!rights || !subject || !ready.length || Boolean(busy)}>
             {busy ? "Adding…" : `Add ${plural(ready.length, "document")}`}
           </button>
         </div>
@@ -182,7 +184,7 @@ function AddDialog({ files, docs, onFiles, onClose, onAdded }) {
   );
 }
 
-export function DocumentsTab() {
+export function DocumentsTab({ tabBar, onThemeChange }) {
   const picker = useRef(null);
   const [docs, setDocs] = useState(null);
   const [error, setError] = useState("");
@@ -193,6 +195,14 @@ export function DocumentsTab() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(null);
   const [results, setResults] = useState(null);
+
+  const stageKey = open ? docSubjectKey(open.doc.subject) : subject ? docSubjectKey(subject) : "electronics";
+  const stageTheme = themeForSubject(stageKey);
+  const isDarkInk = stageTheme.on === "#1b2430";
+
+  useEffect(() => {
+    onThemeChange?.(stageTheme);
+  }, [stageTheme, onThemeChange]);
 
   function load() {
     return fetch("/api/rag/inventory")
@@ -238,19 +248,17 @@ export function DocumentsTab() {
     }
   }
 
-  if (open) {
-    return <DocumentView doc={open.doc} startPage={open.page} backLabel={results ? "Back to results" : "Back to documents"} onBack={() => setOpen(null)} />;
-  }
-
-  const addButton = (
-    <button type="button" className="button-primary rv-btn rv-toolbar-end" onClick={() => picker.current.click()}>
-      Add documents
-    </button>
-  );
+  const stageStyle = {
+    "--lib-bg": stageTheme.bg,
+    "--lib-block": stageTheme.block,
+    "--lib-on": stageTheme.on,
+    "--lib-hi": stageTheme.hi,
+  };
 
   return (
     <div
       className={`library-documents${dragging ? " is-dragging" : ""}`}
+      style={stageStyle}
       onDragOver={(e) => {
         if (![...e.dataTransfer.types].includes("Files")) return;
         e.preventDefault();
@@ -277,99 +285,204 @@ export function DocumentsTab() {
           e.target.value = "";
         }}
       />
-      <form className="rv-toolbar" role="search" onSubmit={search}>
-        <div className="rv-search">
-          <input
-            className="rv-field"
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              if (!e.target.value) setResults(null);
-            }}
-            placeholder="Search inside your documents, e.g. op amp gain"
-            aria-label="Search inside your documents"
-          />
-        </div>
-        <button type="submit" className="button-secondary rv-btn">
-          <Search size={16} aria-hidden="true" /> Search
-        </button>
-        {addButton}
-      </form>
-      {error ? <p className="error-text" role="alert">{error}</p> : null}
-      <p className="doc-status" role="status">{status}</p>
 
-      {results ? (
-        <section className="doc-results" aria-label="Search results">
-          <div className="doc-results-head">
-            <h2>
-              {results.hits.length ? `${plural(results.hits.length, "passage")} for “${results.query}”` : `Nothing found for “${results.query}”`}
-            </h2>
-            <button type="button" className="button-secondary rv-btn" onClick={() => setResults(null)}>
-              Back to documents
-            </button>
-          </div>
-          {results.hits.length ? (
-            <ul className="rv-panel doc-list">
-              {results.hits.map((hit) => (
-                <li key={hit.id} className="doc-hit">
-                  <button type="button" className="doc-hit-title" onClick={() => setOpen({ doc: hit.doc, page: hit.page })}>
-                    <strong>{hit.doc.title}</strong>
-                    {hit.page ? <span>Open page {hit.page}</span> : <span>Open</span>}
+      <header className="lib-stage" data-subject={stageKey} data-ink={isDarkInk ? "dark" : "light"}>
+        <div className="lib-in">
+          <div className="lib-stage-grid">
+            <div className="lib-stage-left">
+              <div className="lib-stage-pills">
+                {tabBar}
+                {!open ? (
+                  <button type="button" className="lib-pill-ghost" onClick={() => picker.current.click()}>
+                    <Plus size={14} aria-hidden="true" /> Add documents
                   </button>
-                  <p>{hit.parts.map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text))}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rv-empty">Try fewer words, or the exact term from your notes.</p>
-          )}
-        </section>
-      ) : (
-        <>
-          {docs === null ? <p className="rv-empty">Loading your documents…</p> : null}
-          {subjects.length > 1 ? (
-            <div className="library-domain-chips" role="group" aria-label="Subject">
-              {["", ...subjects.filter(Boolean)].map((id) => (
-                <button key={id} type="button" className="gallery-filter-chip" aria-pressed={subject === id} onClick={() => setSubject(id)}>
-                  {id ? subjectLabel(id) : "All"} · {id ? docs.filter((d) => d.subject === id).length : docs.length}
-                </button>
-              ))}
+                ) : null}
+                {open ? (
+                  <button type="button" className="lib-pill-ghost" onClick={() => setOpen(null)}>
+                    <ArrowLeft size={14} aria-hidden="true" /> {results ? "Back to results" : "All documents"}
+                  </button>
+                ) : null}
+              </div>
+              <h1 className="lib-title">{open ? "Reading desk" : subject ? subjectLabel(subject) : "Your documents"}</h1>
+              <p className="lib-lede">
+                {open
+                  ? open.doc.title
+                  : "Local textbooks, class notes, and PDFs. Search every passage without uploading anything off this machine."}
+              </p>
+              {!open ? (
+                <form className="lib-search-row" role="search" onSubmit={search}>
+                  <div className="lib-search-wrap">
+                    <input
+                      className="lib-search-input"
+                      type="search"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        if (!e.target.value) setResults(null);
+                      }}
+                      placeholder="Search inside your documents, e.g. op amp gain"
+                      aria-label="Search inside your documents"
+                    />
+                  </div>
+                  <button type="submit" className="lib-pill-btn">
+                    <Search size={16} aria-hidden="true" /> Search
+                  </button>
+                </form>
+              ) : null}
+              {error ? <p className="lib-stage-error" role="alert">{error}</p> : null}
             </div>
-          ) : null}
-          {shown.length ? (
-            <ul className="rv-panel doc-list">
-              {shown.map((d) => (
-                <li key={d.key}>
-                  <button type="button" className="doc-row" onClick={() => setOpen({ doc: d })}>
-                  <span className="rv-book-icon" aria-hidden="true">
-                    <FileText size={18} strokeWidth={1.5} />
+
+            <div className="lib-exhibit" aria-label="Book shelf preview">
+              <div className="lib-exhibit-head">
+                <span className="lib-exhibit-kicker">On your shelf</span>
+                <span className="lib-exhibit-stat">{docs ? plural(docs.length, "volume") : "Loading"}</span>
+              </div>
+              {shown.length ? (
+                <div className="doc-stage-rack">
+                  {shown.slice(0, 10).map((d, idx) => {
+                    const tk = docSubjectKey(d.subject);
+                    const t = themeForSubject(tk);
+                    const h = 88 + ((idx * 17) % 34);
+                    return (
+                      <button
+                        key={d.key}
+                        type="button"
+                        className="doc-stage-spine"
+                        title={d.title}
+                        aria-label={`Open ${d.title}`}
+                        style={{ "--bk-bg": t.bg, "--bk-on": t.on, "--book-h": `${h}px` }}
+                        onClick={() => setOpen({ doc: d })}
+                      >
+                        <span className="doc-stage-spine-ext">{d.type || "DOC"}</span>
+                        <span className="doc-stage-spine-mono">{monogramOf(d.title)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="doc-stage-empty">Drop PDF, Markdown, or text notes below to fill your reading shelf.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="lib-reading-room">
+        <div className="lib-in" style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
+          <p className="doc-status" role="status">{status}</p>
+
+          {open ? (
+            <DocumentView
+              doc={open.doc}
+              startPage={open.page}
+              backLabel={results ? "Back to results" : "Back to documents"}
+              onBack={() => setOpen(null)}
+            />
+          ) : results ? (
+            <section className="doc-results" aria-label="Search results">
+              <div className="doc-results-head">
+                <h2>
+                  {results.hits.length ? `${plural(results.hits.length, "passage")} for “${results.query}”` : `Nothing found for “${results.query}”`}
+                </h2>
+                <button type="button" className="lib-reset-btn" onClick={() => setResults(null)}>
+                  <ArrowLeft size={14} aria-hidden="true" /> Back to documents
+                </button>
+              </div>
+              {results.hits.length ? (
+                <ul className="doc-hit-list">
+                  {results.hits.map((hit) => (
+                    <li key={hit.id} className="doc-hit">
+                      <button type="button" className="doc-hit-title" onClick={() => setOpen({ doc: hit.doc, page: hit.page })}>
+                        <strong>{hit.doc.title}</strong>
+                        {hit.page ? <span>Open page {hit.page}</span> : <span>Open</span>}
+                      </button>
+                      <p>{hit.parts.map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text))}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="lib-empty-room">
+                  <h3>No matching passages</h3>
+                  <p>Try fewer words, or use the exact term that appears inside your notes.</p>
+                </div>
+              )}
+            </section>
+          ) : (
+            <>
+              {docs === null ? <p className="rv-empty">Loading your documents…</p> : null}
+              {subjects.length > 1 ? (
+                <div className="doc-filter-row">
+                  <div className="doc-chips" role="group" aria-label="Subject">
+                    {["", ...subjects.filter(Boolean)].map((id) => {
+                      const t = themeForSubject(docSubjectKey(id));
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          className="doc-chip"
+                          aria-pressed={subject === id}
+                          style={id ? { "--chip-bg": t.bg, "--chip-on": t.on } : undefined}
+                          onClick={() => setSubject(id)}
+                        >
+                          {id ? subjectLabel(id) : "All"} · {id ? docs.filter((d) => d.subject === id).length : docs.length}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {shown.length ? (
+                <ul className="doc-shelf-grid" aria-label="Documents shelf">
+                  {shown.map((d) => {
+                    const tk = docSubjectKey(d.subject);
+                    const t = themeForSubject(tk);
+                    return (
+                      <li key={d.key}>
+                        <button
+                          type="button"
+                          className="doc-card"
+                          style={{ "--bk-bg": t.bg, "--bk-on": t.on, "--bk-hi": t.hi }}
+                          onClick={() => setOpen({ doc: d })}
+                        >
+                          <div className="doc-card-cover">
+                            <span className="doc-card-monogram">{monogramOf(d.title)}</span>
+                            <BookCoverMark subject={tk} size={42} />
+                            <span className="doc-card-type">{d.type || "DOC"}</span>
+                          </div>
+                          <div className="doc-card-body">
+                            <span className="doc-card-title">{d.title}</span>
+                            <span className="doc-card-meta">
+                              {subjectLabel(d.subject)} · {d.type}
+                              {d.included ? " · Comes with Arc" : ""}
+                            </span>
+                            {d.unreadable ? <span className="doc-scan">Scan: cannot be searched</span> : null}
+                            <span className="doc-card-foot">
+                              <span>Open reader</span>
+                              <ArrowRight size={15} aria-hidden="true" />
+                            </span>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+
+              {docs ? (
+                <button type="button" className={`doc-drop${own.length ? "" : " is-large"}`} onClick={() => picker.current.click()}>
+                  <FileUp size={22} strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    <strong>{own.length ? "Drop more files here" : "Drop your notes, tutorials or textbooks here"}</strong>
+                    <span className="doc-drop-meta">PDF, Markdown or text, up to 20 MB each. They stay on this computer.</span>
                   </span>
-                  <span className="rv-row-main">
-                    <span className="rv-row-title">{d.title}</span>
-                    <span className="rv-row-meta">
-                      {subjectLabel(d.subject)} · {d.type}
-                      {d.included ? " · Comes with Arc" : ""}
-                    </span>
-                  </span>
-                  {d.unreadable ? <span className="doc-scan">Scan: can’t be searched</span> : null}
-                    <ChevronRight size={16} className="rv-row-go" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {docs ? (
-            <button type="button" className={`doc-drop${own.length ? "" : " is-large"}`} onClick={() => picker.current.click()}>
-              <FileUp size={20} strokeWidth={1.5} aria-hidden="true" />
-              <span>
-                <strong>{own.length ? "Drop more files here" : "Drop your notes, tutorials or textbooks here"}</strong>
-                <span className="rv-row-meta">PDF, Markdown or text, up to 20 MB each. They stay on this computer.</span>
-              </span>
-            </button>
-          ) : null}
-        </>
-      )}
+                </button>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
+
       {files.length ? (
         <AddDialog
           files={files}

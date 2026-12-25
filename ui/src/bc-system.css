@@ -306,6 +306,7 @@
 .product-shell.is-bc-bleed.is-bc-workspaces { --bc-topbar-bg: #4a596c; --bc-topbar-on: #ffffff; }
 .product-shell.is-bc-bleed.is-bc-agents { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
 .product-shell.is-bc-bleed.is-bc-settings { --bc-topbar-bg: #4a596c; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-library  { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
 
 .product-workspace.is-bleed {
   padding: 0 !important;
