@@ -445,3 +445,10 @@ test("sampling a typed signal warns when it isn't band-limited; tones fold one b
   await expect(page.getByLabel("f3 value")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a slow view opens from its address while the mascot is moving", async ({ page }) => {
+  for (const id of ["filters", "convolution"]) {
+    await page.goto(`${BASE}/?view=studio&tab=signals&sv=${id}`);
+    await expect(page.locator(".ss-readout").first()).toBeVisible({ timeout: 20_000 });
+  }
+});
