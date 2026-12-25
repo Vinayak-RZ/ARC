@@ -74,13 +74,33 @@ Add the kind to `_MODULES` in `simulators/__init__.py`. `syllabus_simulate`, `GE
 `POST /api/syllabus/<kind>` and `electrical-engineer syllabus <kind>` pick it up; inputs of the wrong
 type come back as `ok: false` before the simulator runs.
 
+Give it a page with one entry in `ui/src/studio-engine/bench/fields.js`: names, units, ranges, starting values, the
+results to show, one sentence about them, and the matching lesson and practice question. The drawing goes in
+`bench/pictures.jsx`. Then add a card to `ui/src/studio-engine/catalog.js`. The machines, power, Smith chart, bridge,
+circuit study and meter pages are made this way. How they look: [`DESIGN.md`](../design/DESIGN.md) §6, Studios.
+
+## Circuits
+
+Circuit Studio is a screen in front of a real SPICE program: ngspice, or the student's copy of LTspice when ngspice is
+not installed (`engines/spice_runner.py`, `engines/ltspice_runner.py`). Do not add a circuit simulator of Arc's own
+(`CD-OWN-SPICE`). `engines/circuit_mna.py` only works out the textbook answer that SPICE is compared with.
+
+## What a studio page starts with
+
+- On a window narrower than 1600px the sidebar starts as icons. The shell does this. The studio does nothing.
+- Give the numbers first and draw a plot when it is shown. Loading the scientific libraries at import slows every page,
+  so import them inside the function that needs them.
+- Side panels use `ui/src/shell/useResizable.js` and `Splitter.jsx`.
+- After an edit, mark the old result out of date. If the studio simulates while the student drags, as Control Studio
+  does with **Live**, leave it off until it is chosen, and save a drag as one step.
+
 ## Where overlapping studios landed (#93)
 
 | Overlap | Decision | Why |
 |---|---|---|
 | `syllabus_simulate(studio="signals")` vs Signals Studio | Forwards to Signals Studio's compute (#94), so there is one Signals implementation | Two models of the same views drifted apart |
 | `syllabus` `digital` (gate-delay calculator) vs Digital Studio | Both stay | The simulator is a one-line delay sum; the studio designs and simulates whole machines |
-| `syllabus` `circuit` (Thevenin, load line, AC phasor) vs Circuit Studio | Both stay | Closed-form study cards vs. a drawn circuit simulated with ngspice |
+| `syllabus` `circuit` (Thevenin, load line, AC phasor) vs Circuit Studio | Both stay | Closed-form study cards vs. a drawn circuit simulated with ngspice or LTspice |
 | Circuit Studio: session or run? | Stays `run` | Its graph is the evidence of a problem's run (derive-then-verify, lab verify, accept-simulated); `lab_meta` already keeps its op log and undo on the run |
 
 ## Renaming a tool
