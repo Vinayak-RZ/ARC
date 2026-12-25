@@ -59,6 +59,9 @@ def apply_diagram(session_id, diagram, *, author, op, target=None, root=None):
 
 The contract test creates, edits, undoes and redoes a session in every registered session studio.
 
+Any other path built from an id or a file name a caller sent (HTTP, MCP, CLI) goes through
+`runner.runs.safe_join`, for example `safe_join(root / "runs", run_id)`; never `root / "runs" / run_id`.
+
 ## A one-shot simulator instead of a studio
 
 If the topic is a calculation with a figure (a converter, a bridge, a relay curve) and nothing needs
@@ -95,7 +98,7 @@ Renamed in #93 (old names work until the next release):
 | Old | New |
 |---|---|
 | `arc_circuit_lab_<verb>` (open, set_graph, add_part, connect, simulate, finish_solve, re_derive, get) | `circuit_studio_<verb>` |
-| `arc_circuit_derive_verify`, `arc_circuit_image_to_netlist`, `arc_circuit_unit_benchmark` | `circuit_studio_derive_verify`, `circuit_studio_image_to_netlist`, `circuit_studio_unit_benchmark` |
+| `arc_circuit_derive_verify`, `arc_circuit_image_to_netlist` | `circuit_studio_derive_verify`, `circuit_studio_image_to_netlist` |
 | `arc_lab_finish_control` | `lab_collab_finish_control` |
 
 ## Naming tools

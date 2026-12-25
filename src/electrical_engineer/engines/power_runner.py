@@ -94,6 +94,15 @@ def _sequence_fault(
 
 
 def run_power_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
+    if problem.get("network_json"):
+        # A network is given as plain tables.
+        return {
+            "ok": False,
+            "error": "Arc does not read network_json. Give the buses, lines and loads as plain tables "
+            'under "network", with "solver": "load_flow_json".',
+            "unchecked": True,
+            "tool": "pandapower",
+        }
     run_dir.mkdir(parents=True, exist_ok=True)
     fault_type = str(problem.get("fault_type") or "LG")
     use_sequence = problem.get("sequence") is True or problem.get("mode") == "sequence"
@@ -105,8 +114,6 @@ def run_power_study(run_dir: Path, problem: dict[str, Any]) -> dict[str, Any]:
         import pandapower as pp
 
         net = _default_network()
-        if problem.get("network_json"):
-            net = pp.from_json(str(problem["network_json"]))
         try:
             pp.runpp(net)
             bus_idx = int(problem.get("bus", 1))

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from electrical_engineer.runner.runs import safe_join
 from electrical_engineer.web_verify.config import WebVerifyConfig
 
 
@@ -34,7 +35,7 @@ class OfflineProvider(WebSearchProvider):
         self._root = fixtures_root
 
     def _load(self, fixture_id: str) -> dict[str, Any]:
-        path = self._root / f"{fixture_id}.json"
+        path = safe_join(self._root, f"{fixture_id}.json")
         if not path.is_file():
             raise FileNotFoundError(fixture_id)
         return json.loads(path.read_text(encoding="utf-8"))

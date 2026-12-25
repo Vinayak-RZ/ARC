@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
+
+from electrical_engineer.engines.spice_input import SpiceInputError, check_probe, clean_deck
+from electrical_engineer.programs import find_program
 
 
 def _pyspice_installed() -> bool:
@@ -25,10 +27,7 @@ def _ngspice_executable() -> str | None:
     Batch mode on the GUI binary does not write ``print`` to stdout, so a
     finished run looks like it has no probe voltage.
     """
-    console = shutil.which("ngspice_con")
-    if console:
-        return console
-    return shutil.which("ngspice")
+    return find_program("ngspice_con") or find_program("ngspice")
 
 
 def spice_available() -> bool:
@@ -394,7 +393,12 @@ def run_spice_netlist(
     run_dir: Path,
     problem: dict[str, Any],
 ) -> dict[str, Any]:
-    probe = str(problem.get("probe") or _probe_node(problem, cir))
+    try:
+        cir = clean_deck(cir)
+        probe = str(problem.get("probe") or _probe_node(problem, cir))
+        check_probe(probe)
+    except SpiceInputError as exc:
+        return {"ok": False, "error": str(exc), "unchecked": True, "tool": "ngspice"}
     analysis = _analysis_kind(cir, problem)
     f_hz = problem.get("f_hz")
     cir_body = cir.strip()
@@ -414,7 +418,8 @@ def run_spice_netlist(
     )
     net_path = run_dir / "netlist.cir"
     net_path.write_text(body, encoding="utf-8")
-    if not spice_available():
+    exe = _ngspice_executable()
+    if exe is None:
         st = simulator_status()
         return {
             "ok": False,
@@ -428,7 +433,9 @@ def run_spice_netlist(
         tmp_path.write_text(body, encoding="utf-8")
         try:
             proc = subprocess.run(
-                [_ngspice_executable() or "ngspice", "-b", str(tmp_path)],
+                # -n and our own folder: ngspice starts with its default settings.
+                [exe, "-n", "-b", str(tmp_path)],
+                cwd=tmp,
                 capture_output=True,
                 text=True,
                 timeout=30,

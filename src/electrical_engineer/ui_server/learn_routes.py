@@ -175,6 +175,13 @@ def register_learn_routes(app: FastAPI, *, root: Path) -> None:
     def learn_achievements() -> dict:
         from electrical_engineer.learn import achievements as achievements_mod
 
+        return achievements_mod.evaluate(root, root / "runs", record=False)
+
+    @app.post("/api/learn/achievements")
+    def learn_achievements_record() -> dict:
+        """The same list, and remembers what was just unlocked. A GET must not write."""
+        from electrical_engineer.learn import achievements as achievements_mod
+
         return achievements_mod.evaluate(root, root / "runs")
 
     @app.post("/api/learn/recipes/{recipe_id}/try")

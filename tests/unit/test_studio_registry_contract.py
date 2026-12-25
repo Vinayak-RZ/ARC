@@ -25,7 +25,7 @@ SPECS = registry.studios()
 STUDIO_TOOL_NAMES = [name for s in SPECS for name in s.tool_names]
 # Tools that start a workflow or a subprocess when called; they still get the envelope checks
 # with a missing argument, but not a blind empty call.
-_HEAVY = {"circuit_studio_derive_verify", "circuit_studio_unit_benchmark"}
+_HEAVY = {"circuit_studio_derive_verify"}
 
 
 def _ui_tabs() -> set[str]:

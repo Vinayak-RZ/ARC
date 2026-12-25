@@ -18,20 +18,19 @@ from electrical_engineer.rag.ontology import (
     T1_KINDS,
     T2_KINDS,
 )
-from electrical_engineer.runner.runs import project_root
+from electrical_engineer.runner.runs import UnsafePathError, project_path, project_root
 
 
 def _read_text(rec: dict, cwd: Path | None) -> str:
-    raw = rec.get("path") or ""
-    p = Path(raw)
-    if not p.is_absolute():
-        root = project_root(cwd)
-        for cand in (root / raw, rag_root(cwd) / raw):
-            if cand.is_file():
-                p = cand
-                break
-    if p.is_file():
-        return p.read_text(encoding="utf-8", errors="replace")
+    # Study material is read inside the project only.
+    raw = str(rec.get("path") or "")
+    for base in (project_root(cwd), rag_root(cwd)):
+        try:
+            p = project_path(raw, base=base)
+            if p.is_file():
+                return p.read_text(encoding="utf-8", errors="replace")
+        except (UnsafePathError, OSError):
+            pass
     return ""
 
 

@@ -12,6 +12,7 @@ and clears ``redo_stack``; undo moves the top to ``redo_stack``; redo moves it b
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import time
@@ -19,6 +20,8 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from electrical_engineer.runner.runs import UnsafePathError, project_path, project_root, safe_join
 
 UNDO_KEEP = 64
 # The op log keeps the last LOG_KEEP entries (a slider drag logs every step).
@@ -104,10 +107,50 @@ def reject_over_cap(count: int, cap: int, what: str) -> None:
 
 
 def studio_dir(name: str, root: Path) -> Path:
+    """Where a studio keeps its files. Whoever writes there creates it: reading must not."""
     safe = "".join(c for c in name if c.isalnum() or c in "-_")
-    d = root / ".electrical-engineer" / safe
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    return root / ".electrical-engineer" / safe
+
+
+def export_path(text: str) -> Path:
+    """Where a tool call may put an export: a ``.json`` file in a visible folder of the project.
+    """
+    path = project_path(text)
+    if path.suffix.lower() != ".json" or any(
+        part.startswith(".") for part in path.relative_to(project_root()).parts
+    ):
+        raise UnsafePathError(
+            f"an export must be a .json file, and no folder in its path may start with a dot: {text[:200]!r}"
+        )
+    return path
+
+
+def write_export(dest: Path, diagram: dict[str, Any]) -> Path:
+    """Write a diagram to ``dest`` and return the path used.
+
+    Only an earlier export of the same studio (same ``schema``) is replaced. Any other file that is
+    there belongs to the student, so the export becomes ``name-2.json``, ``name-3.json``, ...
+    """
+    text = json.dumps(diagram, indent=2)
+    for n in itertools.count(1):
+        path = dest if n == 1 else dest.with_name(f"{dest.stem}-{n}{dest.suffix}")
+        try:
+            with path.open("x", encoding="utf-8") as fh:
+                fh.write(text)
+            return path
+        except FileExistsError:
+            pass
+        except PermissionError:  # what Windows says when a folder has this name
+            if not path.is_dir():
+                raise
+        try:
+            old = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(old, dict) and old.get("schema") and old.get("schema") == diagram.get("schema"):
+            path.write_text(text, encoding="utf-8")
+            return path
+    raise AssertionError("unreachable")
 
 
 def relative_time(ts_ms: int) -> str:
@@ -163,8 +206,8 @@ class SessionStore:
         return f"{self.prefix}{uuid.uuid4().hex[:12]}"
 
     def path(self, session_id: str, root: Path | None = None) -> Path:
-        sid = "".join(c for c in session_id if c.isalnum() or c in "-_")
-        return self.dir(root) / f"{sid}.json"
+        # Refuse a bad id, never strip it: callers also use the id as given for runs/<id>.
+        return safe_join(self.dir(root), f"{session_id}.json")
 
     def load(self, session_id: str, root: Path | None = None) -> dict[str, Any]:
         path = self.path(session_id, root)

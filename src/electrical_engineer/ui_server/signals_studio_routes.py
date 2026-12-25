@@ -138,8 +138,11 @@ def register_signals_studio_routes(app: FastAPI, *, root: Path) -> None:
         return FileResponse(path, filename=path.name)
 
     @app.get("/api/signals/events")
-    async def signals_events(workspace: str | None = None) -> StreamingResponse:
-        sid = state_mod.workspace_id(workspace)
+    async def signals_events(workspace: str | None = None):
+        try:
+            sid = state_mod.workspace_id(workspace)
+        except SignalsStudioError as exc:
+            return _bad(exc)
         return StreamingResponse(
             sse_stream(sid),
             media_type="text/event-stream",

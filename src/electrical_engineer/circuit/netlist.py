@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from electrical_engineer.engines.spice_input import SpiceInputError, check_part
+
 
 class CompileError(ValueError):
     pass
@@ -60,6 +62,10 @@ def compile_netlist(graph: dict[str, Any], *, step_sources: bool = False) -> str
         kind = node.get("type")
         if kind in {"ground", "junction"}:
             continue
+        try:
+            node = check_part(node)
+        except SpiceInputError as exc:
+            raise CompileError(str(exc)) from exc
         n1 = spice(f"{node['id']}.n1")
         n2 = spice(f"{node['id']}.n2")
         ref = str(node.get("refdes") or node["id"])

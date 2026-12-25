@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any
 
 from electrical_engineer.control_studio import analyze as analyze_mod
@@ -12,8 +10,9 @@ from electrical_engineer.control_studio import simulate as simulate_mod
 from electrical_engineer.control_studio.library import PALETTE
 from electrical_engineer.control_studio.schema import StudioError, empty_diagram, parse_diagram
 from electrical_engineer.control_studio.validate import validate
-from electrical_engineer.runner.runs import project_root
+from electrical_engineer.runner.runs import project_root, safe_join
 from electrical_engineer.studio_kernel.registry import StudioSpec
+from electrical_engineer.studio_kernel.session import export_path, write_export
 
 TOOL_DEFS: list[dict[str, Any]] = [
     {
@@ -118,7 +117,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
     },
     {
         "name": "control_studio_export",
-        "description": "Export diagram JSON and revision metadata.",
+        "description": "Export diagram JSON and revision metadata. path (inside the project) also writes it to a file; the result's path is the name used, numbered if another file was there.",
         "inputSchema": {
             "type": "object",
             "properties": {"session_id": {"type": "string"}, "path": {"type": "string"}},
@@ -233,21 +232,21 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "control_studio_simulate":
             sid = str(args["session_id"])
             _, diagram = _load_diagram(sid)
-            run_dir = project_root() / "runs" / sid
+            run_dir = safe_join(project_root() / "runs", sid)
             return {**simulate_mod.simulate(diagram, run_dir=run_dir), "session_id": sid, "waits": False}
         if name == "control_studio_analyze":
             sid = str(args["session_id"])
             _, diagram = _load_diagram(sid)
-            run_dir = project_root() / "runs" / sid
+            run_dir = safe_join(project_root() / "runs", sid)
             return {**analyze_mod.analyze(diagram, run_dir=run_dir), "session_id": sid, "waits": False}
         if name == "control_studio_export":
             sid = str(args["session_id"])
             payload = session_mod.load_session(sid)
             path = args.get("path")
             if path:
-                dest = Path(path)
-                dest.write_text(json.dumps(payload["diagram"], indent=2), encoding="utf-8")
+                path = str(write_export(export_path(str(path)), payload["diagram"]))
             return {
+                "path": path,
                 "session_id": sid,
                 "diagram": payload["diagram"],
                 "revision": payload.get("revision"),

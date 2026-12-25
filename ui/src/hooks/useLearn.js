@@ -67,7 +67,8 @@ export function useAchievements() {
   const [data, setData] = useState(achievementsCache);
   const [error, setError] = useState("");
   const reload = useCallback(() => {
-    fetch("/api/learn/achievements")
+    // POST records the unlock dates, so each toast shows once; GET only reads.
+    fetch("/api/learn/achievements", { method: "POST" })
       .then((r) => {
         if (!r.ok) throw new Error("failed");
         return r.json();

@@ -9,6 +9,8 @@ from typing import Any
 
 import numpy as np
 
+from electrical_engineer.engines.spice_input import parse_value
+
 
 class MnaError(ValueError):
     pass
@@ -133,21 +135,18 @@ def _branches(nl: Netlist) -> list[_Branch]:
 
 
 def _parse_rlc_value(token: str) -> float:
-    t = token.strip().lower()
-    suf = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "meg": 1e6, "g": 1e9}
-    for s, scale in sorted(suf.items(), key=lambda x: -len(x[0])):
-        if t.endswith(s):
-            return float(t[: -len(s)]) * scale
-    return float(t)
+    value = parse_value(token)
+    if value is None:
+        raise MnaError(f"cannot read the value {token[:40]!r}")
+    return value
 
 
 def _parse_source_value(tokens: list[str], *, default: float) -> complex:
     joined = " ".join(tokens).upper()
     for piece in tokens:
-        try:
-            return complex(float(piece))
-        except ValueError:
-            continue
+        value = parse_value(piece)
+        if value is not None:
+            return complex(value)
     if "AC" in joined:
         for p in tokens:
             try:

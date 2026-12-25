@@ -5,21 +5,111 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
+import tempfile
 import threading
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers, MutableHeaders
+
+from electrical_engineer.runner.runs import UnsafePathError, clean_name, safe_join
 
 _LOG = logging.getLogger(__name__)
 
 BIND_HOST = "127.0.0.1"
 BIND_PORT = int(os.environ.get("EE_UI_PORT", os.environ.get("ARC_CAPTURE_PORT", "8765")))
-_UPLOAD_MAX = 20 * 1024 * 1024
+_BODY_MAX = 20 * 1024 * 1024
+_UPLOAD_MAX = 500 * 1024 * 1024  # a scanned book; streamed to disk
+_UPLOAD_PATH = "/api/rag/upload"
 _UPLOAD_SUFFIX = {".md", ".txt", ".pdf"}
 _NO_FILE = "This file is no longer on this computer. Add it again."
+
+
+_LOOPBACK = r"(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?"
+_LOOPBACK_HOST = re.compile(_LOOPBACK, re.IGNORECASE)
+_LOOPBACK_ORIGIN = re.compile(rf"https?://{_LOOPBACK}", re.IGNORECASE)
+
+
+# Files from a run or project folder are shown as files: no script, no loading from elsewhere.
+# Pictures in <img> and data read by the UI are not affected.
+_FILE_POLICY = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+
+
+class BodyTooLarge(HTTPException):
+    def __init__(self, limit: int) -> None:
+        super().__init__(413, f"This is larger than {limit // 1024 // 1024} MB.")
+
+
+class LocalOnly:
+    """Answer this computer only.
+
+    Host must be loopback, and so must Origin on a request that can change state. Clients that send
+    no Origin (curl, httpx) pass. Plain ASGI, so SSE responses are not buffered.
+
+    It also stops a request body at its size limit, before it is read, and gives every ``/api/``
+    answer a policy that runs no script. A route that sets its own policy (course notes) keeps it.
+    """
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] in ("http", "websocket"):
+            headers = Headers(scope=scope)
+            hosts, origins = headers.getlist("host"), headers.getlist("origin")
+            error = None
+            if len(hosts) != 1 or not _LOOPBACK_HOST.fullmatch(hosts[0]):
+                error = JSONResponse({"error": "host not allowed"}, status_code=400)
+            elif scope.get("method") not in ("GET", "HEAD", "OPTIONS") and not all(
+                _LOOPBACK_ORIGIN.fullmatch(o) for o in origins
+            ):
+                error = JSONResponse({"error": "origin not allowed"}, status_code=403)
+            limit = _UPLOAD_MAX if scope["path"] == _UPLOAD_PATH else _BODY_MAX
+            size = headers.get("content-length", "")
+            if error is None and size.isdecimal() and int(size) > limit:
+                error = await _body_too_large(None, BodyTooLarge(limit))
+            if error is not None:
+                await error(scope, receive, send)
+                return
+            receive = _limited(receive, limit)
+            if scope["path"].startswith("/api/"):
+                send = _with_policy(send)
+        await self.app(scope, receive, send)
+
+
+async def _body_too_large(_request: Request | None, exc: BodyTooLarge) -> JSONResponse:
+    return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+
+def _limited(receive, limit: int):
+    seen = 0
+
+    async def counted():
+        nonlocal seen
+        message = await receive()
+        seen += len(message.get("body") or b"")
+        if seen > limit:
+            raise BodyTooLarge(limit)
+        return message
+
+    return counted
+
+
+def _with_policy(send):
+    async def wrapped(message) -> None:
+        if message["type"] == "http.response.start":
+            headers = MutableHeaders(scope=message)
+            headers["X-Content-Type-Options"] = "nosniff"
+            # The browser's PDF viewer does not open in a sandbox, and a PDF is not a page.
+            if headers.get("content-type") != "application/pdf":
+                headers.setdefault("Content-Security-Policy", _FILE_POLICY)
+        await send(message)
+
+    return wrapped
 
 
 def ui_page_url(run_id: str | None = None) -> str:
@@ -628,7 +718,7 @@ def _recipe_from_prompt(prompt: str, subject: str) -> tuple[str, dict]:
 
 def _safe_book_id(raw: str | None) -> str:
     text = "".join(ch if ch.isalnum() or ch in "._-" else "-" for ch in str(raw or "").strip())
-    return (text.strip("-") or "unknown")[:80]
+    return clean_name(text[:80].strip("-.") or "unknown")
 
 
 def _rag_tags(
@@ -653,6 +743,13 @@ def create_app(root: Path | None = None) -> FastAPI:
     # Seeding renders figures on a background thread while requests render plots.
     install_matplotlib_lock()
     app = FastAPI()
+    app.add_middleware(LocalOnly)
+    app.add_exception_handler(BodyTooLarge, _body_too_large)
+
+    @app.exception_handler(UnsafePathError)
+    async def _unsafe_path(_request: Request, exc: UnsafePathError) -> JSONResponse:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
     runs = (root or Path.cwd()) / "runs"
     cwd = root or Path.cwd()
     seed_state = {"active": False}
@@ -826,7 +923,7 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str) -> dict:
-        d = runs / run_id
+        d = safe_join(runs, run_id)
         summary = d / "evidentiary.json"
         if not summary.is_file():
             summary = d / "summary.json"
@@ -961,7 +1058,7 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs/{run_id}/artifact.svg")
     def artifact_svg(run_id: str) -> Response:
-        d = runs / run_id
+        d = safe_join(runs, run_id)
         named = d / "artifact.svg"
         if named.is_file():
             return Response(named.read_text(), media_type="image/svg+xml")
@@ -971,21 +1068,20 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs/{run_id}/artifact.png")
     def artifact_png(run_id: str) -> Response:
-        path = runs / run_id / "artifact.png"
+        path = safe_join(runs, run_id) / "artifact.png"
         body = path.read_bytes() if path.is_file() else _PNG
         return Response(body, media_type="image/png")
 
     @app.get("/api/runs/{run_id}/file/{name}")
     def run_file(run_id: str, name: str) -> Response:
-        safe = Path(name).name
-        path = runs / run_id / safe
+        path = safe_join(runs, run_id, name)
         if not path.is_file():
             return JSONResponse({"error": "missing"}, status_code=404)
-        if safe.endswith(".json"):
+        if name.endswith(".json"):
             return Response(path.read_text(encoding="utf-8"), media_type="application/json")
-        if safe.endswith(".png"):
+        if name.endswith(".png"):
             return Response(path.read_bytes(), media_type="image/png")
-        if safe.endswith(".svg"):
+        if name.endswith(".svg"):
             return Response(path.read_text(encoding="utf-8"), media_type="image/svg+xml")
         return FileResponse(path)
 
@@ -995,7 +1091,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         from electrical_engineer.circuit.run_session import apply_graph
         from electrical_engineer.collab import lab_meta as lab_meta_mod
 
-        d = runs / run_id
+        d = safe_join(runs, run_id)
         d.mkdir(parents=True, exist_ok=True)
         lab_meta_mod.ensure_lab_meta(d, kind="circuit")
         try:
@@ -1010,7 +1106,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         from electrical_engineer.circuit.run_session import load_graph
         from electrical_engineer.collab.lab_meta import load_lab_meta
 
-        d = runs / run_id
+        d = safe_join(runs, run_id)
         if not d.is_dir():
             return JSONResponse({"error": "missing"}, status_code=404)
         meta = load_lab_meta(d)
@@ -1031,7 +1127,7 @@ def create_app(root: Path | None = None) -> FastAPI:
     def post_lab_re_derive(run_id: str) -> dict:
         from electrical_engineer.collab.lab_verify import agent_rederive_circuit_lab
 
-        d = runs / run_id
+        d = safe_join(runs, run_id)
         if not d.is_dir():
             return JSONResponse({"error": "missing"}, status_code=404)
         try:
@@ -1044,7 +1140,7 @@ def create_app(root: Path | None = None) -> FastAPI:
     def post_lab_accept_simulated(run_id: str) -> dict:
         from electrical_engineer.collab.lab_verify import accept_simulated_lab
 
-        d = runs / run_id
+        d = safe_join(runs, run_id)
         if not d.is_dir():
             return JSONResponse({"error": "missing"}, status_code=404)
         try:
@@ -1058,7 +1154,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         from electrical_engineer.collab.lab_meta import load_lab_meta
         from electrical_engineer.collab.lab_verify import reverify_circuit_lab
 
-        d = runs / run_id
+        d = safe_join(runs, run_id)
         if not d.is_dir():
             return JSONResponse({"error": "missing"}, status_code=404)
         try:
@@ -1072,7 +1168,7 @@ def create_app(root: Path | None = None) -> FastAPI:
         from electrical_engineer.collab.lab_meta import load_lab_meta
         from electrical_engineer.collab.lab_verify import restore_agent_circuit_lab
 
-        d = runs / run_id
+        d = safe_join(runs, run_id)
         if not d.is_dir():
             return JSONResponse({"error": "missing"}, status_code=404)
         try:
@@ -1086,6 +1182,7 @@ def create_app(root: Path | None = None) -> FastAPI:
     async def run_events(run_id: str):
         from electrical_engineer.collab.run_events import sse_stream
 
+        safe_join(runs, run_id)  # refuse a bad id before the stream has started
         return StreamingResponse(
             sse_stream(run_id),
             media_type="text/event-stream",
@@ -1100,7 +1197,7 @@ def create_app(root: Path | None = None) -> FastAPI:
     async def confirm(run_id: str, request: Request) -> dict:
         from electrical_engineer.circuit.graph import GraphError, write_graph
 
-        d = runs / run_id
+        d = safe_join(runs, run_id)
         d.mkdir(parents=True, exist_ok=True)
         raw = await request.body()
         payload: dict = {}
@@ -1144,7 +1241,7 @@ def create_app(root: Path | None = None) -> FastAPI:
             headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
         )
 
-    @app.post("/api/rag/upload")
+    @app.post(_UPLOAD_PATH)
     async def rag_upload(request: Request) -> dict:
         from electrical_engineer.rag.inventory import add_doc, corpus_dir
 
@@ -1152,20 +1249,22 @@ def create_app(root: Path | None = None) -> FastAPI:
         rights = str(q.get("rights") or request.headers.get("x-ee-rights") or "")
         if rights.strip().lower() not in {"1", "true", "yes", "on"}:
             return JSONResponse({"error": "Confirm you have rights to this file."}, status_code=400)
-        name = Path(str(q.get("filename") or request.headers.get("x-filename") or "upload.md")).name
+        name = clean_name(str(q.get("filename") or request.headers.get("x-filename") or "upload.md"))
         suffix = Path(name).suffix.lower()
         if suffix not in _UPLOAD_SUFFIX:
             return JSONResponse({"error": "Use a .pdf, .md, or .txt file."}, status_code=400)
-        body = await request.body()
-        if len(body) > _UPLOAD_MAX:
-            return JSONResponse({"error": "File is larger than 20 MB."}, status_code=400)
-        if not body:
-            return JSONResponse({"error": "File is empty."}, status_code=400)
         bid = _safe_book_id(q.get("book_id") or Path(name).stem)
-        dest_dir = corpus_dir(cwd) / bid
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        dest = dest_dir / name
-        dest.write_bytes(body)
+        dest = safe_join(corpus_dir(cwd), bid, name)
+        # Only a complete upload reaches the corpus; the temporary file removes itself.
+        with tempfile.TemporaryFile() as tmp:
+            async for chunk in request.stream():
+                tmp.write(chunk)
+            if not tmp.tell():
+                return JSONResponse({"error": "File is empty."}, status_code=400)
+            tmp.seek(0)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with dest.open("wb") as out:
+                shutil.copyfileobj(tmp, out)
         rec = add_doc(
             str(dest),
             tags=_rag_tags(
@@ -1261,9 +1360,8 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/visual-kit/golden/{rel_path:path}", response_model=None)
     def visual_golden(rel_path: str):
-        base = (_repo_root() / "artifacts" / "visual-goldens").resolve()
-        target = (base / rel_path).resolve()
-        if not str(target).startswith(str(base)) or not target.is_file():
+        target = safe_join(_repo_root() / "artifacts" / "visual-goldens", *rel_path.split("/"))
+        if not target.is_file():
             return JSONResponse({"error": "missing"}, status_code=404)
         media = "image/gif" if target.suffix == ".gif" else "image/png"
         return FileResponse(target, media_type=media)

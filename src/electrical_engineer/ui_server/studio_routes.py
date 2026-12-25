@@ -13,6 +13,7 @@ from electrical_engineer.control_studio import simulate as simulate_mod
 from electrical_engineer.control_studio.library import PALETTE, PALETTE_GROUPS
 from electrical_engineer.control_studio.schema import StudioError
 from electrical_engineer.control_studio.validate import validate
+from electrical_engineer.runner.runs import safe_join
 from electrical_engineer.ui_server.studio_events import sse_stream
 
 
@@ -121,7 +122,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             if not isinstance(body, dict):
                 body = {}
             payload = session_mod.load_session(session_id, root)
-            run_dir = root / "runs" / session_id
+            run_dir = safe_join(root / "runs", session_id)
             _write_studio_run_summary(run_dir, payload.get("diagram") or {}, payload.get("updated_at_ms"))
             t_final = body.get("t_final", "auto")
             an_pre = analyze_mod.analyze(payload["diagram"], run_dir=run_dir) if t_final == "auto" else {}
@@ -153,7 +154,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
     def studio_analyze(session_id: str) -> dict:
         try:
             payload = session_mod.load_session(session_id, root)
-            run_dir = root / "runs" / session_id
+            run_dir = safe_join(root / "runs", session_id)
             return analyze_mod.analyze(payload["diagram"], run_dir=run_dir)
         except StudioError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
@@ -188,11 +189,10 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
 
     @app.get("/api/control-studio/sessions/{session_id}/plot/{name}")
     def studio_plot(session_id: str, name: str, theme: str = "light") -> Response:
-        safe = Path(name).name
         suffix = "_dark" if (theme or "light").strip().lower() == "dark" else ""
-        path = root / "runs" / session_id / f"studio_{safe}{suffix}.png"
+        path = safe_join(root / "runs", session_id, f"studio_{name}{suffix}.png")
         if not path.is_file() and suffix:
-            path = root / "runs" / session_id / f"studio_{safe}.png"
+            path = safe_join(root / "runs", session_id, f"studio_{name}.png")
         if not path.is_file():
             return JSONResponse({"error": "missing"}, status_code=404)
         return FileResponse(

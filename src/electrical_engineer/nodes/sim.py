@@ -7,6 +7,7 @@ from typing import Any
 
 from electrical_engineer.capabilities import CD_NO_PROVIDER
 from electrical_engineer.nodes.registry import register
+from electrical_engineer.runner.runs import UnsafePathError, project_path
 from electrical_engineer.unchecked import UNCHECKED
 
 
@@ -415,9 +416,11 @@ def run_matlab_if_present(spec: dict[str, Any], inputs: dict[str, Any]) -> dict[
         if code:
             raw = evaluate_code(str(code), project)
         elif script:
-            raw = run_file(str(script))
+            raw = run_file(str(project_path(str(script))))
         else:
             return _missing("matlab", spec, inputs)
+    except UnsafePathError as exc:
+        return {**_missing("matlab", spec, inputs), "error": str(exc)}
     except (MatlabMissing, MatlabMcpError):
         return _missing("matlab", spec, inputs)
     if raw.get("isError"):
@@ -459,9 +462,11 @@ def run_simulink_if_present(spec: dict[str, Any], inputs: dict[str, Any]) -> dic
     try:
         raw = call_tool(
             "model_read",
-            {"model_path": str(model)},
+            {"model_path": str(project_path(str(model)))},
             run_dir=str(run_dir) if run_dir else None,
         )
+    except UnsafePathError as exc:
+        return {**_plant_missing(), "error": str(exc)}
     except (MatlabMissing, MatlabMcpError):
         return _plant_missing()
     if raw.get("isError"):

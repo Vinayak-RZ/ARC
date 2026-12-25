@@ -8,6 +8,7 @@ from typing import Any
 
 from electrical_engineer.control_studio.compose import compose_closed_loop
 from electrical_engineer.engines.control_runner import control_available
+from electrical_engineer.runner.runs import safe_join
 
 
 def _plot_path(base: Path, theme: str) -> Path:
@@ -174,7 +175,7 @@ def simulate(
     from electrical_engineer.visual_kit.mpl_theme import apply_theme
 
     sys, meta = compose_closed_loop(diagram)
-    run_dir = run_dir or Path("runs") / "_control_studio_scratch"
+    run_dir = run_dir or safe_join(Path("runs"), "_control_studio_scratch")
     if t_final == "auto" or t_final is None:
         import numpy as np
 

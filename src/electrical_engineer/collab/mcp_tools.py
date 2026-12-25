@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from electrical_engineer.collab.workflow import finish_control_lab
-from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root
+from electrical_engineer.runner.runs import create_run_dir, new_run_id, project_root, safe_join
 from electrical_engineer.studio_kernel.registry import StudioSpec
 
 TOOL_DEFS: list[dict[str, Any]] = [
@@ -31,7 +31,7 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return {"error": f"unknown {name}", "waits": False}
     root = project_root()
     rid = str(args.get("run_id") or new_run_id())
-    run_dir = root / "runs" / rid
+    run_dir = safe_join(root / "runs", rid)
     if not run_dir.is_dir():
         create_run_dir(root, rid)
     verify = finish_control_lab(

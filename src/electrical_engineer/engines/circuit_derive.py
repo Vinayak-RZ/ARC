@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from electrical_engineer.engines.circuit_mna import MnaError, mna_solve
+from electrical_engineer.engines.spice_input import SpiceInputError, clean_deck
+from electrical_engineer.runner.runs import UnsafePathError, project_path
 
 
 class DeriveError(ValueError):
@@ -18,13 +20,13 @@ def _load_cir(problem: dict[str, Any], item_root: Path | None = None) -> str:
     if problem.get("netlist"):
         return str(problem["netlist"])
     rel = problem.get("netlist_path") or problem.get("cir_file") or "fixtures/netlist.cir"
-    if item_root is not None:
-        p = item_root / str(rel)
-        if p.is_file():
-            return p.read_text()
-    p = Path(str(rel))
-    if p.is_file():
-        return p.read_text()
+    try:
+        for base in (item_root, None) if item_root is not None else (None,):
+            p = project_path(str(rel), base=base)
+            if p.is_file():
+                return p.read_text()
+    except UnsafePathError as exc:
+        raise DeriveError(str(exc)) from exc
     raise DeriveError("missing netlist (cir, netlist_path, or fixtures/netlist.cir)")
 
 
@@ -42,6 +44,10 @@ def derive(problem: dict[str, Any], *, item_root: Path | None = None) -> dict[st
             out["derived_via"] = "template_fallback"
             return out
         raise
+    try:
+        cir = clean_deck(cir)
+    except SpiceInputError as exc:
+        raise DeriveError(str(exc)) from exc
     analysis = str(problem.get("analysis") or "dc").lower()
     probe = str(problem.get("probe") or problem.get("probe_expr") or "v(2)")
     f_hz = problem.get("f_hz")
