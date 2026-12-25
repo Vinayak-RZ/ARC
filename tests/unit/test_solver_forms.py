@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import math
+from pathlib import Path
 
 import pytest
+import yaml
 
 from electrical_engineer.catalog import list_workflow_ids
 from electrical_engineer.engines.solvers import SPECS
-from electrical_engineer.engines.solvers.forms import CHOICES, FORMS, all_forms, form
+from electrical_engineer.engines.solvers.forms import CHOICES, FORMS, TOPICS, all_forms, form
 from electrical_engineer.engines.solvers.spec import REQUIRED
 from electrical_engineer.engines.solvers.working import FORMULAS, formulas
 from electrical_engineer.ui_server.solve_routes import BadInput, read_problem, work_out
@@ -66,6 +68,13 @@ def test_every_example_solves_and_names_its_answer(solver: str) -> None:
 )
 def test_examples_by_hand(solver: str, expected: float) -> None:
     assert answer(solver)["value"] == pytest.approx(expected, rel=2e-3)
+
+
+def test_topics_are_on_the_revision_map() -> None:
+    graph = Path(__file__).resolve().parents[2] / "src/electrical_engineer/learn/revision_graph.yaml"
+    ids = {c["id"] for c in yaml.safe_load(graph.read_text(encoding="utf-8"))["concepts"]}
+    assert set(TOPICS.values()) <= ids
+    assert set(TOPICS) <= set(FORMS)
 
 
 def every_choice() -> list[tuple[str, str, str]]:

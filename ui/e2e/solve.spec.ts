@@ -51,3 +51,12 @@ for (const [name, url] of [["list", "?view=solve"], ["form", "?view=solve&focus=
     expect(violations.map((v) => v.id)).toEqual([]);
   });
 }
+
+test("a lesson and a revision topic both lead to solving one", async ({ page }) => {
+  await page.goto(`${BASE}/?view=learn&tab=explore&focus=op-amp`);
+  await page.locator(".cx-solve").getByRole("button", { name: "Op-amp circuit" }).click();
+  await expect(page.getByRole("heading", { name: "Op-amp circuit" })).toBeVisible();
+  await page.goto(`${BASE}/?view=learn&tab=revision&focus=routh`);
+  await page.getByRole("button", { name: "Solve: Routh stability test" }).click();
+  await expect(page.getByRole("heading", { name: "Routh stability test" })).toBeVisible();
+});

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
+import { useForms } from "../solve/useForms.js";
 import { lessonAreas, lessonById } from "./registry.js";
 import "./kit/explore.css";
 
@@ -27,6 +28,19 @@ export function LessonLink({ lesson, onNavigate }) {
   );
 }
 
+/** After the pictures, the same idea with the student's own numbers. */
+function SolveLinks({ topics, onNavigate }) {
+  const { forms } = useForms();
+  const mine = (forms || []).filter((f) => topics?.includes(f.topic));
+  if (!mine.length) return null;
+  return (
+    <p className="cx-solve">
+      Solve one with your own numbers:{" "}
+      {mine.map((f) => <button key={f.id} type="button" className="rv-link" onClick={() => onNavigate?.({ view: "solve", focus: f.id })}>{f.title}</button>)}
+    </p>
+  );
+}
+
 /** Learn, Explore: the list of lessons, or one open lesson. */
 export function ExplorePage({ lessonId, onNavigate }) {
   const lesson = lessonById(lessonId);
@@ -41,6 +55,7 @@ export function ExplorePage({ lessonId, onNavigate }) {
         <Suspense fallback={<div className="cx-inner" aria-busy="true" style={{ minHeight: 640 }} />}>
           <lesson.Component onDone={toList} />
         </Suspense>
+        <SolveLinks topics={lesson.topics} onNavigate={onNavigate} />
       </div>
     );
   }

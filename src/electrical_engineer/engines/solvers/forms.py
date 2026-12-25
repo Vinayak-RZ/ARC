@@ -69,7 +69,16 @@ CHOICES: dict[str, str] = {
     "series": "Series", "parallel": "Parallel",
 }  # fmt: skip
 
-LIST_HELP = "Separate the numbers with commas."
+# solver -> its topic on the revision map (learn/revision_graph.yaml)
+TOPICS: dict[str, str] = {
+    "resonance": "rlc", "max_power_transfer": "theorems", "bjt_divider_bias": "bjt-fet", "opamp_config": "opamp", "kmap_minimize": "boolean",
+    "fourier_series_std": "fourier-series", "dt_convolution": "lti", "dft_spectrum": "fourier-transform", "sampling_alias": "fourier-transform", "laplace_inverse_pf": "laplace",
+    "second_order_specs": "time-resp", "routh_hurwitz": "routh", "zn_ultimate": "compensation", "zn_reaction_curve": "compensation", "lead_compensator": "compensation", "lag_compensator": "compensation",
+    "transformer_oc_sc": "xf", "induction_torque_slip": "induction", "synchronous_regulation": "synchronous", "bridge_balance": "bridges", "meter_range_extension": "meters",
+    "line_parameters": "line-params", "idmt_relay_time": "relaying", "idmt_coordination": "relaying", "differential_bias": "relaying", "mho_reach": "relaying", "cb_rrrv": "relaying",
+    "equal_area_critical": "ps-stability", "lfc_single_area": "lfc", "rectifier_1ph": "rectifiers", "rectifier_3ph": "rectifiers", "boost_ccm": "dc-dc", "buck_boost_ccm": "dc-dc",
+    "inverter_six_step": "inverters", "spwm_inverter": "inverters",
+}  # fmt: skip
 
 # solver -> title, workflow, subject, example, and which inputs only some choices use
 FORMS: dict[str, dict[str, Any]] = {
@@ -221,7 +230,7 @@ def form(solver: str) -> dict[str, Any]:
                 "when": {"field": depends[0], "in": depends[1]} if depends else None,
             }
         )
-    return {k: meta[k] for k in ("title", "recipe", "subject", "example")} | {"id": solver, "fields": fields}
+    return {k: meta[k] for k in ("title", "recipe", "subject", "example")} | {"id": solver, "topic": TOPICS.get(solver), "fields": fields}
 
 
 def all_forms() -> list[dict[str, Any]]:

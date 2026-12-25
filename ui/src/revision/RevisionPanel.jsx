@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Route, X, MessageSquarePlus } from "lucide-react"
 import { rescuePath } from "./graph.js";
 import { sendFeedback } from "./useRevision.js";
 import { FormulaList } from "./Formulas.jsx";
+import { useForms } from "../solve/useForms.js";
 import { lessonsForTopic } from "../explore/registry.js";
 
 const STUDIO_LINKS = {
@@ -164,6 +165,7 @@ export function ConceptPanel({
   onNavigate,
   onClose,
 }) {
+  const { forms } = useForms();
   const c = index.byId.get(id);
   const [fb, setFb] = useState(false);
   if (!c) return null;
@@ -213,6 +215,11 @@ export function ConceptPanel({
         {lessonsForTopic(id).map((l) => (
           <button key={l.id} type="button" className="rm-btn" onClick={() => onNavigate({ view: "learn", tab: "explore", focus: l.id })}>
             Try it: {l.title} <ArrowRight size={14} aria-hidden />
+          </button>
+        ))}
+        {(forms || []).filter((f) => f.topic === id).map((f) => (
+          <button key={f.id} type="button" className="rm-btn" onClick={() => onNavigate({ view: "solve", focus: f.id })}>
+            Solve: {f.title} <ArrowRight size={14} aria-hidden />
           </button>
         ))}
         {studio ? (

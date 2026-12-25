@@ -101,3 +101,4 @@
   .cx-inner { padding: 16px 16px 32px; }
   .cx-slider { grid-template-columns: 92px minmax(0, 1fr) 72px; }
 }
+.cx-solve { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--ee-color-hairline); font-size: 14px; color: var(--ee-color-body); }
