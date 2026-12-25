@@ -32,6 +32,7 @@ export const FIELDS = {
     ["r3", "200"],
     ["r4", "100"],
     ["c3", "0.000001"],
+    ["f_hz", "1000"],
   ],
   smith: [
     ["zl_re", "100"],
@@ -100,8 +101,8 @@ const VISIBLE = {
   bridge: {
     wheatstone: ["kind", "r2", "r3", "r4"],
     kelvin: ["kind", "r2", "r3", "r4"],
-    maxwell: ["kind", "r2", "r3", "c3"],
-    hay: ["kind", "r2", "r3", "c3"],
+    maxwell: ["kind", "r2", "r3", "r4", "c3"],
+    hay: ["kind", "r2", "r3", "r4", "c3", "f_hz"],
     schering: ["kind", "r2", "r4", "c3"],
   },
   machine: {

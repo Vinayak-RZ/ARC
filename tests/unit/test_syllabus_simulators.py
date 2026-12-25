@@ -161,3 +161,16 @@ def test_dcdc_critical_inductance_is_the_ccm_boundary(topology: str, want: float
     edge = _run("dcdc", **p, l_h=want)
     mean_il = abs(edge["vo_v"]) / 10 / (1 if topology == "buck" else 0.75)
     assert edge["delta_il_a"] / 2 == pytest.approx(mean_il)
+
+
+@pytest.mark.parametrize("kind", ["wheatstone", "kelvin", "maxwell", "hay", "schering"])
+def test_every_bridge_is_really_balanced(kind: str) -> None:
+    """Put the answer back in the bridge: no voltage across the detector means Z1 Z4 = Z2 Z3."""
+    r2, r3, r4, c, f = 220.0, 1500.0, 330.0, 0.47e-6, 800.0
+    out = _run("bridge", kind=kind, r2=r2, r3=r3, r4=r4, c3=c, f_hz=f)
+    jw = 2j * math.pi * f
+    unknown, cap = out["unknown"], 1 / (jw * c)
+    z1 = {"Rx": lambda: unknown, "Lx": lambda: out["rx_ohm"] + jw * unknown, "Cx": lambda: 1 / (jw * unknown)}[out["unknown_name"]]()
+    z3 = cap if kind == "schering" else r3
+    z4 = {"maxwell": r4 * cap / (r4 + cap), "hay": r4 + cap}.get(kind, r4)
+    assert abs(z1 * z4 - r2 * z3) < 1e-9 * abs(r2 * z3)
