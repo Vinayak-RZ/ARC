@@ -660,12 +660,23 @@ export function PractiseStage({ headerPills = null, onPickKind = null, runsPanel
     const list = (forms || []).filter((f) => f.practice);
     const byArea = new Map();
     for (const f of list) {
-      const area = f.area || "Circuits";
+      const area = f.subject || f.area || "Circuits";
       if (!byArea.has(area)) byArea.set(area, []);
       byArea.get(area).push(f);
     }
     return [...byArea.entries()];
   }, [forms]);
+
+  const [eqQuery, setEqQuery] = useState("");
+  const [eqSubject, setEqSubject] = useState(null);
+
+  const openKind = useCallback(
+    (id) => {
+      if (QUESTIONS[id]) openQ(id);
+      else onPickKind?.(id);
+    },
+    [openQ, onPickKind],
+  );
 
   if (activeKey && activeQ && qState) {
     const steps = activeQ.steps(qState.g);
@@ -868,33 +879,229 @@ export function PractiseStage({ headerPills = null, onPickKind = null, runsPanel
       </section>
 
       {!runsPanel && practiceAreas.length > 0 ? (
-        <section className="bc-pr-all">
-          <h2>Every question</h2>
-          <dl>
-            {practiceAreas.map(([area, list]) => (
-              <div key={area} style={{ "--k": AREA_COLOR[area] || "#285fc5" }}>
-                <dt>{area}</dt>
-                <dd>
-                  {list.map((f, i) => (
-                    <span key={f.id}>
-                      {i > 0 ? ", " : ""}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (QUESTIONS[f.id]) openQ(f.id);
-                          else onPickKind?.(f.id);
-                        }}
-                      >
-                        {f.title}
-                      </button>
-                    </span>
-                  ))}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <EveryQuestion
+          areas={practiceAreas}
+          query={eqQuery}
+          setQuery={setEqQuery}
+          subject={eqSubject}
+          setSubject={setEqSubject}
+          onOpen={openKind}
+        />
       ) : null}
     </div>
+  );
+}
+
+/* ---- Every question: control band + touching Big colour subject mosaic ---- */
+
+const AREA_TONE = {
+  Circuits: { bg: "#285fc5", fg: "#ffffff" },
+  Electronics: { bg: "#17706f", fg: "#ffffff" },
+  Signals: { bg: "#dc6d34", fg: "#141920", light: true },
+  Control: { bg: "#b93832", fg: "#ffffff" },
+  Machines: { bg: "#2f7340", fg: "#ffffff" },
+  "Power systems": { bg: "#d39c1c", fg: "#141920", light: true },
+  "Power electronics": { bg: "#8a5a3c", fg: "#ffffff" },
+  Measurements: { bg: "#59697c", fg: "#ffffff" },
+  Maths: { bg: "#6c5ba8", fg: "#ffffff" },
+  Electromagnetics: { bg: "#a13c66", fg: "#ffffff" },
+  Communication: { bg: "#a13c66", fg: "#ffffff" },
+  "Machine learning": { bg: "#56671f", fg: "#ffffff" },
+};
+const AREA_ORDER = Object.keys(AREA_TONE);
+const FALLBACK_TONES = [
+  { bg: "#285fc5", fg: "#ffffff" },
+  { bg: "#17706f", fg: "#ffffff" },
+  { bg: "#6c5ba8", fg: "#ffffff" },
+];
+const toneFor = (area, i) => AREA_TONE[area] || FALLBACK_TONES[i % FALLBACK_TONES.length];
+const toneVars = (t) => ({ "--bg": t.bg, "--fg": t.fg, "--dot": t.bg });
+const pad2 = (n) => String(n).padStart(2, "0");
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function EveryQuestion({ areas, query, setQuery, subject, setSubject, onOpen }) {
+  const inputRef = useRef(null);
+  
+  const ordered = useMemo(() => {
+    const rank = (a) => {
+      const i = AREA_ORDER.indexOf(a);
+      return i < 0 ? AREA_ORDER.length : i;
+    };
+    return [...areas].sort((x, y) => rank(x[0]) - rank(y[0]));
+  }, [areas]);
+
+  const total = useMemo(() => ordered.reduce((n, [, list]) => n + list.length, 0), [ordered]);
+  const q = query.trim().toLowerCase();
+  const words = q ? q.split(/\s+/) : [];
+
+  // Text filter first (drives the pill counts), then the subject pill.
+  const textMatched = useMemo(
+    () =>
+      ordered.map(([area, list], i) => [
+        area,
+        words.length
+          ? list.filter((f) => {
+              const hay = `${f.title} ${area} ${f.topic || ""} ${String(f.id).replace(/_/g, " ")}`.toLowerCase();
+              return words.every((w) => hay.includes(w));
+            })
+          : list,
+        i,
+      ]),
+    [ordered, q],
+  );
+  const textTotal = textMatched.reduce((n, [, list]) => n + list.length, 0);
+  const shown = textMatched.filter(([area, list]) => list.length > 0 && (!subject || subject === area));
+  const shownTotal = shown.reduce((n, [, list]) => n + list.length, 0);
+  const pool = shown.flatMap(([area, list]) => list.map((f) => ({ ...f, area })));
+
+  const pickRandom = () => {
+    if (!pool.length) return;
+    onOpen(pick(pool).id);
+  };
+  const reset = () => {
+    setQuery("");
+    setSubject(null);
+    inputRef.current?.focus();
+  };
+
+  const n = shown.length;
+  const spanClass = (idx) => {
+    // Fill the last row so no bare seam shows: depends on column count per breakpoint.
+    const cls = [];
+    const r3 = n % 3;
+    if (idx === n - 1 && r3 === 1) cls.push("s3-all");
+    if (r3 === 2 && idx >= n - 2) cls.push("s3-half");
+    if (n % 2 === 1 && idx === n - 1) cls.push("s2-all");
+    return cls.join(" ");
+  };
+
+  return (
+    <section className="bc-pr-all" aria-labelledby="bc-pr-every-title">
+      <div className="bc-pr-band">
+        <div className="bc-pr-band-top">
+          <div className="bc-pr-band-title">
+            <h2 id="bc-pr-every-title">Every question</h2>
+            <p>
+              {plural(total, "question type", "question types")} across {plural(ordered.length, "subject", "subjects")}
+            </p>
+          </div>
+          <div className="bc-pr-band-tools">
+            <div className={`bc-pr-filter${query ? " has-value" : ""}`}>
+              <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                <circle cx="8.5" cy="8.5" r="5.5" />
+                <path d="M12.8 12.8 17 17" />
+              </svg>
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && query) {
+                    e.preventDefault();
+                    setQuery("");
+                  }
+                }}
+                placeholder="Filter questions (e.g. motor, rectifier, RLC)..."
+                aria-label="Filter questions"
+                autoComplete="off"
+                spellCheck="false"
+              />
+              {query ? (
+                <button type="button" className="bc-pr-filter-clear" onClick={() => { setQuery(""); inputRef.current?.focus(); }} aria-label="Clear filter">
+                  ×
+                </button>
+              ) : null}
+            </div>
+            <button type="button" className="bc-pr-pick-random" onClick={pickRandom} disabled={!pool.length}>
+              <span aria-hidden="true" className="bc-pr-dice">⚄</span>
+              Pick one for me
+            </button>
+          </div>
+        </div>
+        <div className="bc-pr-subjects" role="group" aria-label="Filter by subject">
+          <button
+            type="button"
+            className={`bc-pr-subj${!subject ? " is-on" : ""}`}
+            aria-pressed={!subject}
+            onClick={() => setSubject(null)}
+          >
+            All <b>{textTotal}</b>
+          </button>
+          {textMatched.map(([area, list, i]) => {
+            const t = toneFor(area, i);
+            const on = subject === area;
+            return (
+              <button
+                key={area}
+                type="button"
+                className={`bc-pr-subj${on ? " is-on" : ""}${list.length ? "" : " is-empty"}`}
+                style={toneVars(t)}
+                aria-pressed={on}
+                disabled={!list.length && !on}
+                onClick={() => setSubject(on ? null : area)}
+              >
+                <i aria-hidden="true" />
+                {area} <b>{list.length}</b>
+              </button>
+            );
+          })}
+        </div>
+        <p className="bc-pr-sr" aria-live="polite">
+          {q || subject ? `Showing ${plural(shownTotal, "question", "questions")}` : ""}
+        </p>
+      </div>
+
+      {n ? (
+        <div className="bc-pr-mosaic">
+          {shown.map(([area, list, i], idx) => {
+            const t = toneFor(area, i);
+            return (
+              <article
+                key={area}
+                className={`bc-pr-block${t.light ? " is-light" : ""} ${spanClass(idx)}`}
+                style={toneVars(t)}
+                aria-labelledby={`bc-pr-block-${i}`}
+              >
+                <header className="bc-pr-block-head">
+                  <h3 id={`bc-pr-block-${i}`}>{area}</h3>
+                  <span className="bc-pr-block-meta">
+                    <span className="bc-pr-block-count" title={plural(list.length, "question", "questions")}>
+                      {list.length}
+                    </span>
+                    <span className="bc-pr-block-num" aria-hidden="true">{pad2(i + 1)}</span>
+                  </span>
+                </header>
+                <ul className="bc-pr-chips">
+                  {list.map((f) => {
+                    const live = Boolean(QUESTIONS[f.id]);
+                    return (
+                      <li key={f.id}>
+                        <button
+                          type="button"
+                          className={`bc-pr-chip${live ? " is-live" : ""}`}
+                          onClick={() => onOpen(f.id)}
+                          aria-label={live ? `${f.title}, live animated problem` : undefined}
+                        >
+                          {live ? <i className="bc-pr-chip-live" aria-hidden="true">Live</i> : null}
+                          <span>{f.title}</span>
+                          <span className="bc-pr-chip-go" aria-hidden="true">↗</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="bc-pr-empty">
+          <p className="bc-pr-empty-big">Nothing matches{q ? ` “${query.trim()}”` : ""}{subject ? ` in ${subject}` : ""}.</p>
+          <p>Try a shorter word, like “motor”, “filter” or “power”.</p>
+          <button type="button" onClick={reset}>Reset filter</button>
+        </div>
+      )}
+    </section>
   );
 }
