@@ -1,0 +1,1728 @@
+/* Arc Big colour unified design system (Dec 2026).
+   Canonical source: docs/design/big-colour/bc.css.
+   #1b2430 ink chrome (sidebar + mobile nav), seamless stage-matched topbar,
+   pill buttons/chips/tabs/nav, square (0px) panels/tiles/stages, 12px inputs,
+   zero faint gridlines, zero drop shadows, flat solid subject colours. */
+
+:root {
+  --bc-ink: #1b2430;
+  --bc-body: #465568;
+  --bc-paper: #ffffff;
+  --bc-rule: #d5dde6;
+  --bc-font: Geist, Inter, system-ui, sans-serif;
+  --bc-mono: "Geist Mono", ui-monospace, monospace;
+  --bc-t-hero: clamp(36px, 5.4vw, 76px);
+  --bc-t-goal: clamp(30px, 4vw, 56px);
+  --bc-t-section: clamp(30px, 4.4vw, 58px);
+  --bc-t-number: clamp(40px, 5.8vw, 84px);
+  --bc-t-lead: 19px;
+  --bc-t-body: 17px;
+  --bc-t-small: 15px;
+  --bc-ease: cubic-bezier(.2, .8, .2, 1);
+  --bc-fast: 150ms;
+  --bc-move: 450ms;
+  --bc-edge: clamp(18px, 3.6vw, 48px);
+  --bc-max: 1280px;
+  --bc-line: 9px;
+  --bc-line-soft: 5px;
+
+  /* Map Big colour onto existing --ee-* light tokens */
+  --ee-color-canvas: #ffffff;
+  --ee-color-ink: #1b2430;
+  --ee-color-body: #465568;
+  --ee-color-muted: #526174;
+  --ee-color-faint: #526174;
+  --text-muted: #526174;
+  --text-faint: #526174;
+  --ee-color-primary: #285fc5;
+  --ee-color-primary-active: #204c9e;
+  --ee-color-primary-ink: #1d47a3;
+  --ee-color-primary-tint: #e8efff;
+  --ee-color-hairline: #d5dde6;
+  --ee-color-hairline-strong: #b9c5d3;
+  --ee-color-surface-card: #ffffff;
+  --ee-color-surface-soft: #f2f5f9;
+  --ee-color-surface-strong: #e4eaf2;
+  --ee-border-input: #6b7a8c;
+  --ee-border-input-hover: #1b2430;
+  --ee-radius-xl: 0px;
+  --ee-radius-input: 12px;
+  --ee-radius-pill: 999px;
+  --ee-shadow: none;
+}
+
+/* Keep dark mode working cleanly and legibly without redesigning it. */
+:root[data-theme="dark"] {
+  --ee-color-canvas: #0f151e;
+  --ee-color-ink: #eef2f7;
+  --ee-color-body: #c4cedb;
+  --ee-color-muted: #9aa7b8;
+  --ee-color-faint: #9aa7b8;
+  --text-muted: #9aa7b8;
+  --text-faint: #9aa7b8;
+  --ee-color-surface-card: #161e2b;
+  --ee-color-surface-soft: #1b2535;
+  --ee-color-surface-strong: #233044;
+  --ee-color-hairline: #283649;
+  --ee-color-hairline-strong: #3a4c64;
+  --ee-color-primary: #5b8ff0;
+  --ee-color-primary-active: #477ee6;
+  --ee-color-primary-ink: #9cc0ff;
+  --ee-color-primary-tint: #1d2d4a;
+  --ee-border-input: #4f627d;
+  --ee-border-input-hover: #8ca0bc;
+}
+
+/* Settled Big colour subject palette (exact values from docs/design/big-colour/bc.css). */
+[data-subject] { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
+[data-subject="circuits"]          { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
+[data-subject="electronics"]       { --bg: #17706f; --on: #ffffff; --hi: #ffe08a; --block: #125a59; }
+[data-subject="signals"]           { --bg: #dc6d34; --on: #1b2430; --hi: #ffffff; --block: #e8a07a; }
+[data-subject="control"]           { --bg: #b93832; --on: #ffffff; --hi: #ffd9a0; --block: #942d28; }
+[data-subject="machines"]          { --bg: #2f7340; --on: #ffffff; --hi: #ffe27a; --block: #265c33; }
+[data-subject="power"]             { --bg: #ffc53d; --on: #1b2430; --hi: #8f1f1a; --block: #ffd982; }
+[data-subject="pe"]                { --bg: #80502f; --on: #ffffff; --hi: #ffcf8a; --block: #664026; }
+[data-subject="power_electronics"] { --bg: #80502f; --on: #ffffff; --hi: #ffcf8a; --block: #664026; }
+[data-subject="measure"]           { --bg: #4a596c; --on: #ffffff; --hi: #8fd4ff; --block: #3b4756; }
+[data-subject="measurements"]      { --bg: #4a596c; --on: #ffffff; --hi: #8fd4ff; --block: #3b4756; }
+[data-subject="maths"]             { --bg: #6c5ba8; --on: #ffffff; --hi: #ffd77a; --block: #564986; }
+[data-subject="comms"]             { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
+[data-subject="em"]                { --bg: #a13c66; --on: #ffffff; --hi: #ffd0a8; --block: #813052; }
+[data-subject="ml"]                { --bg: #56671f; --on: #ffffff; --hi: #ffd36b; --block: #455219; }
+[data-subject] {
+  --tint: color-mix(in srgb, #fff 72%, var(--bg));
+  --shade: color-mix(in srgb, var(--bg) 55%, var(--bc-ink));
+  --alt: var(--hi);
+}
+[data-subject="signals"] { --tint: #f0925f; }
+[data-subject="machines"] { --alt: #e07a3f; }
+
+/* ---- Kill faint background graph-paper gridlines globally ---- */
+.page-column,
+.product-workspace,
+.product-main,
+.learn-page,
+.studio-page,
+.rv-studios,
+.problems-page,
+.workspaces-page,
+.settings-page,
+.sv,
+.cx-page,
+.learn-sticky,
+.learn-toolbar,
+.rm-root {
+  background-image: none !important;
+}
+
+/* ---- Shared Big colour controls ---- */
+.bc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bc-ink);
+  color: #ffffff;
+  font: 650 16px/1 var(--bc-font);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform var(--bc-fast) var(--bc-ease), opacity var(--bc-fast) var(--bc-ease), background var(--bc-fast) var(--bc-ease);
+}
+.bc-btn:hover:not(:disabled) { opacity: 0.9; }
+.bc-btn:active:not(:disabled) { transform: translateY(0); }
+.bc-btn:disabled { opacity: 0.55; cursor: default; }
+.bc-btn:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.bc-btn.is-white { background: #ffffff; color: var(--bc-ink); }
+.bc-btn.is-sun { background: #ffc53d; color: var(--bc-ink); }
+.bc-btn.is-deep { background: var(--block, #204c9e); color: #ffffff; }
+.bc-btn.is-outline { background: transparent; color: currentColor; border: 2px solid currentColor; }
+.bc-btn.is-ghost { background: transparent; color: var(--ee-color-ink); border: 1.5px solid var(--ee-color-hairline-strong); }
+
+/* ---- Big colour #1b2430 ink Sidebar ---- */
+.product-sidebar,
+.product-icon-rail {
+  background: #1b2430 !important;
+  color: #ffffff !important;
+  border-right: 0 !important;
+  box-shadow: none !important;
+}
+:root[data-theme="dark"] .product-sidebar,
+:root[data-theme="dark"] .product-icon-rail {
+  background: #111821 !important;
+  border-right: 1px solid #263345 !important;
+}
+.sidebar-head {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  padding-bottom: 12px !important;
+  margin-bottom: 10px !important;
+}
+.bc-sidebar-logo {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffffff;
+  overflow: hidden;
+  clip-path: circle(50% at 50% 50%);
+  isolation: isolate;
+  flex-shrink: 0;
+}
+.bc-sidebar-logo .arc-mascot-host {
+  width: 34px !important;
+  height: 34px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(1.5px, 2px);
+}
+.bc-sidebar-logo .brand-mascot.arc-mascot,
+.bc-sidebar-logo .arc-mascot {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+.sidebar-brand-btn {
+  color: #ffffff !important;
+  height: 36px !important;
+  background: transparent !important;
+  transition: none !important;
+}
+.is-sidebar-collapsed .sidebar-brand-btn {
+  padding: 0 !important;
+  justify-content: center !important;
+  gap: 0 !important;
+}
+.is-sidebar-collapsed .sidebar-brand-name {
+  display: none !important;
+}
+.sidebar-brand-btn:hover,
+.sidebar-brand-btn:active {
+  background: transparent !important;
+  transform: none !important;
+}
+.sidebar-brand-name {
+  font-family: var(--bc-font);
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+  color: #ffffff !important;
+}
+.sidebar-toggle {
+  color: rgba(255, 255, 255, 0.78) !important;
+  border-radius: 999px !important;
+}
+.sidebar-toggle:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+.sidebar-nav-item {
+  border-radius: 999px !important;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86) !important;
+  transition: background 120ms, color 120ms;
+}
+.sidebar-nav-item:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+.sidebar-nav-item[aria-current="page"] {
+  background: #ffffff !important;
+  color: #1b2430 !important;
+  font-weight: 700 !important;
+}
+.sidebar-nav-item:focus-visible,
+.sidebar-brand-btn:focus-visible,
+.sidebar-toggle:focus-visible {
+  outline: 3px solid #ffd77a !important;
+  outline-offset: 2px !important;
+}
+.sidebar-foot {
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+.bc-mobile-only-tab {
+  display: none !important;
+}
+@media (max-width: 720px) {
+  .bc-mobile-only-tab {
+    display: inline-flex !important;
+    align-items: center;
+  }
+}
+
+/* ---- Big colour #1b2430 ink Mobile Bottom Nav ---- */
+.mobile-bottom-nav {
+  background: #1b2430 !important;
+  color: #ffffff !important;
+  border-top: 0 !important;
+  box-shadow: none !important;
+  height: 60px !important;
+  padding-inline: 6px !important;
+}
+:root[data-theme="dark"] .mobile-bottom-nav {
+  background: #111821 !important;
+  border-top: 1px solid #263345 !important;
+}
+.mobile-bottom-nav-item {
+  border-radius: 999px !important;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78) !important;
+  padding: 5px 6px !important;
+  gap: 2px !important;
+}
+.mobile-bottom-nav-item[aria-current="page"] {
+  background: #ffffff !important;
+  color: #1b2430 !important;
+  font-weight: 700 !important;
+}
+.mobile-bottom-nav-item:focus-visible {
+  outline: 2px solid #ffd77a !important;
+  outline-offset: 1px !important;
+}
+
+/* ---- Seamless stage-matched TopBar ---- */
+.app-topbar {
+  background: var(--ee-color-surface-card);
+  border-bottom: 1px solid var(--ee-color-hairline);
+  box-shadow: none;
+}
+.product-shell.is-bc-bleed .app-topbar {
+  background: var(--bc-topbar-bg, #285fc5) !important;
+  color: var(--bc-topbar-on, #ffffff) !important;
+  border-bottom: 0 !important;
+}
+.product-shell.is-bc-bleed .app-topbar .app-topbar-crumb,
+.product-shell.is-bc-bleed .app-topbar .breadcrumb-current,
+.product-shell.is-bc-bleed .app-topbar .breadcrumb-link,
+.product-shell.is-bc-bleed .app-topbar .breadcrumb-sep,
+.product-shell.is-bc-bleed .app-topbar .app-topbar-icon,
+.product-shell.is-bc-bleed .app-topbar a,
+.product-shell.is-bc-bleed .app-topbar button {
+  color: var(--bc-topbar-on, #ffffff) !important;
+}
+.product-shell.is-bc-bleed .app-topbar .app-topbar-icon:hover,
+.product-shell.is-bc-bleed .app-topbar a:hover,
+.product-shell.is-bc-bleed .app-topbar .breadcrumb-link:hover {
+  background: rgba(128, 128, 128, 0.16);
+}
+.product-shell.is-bc-bleed.is-bc-home    { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-learn   { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-explore { --bc-topbar-bg: #dc6d34; --bc-topbar-on: #1b2430; }
+.product-shell.is-bc-bleed.is-bc-roadmap { --bc-topbar-bg: #6c5ba8; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-solve   { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-practise{ --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-studios { --bc-topbar-bg: #2f7340; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-workspaces { --bc-topbar-bg: #4a596c; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-agents { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-settings { --bc-topbar-bg: #4a596c; --bc-topbar-on: #ffffff; }
+.product-shell.is-bc-bleed.is-bc-library  { --bc-topbar-bg: #285fc5; --bc-topbar-on: #ffffff; }
+
+.product-workspace.is-bleed {
+  padding: 0 !important;
+  overflow-x: clip;
+  background: var(--ee-color-canvas);
+}
+
+/* ---- Kill ALL legacy .rv-segmented pale-grey boxes; use crisp Big colour pills ---- */
+.rv-segmented {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+.rv-segmented button {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 36px !important;
+  padding: 0 16px !important;
+  border: 1.5px solid var(--ee-color-hairline-strong) !important;
+  border-radius: 999px !important;
+  background: var(--ee-color-surface-card) !important;
+  color: var(--ee-color-ink) !important;
+  font: 600 14px/1 var(--bc-font) !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 120ms, border-color 120ms, color 120ms;
+}
+.rv-segmented button + button {
+  border-left: 1.5px solid var(--ee-color-hairline-strong) !important;
+}
+.rv-segmented button:hover {
+  border-color: var(--ee-color-ink) !important;
+  background: var(--ee-color-surface-soft) !important;
+}
+.rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: #1b2430 !important;
+  border-color: #1b2430 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+:root[data-theme="dark"] .rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #1b2430 !important;
+}
+
+/* Pills sitting directly ON a Big colour stage band (Learn, Roadmap, Explore, Solve, Bench) */
+.bc-stage-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+.bc-stage-pills .rv-segmented button {
+  background: transparent !important;
+  color: var(--on, #ffffff) !important;
+  border: 2px solid color-mix(in srgb, var(--on, #ffffff) 46%, transparent) !important;
+  min-height: 38px !important;
+  padding: 0 16px !important;
+  font-weight: 650 !important;
+}
+.bc-stage-pills .rv-segmented button:hover {
+  background: color-mix(in srgb, var(--on, #ffffff) 14%, transparent) !important;
+  border-color: var(--on, #ffffff) !important;
+}
+.bc-stage-pills .rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: var(--on, #ffffff) !important;
+  border-color: var(--on, #ffffff) !important;
+  color: var(--bg, #1b2430) !important;
+  font-weight: 750 !important;
+}
+/* High contrast active pill on bright orange / yellow stages */
+[data-subject="signals"] .bc-stage-pills .rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]),
+[data-subject="power"] .bc-stage-pills .rv-segmented button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: #1b2430 !important;
+  border-color: #1b2430 !important;
+  color: #ffffff !important;
+}
+
+/* ---- Buttons, Chips, Panels, Inputs across the entire app ---- */
+.button-primary,
+.button-secondary,
+.rv-chip,
+.chip,
+.tag,
+.app-topbar-icon,
+.studio-back-btn,
+.ws-filter,
+.ws-chip,
+.rm-seg-mini button,
+.rv-badge {
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+.button-primary {
+  background: var(--bc-ink) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.01em;
+}
+.button-primary:hover:not(:disabled) {
+  background: var(--ee-color-primary) !important;
+}
+:root[data-theme="dark"] .button-primary {
+  background: #ffffff !important;
+  color: var(--bc-ink) !important;
+}
+:root[data-theme="dark"] .button-primary:hover:not(:disabled) {
+  background: #ffd77a !important;
+  color: var(--bc-ink) !important;
+}
+.button-secondary {
+  border: 1.5px solid var(--ee-color-hairline-strong) !important;
+  background: var(--ee-color-surface-card) !important;
+  color: var(--ee-color-ink) !important;
+  font-weight: 600 !important;
+}
+.button-secondary:hover:not(:disabled) {
+  border-color: var(--ee-color-ink) !important;
+  background: var(--ee-color-surface-soft) !important;
+}
+
+/* Square (0px), flat, zero shadows on every panel/card/tile/stage */
+.rv-panel,
+.learn-subject-card,
+.sv-panel,
+.sv-subject button,
+.rv-card,
+.rv-shot,
+.rv-studio,
+.rv-studio-thumb,
+.ws-card,
+.ws-panel,
+.ws-file,
+.ws-row,
+.pr-card,
+.pd-panel,
+.st-card,
+.st-tile,
+.bn-wrap > *,
+.bn-controls,
+.bn-stage,
+.bn-card,
+.bn-side,
+.bn-main,
+.bn-picture,
+.bn-plot-box,
+.cx-lesson,
+.cx-card,
+.ex-card,
+.fs-card,
+.pp-card,
+.settings-panel,
+.setup-guide,
+.rm-concept-panel,
+.rd-aside,
+.rm-formula,
+.learn-explore-card,
+.learn-lesson-card,
+.learn-topic-card,
+.learn-topic-list,
+.learn-outline,
+.rm-toolbar {
+  border-radius: 0px !important;
+  box-shadow: none !important;
+}
+
+/* Inputs are 12px radius */
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+input[type="url"],
+select,
+textarea,
+.rv-field,
+.rv-select,
+.sv-search,
+.rm-search input,
+.bn-value input,
+.bn-value select {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+
+/* Clear keyboard focus everywhere */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--ee-color-primary);
+  outline-offset: 2px;
+}
+
+/* ---- Full-bleed Big colour Stage Header for Learn, Explore, Solve, Practise, Studios, Subject, Bench ---- */
+.bc-page-stage {
+  width: 100%;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  padding: clamp(16px, 2.4vw, 28px) clamp(18px, 3.8vw, 48px) clamp(22px, 3vw, 34px);
+}
+.bc-page-stage-in {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.bc-page-stage h1,
+.bc-page-stage h2,
+.bc-page-stage-title {
+  margin: 0;
+  font-family: var(--bc-font);
+  font-size: clamp(34px, 5vw, 66px);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+  color: var(--on, #ffffff) !important;
+}
+.bc-page-stage-lede {
+  margin: 0;
+  max-width: 56ch;
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.42;
+  color: var(--on, #ffffff) !important;
+  opacity: 0.94;
+}
+.bc-page-stage-tight {
+  padding-bottom: 14px;
+}
+.bc-page-stage .rv-field,
+.bc-page-stage input[type="search"] {
+  background: #ffffff !important;
+  color: #1b2430 !important;
+  border: 0 !important;
+  min-height: 46px;
+  padding: 0 16px;
+  font-size: 16px;
+  width: min(100%, 420px);
+}
+.bc-page-stage .bc-btn.is-white { color: #1b2430 !important; }
+.bc-page-stage .page-eyebrow {
+  color: var(--on, #ffffff) !important;
+  opacity: 0.9;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+.bc-page-stage .rv-link {
+  color: var(--on, #ffffff) !important;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.bc-page-body {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(24px, 3vw, 36px) clamp(18px, 3.8vw, 48px) 64px;
+}
+
+/* ---- Legacy .bc-stage-band helper (kept for SubjectPage compatibility) ---- */
+.bc-stage-band {
+  width: 100%;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  padding: clamp(22px, 3.6vw, 42px) clamp(18px, 3.8vw, 48px);
+  border-radius: 0;
+}
+.bc-stage-band h1,
+.bc-stage-band .page-eyebrow,
+.bc-stage-band .rv-link {
+  color: var(--on, #ffffff) !important;
+}
+.bc-stage-band .bc-btn.is-white {
+  color: #1b2430 !important;
+}
+.bc-stage-band .learn-subject-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 12px;
+}
+
+/* ---- Learn -> Semesters: Big colour semester pills + bold coloured course tiles ---- */
+.bc-sem-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bc-sem-rail .chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  background: transparent;
+  color: #ffffff;
+  font-weight: 650;
+  font-size: 14px;
+  gap: 6px;
+}
+.bc-sem-rail .chip:hover {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+.bc-sem-rail .chip.is-pressed {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1b2430;
+  font-weight: 800;
+}
+.bc-sem-rail .learn-now {
+  background: #ffd77a;
+  color: #1b2430;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.learn-subject-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important;
+  gap: 16px !important;
+  border: 0 !important;
+}
+.learn-subject-card {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  padding: 0 !important;
+  background: var(--ee-color-surface-card) !important;
+  text-align: left !important;
+  overflow: hidden !important;
+  transition: transform 140ms var(--bc-ease), border-color 140ms;
+}
+.learn-subject-card:hover {
+  border-color: var(--ee-color-ink) !important;
+}
+.bc-course-head {
+  width: 100%;
+  padding: 18px 20px 20px;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 112px;
+}
+.bc-course-head .learn-code-label {
+  font-family: var(--bc-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--on, #ffffff) !important;
+  opacity: 0.9;
+}
+.bc-course-head .learn-subject-title {
+  font-size: 21px !important;
+  font-weight: 750 !important;
+  line-height: 1.12 !important;
+  letter-spacing: -0.025em !important;
+  color: var(--on, #ffffff) !important;
+}
+.bc-course-body {
+  width: 100%;
+  padding: 14px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.learn-group-label {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  color: var(--ee-color-body) !important;
+  margin: 28px 0 12px !important;
+}
+
+/* ---- Learn -> Explore: Bold Big colour subject sections & square lesson tiles ---- */
+.cx-page {
+  background: var(--ee-color-canvas) !important;
+}
+.cx-area-list {
+  margin-top: 24px !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
+.cx-area-list h2 {
+  display: inline-block;
+  margin: 0 0 14px !important;
+  padding: 6px 14px;
+  background: var(--bg, #1b2430);
+  color: var(--on, #ffffff);
+  font-size: 15px !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.01em !important;
+}
+.cx-lesson {
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  border-top: 5px solid var(--bg, #285fc5) !important;
+  background: var(--ee-color-surface-card) !important;
+  padding: 16px !important;
+  transition: transform 140ms var(--bc-ease), border-color 140ms;
+}
+.cx-lesson:hover {
+  border-color: var(--ee-color-ink) !important;
+  border-top-color: var(--bg, #285fc5) !important;
+}
+
+/* ---- Solve & Practise ---- */
+.sv {
+  padding: 0 !important;
+  max-width: none !important;
+}
+.sv-subject {
+  border-top: 2px solid var(--ee-color-ink) !important;
+  padding: 20px 0 !important;
+}
+.sv-subject h2 {
+  color: var(--ee-color-ink);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+.sv-subject button {
+  border: 1.5px solid var(--ee-color-hairline-strong) !important;
+  font-weight: 650 !important;
+  background: var(--ee-color-surface-card) !important;
+  color: var(--ee-color-ink) !important;
+  padding: 12px 16px !important;
+}
+.sv-subject button:hover {
+  border-color: var(--ee-color-ink) !important;
+  background: var(--ee-color-surface-soft) !important;
+}
+
+/* ---- Studios home ---- */
+.studio-home {
+  padding: 0 !important;
+  max-width: none !important;
+}
+.rv-studio {
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  border-top: 0 !important;
+  background: var(--ee-color-surface-card) !important;
+  overflow: hidden;
+}
+.rv-studio-bc-bar {
+  height: 10px;
+  width: 100%;
+  background: var(--bg, #285fc5);
+}
+.rv-studio h3 {
+  font-weight: 750 !important;
+  letter-spacing: -0.025em !important;
+}
+.rv-group-grid .rv-panel {
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  border-top: 6px solid var(--bg, #285fc5) !important;
+}
+
+/* ---- Small Studios (Bench) ---- */
+.bn {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+.bn-bc-header {
+  grid-column: 1 / -1;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+  padding: clamp(18px, 2.8vw, 32px) clamp(18px, 3.8vw, 48px) clamp(16px, 2.2vw, 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bn-bc-header h1 {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  clip: auto !important;
+  clip-path: none !important;
+  margin: 0 !important;
+  font-size: clamp(28px, 4vw, 52px) !important;
+  font-weight: 750 !important;
+  line-height: 0.98 !important;
+  letter-spacing: -0.04em !important;
+  color: var(--on, #ffffff) !important;
+}
+.bn-bc-header .bn-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+}
+.bn-bc-header .bn-kinds .chip {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 2px solid color-mix(in srgb, var(--on, #ffffff) 48%, transparent);
+  background: transparent;
+  color: var(--on, #ffffff);
+  font-weight: 650;
+}
+.bn-bc-header .bn-kinds .chip.is-pressed {
+  background: var(--on, #ffffff);
+  border-color: var(--on, #ffffff);
+  color: var(--bg, #1b2430);
+  font-weight: 750;
+}
+.bn-side {
+  padding: 24px clamp(18px, 2.5vw, 32px) !important;
+  border-right: 1px solid var(--ee-color-hairline) !important;
+  background: var(--ee-color-surface-card) !important;
+}
+.bn-main {
+  padding: 24px clamp(18px, 3vw, 40px) !important;
+  background: var(--ee-color-canvas) !important;
+}
+.bn-tell dd {
+  font-weight: 750 !important;
+  letter-spacing: -0.03em !important;
+}
+
+/* ---- Subject page ---- */
+.learn-subject-page {
+  padding: 0 !important;
+  max-width: none !important;
+}
+.learn-subject-page .learn-subject-layout,
+.learn-subject-page .learn-subject-content,
+.learn-subject-page > .learn-tabs {
+  padding-inline: clamp(18px, 3.8vw, 48px);
+}
+.learn-subject-page > .learn-tabs {
+  margin-top: 16px;
+}
+.learn-subject-page > section {
+  padding-inline: clamp(18px, 3.8vw, 48px);
+  margin-bottom: 28px;
+}
+.learn-subject-page .cx-lesson,
+.learn-subject-page .cx-art,
+.learn-topic-rows,
+.learn-topic-rows > li,
+.learn-topic-rows .rv-row {
+  border-radius: 0px !important;
+}
+
+/* ---- Settings & Problems & Workspaces polish ---- */
+.settings-nav button {
+  border-radius: 999px !important;
+  font-weight: 600;
+}
+.settings-nav button[aria-current="page"],
+.settings-nav button[aria-selected="true"] {
+  background: var(--bc-ink) !important;
+  color: #ffffff !important;
+}
+:root[data-theme="dark"] .settings-nav button[aria-current="page"],
+:root[data-theme="dark"] .settings-nav button[aria-selected="true"] {
+  background: #ffffff !important;
+  color: var(--bc-ink) !important;
+}
+.rv-row:hover {
+  background: var(--ee-color-surface-soft);
+}
+.rv-badge {
+  background: var(--ee-color-surface-soft);
+  border: 1px solid var(--ee-color-hairline-strong);
+  font-weight: 600;
+}
+.rm-toolbar {
+  background: var(--ee-color-surface-card);
+  border-bottom: 1px solid var(--ee-color-hairline);
+}
+.rm-formula,
+.rm-formula-tex {
+  display: block;
+  overflow-x: auto !important;
+  overflow-y: hidden;
+  max-width: 100%;
+  min-width: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.rm-formulas li {
+  min-width: 0;
+  max-width: 100%;
+}
+.rm-formula .katex-display,
+.rm-formula-tex .katex-display {
+  margin: 4px 0 !important;
+}
+.rm-formula::-webkit-scrollbar,
+.rm-formula-tex::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.cx-steps button span { border-radius: 999px; font-weight: 700; }
+.cx-switch { background: var(--ee-color-surface-card); }
+
+.bc-learn-full {
+  max-width: none !important;
+  padding: 0 !important;
+  width: 100% !important;
+}
+.bc-page-stage-in .rv-segmented {
+  margin: 0;
+}
+
+/* ---- Final seamless polish fixes ---- */
+/* Kill EVERY faint graph-paper gridline ::before from revamp.css */
+.rv-home::before,
+.rv-studios::before,
+.learn-page::before,
+.problems-page::before,
+.library::before,
+.rv-settings::before {
+  display: none !important;
+  content: none !important;
+}
+/* Zero flex gap inside .bc-learn-full so the purple pill bar & Roadmap hero fuse with zero white seam! */
+.bc-learn-full {
+  gap: 0 !important;
+}
+.product-workspace.is-bleed {
+  gap: 0 !important;
+}
+/* Full-width 10px subject-colour bar on Studio Build cards */
+.rv-studio {
+  border: 1.5px solid var(--ee-color-hairline) !important;
+  border-top: 10px solid var(--bg, #285fc5) !important;
+}
+/* Hide duplicate Explore lede sentence (already shown on the orange stage header) */
+.bc-learn-full .cx-top .cx-lede {
+  display: none !important;
+}
+/* Keep mobile bottom nav active pill neatly inside the 60px dark bar */
+.mobile-bottom-nav {
+  align-items: center !important;
+  grid-template-columns: none !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(0, 1fr) !important;
+}
+.mobile-bottom-nav-item {
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  align-self: center !important;
+  justify-content: center !important;
+  padding: 4px 2px !important;
+  font-size: 10px !important;
+  white-space: nowrap !important;
+}
+/* Bench picture: zero clipping of x-axis label */
+.bn-main {
+  padding-bottom: 48px !important;
+}
+.bn-picture {
+  overflow: visible !important;
+}
+/* Square off Problems table & Studio group panels completely */
+.problems-table,
+.problems-table thead th:first-child,
+.problems-table thead th:last-child,
+.rv-group-grid > *,
+.rv-books,
+.rv-books-empty,
+.library-form,
+.rv-group-panel {
+  border-radius: 0px !important;
+}
+
+
+/* Settings left nav: active item is the ink pill, not the old pale blue */
+.rv-settings-nav-item {
+  border-radius: 999px !important;
+}
+.rv-settings-nav-item[aria-current="page"] {
+  background: #1b2430 !important;
+  color: #ffffff !important;
+  font-weight: 650;
+}
+.rv-settings-nav-item[aria-current="page"] svg {
+  color: #ffffff !important;
+}
+:root[data-theme="dark"] .rv-settings-nav-item[aria-current="page"] {
+  background: #ffffff !important;
+  color: #1b2430 !important;
+}
+:root[data-theme="dark"] .rv-settings-nav-item[aria-current="page"] svg {
+  color: #1b2430 !important;
+}
+.rv-command {
+  border-radius: 0px !important;
+}
+@media (max-width: 640px) {
+  .rv-settings .rv-command {
+    flex-wrap: wrap;
+    align-items: stretch;
+    padding: 10px 12px;
+  }
+  .rv-settings .rv-command code {
+    flex: 1 1 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow-x: visible;
+  }
+  .rv-settings .rv-command button {
+    align-self: flex-start;
+  }
+}
+
+/* Studios build cards: bold Big colour drawings instead of old screenshots */
+.rv-studio .rv-studio-thumb {
+  border: 0 !important;
+  border-radius: 0px !important;
+  background: var(--bg, #285fc5) !important;
+  color: #ffffff;
+}
+.rv-studio .rv-studio-thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Mosaic pass: inner pages take Vaidurya's full-colour tiles that touch ---- */
+
+/* Learn, Semesters: each course is one solid subject-colour tile */
+.bc-page-body:has(.learn-subject-grid) {
+  max-width: none;
+  padding: 0 0 56px;
+}
+.learn-page .learn-subject-grid,
+.learn-subject-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important;
+  gap: 0 !important;
+}
+.learn-subject-card {
+  background: var(--bg, #285fc5) !important;
+  color: var(--on, #ffffff) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  min-height: 230px !important;
+  padding: 26px 26px 22px !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on, #fff) 14%, transparent) !important;
+  justify-content: space-between !important;
+}
+.learn-subject-card {
+  transition: filter 140ms var(--bc-ease), border-color 140ms ease !important;
+}
+.learn-subject-card:hover {
+  transform: none;
+  filter: brightness(1.05);
+}
+.learn-subject-card:focus-visible {
+  outline-offset: -5px !important;
+  position: relative;
+  z-index: 1;
+}
+.bc-course-head {
+  background: transparent !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  gap: 10px !important;
+}
+.bc-course-head .learn-code-label {
+  font-size: 13px !important;
+  letter-spacing: 0.06em;
+}
+.bc-course-head .learn-subject-title {
+  font-size: clamp(24px, 2.2vw, 32px) !important;
+  font-weight: 750 !important;
+  line-height: 1.04 !important;
+  letter-spacing: -0.035em !important;
+}
+.bc-course-body {
+  padding: 18px 0 0 !important;
+  color: var(--on, #ffffff) !important;
+}
+.bc-course-body .learn-source,
+.bc-course-body .tag {
+  color: var(--on, #ffffff) !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  font-size: 14px !important;
+  font-weight: 600;
+  opacity: 0.92;
+}
+.bc-course-body .learn-source svg {
+  color: var(--on, #ffffff) !important;
+}
+.learn-muted-group .learn-subject-card {
+  background: var(--bg, #285fc5) !important;
+}
+.learn-muted-group .learn-group-label {
+  padding-inline: clamp(18px, 3.8vw, 48px);
+  margin-top: 36px !important;
+}
+.bc-page-body:has(.learn-subject-grid) .learn-footer {
+  padding-inline: clamp(18px, 3.8vw, 48px);
+}
+
+/* Learn, Explore: each subject is a colour band, lessons are darker tiles that touch */
+.bc-page-body:has(.cx-area-list) {
+  max-width: none;
+  padding: 20px 0 56px;
+}
+.bc-page-body .cx-top {
+  padding: 0 clamp(18px, 3.8vw, 48px) 20px;
+}
+.cx-area-list {
+  grid-template-columns: minmax(190px, 260px) minmax(0, 1fr) !important;
+  gap: 0 !important;
+  margin-top: 0 !important;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+}
+.cx-area-list h2 {
+  display: block !important;
+  margin: 0 !important;
+  padding: 28px 24px !important;
+  background: transparent !important;
+  color: var(--on, #ffffff) !important;
+  font-size: clamp(28px, 3vw, 44px) !important;
+  font-weight: 750 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.04em !important;
+}
+.cx-area-list > div {
+  gap: 0 !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)) !important;
+}
+.cx-lesson {
+  background: var(--block, #204c9e) !important;
+  color: var(--on, #ffffff) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  min-height: 176px;
+  padding: 22px !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on, #fff) 12%, transparent) !important;
+}
+.cx-lesson {
+  transition: filter 140ms var(--bc-ease), border-color 140ms ease !important;
+}
+.cx-lesson:hover {
+  transform: none !important;
+  filter: brightness(1.06);
+}
+.cx-lesson:focus-visible {
+  outline-offset: -5px !important;
+  position: relative;
+  z-index: 1;
+}
+.cx-lesson strong {
+  font-size: 20px !important;
+  font-weight: 750 !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.025em;
+  color: var(--on, #ffffff) !important;
+}
+.cx-lesson .cx-lesson-q,
+.cx-lesson .cx-lesson-meta {
+  color: var(--on, #ffffff) !important;
+  opacity: 0.9;
+}
+.cx-lesson .cx-art {
+  background: transparent !important;
+  width: 84px !important;
+  height: 56px !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+.cx-lesson .cx-art path {
+  stroke: var(--on, #ffffff) !important;
+  stroke-width: 3 !important;
+}
+.cx-lesson .cx-art .is-accent {
+  stroke: var(--hi, #ffd77a) !important;
+}
+@media (max-width: 760px) {
+  .cx-area-list {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .cx-area-list h2 {
+    padding: 22px 20px 14px !important;
+  }
+}
+
+/* Solve and Practise: subject bands of solid problem tiles */
+.sv > .bc-page-body {
+  max-width: none;
+  padding: 0 0 56px;
+}
+.sv-subject {
+  grid-template-columns: minmax(170px, 230px) minmax(0, 1fr) !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  border-top: 0 !important;
+  background: var(--bg, #285fc5);
+  color: var(--on, #ffffff);
+}
+.sv-subject h2 {
+  margin: 0 !important;
+  padding: 26px 24px !important;
+  color: var(--on, #ffffff) !important;
+  font-size: clamp(24px, 2.4vw, 34px) !important;
+  font-weight: 750 !important;
+  line-height: 1.02 !important;
+  letter-spacing: -0.035em !important;
+}
+.sv-subject > div {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 0 !important;
+  align-content: stretch;
+}
+.sv-subject button {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--block, #204c9e) !important;
+  color: var(--on, #ffffff) !important;
+  min-height: 96px;
+  padding: 18px 20px !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.015em;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on, #fff) 12%, transparent) !important;
+}
+.sv-subject button {
+  transition: background-color 140ms var(--bc-ease), filter 140ms var(--bc-ease) !important;
+}
+.sv-subject button:hover {
+  background: var(--block, #204c9e) !important;
+  filter: brightness(1.06);
+}
+.sv-subject button:focus-visible {
+  outline-offset: -5px !important;
+  position: relative;
+  z-index: 1;
+}
+.sv-subject.is-again {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.sv-subject.is-again p {
+  grid-column: 1 / -1;
+  margin: 0 !important;
+  padding: 12px 20px 16px;
+  color: var(--on, #ffffff) !important;
+  opacity: 0.92;
+}
+.sv-subject.is-again p .rv-link {
+  color: var(--on, #ffffff) !important;
+}
+@media (max-width: 800px) {
+  .sv-subject {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .sv-subject h2 {
+    padding: 20px 20px 12px !important;
+  }
+}
+
+/* Studios: Build cards are solid colour blocks with the bold drawing */
+.studio-home .bc-page-body {
+  max-width: none;
+  padding: 28px 0 56px;
+}
+.studio-home .rv-panel-head {
+  padding-inline: clamp(18px, 3.8vw, 48px);
+}
+.rv-studio-list {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0 !important;
+}
+.rv-studio.rv-studio {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-top: 0 !important;
+  border-radius: 0 !important;
+  background: var(--bg, #285fc5) !important;
+  color: var(--on, #ffffff) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on, #fff) 12%, transparent) !important;
+}
+.rv-studio .rv-studio-thumb {
+  width: 100% !important;
+  aspect-ratio: 16 / 7 !important;
+  background: transparent !important;
+}
+.rv-studio .rv-studio-body {
+  padding: 4px 26px 26px;
+  color: var(--on, #ffffff);
+}
+.rv-studio h3,
+.rv-studio .rv-studio-body p {
+  color: var(--on, #ffffff) !important;
+}
+.rv-studio h3 {
+  font-size: 26px !important;
+  letter-spacing: -0.03em !important;
+}
+.rv-studio .rv-studio-body p {
+  opacity: 0.92;
+  font-size: 15px !important;
+}
+.rv-studio .rv-studio-glyph {
+  background: transparent !important;
+  color: var(--on, #ffffff) !important;
+  width: auto !important;
+  height: auto !important;
+}
+.rv-studio .rv-tags li {
+  border-radius: 999px !important;
+  border: 1.5px solid color-mix(in srgb, var(--on, #fff) 55%, transparent) !important;
+  background: transparent !important;
+  color: var(--on, #ffffff) !important;
+  font-weight: 650;
+}
+.rv-studio .rv-studio-open {
+  color: var(--on, #ffffff) !important;
+  font-weight: 750 !important;
+}
+@media (max-width: 760px) {
+  .rv-studio-list {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+.rv-group-grid {
+  gap: 0 !important;
+}
+.rv-group-grid > .rv-panel {
+  background: var(--bg, #285fc5) !important;
+  color: var(--on, #ffffff) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 22px 22px 14px !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on, #fff) 12%, transparent) !important;
+}
+.rv-group-grid .rv-group-title,
+.rv-group-grid .rv-row-title,
+.rv-group-grid .rv-row-meta,
+.rv-group-grid .rv-row-go {
+  color: var(--on, #ffffff) !important;
+}
+.rv-group-grid .rv-group-title {
+  font-size: 24px !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.03em !important;
+}
+.rv-group-grid .rv-row:hover {
+  background: color-mix(in srgb, var(--on, #fff) 12%, transparent) !important;
+}
+.rv-group-grid .rv-rows > li + li {
+  border-top-color: color-mix(in srgb, var(--on, #fff) 22%, transparent) !important;
+}
+
+/* Mosaic pass fixes: close the white gap under the Solve stage, full-width Explore bands, touching Subject lesson tiles */
+.page-column.sv {
+  gap: 0 !important;
+}
+.bc-page-body .cx-page {
+  max-width: none !important;
+  width: 100% !important;
+}
+.learn-subject-page .cx-course-lessons {
+  gap: 0 !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)) !important;
+}
+.learn-subject-page > section[aria-label="Interactive lessons"],
+.learn-subject-page > section[aria-label="Topics to revise"] {
+  padding-inline: 0 !important;
+}
+.learn-subject-page > section > .learn-group-label {
+  padding-inline: clamp(18px, 3.8vw, 48px);
+}
+.learn-subject-page .learn-topic-rows {
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-radius: 0 !important;
+}
+.learn-subject-page .learn-topic-rows .rv-row {
+  padding-inline: clamp(18px, 3.8vw, 48px) !important;
+  border-radius: 0 !important;
+}
+
+/* Formula boxes: scrollable with trackpad/wheel/touch, zero visible scrollbar taking up space */
+.rm-formula-tex,
+.rm-formula {
+  overflow-x: auto !important;
+  overflow-y: hidden;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+.rm-formula-tex::-webkit-scrollbar,
+.rm-formula::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.rm-formulas li {
+  border-radius: 0 !important;
+}
+
+/* Roadmap drawer: size formulas so the longest Load flow line fits without scrolling */
+.rd-aside .rm-formula-tex .katex,
+.rd-aside .rm-formula .katex {
+  font-size: 1em;
+}
+@media (min-width: 761px) {
+  .rd-aside .rm-formula-tex .katex { font-size: 0.92em; }
+}
+@media (max-width: 760px) {
+  .rd-aside .rm-formula-tex .katex { font-size: 0.86em; }
+}
+
+/* Workspaces: subject-colour stage, square panels, ink filter pills */
+.workspaces-page {
+  padding: 0 !important;
+  max-width: none !important;
+  gap: 0 !important;
+}
+.workspaces-page > .page-header {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  margin: 0 !important;
+}
+.workspaces-page > :not(.bc-page-stage) {
+  margin-inline: clamp(18px, 3.8vw, 48px);
+}
+.workspaces-page > .bc-page-stage + * {
+  margin-top: 24px;
+}
+.workspaces-page .rv-panel,
+.workspaces-page .ws-view,
+.workspaces-page .ws-files {
+  border-radius: 0 !important;
+}
+.workspaces-page .rv-segmented button[aria-pressed="true"],
+.workspaces-page .rv-segmented .is-pressed {
+  background: #1b2430 !important;
+  color: #ffffff !important;
+}
+.workspaces-page .mascot-state,
+.workspaces-page .rv-empty-state {
+  padding-block: 40px;
+}
+
+/* Workspaces recent folders: full-colour tiles, not a white list */
+.workspaces-page .rv-panel[aria-label="Recent workspaces"] {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+.workspaces-page .rv-panel[aria-label="Recent workspaces"] .rv-rows {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 0 !important;
+}
+.workspaces-page .ws-recent {
+  position: relative;
+  background: #4a596c;
+  color: #ffffff;
+  min-height: 170px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14);
+}
+.workspaces-page .ws-recent .rv-row {
+  height: 100%;
+  min-height: 170px;
+  align-items: flex-start !important;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px !important;
+  padding: 22px !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  border-radius: 0 !important;
+}
+.workspaces-page .ws-recent .rv-row-title {
+  font-size: 28px !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.035em;
+  color: #ffffff !important;
+}
+.workspaces-page .ws-recent .rv-row-meta,
+.workspaces-page .ws-recent .rv-row-icon {
+  color: #ffffff !important;
+  opacity: 0.9;
+}
+.workspaces-page .ws-recent .ws-icon {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: #ffffff !important;
+  background: transparent !important;
+}
+.workspaces-page.is-open .rv-toolbar {
+  padding-block: 18px;
+}
+.workspaces-page .ws-view,
+.workspaces-page .ws-files {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.workspaces-page .ws-files {
+  background: #4a596c !important;
+  color: #ffffff !important;
+}
+.workspaces-page .ws-files .rv-row,
+.workspaces-page .ws-files .ws-file-name,
+.workspaces-page .ws-files .rv-row-meta,
+.workspaces-page .ws-files .rv-row-icon,
+.workspaces-page .ws-files .ws-hint {
+  color: #ffffff !important;
+}
+.workspaces-page .ws-files .rv-row[aria-current="true"] {
+  background: rgba(255,255,255,0.16) !important;
+}
+.workspaces-page .ws-view {
+  background: #eef2f6 !important;
+}
+
+/* Workspaces: tiles run edge to edge */
+.workspaces-page > :not(.bc-page-stage) {
+  margin-inline: 0 !important;
+}
+.workspaces-page .rv-panel[aria-label="Recent workspaces"] .rv-rows {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important;
+}
+.workspaces-page .ws-recent {
+  min-height: 240px;
+}
+.workspaces-page .ws-recent .rv-row {
+  min-height: 240px;
+  padding: 28px !important;
+}
+.workspaces-page .ws-recent .rv-row-title {
+  font-size: clamp(30px, 3.2vw, 44px) !important;
+}
+.workspaces-page > .mascot-state,
+.workspaces-page > .error-text {
+  margin-inline: clamp(18px, 3.8vw, 48px) !important;
+}
+.workspaces-page.is-open .ws-grid {
+  gap: 0 !important;
+}
+.workspaces-page.is-open .rv-toolbar {
+  padding-inline: clamp(18px, 3.8vw, 48px);
+}
+
+/* Learn, Semesters: the syllabus-only label becomes a full-width ink strip */
+.learn-muted-group {
+  margin-top: 0 !important;
+  gap: 0 !important;
+}
+.learn-muted-group .learn-subject-grid {
+  margin-top: 0 !important;
+}
+.learn-muted-group .learn-group-label {
+  margin: 0 !important;
+  padding: 18px clamp(18px, 3.8vw, 48px) !important;
+  background: #1b2430;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 750 !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Learn, Explore: the search row continues the orange stage */
+.bc-page-body .cx-top {
+  background: #dc6d34;
+  color: #1b2430;
+  padding-block: 0 24px !important;
+  margin: 0 !important;
+}
+.bc-page-body:has(.cx-area-list) {
+  padding-top: 0 !important;
+}
+.bc-page-body .cx-top .rv-field {
+  background: #ffffff !important;
+  color: #1b2430 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+}
+
+/* Studios: no white strip between the stage and the studio blocks */
+.studio-home .bc-page-body {
+  padding-top: 0 !important;
+}
+.studio-home .rv-panel-head {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.studio-home #studio-build-heading {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* Settings: blue stage, square panels */
+.settings-page {
+  padding: 0 !important;
+  max-width: none !important;
+  gap: 0 !important;
+}
+.settings-page > .page-header {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  margin: 0 !important;
+}
+.settings-page .rv-settings-layout {
+  padding: 28px clamp(18px, 3.8vw, 48px) 56px;
+}
+.settings-page .rv-card,
+.settings-page .rv-command,
+.settings-page .rv-panel {
+  border-radius: 0 !important;
+}
+.settings-page .rv-settings-head h2 {
+  font-size: clamp(28px, 3vw, 40px) !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.035em !important;
+}
+
+/* Close the white seams left between colour stages and the blocks under them */
+.studio-page.studio-home {
+  gap: 0 !important;
+}
+.workspaces-page > .bc-page-stage + * {
+  margin-top: 0 !important;
+}
+.learn-muted-group .learn-subject-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important;
+}
+
+/* Subject page: lessons and topics sit straight under the colour stage, labels are ink strips */
+.learn-subject-page > .learn-subject-header {
+  margin-bottom: 0 !important;
+}
+.learn-subject-page > section {
+  margin-bottom: 0 !important;
+}
+.learn-subject-page > section > .learn-group-label {
+  margin: 0 !important;
+  padding: 18px clamp(18px, 3.8vw, 48px) !important;
+  background: #1b2430;
+  color: #ffffff !important;
+  font-weight: 750 !important;
+  letter-spacing: 0.08em;
+}
+.learn-subject-page .cx-course-lessons {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)) !important;
+}
+
+.learn-subject-page {
+  gap: 0 !important;
+}
+
+/* Workspaces recent tile: keep the folder icon clear of the name */
+.workspaces-page .ws-recent .rv-row {
+  justify-content: flex-end !important;
+  gap: 10px !important;
+}
+.workspaces-page .ws-recent .rv-row-icon {
+  margin-bottom: 6px;
+}
+.workspaces-page .ws-recent .rv-row-main {
+  height: auto !important;
+  flex: 0 0 auto !important;
+}

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Background, Controls, MarkerType, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
+import { Controls, MarkerType, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
 import { HelpCircle, Maximize2, Minimize2, Search } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./revision.css";
 import { MascotState } from "../components/MascotState.jsx";
+import { bcStageColors, bcSubject, useStageTopBar } from "../bcSubject.js";
 import { edgeKey, layout as computeLayout, neighbour, rescuePath, searchConcepts, subjectLens, trace } from "./graph.js";
 import { edgeTypes, nodeTypes } from "./RevisionNodes.jsx";
 import { ConceptPanel, EdgePanel } from "./RevisionPanel.jsx";
@@ -12,22 +13,8 @@ import { useRevisionGraph } from "./useRevision.js";
 import { Outline } from "./Outline.jsx";
 import { Roadmap } from "./Roadmap.jsx";
 
-const FAR_ZOOM = 0.42;
-const POP_W = 700;
-const EDGE_POP_W = 340;
-const TRAY_W = 332;
-
-function Seg({ label, value, onChange, options }) {
-  return (
-    <div className="rm-seg-mini" role="group" aria-label={label}>
-      {options.map(([v, l]) => (
-        <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>
-          {l}
-        </button>
-      ))}
-    </div>
-  );
-}
+const FAR_ZOOM = 0.36;
+const TRAY_W = 328;
 
 function Legend() {
   return (
@@ -47,37 +34,12 @@ const KEYS = [
   ["Esc", "Clear"],
 ];
 
-/** Where the popover goes: beside the node, flipping to the other side when there is no room. */
-function placePopover({ sx, sy, r, width: maxW, minW = 440, size, reserveRight }) {
-  // Clear the node's label as well as the node itself.
-  const reach = Math.max(r, 62);
-  const gap = 14;
-  const avail = size.w - reserveRight;
-  const right = avail - (sx + reach + gap);
-  const left = sx - reach - gap - 12;
-  let width;
-  let x;
-  if (right >= minW || right >= left) {
-    width = Math.max(260, Math.min(maxW, right));
-    x = sx + reach + gap;
-  } else {
-    width = Math.max(260, Math.min(maxW, left));
-    x = sx - reach - gap - width;
-  }
-  x = Math.max(12, Math.min(x, Math.max(12, avail - width)));
-  const top = Math.max(12, Math.min(sy - 56, size.h * 0.42));
-  return { left: x, top, width, maxHeight: Math.max(220, size.h - top - 12) };
-}
-
-function MapInner({ index, data, onNavigate, focus }) {
+function MapInner({ index, data, onNavigate, focus, onStageSubject }) {
   const rf = useReactFlow();
   const vp = useViewport();
-  const [sel, setSel] = useState(null); // {kind:"concept", id} | {kind:"edge", edge, at}
-  const [mode, setMode] = useState("both");
-  const [depth, setDepth] = useState(Infinity);
+  const [sel, setSel] = useState(null); // {kind:"concept", id} | {kind:"edge", edge}
   const [lens, setLens] = useState("");
   const [pathTarget, setPathTarget] = useState(null);
-  const [hoverEdge, setHoverEdge] = useState(null);
   const [q, setQ] = useState("");
   const [help, setHelp] = useState(false);
   const [hoverNode, setHoverNode] = useState(null);
@@ -85,36 +47,42 @@ function MapInner({ index, data, onNavigate, focus }) {
   const [area, setArea] = useState("");
   const [full, setFull] = useState(false);
   const [ready0, setReady0] = useState(false);
-  const [size, setSize] = useState({ w: 1000, h: 640 });
   const searchRef = useRef(null);
   const canvasRef = useRef(null);
   const rootRef = useRef(null);
-
-  useEffect(() => {
-    const el = canvasRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
-    setSize({ w: el.clientWidth, h: el.clientHeight });
-    return () => ro.disconnect();
-  }, []);
 
   const lay = useMemo(() => computeLayout(index), [index]);
 
   const selectedId = sel?.kind === "concept" ? sel.id : null;
   const active = useMemo(() => {
-    if (selectedId) return trace(index, selectedId, mode, { depth });
+    if (selectedId) return trace(index, selectedId, "both", { depth: Infinity });
     if (lens) {
       const l = subjectLens(index, lens, 3);
       return { nodes: l.nodes, edges: l.edges, up: new Set(), down: new Set() };
     }
     return null;
-  }, [index, selectedId, mode, depth, lens]);
+  }, [index, selectedId, lens]);
+
+  // Dynamic Big colour header & topbar: defaults to Circuits blue, shifts to active area/lens/selected concept
+  const headerSubject = useMemo(() => {
+    if (selectedId) return bcSubject(index.byId.get(selectedId)?.lane, "circuits");
+    if (area) return bcSubject(area, "circuits");
+    if (lens) {
+      const subj = index.subjects.get(lens);
+      return bcSubject(subj?.pack || subj?.title, "circuits");
+    }
+    return "circuits";
+  }, [selectedId, area, lens, index]);
+
+  const syncBar = useStageTopBar(headerSubject);
+  useEffect(() => syncBar(), [syncBar]);
+  useEffect(() => {
+    onStageSubject?.(headerSubject);
+    return () => onStageSubject?.("circuits");
+  }, [headerSubject, onStageSubject]);
 
   const pathIds = useMemo(() => (pathTarget ? rescuePath(index, pathTarget) : []), [index, pathTarget]);
   const stepOf = useMemo(() => new Map(pathIds.map((id, i) => [id, i + 1])), [pathIds]);
-  // Hovering only names a concept. It never draws extra links, so the board stays quiet until you select something.
-  const hoverTrace = null;
 
   // Full screen for just the map section.
   useEffect(() => {
@@ -134,11 +102,10 @@ function MapInner({ index, data, onNavigate, focus }) {
     (id, { camera = false } = {}) => {
       if (!id) {
         setSel(null);
-        // Fly back to wherever the reader was before they zoomed into a concept.
         if (prevView.current) {
           const v = prevView.current;
           prevView.current = null;
-          rf.setViewport(v, { duration: 420 });
+          rf.setViewport(v, { duration: 380 });
         }
         return;
       }
@@ -147,10 +114,8 @@ function MapInner({ index, data, onNavigate, focus }) {
         const p = lay.nodes.get(id);
         if (!p) return;
         if (!prevView.current) prevView.current = rf.getViewport();
-        const z = Math.max(rf.getZoom(), 1);
-        // Put the node left of centre so the popover beside it has room.
-        const wide = ((canvasRef.current?.clientWidth || 1000) * 0.3) / z;
-        requestAnimationFrame(() => rf.setCenter(p.cx + wide, p.cy + 40, { zoom: z, duration: 380 }));
+        const z = Math.max(rf.getZoom(), 0.76);
+        requestAnimationFrame(() => rf.setCenter(p.cx, p.cy, { zoom: z, duration: 360 }));
       }
     },
     [lay, rf],
@@ -160,15 +125,15 @@ function MapInner({ index, data, onNavigate, focus }) {
   useEffect(() => {
     if (!focus || !ready0) return;
     if (focus.startsWith("subject:")) {
-      setLens(focus.slice(8));
+      const sid = focus.slice(8);
+      setLens(sid);
       setSel(null);
       requestAnimationFrame(() => {
-        const lensIds = [...subjectLens(index, focus.slice(8), 3).nodes.keys()];
-        rf.fitView({ nodes: lensIds.map((id) => ({ id })), duration: 0, padding: 0.2, maxZoom: 1 });
+        const lensIds = [...subjectLens(index, sid, 3).nodes.keys()];
+        if (lensIds.length) rf.fitView({ nodes: lensIds.map((id) => ({ id })), duration: 0, padding: 0.18, maxZoom: 0.95 });
       });
     } else if (index.byId.has(focus)) {
-      setTimeout(() => select(focus, { camera: true }), 450);
-      setTimeout(() => select(focus, { camera: true }), 1100);
+      setTimeout(() => select(focus, { camera: true }), 420);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus, index, ready0]);
@@ -183,68 +148,91 @@ function MapInner({ index, data, onNavigate, focus }) {
 
   // ---- build React Flow nodes and edges ----
   const { nodes, edges } = useMemo(() => {
-    const dimmed = (id) => (Boolean(active) && !active.nodes.has(id)) || (!active && Boolean(area) && index.byId.get(id).lane !== area);
+    const dimmed = (id) =>
+      (Boolean(active) && !active.nodes.has(id)) ||
+      (!active && Boolean(area) && index.byId.get(id).lane !== area);
+
     const conceptNodes = [...index.byId.values()].map((c) => {
       const p = lay.nodes.get(c.id);
       return {
         id: c.id,
         type: "concept",
         position: { x: p.x, y: p.y },
-        zIndex: 3,
+        zIndex: 4,
         draggable: false,
         data: {
           concept: c,
           r: p.r,
           state: {
             selected: c.id === selectedId,
-            dim: dimmed(c.id) || (!active && Boolean(hoverTrace) && !hoverTrace.nodes.has(c.id)),
+            dim: dimmed(c.id),
             hover: hoverNode === c.id,
-            hub: p.r >= 22,
+            hub: p.r >= 20,
             up: Boolean(active?.up?.has(c.id)),
             down: Boolean(active?.down?.has(c.id)),
             step: stepOf.get(c.id) || 0,
+            inArea: p.tier >= 2,
           },
         },
       };
     });
-    // At rest show only short, local prerequisite links. Hover, select or "All links" reveal the rest.
+
     const restVisible = (e) => {
       if (e.kind !== "needs") return false;
       const p = lay.nodes.get(e.from);
       const q = lay.nodes.get(e.to);
-      return p.lane === q.lane && Math.hypot(p.cx - q.cx, p.cy - q.cy) < 330;
+      return p.lane === q.lane && Math.hypot(p.cx - q.cx, p.cy - q.cy) < 340;
     };
-    const es = index.edges.filter((e) => {
-      const k = edgeKey(e);
-      if (active) return active.edges.has(k) && active.nodes.has(e.from) && active.nodes.has(e.to);
-      if (hoverTrace) return hoverTrace.edges.has(k) || showAll || restVisible(e);
-      if (area && !showAll) return index.byId.get(e.from).lane === area && index.byId.get(e.to).lane === area;
-      return showAll || restVisible(e);
-    }).map((e) => {
-      const k = edgeKey(e);
-      const traced =
-        (Boolean(active) && active.edges.has(k)) || (!active && Boolean(hoverTrace) && hoverTrace.edges.has(k));
-      const isSel = sel?.kind === "edge" && edgeKey(sel.edge) === k;
-      const from = index.byId.get(e.from);
-      return {
-        id: k,
-        source: e.from,
-        target: e.to,
-        type: "flow",
-        zIndex: 1,
-        markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12, color: traced ? "#285fc5" : "#a8b3c2" },
-        data: {
-          rs: lay.nodes.get(e.from).r,
-          rt: lay.nodes.get(e.to).r,
-          kind: e.kind,
-          why: e.why,
-          traced,
-          flow: traced && Boolean(selectedId),
-          dim: Boolean(hoverTrace) && !traced,
-          selected: isSel,
-        },
-      };
-    });
+
+    const es = index.edges
+      .filter((e) => {
+        const k = edgeKey(e);
+        if (active) return active.edges.has(k) && active.nodes.has(e.from) && active.nodes.has(e.to);
+        if (area && !showAll) return index.byId.get(e.from).lane === area && index.byId.get(e.to).lane === area;
+        return showAll || restVisible(e);
+      })
+      .map((e) => {
+        const k = edgeKey(e);
+        const traced = Boolean(active) && active.edges.has(k);
+        const isSel = sel?.kind === "edge" && edgeKey(sel.edge) === k;
+        const fromPos = lay.nodes.get(e.from);
+        const toPos = lay.nodes.get(e.to);
+        const local = fromPos.tier >= 2 && toPos.tier >= 2 && fromPos.lane === toPos.lane;
+        const arrowCol = isSel
+          ? "#1b2430"
+          : traced
+            ? local && (fromPos.lane === "power" || fromPos.lane === "signals")
+              ? "#1b2430"
+              : "#ffc53d"
+            : local
+              ? bcStageColors(fromPos.lane).on
+              : "#5c6d82";
+        return {
+          id: k,
+          source: e.from,
+          target: e.to,
+          type: "flow",
+          zIndex: traced || isSel ? 3 : 2,
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: traced || isSel ? 13 : 10,
+            height: traced || isSel ? 13 : 10,
+            color: arrowCol,
+          },
+          data: {
+            rs: fromPos.r,
+            rt: toPos.r,
+            kind: e.kind,
+            why: e.why,
+            traced,
+            flow: traced && Boolean(selectedId),
+            dim: false,
+            selected: isSel,
+            local,
+          },
+        };
+      });
+
     const tiers = lay.tiers.map((t) => ({
       id: `t:${t.id}`,
       type: "tier",
@@ -252,9 +240,10 @@ function MapInner({ index, data, onNavigate, focus }) {
       draggable: false,
       selectable: false,
       focusable: false,
-      zIndex: -1,
+      zIndex: -2,
       data: { label: t.label, index: t.id, odd: t.id % 2 === 1, w: lay.width, h: t.h },
     }));
+
     const areaNodes = lay.areas.map((a) => ({
       id: `a:${a.lane}`,
       type: "area",
@@ -262,9 +251,17 @@ function MapInner({ index, data, onNavigate, focus }) {
       draggable: false,
       selectable: false,
       focusable: false,
-      zIndex: 1,
-      data: { lane: a.lane, label: a.label, count: a.count, w: a.w, h: a.h, dim: Boolean(area) && area !== a.lane },
+      zIndex: 0,
+      data: {
+        lane: a.lane,
+        label: a.label,
+        count: a.count,
+        w: a.w,
+        h: a.h,
+        dim: (Boolean(area) && area !== a.lane) || (Boolean(active) && ![...active.nodes.keys()].some((id) => index.byId.get(id)?.lane === a.lane)),
+      },
     }));
+
     const capNodes = lay.captions.map((c) => ({
       id: `c:${c.lane}:${c.y}`,
       type: "area",
@@ -273,24 +270,39 @@ function MapInner({ index, data, onNavigate, focus }) {
       selectable: false,
       focusable: false,
       zIndex: 1,
-      data: { lane: c.lane, label: c.label, count: c.count, w: c.w, h: 24, plain: true, dim: Boolean(area) && area !== c.lane },
+      data: {
+        lane: c.lane,
+        label: c.label,
+        count: c.count,
+        w: c.w,
+        h: 26,
+        plain: true,
+        dim: Boolean(area) && area !== c.lane,
+      },
     }));
+
     return { nodes: [...tiers, ...areaNodes, ...capNodes, ...conceptNodes], edges: es };
-  }, [index, lay, active, selectedId, sel, stepOf, hoverEdge, hoverTrace, showAll, area]);
+  }, [index, lay, active, selectedId, sel, stepOf, hoverNode, showAll, area]);
 
   const focusArea = useCallback(
     (id) => {
       setArea(id);
       setSel(null);
       const ids = id ? [...index.byId.values()].filter((c) => c.lane === id).map((c) => ({ id: c.id })) : undefined;
-      requestAnimationFrame(() => rf.fitView({ nodes: ids, duration: 520, padding: id ? { top: "110px", right: "40px", bottom: "40px", left: "40px" } : 0.06, maxZoom: 1 }));
+      requestAnimationFrame(() =>
+        rf.fitView({
+          nodes: ids,
+          duration: 460,
+          padding: id ? { top: "70px", right: "48px", bottom: "48px", left: "48px" } : 0.06,
+          maxZoom: 0.95,
+        }),
+      );
     },
     [index, rf],
   );
 
   const results = useMemo(() => searchConcepts(index, q), [index, q]);
 
-  // Escape closes the box and flies back, even when focus has drifted out of the map.
   useEffect(() => {
     if (!sel) return undefined;
     const onEsc = (e) => {
@@ -331,119 +343,152 @@ function MapInner({ index, data, onNavigate, focus }) {
   );
 
   const subjectsList = data.subjects;
-  const areas = useMemo(() => [...index.lanes.values()].sort((x, y) => x.order - y.order).map((l) => ({ id: l.id, label: l.label, count: [...index.byId.values()].filter((c) => c.lane === l.id).length })).filter((l) => l.count), [index]);
+  const areas = useMemo(
+    () =>
+      [...index.lanes.values()]
+        .sort((x, y) => x.order - y.order)
+        .map((l) => ({ id: l.id, label: l.label, count: [...index.byId.values()].filter((c) => c.lane === l.id).length }))
+        .filter((l) => l.count),
+    [index],
+  );
 
-  // Popover placement, in canvas pixels.
-  const pop = useMemo(() => {
-    const reserveRight = pathTarget ? TRAY_W + 12 : 12;
-    if (sel?.kind === "concept") {
-      const p = lay.nodes.get(sel.id);
-      if (!p) return null;
-      return placePopover({
-        sx: vp.x + p.cx * vp.zoom,
-        sy: vp.y + p.cy * vp.zoom,
-        r: (25 * vp.zoom),
-        width: POP_W,
-        size,
-        reserveRight,
-      });
-    }
-    if (sel?.kind === "edge" && sel.at) {
-      return placePopover({ sx: sel.at.x, sy: sel.at.y, r: 8, width: EDGE_POP_W, size, reserveRight });
-    }
-    return null;
-  }, [sel, lay, vp.x, vp.y, vp.zoom, size, pathTarget]);
+  const dockSubject = sel?.kind === "concept"
+    ? index.byId.get(sel.id)?.lane || "circuits"
+    : sel?.kind === "edge"
+      ? index.byId.get(sel.edge.from)?.lane || "circuits"
+      : "circuits";
 
   return (
-    <div className={`rm-root is-game${full ? " is-full" : ""}`} ref={rootRef} onKeyDown={onKeyDown} data-testid="rm-root">
-      <div className="rm-toolbar">
-        <div className="rm-search">
-          <Search size={14} aria-hidden />
-          <input
-            ref={searchRef}
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search concepts"
-            aria-label="Search concepts"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && results[0]) {
-                select(results[0], { camera: true });
-                setQ("");
-              }
-            }}
-          />
-          {q && results.length ? (
-            <ul className="rm-results" role="listbox">
-              {results.map((id) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected="false"
-                    onClick={() => {
-                      select(id, { camera: true });
-                      setQ("");
-                    }}
-                  >
-                    <span className={`rm-dot lane-${index.byId.get(id).lane}`} aria-hidden="true" />
-                    {index.byId.get(id).title}
-                    <span className="rm-link-sem">{index.subjects.get(index.byId.get(id).subject)?.code}</span>
-                  </button>
-                </li>
+    <div
+      className={`rm-root is-game is-bc-map${full ? " is-full" : ""}${sel ? " has-dock" : ""}`}
+      ref={rootRef}
+      onKeyDown={onKeyDown}
+      data-testid="rm-root"
+    >
+      {/* Full-bleed flat Big colour schematic control header */}
+      <div className="rm-bc-head" data-subject={headerSubject}>
+        <div className="rm-toolbar">
+          <div className="rm-search">
+            <Search size={14} aria-hidden />
+            <input
+              ref={searchRef}
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search concepts"
+              aria-label="Search concepts"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && results[0]) {
+                  select(results[0], { camera: true });
+                  setQ("");
+                }
+              }}
+            />
+            {q && results.length ? (
+              <ul className="rm-results" role="listbox">
+                {results.map((id) => (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected="false"
+                      onClick={() => {
+                        select(id, { camera: true });
+                        setQ("");
+                      }}
+                    >
+                      <span className={`rm-dot lane-${index.byId.get(id).lane}`} aria-hidden="true" />
+                      {index.byId.get(id).title}
+                      <span className="rm-link-sem">{index.subjects.get(index.byId.get(id).subject)?.code}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+
+          <label className="rm-select">
+            <select
+              aria-label="Course lens"
+              value={lens}
+              onChange={(e) => {
+                setLens(e.target.value);
+                setSel(null);
+              }}
+            >
+              <option value="">All courses</option>
+              {subjectsList.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.code} {s.title}
+                </option>
               ))}
-            </ul>
-          ) : null}
+            </select>
+          </label>
+
+          <button type="button" className="rm-seg-solo" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>
+            Show all links
+          </button>
+
+          <button
+            type="button"
+            className="rm-btn rm-fs"
+            aria-label={full ? "Exit full screen" : "Full screen"}
+            onClick={toggleFull}
+          >
+            {full ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+            {full ? "Exit full screen" : "Full screen"}
+          </button>
+
+          <button
+            type="button"
+            className="rm-icon"
+            aria-label="How to use the map"
+            aria-pressed={help}
+            onClick={() => setHelp((h) => !h)}
+          >
+            <HelpCircle size={16} />
+          </button>
         </div>
-        <label className="rm-select">
-          <select aria-label="Course lens" value={lens} onChange={(e) => { setLens(e.target.value); setSel(null); }}>
-            <option value="">All courses</option>
-            {subjectsList.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.code} {s.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="rm-seg-solo" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>
-          Show all links
-        </button>
-        <button type="button" className="rm-btn rm-fs" aria-label={full ? "Exit full screen" : "Full screen"} onClick={toggleFull}>
-          {full ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
-          {full ? "Exit full screen" : "Full screen"}
-        </button>
-        <button type="button" className="rm-icon" aria-label="How to use the map" aria-pressed={help} onClick={() => setHelp((h) => !h)}>
-          <HelpCircle size={16} />
-        </button>
-      </div>
-      {help ? (
-        <>
-        <p className="rm-how">Foundations are at the top, advanced topics below. Point at a topic to see what it connects to, click it for its formulas.</p>
-        <dl className="rm-keys" aria-label="Keyboard shortcuts">
-          {KEYS.map(([k, d]) => (
-            <div key={k}>
-              <dt><kbd>{k}</kbd></dt>
-              <dd>{d}</dd>
-            </div>
+
+        <div className="rm-chips" role="group" aria-label="Jump to an area">
+          {areas.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              className={`rm-chip lane-${a.id}`}
+              data-subject={a.id}
+              aria-pressed={area === a.id}
+              onClick={() => focusArea(area === a.id ? "" : a.id)}
+            >
+              <i aria-hidden="true" />
+              {a.label}
+              <span>{a.count}</span>
+            </button>
           ))}
-        </dl>
-        </>
-      ) : null}
-      <div className="rm-chips" role="group" aria-label="Jump to an area">
-        {areas.map((a) => (
-          <button key={a.id} type="button" className={`rm-chip lane-${a.id}`} aria-pressed={area === a.id} onClick={() => focusArea(area === a.id ? "" : a.id)}>
-            <i aria-hidden="true" />
-            {a.label}
-          </button>
-        ))}
-        {full ? (
-          <button type="button" className="rm-btn rm-fs rm-fs-exit" onClick={toggleFull}>
-            <Minimize2 size={15} aria-hidden />
-            Exit full screen
-          </button>
+        </div>
+
+        {help ? (
+          <div className="rm-help-strip">
+            <p className="rm-how">Foundations sit at the top, coloured subject territories below. Click any node to light its live wires and open its horizontal formulas dock.</p>
+            <dl className="rm-keys" aria-label="Keyboard shortcuts">
+              {KEYS.map(([k, d]) => (
+                <div key={k}>
+                  <dt><kbd>{k}</kbd></dt>
+                  <dd>{d}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         ) : null}
       </div>
-      <div className="rm-canvas" ref={canvasRef} data-far={vp.zoom < FAR_ZOOM ? "true" : "false"} data-near={vp.zoom >= 0.58 || area ? "true" : "false"}>
+
+      {/* Flat edge-to-edge schematic drafting canvas (zero dots, zero shadows) */}
+      <div
+        className="rm-canvas"
+        ref={canvasRef}
+        data-far={vp.zoom < FAR_ZOOM ? "true" : "false"}
+        data-near={vp.zoom >= 0.48 || area ? "true" : "false"}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -452,62 +497,39 @@ function MapInner({ index, data, onNavigate, focus }) {
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={false}
-          minZoom={0.22}
+          minZoom={0.2}
           maxZoom={1.6}
           panOnScroll
           zoomOnScroll={false}
           onInit={(inst) => {
-            // Open on the shared trunk; the area territories sit below it.
-            const trunk = [...lay.nodes.entries()].filter(([, p]) => p.tier < 2).map(([id]) => ({ id }));
-            inst.fitView({ nodes: trunk, padding: { top: "96px", right: "36px", bottom: "36px", left: "36px" }, maxZoom: 0.95, duration: 0 });
+            // Frame only the top 2 sections (01 Foundations & 02 Core ideas) on load for readable nodes & labels.
+            const topTwo = [...lay.nodes.entries()]
+              .filter(([, p]) => p.tier < 2)
+              .map(([id]) => ({ id }));
+            inst.fitView({
+              nodes: topTwo.length ? topTwo : undefined,
+              padding: { top: "112px", right: "44px", bottom: "18px", left: "44px" },
+              maxZoom: 0.95,
+              duration: 0,
+            });
             setReady0(true);
           }}
           onNodeClick={(_, n) => {
             if (n.type === "concept") select(n.id === selectedId ? null : n.id, { camera: n.id !== selectedId });
           }}
-          onEdgeClick={(ev, e) => {
+          onEdgeClick={(_, e) => {
             const ed = index.edges.find((x) => edgeKey(x) === e.id);
-            const box = canvasRef.current?.getBoundingClientRect();
-            if (ed) setSel({ kind: "edge", edge: ed, at: { x: ev.clientX - (box?.left || 0), y: ev.clientY - (box?.top || 0) } });
+            if (ed) setSel({ kind: "edge", edge: ed });
           }}
           onPaneClick={() => select(null)}
           onNodeMouseEnter={(_, n) => n.type === "concept" && setHoverNode(n.id)}
           onNodeMouseLeave={() => setHoverNode(null)}
           proOptions={{ hideAttribution: true }}
         >
-          <Background gap={26} size={1.3} color="rgba(27,36,48,0.14)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
 
         <Legend />
-
-        {pop && sel ? (
-          <div
-            className={`rm-pop${sel.kind === "edge" ? " is-edge" : ""}${pop.width < 520 ? " is-narrow" : ""}`}
-            style={{ left: pop.left, top: pop.top, maxHeight: pop.maxHeight, width: pop.width }}
-            role="dialog"
-            aria-label={sel.kind === "concept" ? `${index.byId.get(sel.id)?.title} details` : "Link details"}
-          >
-            {sel.kind === "concept" ? (
-              <ConceptPanel
-                index={index}
-                id={sel.id}
-                onSelect={(id) => select(id, { camera: true })}
-                onSelectEdge={(e) => setSel({ kind: "edge", edge: e, at: { x: pop.left + 40, y: pop.top + 80 } })}
-                onRescue={(id) => setPathTarget(id)}
-                onNavigate={onNavigate}
-                onClose={() => select(null)}
-              />
-            ) : (
-              <EdgePanel
-                index={index}
-                edge={sel.edge}
-                onSelect={(id) => select(id, { camera: true })}
-                onClose={() => select(null)}
-              />
-            )}
-          </div>
-        ) : null}
 
         {pathTarget ? (
           <div className="rm-tray-dock" style={{ width: TRAY_W }}>
@@ -520,14 +542,42 @@ function MapInner({ index, data, onNavigate, focus }) {
             />
           </div>
         ) : null}
+
       </div>
+
+      {sel ? (
+        <aside
+          className={`rm-dock${sel.kind === "edge" ? " is-edge" : ""}`}
+          data-subject={dockSubject}
+          role="dialog"
+          aria-label={sel.kind === "concept" ? `${index.byId.get(sel.id)?.title} details` : "Link details"}
+        >
+          {sel.kind === "concept" ? (
+            <ConceptPanel
+              index={index}
+              id={sel.id}
+              onSelect={(id) => select(id, { camera: true })}
+              onSelectEdge={(e) => setSel({ kind: "edge", edge: e })}
+              onRescue={(id) => setPathTarget(id)}
+              onNavigate={onNavigate}
+              onClose={() => select(null)}
+            />
+          ) : (
+            <EdgePanel
+              index={index}
+              edge={sel.edge}
+              onSelect={(id) => select(id, { camera: true })}
+              onClose={() => select(null)}
+            />
+          )}
+        </aside>
+      ) : null}
     </div>
   );
 }
 
-export function RevisionMap({ onNavigate, focus: linkFocus, viewMode }) {
+export function RevisionMap({ onNavigate, focus: linkFocus, viewMode, onStageSubject }) {
   const { data, index, error, loading, reload } = useRevisionGraph();
-  // Every view keeps the open topic in the URL, so it carries over when the view changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const focus = useMemo(() => new URLSearchParams(window.location.search).get("focus"), [viewMode, linkFocus]);
   if (loading) return <div className="rm-loading" role="status" aria-busy="true" aria-label="Loading revision map" />;
@@ -542,7 +592,7 @@ export function RevisionMap({ onNavigate, focus: linkFocus, viewMode }) {
       {viewMode === "outline" ? (
         <Outline index={index} data={data} onNavigate={onNavigate} focus={focus} />
       ) : (
-        <MapInner index={index} data={data} onNavigate={onNavigate} focus={focus} />
+        <MapInner index={index} data={data} onNavigate={onNavigate} focus={focus} onStageSubject={onStageSubject} />
       )}
     </ReactFlowProvider>
   );

@@ -157,6 +157,12 @@ export function AppTopBar({ onNavigate, runMeta }) {
         <span className="breadcrumb-current">Library</span>
       </Crumb>
     );
+  } else if (view === "agents") {
+    crumb = (
+      <Crumb>
+        <span className="breadcrumb-current">Agents</span>
+      </Crumb>
+    );
   } else if (view === "settings") {
     crumb = (
       <Crumb>

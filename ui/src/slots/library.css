@@ -1,0 +1,739 @@
+/* Big colour redesign for Library: Engineering Reading Room & Standards Vault.
+   Strict rules: flat solid colours, square corners for stages/blocks/shelves, pill buttons/tabs,
+   zero drop shadows, zero gradients, zero left-side solid colour bars (>=2px),
+   zero hover jitter/translateY/flex-grow shifts, invisible scrollbars. */
+
+.bc-library {
+  --lib-bg: #285fc5;
+  --lib-block: #1f4da3;
+  --lib-on: #ffffff;
+  --lib-hi: #ffd77a;
+  --lib-ink: #1b2430;
+  --lib-body: #465568;
+  --lib-paper: #ffffff;
+  --lib-soft: #f2f5f9;
+  --lib-rule: #d5dde6;
+  --lib-font: Geist, Inter, system-ui, sans-serif;
+  --lib-mono: "Geist Mono", ui-monospace, monospace;
+  width: 100%;
+  min-height: 100%;
+  background: var(--lib-paper);
+  color: var(--lib-ink);
+  font-family: var(--lib-font);
+  overflow-x: clip;
+  padding: 0 !important;
+  max-width: none !important;
+  margin: 0 !important;
+  gap: 0 !important;
+}
+
+:root[data-theme="dark"] .bc-library {
+  --lib-ink: #eef2f7;
+  --lib-body: #c4cedb;
+  --lib-paper: #0f151e;
+  --lib-soft: #161e2b;
+  --lib-rule: #2a394e;
+}
+
+.bc-library *,
+.bc-library *::before,
+.bc-library *::after {
+  box-sizing: border-box;
+}
+
+.bc-library h1,
+.bc-library h2,
+.bc-library h3,
+.bc-library p {
+  margin: 0;
+}
+
+/* Invisible scrollbars globally inside Library while staying fully scrollable */
+.bc-library .lib-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.bc-library .lib-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.lib-in {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 48px);
+}
+
+/* ---- Full-bleed dynamic colour-shifting stage ---- */
+.lib-stage {
+  width: 100%;
+  background: var(--lib-bg);
+  color: var(--lib-on);
+  --hi: var(--lib-hi);
+  padding: clamp(22px, 3vw, 38px) 0 0;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.lib-stage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.95fr);
+  gap: clamp(20px, 3.6vw, 48px);
+  align-items: end;
+  padding-bottom: clamp(24px, 3vw, 36px);
+}
+
+.lib-stage-left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.lib-stage-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lib-tablist {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.lib-tab {
+  appearance: none;
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: var(--lib-on);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.lib-tab:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.lib-stage[data-ink="dark"] .lib-tab:hover {
+  background: rgba(27, 36, 48, 0.12);
+}
+
+.lib-tab[aria-selected="true"] {
+  background: var(--lib-on);
+  color: var(--lib-bg);
+  border-color: var(--lib-on);
+}
+
+.lib-stage[data-ink="dark"] .lib-tab[aria-selected="true"] {
+  background: #1b2430;
+  color: var(--lib-bg);
+  border-color: #1b2430;
+}
+
+.bc-library .lib-stage h1.lib-title {
+  margin: 0;
+  font-family: var(--lib-font);
+  font-size: clamp(44px, 5.6vw, 72px) !important;
+  font-weight: 700 !important;
+  line-height: 0.98 !important;
+  letter-spacing: -0.045em !important;
+  color: var(--lib-on) !important;
+  max-width: 15ch;
+  overflow-wrap: anywhere;
+}
+
+.bc-library .lib-stage p.lib-lede {
+  max-width: 44ch;
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.42;
+  color: var(--lib-on);
+  opacity: 0.94;
+}
+
+.lib-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.lib-search-row .lib-search-wrap {
+  flex: 1 1 240px;
+  max-width: 400px;
+}
+
+.lib-search-wrap {
+  position: relative;
+  flex: 1 1 280px;
+  max-width: 460px;
+}
+
+.lib-search-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: #ffffff;
+  color: #1b2430;
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.lib-search-input::placeholder {
+  color: #556478;
+}
+
+.lib-search-input:focus-visible {
+  outline: 3px solid var(--lib-hi);
+  outline-offset: 2px;
+}
+
+.lib-stage[data-ink="dark"] .lib-search-input:focus-visible {
+  outline-color: #1b2430;
+}
+
+.lib-pill-btn {
+  appearance: none;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 0;
+  background: #ffffff;
+  color: #1b2430;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+.lib-pill-btn:hover {
+  opacity: 0.92;
+}
+
+.lib-stage[data-ink="dark"] .lib-pill-btn {
+  background: #1b2430;
+  color: #ffffff;
+}
+
+.lib-pill-ghost {
+  appearance: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: var(--lib-on);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease;
+}
+
+.lib-pill-ghost:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.lib-stage[data-ink="dark"] .lib-pill-ghost:hover {
+  background: rgba(27, 36, 48, 0.12);
+}
+
+/* ---- Stage right-hand visual exhibit (square block, sits flush on bottom edge) ---- */
+.lib-exhibit {
+  background: var(--lib-block);
+  color: #ffffff;
+  padding: 20px 22px;
+  min-height: 224px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.lib-exhibit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.lib-exhibit-kicker,
+.lib-exhibit-stat {
+  white-space: nowrap;
+}
+
+.lib-exhibit-kicker {
+  font-family: var(--lib-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.lib-exhibit-stat {
+  font-family: var(--lib-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lib-hi);
+}
+
+.lib-stage[data-subject="signals"] .lib-exhibit-stat {
+  color: #ffffff;
+}
+.lib-stage[data-subject="power"] .lib-exhibit-stat {
+  color: #ffd77a;
+}
+
+/* Interactive vertical folio spine rack inside the Reference hero exhibit */
+.lib-spine-rack {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+  height: 132px;
+  align-items: end;
+}
+
+.lib-spine {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  height: var(--spine-h, 100%);
+  background: var(--sp-bg);
+  color: var(--sp-on);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 8px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: opacity 140ms ease;
+}
+
+.lib-spine:hover,
+.lib-spine:focus-visible {
+  opacity: 0.84;
+}
+
+.lib-spine-count {
+  font-family: var(--lib-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lib-spine-bar {
+  width: 60%;
+  height: 3px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+/* Active shelf plate inside hero exhibit */
+.lib-exhibit-plate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  flex: 1;
+}
+
+.lib-exhibit-plate .lib-emblem {
+  color: #ffffff;
+  --hi: var(--lib-hi);
+}
+
+.lib-stage[data-subject="power"] .lib-exhibit-plate .lib-emblem {
+  --hi: #ffd77a;
+}
+
+.lib-exhibit-code {
+  font-family: var(--lib-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.lib-exhibit-name {
+  margin-top: 4px;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.lib-exhibit-summary {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.38;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* ---- Stage error / status strip ---- */
+.lib-stage-error {
+  margin-top: 4px;
+  padding: 10px 14px;
+  background: #1b2430;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  max-width: 56ch;
+}
+
+/* ---- Touching 12-domain Big colour shelf mosaic ---- */
+.lib-mosaic-section {
+  width: 100%;
+  background: var(--lib-paper);
+}
+
+.lib-mosaic-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 24px 0 14px;
+}
+
+.lib-mosaic-head h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--lib-ink);
+}
+
+.lib-mosaic-head p {
+  font-size: 14px;
+  color: var(--lib-body);
+}
+
+.lib-mosaic {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  width: 100%;
+  border-top: 2px solid #1b2430;
+  border-bottom: 2px solid #1b2430;
+}
+
+.lib-shelf-tile {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  border-radius: 0;
+  background: var(--tile-bg);
+  color: var(--tile-on);
+  --hi: var(--tile-hi);
+  text-align: left;
+  padding: 20px 20px 18px;
+  min-height: 196px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  position: relative;
+  transition: opacity 140ms ease;
+}
+
+.lib-shelf-tile:hover {
+  opacity: 0.92;
+}
+
+.lib-shelf-tile[aria-pressed="true"] {
+  outline: 4px solid #1b2430;
+  outline-offset: -4px;
+  z-index: 1;
+}
+
+.lib-shelf-tile-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lib-shelf-code {
+  font-family: var(--lib-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.88;
+}
+
+.lib-shelf-count {
+  font-family: var(--lib-mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tile-on);
+  color: var(--tile-bg);
+  white-space: nowrap;
+}
+
+.lib-shelf-art {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 68px;
+}
+
+.lib-shelf-tile-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lib-shelf-name {
+  font-size: clamp(18px, 1.5vw, 22px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: var(--tile-on);
+}
+
+.lib-shelf-summary {
+  font-size: 13px;
+  line-height: 1.32;
+  color: var(--tile-on);
+  opacity: 0.9;
+}
+
+/* ---- White Reading Room: results catalog + datasheet plate ---- */
+.lib-reading-room {
+  width: 100%;
+  background: var(--lib-paper);
+  padding: clamp(22px, 3vw, 34px) 0 56px;
+}
+
+.lib-reading-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--lib-rule);
+  margin-bottom: 22px;
+}
+
+.lib-reading-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lib-reading-badge {
+  font-family: var(--lib-mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--lib-bg);
+  color: var(--lib-on);
+}
+
+.lib-reading-count {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lib-body);
+}
+
+.lib-reset-btn {
+  appearance: none;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--lib-ink);
+  background: transparent;
+  color: var(--lib-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.lib-reset-btn:hover {
+  background: var(--lib-ink);
+  color: var(--lib-paper);
+}
+
+.lib-empty-room {
+  padding: 36px 24px;
+  border: 1.5px solid var(--lib-rule);
+  background: var(--lib-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.lib-empty-room h3 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--lib-ink);
+}
+
+.lib-empty-room p {
+  font-size: 15px;
+  color: var(--lib-body);
+  max-width: 56ch;
+}
+
+/* Compact quick-jump chip strip when a shelf/search is open */
+.lib-shelf-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 0 18px;
+}
+
+.lib-strip-chip {
+  appearance: none;
+  flex: none;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--lib-rule);
+  background: var(--lib-paper);
+  color: var(--lib-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.lib-strip-chip:hover {
+  border-color: var(--lib-ink);
+}
+
+.lib-strip-chip[aria-pressed="true"] {
+  background: var(--chip-bg, var(--lib-ink));
+  color: var(--chip-on, var(--lib-paper));
+  border-color: var(--chip-bg, var(--lib-ink));
+}
+
+.lib-strip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--dot-bg, currentColor);
+  flex: none;
+}
+
+.lib-strip-chip[aria-pressed="true"] .lib-strip-dot {
+  background: currentColor;
+}
+
+/* Loading state on the colour stage (never a blank spinner) */
+.lib-loading-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  border-top: 2px solid #1b2430;
+  border-bottom: 2px solid #1b2430;
+}
+
+.lib-loading-tile {
+  min-height: 160px;
+  padding: 20px;
+  background: var(--lib-soft);
+  border-right: 1px solid var(--lib-rule);
+  border-bottom: 1px solid var(--lib-rule);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--lib-body);
+  font-family: var(--lib-mono);
+  font-size: 12px;
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 1080px) {
+  .lib-mosaic,
+  .lib-loading-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .lib-stage-grid {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .lib-exhibit {
+    min-height: 168px;
+  }
+}
+
+@media (max-width: 560px) {
+  .lib-shelf-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .lib-exhibit-kicker,
+  .lib-exhibit-stat {
+    font-size: 11px;
+  }
+  .lib-mosaic,
+  .lib-loading-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lib-shelf-tile {
+    min-height: 148px;
+    padding: 18px 18px 16px;
+  }
+  .lib-search-wrap {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .lib-spine-rack {
+    height: 92px;
+  }
+  .bc-library .lib-stage h1.lib-title {
+    font-size: clamp(38px, 11vw, 50px) !important;
+  }
+}

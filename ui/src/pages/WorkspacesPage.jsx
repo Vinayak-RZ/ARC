@@ -53,17 +53,19 @@ function Recents({ onOpen, onPick, error }) {
   const problem = error || loadError;
   return (
     <div className="page-column workspaces-page">
-      <PageHeader
-        title="Workspaces"
-        lede="Open a course or project folder. Your files stay where they are."
-        actions={
-          rows?.length ? (
-            <button type="button" className="button-primary rv-btn" onClick={onPick}>
-              <FolderOpen size={16} aria-hidden /> Open a folder
-            </button>
-          ) : null
-        }
-      />
+      <div className="bc-page-stage" data-subject="measure">
+        <div className="bc-page-stage-in">
+          <h1 className="bc-page-stage-title">Workspaces.</h1>
+          <p className="bc-page-stage-lede">Open a course or project folder. Your files stay where they are.</p>
+          {rows?.length ? (
+            <div>
+              <button type="button" className="bc-btn is-white" onClick={onPick}>
+                <FolderOpen size={16} aria-hidden /> Open a folder
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
       {problem ? <p className="error-text" role="alert">{problem}</p> : null}
       {rows && !rows.length ? (
         <MascotState
@@ -159,6 +161,11 @@ function OpenWorkspace({ workspace, onClose, onPick, onNavigate, error }) {
 
   return (
     <div className="page-column workspaces-page is-open">
+      <div className="bc-page-stage bc-page-stage-tight" data-subject="measure">
+        <div className="bc-page-stage-in">
+          <h1 className="bc-page-stage-title">{workspace.name}</h1>
+        </div>
+      </div>
       <PageHeader title={`Workspaces: ${workspace.name}`} />
       <div className="rv-toolbar">
         <div className="rv-search">

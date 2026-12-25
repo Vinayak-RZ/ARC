@@ -25,7 +25,7 @@ const PRIMARY = [
 ];
 
 /** Named navigation (200px) that collapses to an icon rail (54px). Ctrl/Cmd+B toggles it. */
-export function Sidebar({ onNavigate, settingsTab = "agents" }) {
+export function Sidebar({ onNavigate }) {
   const view = useLayout((s) => s.view);
   const collapsed = useLayout(sidebarShut);
   const toggleSidebar = useLayout((s) => s.toggleSidebar);
@@ -44,7 +44,7 @@ export function Sidebar({ onNavigate, settingsTab = "agents" }) {
           aria-label="Arc home"
           onClick={() => onNavigate({ view: "home" })}
         >
-          <ArcMascot className="brand-mark brand-mascot" size={28} label="Arc" mode="ambient" live />
+          <span className="bc-sidebar-logo"><ArcMascot className="brand-mark brand-mascot" size={24} label="Arc" mode="ambient" live /></span>
           <span className="sidebar-label sidebar-brand-name">Arc</span>
         </button>
         <button
@@ -65,18 +65,8 @@ export function Sidebar({ onNavigate, settingsTab = "agents" }) {
             type="button"
             title={tip(label)}
             className="sidebar-nav-item"
-            aria-current={
-              id === "agents"
-                ? view === "settings" && settingsTab === "agents"
-                  ? "page"
-                  : undefined
-                : view === id || (view === "solve" && id === "problems")
-                  ? "page"
-                  : undefined
-            }
-            onClick={() =>
-              id === "agents" ? onNavigate({ view: "settings", tab: "agents" }) : onNavigate({ view: id })
-            }
+            aria-current={view === id || (view === "solve" && id === "problems") ? "page" : undefined}
+            onClick={() => onNavigate({ view: id })}
           >
             <Icon size={18} strokeWidth={1.5} aria-hidden />
             <span className="sidebar-label">{label}</span>
@@ -88,7 +78,7 @@ export function Sidebar({ onNavigate, settingsTab = "agents" }) {
           type="button"
           className="sidebar-nav-item"
           title={tip("Settings")}
-          aria-current={view === "settings" && settingsTab !== "agents" ? "page" : undefined}
+          aria-current={view === "settings" ? "page" : undefined}
           onClick={() => onNavigate({ view: "settings", tab: "appearance" })}
         >
           <Settings size={18} strokeWidth={1.5} aria-hidden />
