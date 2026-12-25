@@ -139,6 +139,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
   const narrow = useNarrow(900);
   const [viewPref, setViewPref] = useState(readRevisionView);
   const [picked, setPicked] = useState(false);
+  const [mapStageSubject, setMapStageSubject] = useState("circuits");
   // Only the map can filter by course, so a "What this builds on" link opens there until another view is picked.
   const courseLink = !picked && Boolean(focus?.startsWith("subject:"));
   // The board and the map need a wide page; a phone offers the other two.
@@ -174,7 +175,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
   const withMaterial = (semester?.subjects || []).filter(hasMaterial);
   const syllabusOnly = (semester?.subjects || []).filter((x) => !hasMaterial(x));
 
-  const stageSubject = tab === "revision" ? "maths" : tab === "explore" ? "signals" : "circuits";
+  const stageSubject = tab === "revision" ? (viewMode === "map" ? mapStageSubject : "maths") : tab === "explore" ? "signals" : "circuits";
 
   if (tab === "explore" && !focus) {
     return <ExplorePage lessonId={null} onNavigate={onNavigate} />;
@@ -270,7 +271,7 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
         </div>
       ) : tab === "revision" ? (
         <Suspense fallback={<div className="rv-loading" aria-busy="true" />}>
-          <RevisionMap onNavigate={onNavigate} focus={focus} viewMode={viewMode} />
+          <RevisionMap onNavigate={onNavigate} focus={focus} viewMode={viewMode} onStageSubject={setMapStageSubject} />
         </Suspense>
       ) : (
         <div className="bc-page-body">

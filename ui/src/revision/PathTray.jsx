@@ -40,7 +40,7 @@ function FlipCards({ index, ids, onBack, onSelect }) {
   return (
     <div className="rm-flip" data-testid="rm-flip">
       <div className="rm-flip-head">
-        <span className="rm-eyebrow">
+        <span className="rm-dock-label">
           {at + 1} of {ids.length}
         </span>
         <button type="button" className="rm-link-btn" onClick={onBack}>
@@ -48,8 +48,8 @@ function FlipCards({ index, ids, onBack, onSelect }) {
         </button>
       </div>
       <h3 className="rm-flip-title">{c.title}</h3>
-      <div className="rm-flip-card">
-        <span className="rm-eyebrow">{label}</span>
+      <div className="rm-flip-card" data-subject={c.lane}>
+        <span className="rm-dock-label">{label}</span>
         {key === "formulas" ? <FormulaList formulas={c.formulas} large /> : <p>{c[key]}</p>}
       </div>
       <div className="rm-flip-actions">
@@ -64,20 +64,20 @@ function FlipCards({ index, ids, onBack, onSelect }) {
   );
 }
 
-/** Ordered revision path to one target: what to look at first, in order. */
+/** Ordered revision path to one target: flat Big colour header + crisp numbered steps. */
 export function PathTray({ index, target, ids, onSelect, onClose }) {
   const [cards, setCards] = useState(false);
   const t = index.byId.get(target);
   const minutes = useMemo(() => estimateMinutes(index, ids), [index, ids]);
   useEffect(() => setCards(false), [target]);
   return (
-    <aside className="rm-tray" aria-label="Revision path" data-testid="rm-tray">
+    <aside className="rm-tray" data-subject={t?.lane || "circuits"} aria-label="Revision path" data-testid="rm-tray">
       <div className="rm-tray-head">
         <div>
-          <span className="rm-eyebrow">Revision path</span>
+          <span className="rm-tray-eyebrow">Revision path</span>
           <h3 className="rm-tray-title">To follow {t.title}</h3>
         </div>
-        <button type="button" className="rm-icon" onClick={onClose} aria-label="Close revision path">
+        <button type="button" className="rm-tray-close" onClick={onClose} aria-label="Close revision path">
           <X size={16} />
         </button>
       </div>
@@ -86,15 +86,15 @@ export function PathTray({ index, target, ids, onSelect, onClose }) {
       ) : cards ? (
         <FlipCards index={index} ids={ids} onBack={() => setCards(false)} onSelect={onSelect} />
       ) : (
-        <>
+        <div className="rm-tray-body">
           <p className="rm-tray-meta">
-            {ids.length} concepts, earliest first. About {minutes} min.
+            {ids.length} concepts, earliest first · about {minutes} min
           </p>
           <ol className="rm-steps">
             {ids.map((id, i) => {
               const c = index.byId.get(id);
               return (
-                <li key={id}>
+                <li key={id} data-subject={c.lane}>
                   <span className="rm-check" aria-hidden="true">
                     {i + 1}
                   </span>
@@ -111,7 +111,7 @@ export function PathTray({ index, target, ids, onSelect, onClose }) {
               <Layers size={14} aria-hidden /> Flip through
             </button>
           </div>
-        </>
+        </div>
       )}
     </aside>
   );
