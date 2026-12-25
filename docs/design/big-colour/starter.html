@@ -2,82 +2,98 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Big colour starter: a lesson on damping</title>
+<title>Big colour starter: a wheel on film</title>
 <link rel="stylesheet" href="bc.css">
 </head>
-<body class="bc" data-subject="control">
+<body class="bc" data-subject="signals">
 <header class="bc-top bc-in">
   <a class="bc-logo" href="#" aria-label="Arc home"><span><img src="assets/arc-icon.png" alt=""></span>Arc</a>
   <nav class="bc-nav" aria-label="Main"><a href="#">Home</a><a href="#" aria-current="page">Learn</a><a href="#">Map</a><a href="#">Practise</a><a href="#">Studios</a></nav>
 </header>
 <main>
-  <section class="bc-stage">
+  <!-- One thing to do. "split" puts a tall or round object beside the words. Leave it out for a picture that runs left to right. -->
+  <section class="bc-stage split" id="stage">
     <div class="bc-tell bc-in">
-      <h1 class="bc-goal">Stop the bounce without making it slow.</h1>
+      <h1 class="bc-goal" id="goal" tabindex="-1"></h1>
       <div class="bc-nums">
-        <div class="bc-num hi"><b id="over"></b><span>past the target</span></div>
-        <div class="bc-num"><b id="time"></b><span>to settle within 2 %</span></div>
+        <div class="bc-num"><b id="real"></b><span>real turns a second</span></div>
+        <div class="bc-num card" style="min-width: min(236px, 56vw)"><b id="seen"></b><span id="way"></span></div>
       </div>
       <p class="bc-say" id="say" aria-live="polite"></p>
+      <div class="bc-acts bc-later" id="won"><button class="bc-btn big" id="why" type="button">See why</button></div>
     </div>
-    <div class="bc-pic" id="pic"></div>
-    <div class="bc-drive bc-in"><label for="z">Damping</label><output id="zout" for="z"></output><input class="bc-slider" id="z" type="range" min="0.05" max="1.6" step="0.01"></div>
+    <div class="bc-pic">
+      <!-- Four layers, largest first: outer mass, inner face, the part that moves, the detail that shows the cause. -->
+      <svg viewBox="-312 -312 624 624" id="pic">
+        <g class="bc-hold" id="wheel">
+          <circle r="300" class="bc-solid"/>
+          <circle r="252" class="bc-deep"/><circle r="243" class="bc-tint"/><circle r="172" class="bc-deep"/><circle r="164" class="bc-tint"/>
+          <g id="turn"><rect x="-23" y="-246" width="46" height="212" rx="23" class="bc-solid"/><rect x="-14" y="-237" width="28" height="196" rx="14" class="bc-lit"/><circle cy="-276" r="14" class="bc-lit"/></g>
+          <circle r="50" class="bc-solid"/><circle r="15" class="bc-tint"/>
+          <circle r="308" class="ring"/>
+        </g>
+      </svg>
+    </div>
+    <div class="bc-drive bc-in"><label for="speed">Wheel speed</label><input class="bc-slider" id="speed" type="range" min="0" max="30" step="0.5"><button class="bc-btn line" id="film" type="button"></button><button class="bc-btn line" id="next" type="button">Next picture</button></div>
   </section>
   <section class="bc-read bc-in">
-    <h2 class="bc-h2">Why some damping is best</h2>
-    <p>Damping takes energy out of the movement. With little of it, the output rushes at the target, runs past, and swings back. With too much, it creeps up and takes a long time to arrive.</p>
-    <p>At a damping ratio of 1 it gets there as fast as it can without going past. At about 0.8 you accept a tiny overshoot, under 2 %, and it settles sooner.</p>
-    <div class="bc-acts"><button class="bc-btn" id="show" aria-expanded="false" aria-controls="maths">Show the maths</button></div>
+    <h2 class="bc-h2" id="head" tabindex="-1">Your eye takes the short way</h2>
+    <p>A film is 24 still pictures a second. You never see the turning in between, so your eye joins each picture to the next by the shortest turn. <b id="between"></b></p>
+    <div class="bc-acts"><button class="bc-btn" id="again" type="button"></button><button class="bc-link" id="show" type="button" aria-expanded="false" aria-controls="maths">Show the maths</button></div>
     <div class="bc-maths" id="maths" hidden>
-      <p><b>ζ = c / (2√(km))</b>The damping ratio compares the damping you have with the amount that just stops the bounce.</p>
-      <p><b>overshoot = e^(−πζ / √(1 − ζ²))</b>Only for ζ below 1. It depends on nothing else.</p>
+      <p><b id="sum"></b>The film cannot tell a speed from the same speed with whole 24s taken off. You see the slowest one. This is called aliasing.</p>
+      <p><b>24 &gt; 2f</b>The film only tells the truth with more than two pictures for every turn. Here that means slower than 12 turns a second.</p>
     </div>
-    <a class="bc-next" data-subject="control" href="#"><span><small>Next lesson</small>Stable, without solving it</span><svg viewBox="0 0 64 44" aria-hidden="true"><path class="bc-soft" style="stroke-width:3" d="M8 8H40V38H8ZM8 18H40M8 28H40M20 8V38"/><path class="bc-hi" style="stroke-width:3.5" d="M46 32C49 22 51 22 53 28S57 34 60 10"/></svg></a>
+    <a class="bc-next" data-subject="signals" href="#"><span><small>Next lesson</small>What a pole really is</span><svg viewBox="0 0 64 44" aria-hidden="true"><path class="bc-line" style="stroke-width:3" d="M6 6V38H60M8 10C18 28 34 34 58 35"/><path class="bc-hi" style="stroke-width:3.5" d="M34 14L44 24M44 14L34 24"/></svg></a>
   </section>
 </main>
 <script src="stage.js"></script>
 <script>
-/* Standard second-order step response, natural frequency 1 rad/s. */
-const $ = (id) => document.getElementById(id), T = 20;
-let z = 0.18, W = 0, H = 0, target = 0, floor = 0;
-const y = (t) => {
-  if (Math.abs(z - 1) < 0.005) return 1 - Math.exp(-t) * (1 + t);
-  if (z < 1) { const w = Math.sqrt(1 - z * z); return 1 - Math.exp(-z * t) * (Math.cos(w * t) + (z / w) * Math.sin(w * t)); }
-  const r = Math.sqrt(z * z - 1), a = z - r, b = z + r; return 1 - (b * Math.exp(-a * t) - a * Math.exp(-b * t)) / (b - a);
+/* A wheel with one white spoke, filmed at 24 pictures a second with a very short exposure. Between two pictures it really turns
+   f / 24 of a turn. A whole turn looks like no turn, so the speed you see is f - 24 k, with k the nearest whole number to f / 24. */
+const $ = (id) => document.getElementById(id), FILM = 24, MAX = 30;
+const seen = (f) => f - FILM * Math.round(f / FILM);
+/* A goal needs an end: a test that is either true or not. Then an explanation, then one harder goal. */
+const GOALS = [
+  { ask: "Make the wheel spin backwards on film.", done: (f) => seen(f) < 0 && seen(f) >= -5, again: "Now make it stand still" },
+  { ask: "Now make it stand still on film while it keeps turning.", done: (f) => f === FILM, again: "Start again" },
+];
+let f = 3, round = 0, touched = false, angle = 0, shot = 0;
+const sentence = () => {
+  const a = seen(f), half = Math.abs(a) === FILM / 2;
+  if (GOALS[round].done(f)) return round ? "Frozen, at 24 turns every second." : "Got it. The wheel never changed direction. Only the film did.";
+  if (f === 0) return round ? "This one really has stopped. Keep it turning." : "It has stopped. It still has to go backwards.";
+  if (half) return "Half a turn between pictures. You cannot tell which way it goes.";
+  if (round) return a > 0 && f > FILM ? "Forwards again. You went past it." : a < 0 && a >= -5 ? "Creeping backwards. You are close." : "Not still yet.";
+  if (a < 0) return "It has flipped, but it is too quick to follow. A little faster.";
+  if (f >= FILM) return a ? "Too far. It creeps forwards again." : "Frozen. You went just past backwards.";
+  return touched ? "The film still tells the truth. Try faster." : "A film is 24 pictures a second. Push the wheel to the right to spin it faster.";
 };
-const settle = () => { for (let t = 120; t > 0; t -= 0.01) if (Math.abs(y(t) - 1) > 0.02) return t; return 0; };
-const over = () => (z < 1 ? 100 * Math.exp((-Math.PI * z) / Math.sqrt(1 - z * z)) : 0);
-const s = BC.svg("svg", { role: "img", "aria-label": "A weight on a spring next to a graph of its height, with the target as a faint line" }); $("pic").append(s);
-/* The object first: a heavy weight on a spring, big enough to look real. Then its graph, starting from the weight. */
-const beam = BC.svg("rect", { class: "bc-shade", x: 0, y: 0 }, s), aim = BC.svg("path", { class: "bc-soft" }, s), spring = BC.svg("path", { class: "bc-line" }, s);
-const line = BC.svg("path", { class: "bc-hi" }, s), block = BC.svg("rect", { class: "bc-solid", rx: 10 }, s), dot = BC.svg("circle", { class: "bc-lit", r: 11 }, s);
-const word = BC.svg("text", { "text-anchor": "end" }, s); word.textContent = "Target";
-let x0 = 0, side = 0, now = 0;
-/* The handle sits on the first peak, so dragging it down IS adding damping. */
-const peakT = () => (z < 0.98 ? Math.PI / Math.sqrt(1 - z * z) : 5), X = (t) => x0 + (t / T) * (W - x0), Y = (v) => floor - (floor - target) * v;
-const fromPeak = (px, py) => { const o = BC.clamp((floor - py) / (floor - target) - 1, 0.0001, 0.98), l = Math.log(o); return Math.min(1, -l / Math.hypot(Math.PI, l)); };
-const place = BC.grip(s, { label: "Height of the first swing. Lower means more damping", min: 0.05, max: 1.6, step: 0.01, get: () => +z.toFixed(2), set, toValue: fromPeak, text: (v) => `damping ratio ${v}` });
-function set(v) { z = v; $("z").value = v; draw(); }
-function weight() { // the weight hangs at the height the graph shows right now
-  const h = Y(y(now)), cx = x0 - side / 2 - 14, top = h - side / 2, n = 4;
-  block.setAttribute("x", cx - side / 2); block.setAttribute("y", top); block.setAttribute("width", side); block.setAttribute("height", side);
-  let d = `M${cx} 18V34`; for (let i = 0; i < n; i++) { const a = 34 + ((top - 50) * (i + 0.25)) / n, b = 34 + ((top - 50) * (i + 0.75)) / n; d += `L${cx + side * 0.3} ${a.toFixed(1)}L${cx - side * 0.3} ${b.toFixed(1)}`; }
-  spring.setAttribute("d", d + `L${cx} ${(top - 16).toFixed(1)}V${top.toFixed(1)}`); dot.setAttribute("cx", X(now)); dot.setAttribute("cy", h);
-}
+const hear = BC.push($("wheel"), { label: "Wheel, turns a second", min: 0, max: MAX, step: 0.5, get: () => f, set, done: check, text: (v) => `${v} turns a second. ${sentence()}` });
+function set(v) { f = v; touched = true; draw(); }
 function draw() {
-  $("zout").textContent = z.toFixed(2);
-  const o = over(), t = settle();
-  line.setAttribute("d", BC.curve((x) => Y(y(((x - x0) / (W - x0)) * T)), x0, W, 400)); aim.setAttribute("d", `M0 ${target}H${W}`);
-  word.setAttribute("x", W - 24); word.setAttribute("y", target - 18);
-  const p = peakT(); place(X(p), Y(y(p))); weight();
-  $("over").innerHTML = `${o < 0.5 ? 0 : Math.round(o)}<small> %</small>`; $("time").innerHTML = `${t.toFixed(1)}<small> s</small>`;
-  $("say").textContent = z < 0.4 ? "It runs past the target and swings back. Drag the first swing down." : z < 0.78 ? "Better. It still overshoots, but it calms down sooner." : z <= 0.9 ? "That is the sweet spot: a tiny overshoot and the quickest finish." : z <= 1.05 ? "Hardly any overshoot now, and it takes a little longer." : "Too much. It crawls towards the target.";
+  const a = seen(f), half = Math.abs(a) === FILM / 2, turn = Math.round((f / FILM) * 360), look = Math.round((Math.abs(a) / FILM) * 360);
+  $("speed").value = f; $("speed").setAttribute("aria-valuetext", `${f} turns a second. ${sentence()}`); hear();
+  $("real").textContent = f; $("seen").textContent = half ? "?" : Math.abs(a);
+  $("way").textContent = half ? "on film, either way" : !f ? "on film" : !a ? "on film, standing still" : a < 0 ? "on film, backwards" : "on film, forwards";
+  $("say").textContent = sentence();
+  $("between").textContent = !f ? "Right now it is not turning at all." : f === FILM ? "At 24 turns a second it makes one full turn between pictures, so every picture looks the same." : half ? "At 12 turns a second that is half a turn, and both ways round are equally short." : `At ${f} turns a second it really turns ${turn}° between two pictures. You see ${look}°${a < 0 ? " the other way" : ""}.`;
+  $("sum").textContent = `seen = ${f} − ${FILM * Math.round(f / FILM)} = ${String(a).replace("-", "−")}`;
 }
-function size() { W = $("pic").clientWidth; H = $("pic").clientHeight; side = BC.clamp(W * 0.15, 84, 190); x0 = side + Math.max(28, W * 0.06); target = H * 0.58; floor = H - side / 2 - 8; beam.setAttribute("width", x0 + 10); beam.setAttribute("height", 18); draw(); }
-$("z").oninput = (e) => set(+e.target.value); $("z").value = z;
+/* The goal counts when they let go, so sliding past the answer does not win. */
+function check() { if (GOALS[round].done(f)) $("won").classList.remove("bc-later"); }
+function begin(r) { round = r; $("goal").textContent = GOALS[r].ask; $("again").textContent = GOALS[r].again; $("won").classList.add("bc-later"); if (!r) { f = 3; touched = false; } draw(); }
+const smooth = () => (BC.calm.matches ? "auto" : "smooth");
+const picture = () => { angle = (angle + (f / FILM) * 360) % 360; $("turn").setAttribute("transform", `rotate(${angle.toFixed(1)})`); };
+$("speed").oninput = (e) => set(+e.target.value); $("speed").onchange = check;
+$("why").onclick = () => { $("head").scrollIntoView({ behavior: smooth() }); $("head").focus({ preventScroll: true }); };
+$("again").onclick = () => { begin((round + 1) % GOALS.length); scrollTo({ top: 0, behavior: smooth() }); $("goal").focus({ preventScroll: true }); };
 $("show").onclick = () => { const open = $("maths").hidden; $("maths").hidden = !open; $("show").setAttribute("aria-expanded", open); $("show").textContent = open ? "Hide the maths" : "Show the maths"; };
-new ResizeObserver(size).observe($("pic"));
-BC.loop($("pic"), (t) => { now = (t * 2.2) % (T + 3); if (now > T) now = T; if (W) weight(); }, T);
+begin(0);
+const film = BC.loop($("pic"), (t) => { const n = Math.floor(t * FILM); if (n > shot) { while (shot < n) { picture(); shot++; } } });
+const label = () => { $("film").textContent = film.playing ? "Pause the film" : "Play the film"; $("next").hidden = film.playing; };
+$("film").onclick = () => { film.playing = !film.playing; label(); };
+$("next").onclick = picture; label(); BC.calm.addEventListener("change", label);
 </script>
 </body>
 </html>

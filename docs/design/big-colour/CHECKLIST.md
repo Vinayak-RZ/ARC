@@ -4,19 +4,22 @@ Take screenshots at 1366 × 850 and 390 × 844, and put them beside the closest 
 
 **In the first three seconds**
 - [ ] Is the first screen one colour, edge to edge, header included?
-- [ ] Is there a real object, large, and can you name it without reading?
+- [ ] Is there a real object, at least 60% of the stage's height, and can you name it without reading?
+- [ ] Did the object decide the layout, or did you keep the starter's?
 - [ ] Is it obvious what to grab?
 - [ ] Squint. Do you still see one main thing?
 
 **Using it**
 - [ ] Did you drag the picture with a mouse and with touch, and move it with the arrow keys?
+- [ ] Drag it with a finger on a phone, or a touch emulator. Does the page stay still while the object moves?
+- [ ] Does the goal end? Reach it, and check that the reason and a harder goal follow.
 - [ ] Does the slider do the same thing as the picture, and stay in step with it?
 - [ ] Does the sentence change at the moments that matter, and is each version true?
 - [ ] Try both ends of every control. Is anything clipped, overlapping, or `NaN`?
 
 **Truth**
 - [ ] Were the numbers checked a second way, at both ends and in the middle?
-- [ ] Is anything slowed down or scaled up labelled?
+- [ ] Is anything slowed down, sped up or scaled up labelled?
 
 **Words**
 - [ ] Is the headline a goal or a question a student would ask?

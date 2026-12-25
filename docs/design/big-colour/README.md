@@ -4,18 +4,18 @@
 
 Start by looking, not reading:
 
-1. Open [`specimen.html`](specimen.html) for every part, and [`starter.html`](starter.html) for a finished page. Both work offline.
+1. Open [`specimen.html`](specimen.html) for every part, and [`starter.html`](starter.html) for a finished lesson. Both work offline.
 2. Open the page in [`references/`](references/README.md) that is closest to yours and use it for a minute. Drag things.
-3. Copy `starter.html`, change the subject, and replace the picture.
+3. Copy `starter.html` for a lesson about an object, or [`starter-curve.html`](starter-curve.html) when reading a graph is the lesson. Change the subject, then the picture, then the layout to fit the picture.
 4. Before you finish, go through [`CHECKLIST.md`](CHECKLIST.md).
 
 | File | What it is |
 |---|---|
 | [`bc.css`](bc.css) | Colours, type, spacing and every shared part. The values live here and only here. |
-| [`stage.js`](stage.js) | Curves, a draggable handle with keyboard support, an animation loop that respects reduced motion |
+| [`stage.js`](stage.js) | Curves, a draggable handle, dragging a whole object, keyboard and touch support for both, an animation loop with pause |
 | [`PICTURES.md`](PICTURES.md) | How to choose and draw the picture. The part that decides whether a page is good. |
 | [`PATTERNS.md`](PATTERNS.md) | How each kind of page is put together |
-| [`assets/`](assets) | Nine subject pictures, circuit symbols, 44 lesson drawings, fonts and logo |
+| [`assets/`](assets) | Eleven subject pictures, circuit symbols, 44 lesson drawings, fonts and logo |
 
 ![A lesson where you make a wheel spin backwards on film](references/shots/lesson.jpg)
 
@@ -23,7 +23,7 @@ Start by looking, not reading:
 
 Like the best exhibit in a science museum. You walk up, something large is already moving, and there is an obvious thing to grab. You learn by changing it and seeing what happens.
 
-- **Bold, not busy.** The colour and the picture are loud, so everything else is quiet. Three things on a stage is plenty: a goal, a picture, a number.
+- **Bold, not busy.** The colour and the picture are loud, so everything else is quiet. A stage holds a goal, one or two numbers, one sentence, one picture and one control.
 - **Physical.** A motor looks like a motor and has weight. The load hangs on a rope. You pull it.
 - **True.** Every movement comes from the real formula. A pretty motion that is wrong teaches the wrong thing.
 - **Plain spoken.** "How high does it lift?" and not "Torque-speed characteristics".
@@ -55,36 +55,40 @@ Set `data-subject` on the body and use the variables. Never type a colour code i
 | Machine learning | `ml` | `#56671f` | `#ffffff` | 6.3 | `#ffd36b` | 4.4 |
 
 - `--on` is for text and main lines. `--hi` marks the **one** line or number that matters. If two things are accented, neither is.
-- `--block` is for a panel that sits on the stage.
-- Signals and Power systems take dark ink. White text on them cannot be read.
+- `--block` is for a panel that sits on the stage. Inside one, use `--on` for Signals, because its white accent cannot be read there.
+- `--tint` and `--shade` give an object depth: a face that catches light, and a recess. They are for drawings, not for panels or text.
+- `--alt` is a second accent, only for telling two physical things apart, such as the two directions of current in a motor. Machines has one. If another subject needs one, add it in `bc.css`, never in the page.
+- Signals and Power systems take dark ink. White text on them cannot be read. On yellow, a white shape needs an ink edge or it disappears.
 - `--hi` is for lines and big numbers only, never for small text.
-- No gradients, shadows, glows, textures or transparency effects. Faint guide lines are the only see-through thing.
-- Colour never carries meaning alone. "Too much" is also written in words.
+- No gradients, shadows, glows, textures or transparency effects. Only three things are see-through: faint guide lines (`bc-soft`), the slider track and a disabled button.
+- Colour never carries meaning alone. "Too much" is also written in words. Always show the subject's name with its colour, and keep Control away from Power electronics, and Measurements away from Communication: they look alike to people who cannot see red.
 - A page about no single subject uses circuits blue.
 
 ### 3. Type is large and tight
 
 Geist throughout, 600 to 700 for anything that is not reading text. Sizes are the `--bc-t-*` variables. Big text is set tight (line height about 1, letter spacing about -.045em). One hero or goal per page.
 
-Live numbers are the second largest thing on the stage. They use figures of equal width so they do not jitter, with a small unit after a space. Formulas use Geist Mono, on white. Nothing is smaller than 16px, except navigation on a phone at 15px.
+Live numbers are the second largest thing on the stage. When one reading is the point of the page, such as a motor's speed, make it the largest (`bc-num reading`). They use figures of equal width so they do not jitter, with a small unit after a space. Formulas use Geist Mono, on white. Nothing is smaller than 16px, except navigation on a phone at 15px.
 
 ### 4. Shapes
 
 - Buttons, chips and navigation are **pills**.
 - Stages, panels and tiles have **square corners** and touch each other or the screen edge.
+- One exception: the number the goal is about can sit on a card with 14px corners (`bc-num card`). One per page.
 - Inputs have 12px corners. On white they get a 2px ink edge (`bc-field`).
 - No borders around content. Colour and space do the separating.
 
 ### 5. Everything that moves can be touched, and works without a mouse
 
 - The picture itself is draggable. A labelled slider below does the same job.
+- When something moves by itself for more than five seconds, there is a Pause button.
 - Handles are at least 46px across with an 80px hit area. They work with arrow keys, Home and End, and say their value to a screen reader.
 - The page answers within one frame while you drag. No submit button for exploring.
 - One sentence of feedback changes with what you do. It says what happened and hints at the next move.
 
 ### 6. Motion explains
 
-Movement comes from the simulation. The interface itself hardly moves: .15s for hover, .5s for opening something, always with `--bc-ease`. No entrance animations, no parallax, nothing that bounces for fun. With reduced motion on, show one meaningful still frame and let people step through with the slider.
+Movement comes from the simulation. The interface itself hardly moves: .15s for hover, .5s for opening something, always with `--bc-ease`. No entrance animations, no parallax, nothing that bounces for fun. With reduced motion on, start paused on one meaningful frame, and let people step through or press play.
 
 ### 7. Words
 
@@ -94,7 +98,7 @@ Movement comes from the simulation. The interface itself hardly moves: .15s for 
 
 ### 8. Phones get the same idea, not a smaller copy
 
-One column: goal, numbers, sentence, picture, slider. The picture keeps at least 280px of height and its lines stay thick. Nothing scrolls sideways.
+One column: goal, numbers, sentence, picture, slider. The object is at least 280px tall and its lines stay thick. Nothing scrolls sideways.
 
 ## What makes it go wrong
 

@@ -24,14 +24,44 @@ The first two are in the references. The last two are suggestions.
 
 ## Drawing it
 
-- **Solid shapes first.** Objects are filled masses in `--on`, `--block` and ink, with few details. Lines are for signals, wires and ropes.
-- **Big enough to be cut off.** On a wide screen the object is usually over half the stage's height, and it may run off an edge. Leave empty colour around it, not decoration.
+- **Solid shapes first.** Objects are filled masses in `--on`, `--tint`, `--shade` and ink, with few details. Lines are for signals, wires and ropes.
+- **Large.** The main object takes at least 60% of the stage's height on a wide screen, and 280px on a phone. The wheel takes 86%. If it does not fit, let the edge of the screen cut it off. Never shrink it to fit. Leave empty colour around it, not decoration.
+- **Ink is not an outer shape on dark stages.** On the nine subjects with white text, ink against the stage has a contrast under 3. Make the outside white or tinted, and use ink inside it. On Signals and Power systems, ink works as the outside.
 - **Thick lines.** `--bc-line` for the signal, `--bc-line-soft` for guides. Round ends and joins.
 - **Pictures explain themselves.** Put words where the thing is ("Target", "Pull me down"), at 16px or more. No axes, grid or legend, unless reading a graph is the lesson.
 - **One accent.** `--hi` is on whatever the goal is about. The exception is when the idea needs separate things told apart, such as three phases. Then use up to three colours and label each one directly.
-- **Shades of the stage colour are allowed inside an object** for depth, as flat fills. Use `.bc-dark` and `.bc-light`, or `var(--dark)` and `var(--light)`. A large object usually needs one of them, or it reads as a flat cut-out.
-- **The handle belongs to the object.** Pull the crate, the plate, the lever on the transformer. A handle on a rail beside the object is only the slider drawn twice.
-- **Draw to the size you have.** Measure the container and compute in pixels, as `starter.html` does. Stretching one fixed drawing makes phone lines thin.
+- **The object is the handle.** Push the wheel, pull the crate, lift the plate. Use `BC.push` for a whole object and `BC.grip` for one point on it. A handle on a rail beside the object is only the slider drawn twice.
+- **Draw to the size you have.** Measure the container and compute in pixels, as `starter-curve.html` does. A solid object like the wheel can simply scale. Thin lines cannot: they vanish on a phone.
+
+### Four layers
+
+An object that looks solid is built from the outside in, with three to five flat colours:
+
+1. **Outer mass.** The biggest shape, strongest against the stage.
+2. **Inner face.** Lighter, set in by a dark edge. This is what gives it depth.
+3. **The part that moves.** The highest contrast in the picture, and nothing else gets that contrast.
+4. **The detail that shows the cause.** One small thing that explains what is happening.
+
+The wheel in `starter.html`, in the order it is drawn:
+
+```html
+<g class="bc-hold" id="wheel">                       <!-- the whole object can be pushed -->
+  <circle r="300" class="bc-solid"/>                 <!-- 1. tyre -->
+  <circle r="252" class="bc-deep"/>                  <!-- 2. dark edge, then the face -->
+  <circle r="243" class="bc-tint"/>
+  <g id="turn">
+    <rect x="-23" y="-246" width="46" height="212" rx="23" class="bc-solid"/>
+    <rect x="-14" y="-237" width="28" height="196" rx="14" class="bc-lit"/>   <!-- 3. one spoke -->
+    <circle cy="-276" r="14" class="bc-lit"/>        <!-- 4. a mark on the tyre: you can follow it round -->
+  </g>
+  <circle r="50" class="bc-solid"/>                  <!-- hub, over the end of the spoke -->
+  <circle r="308" class="ring"/>                     <!-- shows only for keyboard focus -->
+</g>
+```
+
+It has one spoke on purpose. With several, a wheel can look still at more than one speed and the lesson would be wrong. Let what you are teaching decide the details.
+
+`BC.push(wheel, { label, min, max, step, get, set, done })` makes it draggable by mouse, finger and keyboard. `done` runs when they let go, which is when a goal should be checked.
 
 ## Making it true
 

@@ -6,12 +6,19 @@ Each pattern has a reference page to open. Names like `bc-stage` are in `bc.css`
 
 [Open the reference](references/pages/learn/c.html#start) · [screenshot](references/shots/lesson.jpg)
 
-1. **Stage:** goal, one or two live numbers, one sentence of feedback, the picture, one slider. The goal is something to achieve, so the student knows when they have done it.
-2. When they reach it, the sentence says so and tells them what they just found.
-3. **White:** why it works, in two or three short paragraphs. Then **Show the maths**, closed at first.
-4. One link to the next lesson, with its drawing (`.bc-next`).
+1. **Stage:** goal, one or two live numbers, one sentence of feedback, the picture, one slider.
+2. **The goal ends.** It has a number to reach or something you can see happen, so the page can tell when it is done. "Get it to settle in under 5 seconds" ends. "Explore damping" does not. Check it when they let go, not while they slide past.
+3. When they reach it, the sentence says what they just found and a button leads to the reason. After the reason, one harder goal with the same picture.
+4. **White:** why it works, in two or three short paragraphs. Then **Show the maths**, closed at first.
+5. One link to the next lesson, with its drawing (`.bc-next`).
 
-Goal and numbers can sit above a wide picture, as in `starter.html`, or left of a tall one, as in the wheel lesson. Let the object decide.
+The shape of the object decides the layout. Do not reuse the last lesson's layout out of habit.
+
+| The object | Layout | Example |
+|---|---|---|
+| Tall or round: a wheel, a motor, a pylon | Words on the left, object on the right: `bc-stage split` | [`starter.html`](starter.html) |
+| Runs left to right: a line, a chain of parts, a response over time | Words on top, picture across the full width: `bc-stage` | [`starter-curve.html`](starter-curve.html) |
+| One reading matters most | That number at up to 160px (`bc-num reading`), object beside it | [machines studio](references/pages/studios/c.html#machines) |
 
 ## Lesson list
 
