@@ -189,25 +189,46 @@ def _step_metrics(t, y, setpoint: float, window_s: float, *, stable: bool = True
     return metrics
 
 
+def _draw_curves(curves: list[tuple[Path, Any, Any, str]], unit: str) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from electrical_engineer.visual_kit.design_tokens import get_theme
+    from electrical_engineer.visual_kit.mpl_theme import apply_theme
+
+    for theme_name in ("light", "dark"):
+        theme = get_theme(theme_name)
+        for base, tt, yy, title in curves:
+            path = _plot_path(base, theme_name)
+            _, ax = plt.subplots(figsize=(theme.fig_w, theme.fig_h))
+            apply_theme(ax, theme)
+            ax.plot(tt, yy, color=theme.primary, linewidth=1.5)
+            ax.set_xlabel("Time (s)")
+            ax.set_ylabel("Output" + (f" ({unit})" if unit else ""))
+            ax.set_title(title)
+            fig = ax.figure
+            fig.patch.set_facecolor(theme.canvas)
+            plt.tight_layout()
+            plt.savefig(path, dpi=theme.dpi, facecolor=theme.canvas)
+            plt.close()
+
+
 def simulate(
     diagram: dict[str, Any],
     *,
     run_dir: Path | None = None,
     t_final: float | str = 10.0,
     margins: dict[str, Any] | None = None,
+    plots: bool = True,
 ) -> dict[str, Any]:
     if not control_available():
         return {"ok": False, "error": "python-control missing", "unchecked": True}
     import control
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
     import numpy as np
 
     from electrical_engineer.engines.solvers.control import routh_hurwitz
-    from electrical_engineer.visual_kit.design_tokens import get_theme
-    from electrical_engineer.visual_kit.mpl_theme import apply_theme
 
     sys, meta = compose_closed_loop(diagram)
     num, den = sys.num[0][0], sys.den[0][0]
@@ -247,24 +268,9 @@ def simulate(
         "metrics": metrics,
     }
 
-    for theme_name in ("light", "dark"):
-        theme = get_theme(theme_name)
-        for base, tt, yy, title in (
-            (step_png, t_step, y_step, f"Closed-loop {kind} response"),
-            (impulse_png, t_imp, y_imp, "Impulse response"),
-        ):
-            path = _plot_path(base, theme_name)
-            _, ax = plt.subplots(figsize=(theme.fig_w, theme.fig_h))
-            apply_theme(ax, theme)
-            ax.plot(tt, yy, color=theme.primary, linewidth=1.5)
-            ax.set_xlabel("Time (s)")
-            ax.set_ylabel("Output" + (f" ({unit})" if unit else ""))
-            ax.set_title(title)
-            fig = ax.figure
-            fig.patch.set_facecolor(theme.canvas)
-            plt.tight_layout()
-            plt.savefig(path, dpi=theme.dpi, facecolor=theme.canvas)
-            plt.close()
+    if plots:
+        curves = [(step_png, t_step, y_step, f"Closed-loop {kind} response"), (impulse_png, t_imp, y_imp, "Impulse response")]
+        _draw_curves(curves, unit)
 
     # The final value exists only for a stable loop driven by a step, and is T(0)*amplitude whatever the window.
     y_ss = float(num[-1] / den[-1]) * setpoint if stable and kind == "step" else None

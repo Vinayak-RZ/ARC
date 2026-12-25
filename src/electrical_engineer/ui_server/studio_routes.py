@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from electrical_engineer.control_studio import analyze as analyze_mod
 from electrical_engineer.control_studio import session as session_mod
@@ -20,6 +21,7 @@ from electrical_engineer.ui_server.studio_events import sse_stream
 
 # Control analysis draws with pyplot, which keeps global state, so only one may draw at a time.
 _DRAWING = Lock()
+SIMULATED = "simulated_diagram.json"  # the diagram the shown numbers belong to
 
 
 def _one_at_a_time(work: Callable[[], dict]) -> dict:
@@ -103,7 +105,6 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             return JSONResponse({"error": str(exc)}, status_code=404)
 
     def _write_studio_run_summary(run_dir: Path, diagram: dict, updated_at_ms: int | None, unchecked: bool) -> None:
-        import json
         import time
 
         title = str(diagram.get("title") or "Control Studio").strip()
@@ -133,13 +134,18 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             payload = session_mod.load_session(session_id, root)
             run_dir = root / "runs" / session_id
             # One analysis serves both the simulated time span and the reported margins.
-            an = analyze_mod.analyze(payload["diagram"], run_dir=run_dir)
+            # The plots are drawn when the page asks for one, from this copy, so they always match these numbers.
+            an = analyze_mod.analyze(payload["diagram"], run_dir=run_dir, plots=False)
             sim = simulate_mod.simulate(
                 payload["diagram"],
                 run_dir=run_dir,
                 t_final=t_final,
                 margins=an if an.get("ok") and t_final == "auto" else None,
+                plots=False,
             )
+            for old in run_dir.glob("studio_*.png"):
+                old.unlink(missing_ok=True)
+            (run_dir / SIMULATED).write_text(json.dumps(payload["diagram"]), encoding="utf-8")
             unchecked = not (sim.get("ok") and sim.get("unchecked") is False)
             _write_studio_run_summary(run_dir, payload.get("diagram") or {}, payload.get("updated_at_ms"), unchecked)
             if not sim.get("ok"):
@@ -201,18 +207,31 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
 
     @app.get("/api/control-studio/sessions/{session_id}/plot/{name}")
     def studio_plot(session_id: str, name: str, theme: str = "light") -> Response:
-        safe = Path(name).name
-        suffix = "_dark" if (theme or "light").strip().lower() == "dark" else ""
-        path = root / "runs" / session_id / f"studio_{safe}{suffix}.png"
-        if not path.is_file() and suffix:
-            path = root / "runs" / session_id / f"studio_{safe}.png"
-        if not path.is_file():
+        if name not in (*analyze_mod.PLOTS, "step", "impulse"):
             return JSONResponse({"error": "missing"}, status_code=404)
-        return FileResponse(
-            path,
-            media_type="image/png",
-            headers={"Cache-Control": "no-store"},
-        )
+        shade = "dark" if (theme or "light").strip().lower() == "dark" else "light"
+        try:
+            session_mod.session_path(session_id, root)  # refuses a name that is not a session
+        except StudioError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=404)
+        run_dir = root / "runs" / session_id
+        path = run_dir / f"studio_{name}{'_dark' if shade == 'dark' else ''}.png"
+
+        def picture() -> bytes | None:
+            with _DRAWING:
+                simulated = run_dir / SIMULATED
+                if not path.is_file() and simulated.is_file():
+                    diagram = json.loads(simulated.read_text(encoding="utf-8"))
+                    if name in analyze_mod.PLOTS:
+                        analyze_mod.draw_plot(diagram, name, shade, run_dir)
+                    else:
+                        simulate_mod.simulate(diagram, run_dir=run_dir, t_final="auto")
+                return path.read_bytes() if path.is_file() else None
+
+        png = picture()
+        if png is None:
+            return JSONResponse({"error": "missing"}, status_code=404)
+        return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     def _graph_series_rlc(graph: dict) -> dict | None:
         from electrical_engineer.circuit.graph import series_rlc_params_from_graph

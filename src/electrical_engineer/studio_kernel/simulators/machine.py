@@ -167,7 +167,7 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
                     "vectors": [
                         {"name": "V", "re": float(body.get("v", 230)), "im": 0},
                         {"name": "E", "re": float(row["e_re_V"]), "im": float(row["e_im_V"])},
-                        {"name": "jXs I", "re": float(row["e_re_V"]) - float(body.get("v", 230)), "im": float(row["e_im_V"])},
+                        {"name": "I (Ra + jXs)", "re": float(row["e_re_V"]) - float(body.get("v", 230)), "im": float(row["e_im_V"])},
                     ],
                 }
             ],

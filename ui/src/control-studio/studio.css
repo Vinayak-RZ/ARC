@@ -344,6 +344,7 @@
 }
 
 .studio-window-segment button {
+  white-space: nowrap;
   border: 0;
   background: transparent;
   height: 100%;
@@ -2658,3 +2659,7 @@
 .cs-help-row h4 {
   margin: 0;
 }
+
+/* A plot that is still being drawn */
+.cs-ctl .studio-export-plot-frame { position: relative; }
+.cs-ctl .cs-plot-wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--cs-text-secondary); }

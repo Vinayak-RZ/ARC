@@ -25,11 +25,16 @@ function ExpandButton({ onClick, label, buttonRef }) {
   );
 }
 
+/** Arc draws a plot when it is first asked for, which takes a moment. */
 function PlotImage({ src, ts, theme, name }) {
+  const url = src ? `${src}?t=${ts}&theme=${encodeURIComponent(theme)}` : "";
+  const [shown, setShown] = useState({});
   if (!src) return <p className="cs-margins-hint">No plot.</p>;
+  const state = shown.url === url ? shown.state : "drawing";
   return (
-    <div className="studio-export-plot-frame">
-      <img src={`${src}?t=${ts}&theme=${encodeURIComponent(theme)}`} alt={`${name} plot`} loading="eager" />
+    <div className="studio-export-plot-frame" aria-busy={state === "drawing" || undefined}>
+      {state === "failed" ? <p className="cs-margins-hint">This plot could not be drawn. Simulate again.</p> : <img key={url} src={url} alt={`${name} plot`} loading="eager" onLoad={() => setShown({ url, state: "ready" })} onError={() => setShown({ url, state: "failed" })} />}
+      {state === "drawing" ? <span className="cs-plot-wait">Drawing…</span> : null}
     </div>
   );
 }
@@ -176,11 +181,15 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
         {!results ? (
           <div className="studio-results-empty">
             <p className="studio-results-placeholder cs-margins-hint">
-              No results yet. Simulate to see the step response, Bode plot and stability margins.
+              {status === "Checking"
+                ? "Working out the step response and stability margins…"
+                : "No results yet. Simulate to see the step response, Bode plot and stability margins."}
             </p>
-            <button type="button" className="cs-btn cs-btn-secondary" onClick={onSimulate}>
-              Run simulation
-            </button>
+            {status === "Checking" ? null : (
+              <button type="button" className="cs-btn cs-btn-secondary" onClick={onSimulate}>
+                Run simulation
+              </button>
+            )}
           </div>
         ) : (
           <div className="studio-results-body">

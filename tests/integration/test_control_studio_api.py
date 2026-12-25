@@ -65,3 +65,37 @@ def test_simulate_analyses_once_and_leaves_the_server_free(tmp_path, monkeypatch
     assert out["phase_margin_deg"] == out["analyze"]["phase_margin_deg"]
     assert len(calls) == 1
     assert calls[0][0] is False
+
+
+def test_plots_are_drawn_when_asked_for_and_match_the_numbers(tmp_path, monkeypatch) -> None:
+    """Simulate drew ten pictures before it answered. The page shows one."""
+    from electrical_engineer.ui_server import studio_routes
+
+    drawn = []
+    real = studio_routes.analyze_mod.draw_plot
+    monkeypatch.setattr(studio_routes.analyze_mod, "draw_plot", lambda d, name, theme, run_dir: drawn.append((d["title"], name, theme)) or real(d, name, theme, run_dir))
+    client = TestClient(create_app(root=tmp_path))
+    session = client.post("/api/control-studio/sessions", json={"golden": "pid_dc_motor"}).json()
+    base = f"/api/control-studio/sessions/{session['session_id']}"
+    assert client.get(f"{base}/plot/bode").status_code == 404  # nothing simulated yet
+    assert client.post(f"{base}/simulate").json()["ok"] is True
+    assert drawn == []
+    first = client.get(f"{base}/plot/bode?theme=dark")
+    assert first.headers["content-type"] == "image/png"
+    assert first.content.startswith(b"\x89PNG")
+    assert client.get(f"{base}/plot/bode?theme=dark").content == first.content
+    assert [d[1:] for d in drawn] == [("bode", "dark")]
+
+    # An edit without a new run leaves the old numbers on the page, so its plots stay those of the old diagram.
+    diagram = client.get(base).json()["diagram"]
+    old_title = drawn[0][0]
+    assert client.put(f"{base}/diagram", json={"diagram": {**diagram, "title": "edited"}, "author": "human"}).status_code == 200
+    client.get(f"{base}/plot/nyquist")
+    assert drawn[-1] == (old_title, "nyquist", "light")
+    client.post(f"{base}/simulate")
+    client.get(f"{base}/plot/nyquist")
+    assert drawn[-1] == ("edited", "nyquist", "light")
+    for name in ("step", "impulse"):
+        assert client.get(f"{base}/plot/{name}").content.startswith(b"\x89PNG")
+    for name in ("nope", "..%2f..%2fsummary"):
+        assert client.get(f"{base}/plot/{name}").status_code == 404

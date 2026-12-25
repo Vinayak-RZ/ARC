@@ -21,17 +21,42 @@ def _plot_path(base: Path, theme: str) -> Path:
     return base
 
 
-def analyze(diagram: dict[str, Any], *, run_dir: Path | None = None) -> dict[str, Any]:
-    if not control_available():
-        return {"ok": False, "error": "python-control missing", "unchecked": True}
+PLOTS = ("bode", "nyquist", "root_locus")
+
+
+def _loops(diagram: dict[str, Any]) -> tuple[Any, dict[str, Any], Any, dict[str, Any]]:
+    closed, meta = compose_closed_loop(diagram)
+    try:
+        ol, ol_meta = open_loop_with_controller(diagram)
+    except StudioError:
+        ol, ol_meta = closed, {"mode": "fallback_closed"}
+    return closed, meta, ol, ol_meta
+
+
+def draw_plot(diagram: dict[str, Any], name: str, theme_name: str, run_dir: Path) -> Path:
+    """Draw one of PLOTS in one theme. Drawing is slow, so the page asks only for the plot it shows."""
     import matplotlib
 
     matplotlib.use("Agg")
-    import numpy as np
-
     from electrical_engineer.visual_kit.design_tokens import get_theme
 
-    closed, meta = compose_closed_loop(diagram)
+    closed, _, ol, _ = _loops(diagram)
+    path, theme = _plot_path(run_dir / f"studio_{name}.png", theme_name), get_theme(theme_name)
+    if name == "bode":
+        plot_bode(ol, path, extract_margins(ol), theme)
+    elif name == "nyquist":
+        plot_nyquist(ol, path, theme)
+    else:
+        plot_root_locus(ol, closed, path, theme)
+    return path
+
+
+def analyze(diagram: dict[str, Any], *, run_dir: Path | None = None, plots: bool = True) -> dict[str, Any]:
+    if not control_available():
+        return {"ok": False, "error": "python-control missing", "unchecked": True}
+    import numpy as np
+
+    closed, meta, ol, ol_meta = _loops(diagram)
     run_dir = run_dir or Path("runs") / "_control_studio_scratch"
     run_dir.mkdir(parents=True, exist_ok=True)
     num = [float(x) for x in closed.num[0][0].tolist()]
@@ -39,22 +64,15 @@ def analyze(diagram: dict[str, Any], *, run_dir: Path | None = None) -> dict[str
     poles = [{"re": float(p.real), "im": float(p.imag)} for p in np.roots(den)]
     zeros = [{"re": float(z.real), "im": float(z.imag)} for z in np.roots(num)]
 
-    try:
-        ol, ol_meta = open_loop_with_controller(diagram)
-    except StudioError:
-        ol = closed
-        ol_meta = {"mode": "fallback_closed"}
-
     margins = extract_margins(ol)
     bode_png = run_dir / "studio_bode.png"
     nyquist_png = run_dir / "studio_nyquist.png"
     rlocus_png = run_dir / "studio_root_locus.png"
 
-    for theme_name in ("light", "dark"):
-        theme = get_theme(theme_name)
-        plot_bode(ol, _plot_path(bode_png, theme_name), margins, theme)
-        plot_nyquist(ol, _plot_path(nyquist_png, theme_name), theme)
-        plot_root_locus(ol, closed, _plot_path(rlocus_png, theme_name), theme)
+    if plots:
+        for theme_name in ("light", "dark"):
+            for name in PLOTS:
+                draw_plot(diagram, name, theme_name, run_dir)
 
     return {
         "ok": True,

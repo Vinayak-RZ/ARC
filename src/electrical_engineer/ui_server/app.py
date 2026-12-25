@@ -703,9 +703,15 @@ def create_app(root: Path | None = None) -> FastAPI:
     def _load_solvers() -> None:
         """Arc answers at once, and the slow libraries load behind it, so the first solve need not wait for them."""
 
+        from importlib.util import find_spec
+
         def _worker() -> None:
             import scipy.integrate
             import scipy.signal  # noqa: F401
+
+            if find_spec("control"):
+                import control  # noqa: F401
+                import matplotlib.pyplot  # noqa: F401
 
         threading.Thread(target=_worker, name="arc-ui-warm", daemon=True).start()
 
