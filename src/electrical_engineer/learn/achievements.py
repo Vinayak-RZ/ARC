@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from electrical_engineer.catalog import PACKS, pack_for_recipe
+from electrical_engineer.catalog import PACKS, recipe_packs
 from electrical_engineer.learn import progress as progress_mod
 from electrical_engineer.learn.curriculum import expand_topics, load_curriculum
 
@@ -102,7 +102,7 @@ def _eval_one(
     *,
     summaries: list[dict[str, Any]],
     progress: dict[str, Any],
-    cwd: Path | None,
+    packs: dict[str, str],
 ) -> tuple[bool, dict[str, int]]:
     rule = item.get("rule") or {}
     rtype = rule.get("type")
@@ -122,7 +122,7 @@ def _eval_one(
         count = 0
         for s in summaries:
             rid = s.get("recipe_id")
-            if rid and pack_for_recipe(str(rid), cwd) == pack:
+            if rid and packs.get(str(rid)) == pack:
                 count += 1
         return count >= 1, {"value": min(count, 1), "target": 1}
     if rtype == "all_packs":
@@ -130,7 +130,7 @@ def _eval_one(
         for s in summaries:
             rid = s.get("recipe_id")
             if rid:
-                p = pack_for_recipe(str(rid), cwd)
+                p = packs.get(str(rid))
                 if p:
                     touched.add(p)
         target = len(PACKS)
@@ -158,12 +158,13 @@ def evaluate(cwd: Path | None, runs_dir: Path) -> dict[str, Any]:
     rules = load_rules().get("achievements") or []
     items = _expand_templates(rules, cwd)
     summaries = _summaries(runs_dir)
+    packs = recipe_packs(cwd)
     progress = progress_mod.load(cwd)
     unlocked = dict(progress.get("unlocked") or {})
     newly: list[str] = []
     achievements: list[dict[str, Any]] = []
     for item in items:
-        met, prog = _eval_one(item, summaries=summaries, progress=progress, cwd=cwd)
+        met, prog = _eval_one(item, summaries=summaries, progress=progress, packs=packs)
         aid = str(item["id"])
         unlocked_at = unlocked.get(aid)
         if met and not unlocked_at:
