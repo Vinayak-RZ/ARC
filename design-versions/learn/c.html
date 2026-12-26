@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn · Big colour</title>
+<link rel="icon" href="../kit/arc-icon.png">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--ink:#1b2430;--bg:#dc6d34;--fg:#1b2430;--soft:#fff;--ease:cubic-bezier(.3,.8,.3,1)}
+html{background:#fff}
+body{height:auto;min-height:100dvh;overflow:visible;background:var(--bg);color:var(--fg);transition:background-color .35s;font-size:18px;line-height:1.4;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer}h1,h2,h3,p{margin:0}[hidden]{display:none!important}
+:focus-visible{outline:4px solid var(--fg);outline-offset:4px;border-radius:8px}
+.c-top{position:relative;z-index:5;display:flex;align-items:center;gap:20px;height:78px;padding:0 48px}
+.c-logo{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:700;font-size:24px;letter-spacing:-.02em}
+.c-logo span:first-child{background:#fff;border-radius:50%;width:42px;height:42px;display:grid;place-items:center}
+.c-logo img{width:26px}
+.c-nav{margin-left:auto;display:flex;gap:6px}
+.c-nav a{color:inherit;text-decoration:none;font-weight:600;padding:8px 14px;border-radius:99px}
+.c-nav a:hover{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:3px}
+.c-nav a[aria-current]{background:#1b2430;color:#fff;text-decoration:none;box-shadow:0 0 0 var(--rim,0) #fff}
+/* finding: one lesson fills the page */
+#find{overflow-x:clip;height:calc(100dvh - 78px);min-height:600px;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.page{position:relative;display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);align-items:center;padding:0 48px;gap:20px;touch-action:pan-y;min-height:0}
+.words{animation:in .45s var(--ease) both}
+.words.now{animation:none}
+@keyframes in{from{opacity:0;transform:translateX(calc(var(--dir,1)*60px))}}
+.words .s{font-size:20px;font-weight:600}
+.words h1{font-size:clamp(40px,4.7vw,68px);line-height:1.02;letter-spacing:-.04em;font-weight:750;margin:14px 0 26px;text-wrap:balance}
+.big{display:inline-flex;align-items:center;min-height:60px;padding:0 32px;border:0;border-radius:99px;background:var(--fg);color:var(--bg);font-size:20px;font-weight:700;transition:transform .2s var(--ease)}
+.big:hover{transform:scale(1.04)}.big:active{transform:scale(.97)}
+.words .n{margin-top:16px;font-size:17px;max-width:34ch}
+.draw{width:100%;max-height:100%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;animation:in .55s var(--ease) both;pointer-events:none}
+.draw path{stroke:var(--fg);stroke-width:2;stroke-dasharray:1 1;stroke-dashoffset:1;animation:dr .6s cubic-bezier(.3,.3,.2,1) forwards}
+.draw .two{stroke:var(--soft);animation-delay:.15s}
+.draw.now,.draw.now path{animation:none;stroke-dashoffset:0}
+@keyframes dr{to{stroke-dashoffset:0}}
+.draw .run{stroke:none;fill:var(--fg)}
+/* the shelf: 44 books, one for each lesson */
+.shelf{background:#fff;color:var(--ink);padding:0 48px 16px;position:relative}
+.books{position:relative;display:flex;align-items:flex-end;height:120px;cursor:grab;touch-action:none;border-bottom:8px solid var(--ink);user-select:none}
+.books:active{cursor:grabbing}.books:focus-visible{outline-color:var(--ink)}
+.bk{flex:1;height:70px;margin-right:2px;border-radius:4px 4px 0 0;transform-origin:50% 100%;transition:transform .28s var(--ease)}
+.bk.last{margin-right:9px}
+.shelf .cap{display:flex;align-items:center;gap:14px;font-size:16px;padding:10px 0 0 150px}
+.shelf .cap button{margin-left:auto;border:2.5px solid var(--ink);background:none;border-radius:99px;min-height:46px;padding:0 20px;font-weight:650;white-space:nowrap}.shelf .cap button:hover{background:var(--ink);color:#fff}
+/* the lesson */
+#lesson{position:relative}
+.stage{position:relative;height:calc(100dvh - 78px);min-height:610px;overflow:hidden;cursor:ew-resize;touch-action:pan-y;user-select:none;display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);grid-template-rows:minmax(0,1fr) auto}
+.tell{padding:0 0 0 48px;align-self:center;position:relative;z-index:2}
+.tell .back{background:none;border:0;padding:8px 0;font-weight:650;cursor:pointer}.tell .back:hover{text-decoration:underline}
+.tell h1{font-size:clamp(38px,4.2vw,60px);line-height:1.02;letter-spacing:-.04em;font-weight:750;margin:6px 0 22px;text-wrap:balance}.tell h1:focus{outline:none}
+.nums{display:grid;grid-template-columns:auto auto;gap:0 34px;justify-content:start;font-size:18px;font-weight:600}
+.nums b{display:block;font-size:64px;line-height:1;letter-spacing:-.045em;font-weight:750;font-variant-numeric:tabular-nums;min-width:2.1ch}
+.nums .w{color:#fff;background:var(--ink);border-radius:18px;padding:10px 18px 12px;margin-top:-10px;min-width:236px}
+.say{font-size:22px;font-weight:600;line-height:1.3;margin-top:20px;min-height:2.6em;max-width:30ch}
+.wheel{align-self:stretch;min-height:0;position:relative}
+.wheel svg{position:absolute;left:0;top:-3%;width:100%;height:106%;overflow:visible}
+.drive{grid-column:1/-1;display:flex;align-items:center;gap:22px;padding:6px 48px 34px;position:relative;z-index:2;cursor:auto}
+.drive label{font-weight:700;font-size:19px;white-space:nowrap}
+.road{position:relative;flex:1}
+.road input{appearance:none;-webkit-appearance:none;width:100%;height:60px;margin:0;background:none;cursor:grab;display:block}
+.road input:active{cursor:grabbing}
+.road input::-webkit-slider-runnable-track{height:14px;border-radius:9px;background:linear-gradient(90deg,var(--ink) var(--p),#fff var(--p))}
+.road input::-webkit-slider-thumb{-webkit-appearance:none;width:56px;height:56px;border-radius:50%;background:#fff;border:9px solid var(--ink);margin-top:-21px}
+.road input::-moz-range-track{height:14px;border-radius:9px;background:#fff}.road input::-moz-range-progress{height:14px;border-radius:9px;background:var(--ink)}
+.road input::-moz-range-thumb{width:40px;height:40px;border-radius:50%;background:#fff;border:9px solid var(--ink)}
+.film{border:3px solid var(--ink);background:none;border-radius:99px;min-height:50px;padding:0 20px;font-weight:650;white-space:nowrap}
+.film:hover{background:var(--ink);color:#fff}
+.after{background:#fff;color:var(--ink);padding:52px 48px 90px}
+.whyrow{display:grid;grid-template-columns:320px minmax(0,1fr);gap:56px;align-items:center;max-width:1120px;animation:up .6s var(--ease) both}
+@keyframes up{from{opacity:0;transform:translateY(40px)}}
+.whyrow h2{font-size:42px;letter-spacing:-.035em;line-height:1.05;margin-bottom:12px}.whyrow p{font-size:20px;max-width:54ch}
+.whyrow .big{background:var(--ink);color:#fff;margin-top:22px}
+.whyrow text{font-family:Geist,system-ui,sans-serif;font-size:17px;font-weight:650}
+details{margin-top:22px;max-width:1120px}summary{cursor:pointer;font-weight:650;width:max-content;padding:8px 0}
+.maths{display:grid;grid-template-columns:1fr 1fr;gap:34px;font-size:17px}.maths .f{font-size:24px;font-weight:650;margin:8px 0 4px}.maths i{font-family:Georgia,serif}
+/* every title on one sheet */
+dialog{border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;color:var(--ink);background:#fff}
+dialog .in{padding:26px 48px 70px;max-width:1366px;margin:auto}
+dialog .bar{display:flex;gap:18px;align-items:center;margin-bottom:26px}
+dialog input{flex:1;height:60px;border:0;border-bottom:5px solid var(--ink);font-size:30px;font-weight:650;letter-spacing:-.02em;min-width:0;padding:0;border-radius:0;background:none}
+dialog input:focus-visible{outline:none;border-color:#285fc5}
+dialog input::placeholder{color:#59697c}
+dialog .x{background:var(--ink);color:#fff;border:0;border-radius:99px;min-height:48px;padding:0 24px;font-weight:650}
+.cols{columns:3;column-gap:18px}
+.sub{break-inside:avoid;border-radius:16px;padding:18px 20px 14px;margin-bottom:18px;color:var(--f);background:var(--b)}
+.sub h3{font-size:25px;letter-spacing:-.025em;margin-bottom:6px}
+.sub button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 0;font-weight:550;font-size:17px}.sub button:hover{text-decoration:underline;text-underline-offset:4px}
+.label{position:fixed;left:12px;bottom:10px;z-index:9;background:#fff;color:#59697c;border:1px solid #bec9d6;border-radius:6px;padding:3px 9px;font-size:13px}
+@media(max-width:1000px){.cols{columns:2}}
+@media(max-width:760px){
+ body{font-size:16px}
+ .c-top{height:62px;padding:0 12px;gap:6px}.c-logo span+span{display:none}.c-logo span:first-child{width:34px;height:34px}.c-logo img{width:21px}.c-nav{flex:1;justify-content:space-between;gap:0}.c-nav a{font-size:15px;padding:9px 8px}
+ #find{height:calc(100dvh - 62px);min-height:640px}
+ .page{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);padding:14px 16px 8px;gap:0;align-items:start}
+ .page .draw{grid-row:1;height:262px}.words{grid-row:2}
+ .words .s{font-size:17px}.words h1{font-size:38px;margin:8px 0 16px}.big{min-height:54px;font-size:18px;padding:0 26px}.words .n{margin-top:12px;font-size:16px;max-width:none}
+ .shelf{padding:0 14px 48px}.books{height:92px}.bk{height:52px;margin-right:1px;border-radius:2px 2px 0 0}.bk.last{margin-right:4px}.shelf .cap{padding:8px 0 0;font-size:15px;gap:2px 12px;flex-wrap:wrap}.shelf .cap span{order:3;flex:1 0 100%}.shelf .cap button{min-height:44px;padding:0 16px}
+ .stage{display:block;height:auto;min-height:0;padding-bottom:0}
+ .tell{padding:4px 16px 0}.tell h1{font-size:31px;margin:0 0 12px}.nums b{font-size:48px}.nums{gap:0 18px;font-size:15.5px}.nums .w{min-width:200px;padding:8px 14px 10px;margin-top:-8px}
+ .say{font-size:18px;margin-top:10px;max-width:none;min-height:3.9em}
+ .wheel{height:300px}.wheel svg{top:0;height:100%}
+ .drive{padding:6px 16px 52px;flex-wrap:wrap;gap:4px 14px}.road{flex:1 0 100%;order:2}.drive label{flex:1;order:0}.film{min-height:48px;padding:0 14px;font-size:15px;order:1}
+ .after{padding:34px 16px 80px}.whyrow{grid-template-columns:1fr;gap:18px}.whyrow svg{max-width:270px}.whyrow h2{font-size:32px}.whyrow p{font-size:18px}.maths{grid-template-columns:1fr}
+ dialog .in{padding:16px 14px 70px}dialog input{font-size:22px}.cols{columns:1}.sub button{padding:9px 0}
+ .label{font-size:12px;left:6px;bottom:6px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.draw path{stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<header class="c-top"><a class="c-logo" href="../home/c.html" aria-label="Arc, home"><span><img src="../kit/arc-icon.png" alt=""></span><span>Arc</span></a>
+ <nav class="c-nav" aria-label="Main"><a href="../home/c.html">Home</a><a href="#" aria-current="page">Learn</a><a href="../map/c.html">Map</a><a href="../practise/c.html">Practise</a><a href="../studios/c.html">Studios</a></nav></header>
+<main id="find">
+ <section class="page" id="page" aria-live="polite"></section>
+ <section class="shelf"><div class="books" id="books" role="slider" tabindex="0" aria-label="Lesson" aria-valuemin="1" aria-valuemax="44"></div><div class="cap"><b id="capL"></b><span id="capR"></span><button id="openAll">All 44 lessons</button></div></section>
+</main>
+<main id="lesson" hidden>
+ <section class="stage" id="stage">
+  <div class="tell"><button class="back" id="back">← All lessons</button><h1 id="goal" tabindex="-1"></h1>
+   <div class="nums"><div><b id="real"></b>real turns a second</div><div class="w"><b id="seen"></b><span id="seenT"></span></div></div>
+   <p class="say" id="say" aria-live="polite"></p></div>
+  <div class="wheel"><svg viewBox="-320 -320 640 640" role="img" aria-label="A wheel, filmed 24 times a second">
+   <circle r="300" fill="#1b2430"/><circle r="252" fill="#f0925f"/><circle r="252" fill="none" stroke="#b9531f" stroke-width="10"/><circle r="176" fill="none" stroke="#d9692f" stroke-width="8"/>
+   <g id="rot"><rect x="-17" y="-240" width="34" height="200" rx="17" fill="#fff"/><circle cy="-276" r="13" fill="#fff"/></g><circle r="48" fill="#1b2430"/><circle r="15" fill="#d9692f"/></svg></div>
+  <div class="drive"><label for="sp">Wheel speed</label><div class="road"><input id="sp" type="range" min="0" max="30" step="0.5"></div><button class="film" id="film">Pause the film</button><button class="film" id="next" hidden>Next frame</button></div>
+ </section>
+ <section class="after" id="after"><div id="why"></div><details><summary>Show the maths</summary><div class="maths" id="maths"></div></details></section>
+</main>
+<dialog id="all" aria-label="All lessons"><div class="in"><div class="bar"><input id="q" type="search" aria-label="Find a lesson" placeholder="Type motor, diode or Fourier" autocomplete="off"><button class="x" id="close">Close</button></div><div class="cols" id="cols"></div></div></dialog>
+<div class="label">C · Big colour · Learn</div>
+<script src="../kit/data.js"></script>
+<script>
+// the kit draws waves as short straight pieces; round them off so they stay smooth when big, and keep real corners sharp
+ARC.lessons.forEach(l=>l.art=l.art.map(d=>{if(!/^M[-\d. ]+(L[-\d. ]+){9,}$/.test(d))return d;const p=d.slice(1).split("L").map(s=>s.trim().split(/\s+/).map(Number));
+ const g=p.map((q,i)=>{const a=p[i-1],b=p[i+1];if(!a||!b)return[0,0];const t=Math.atan2(b[1]-q[1],b[0]-q[0])-Math.atan2(q[1]-a[1],q[0]-a[0]);return Math.cos(t)<.45?[0,0]:[(b[0]-a[0])/6,(b[1]-a[1])/6]});
+ return"M"+p[0].join(" ")+p.slice(1).map((q,i)=>`C${[p[i][0]+g[i][0],p[i][1]+g[i][1],q[0]-g[i+1][0],q[1]-g[i+1][1],...q].map(v=>v.toFixed(2)).join(" ")}`).join("")}));
+const $=s=>document.querySelector(s),still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const HERE="sampling",solved=new Set(),I="#1b2430",Wh="#ffffff";
+// each subject: its colour, the colour of words on it, and the second colour in its pictures
+const C={"Circuits":["#285fc5",Wh,"#ffc27a"],"Electronics":["#17706f",Wh,"#ffc27a"],"Signals":["#dc6d34",I,Wh],"Machines":["#33753e",Wh,"#ffd36b"],"Power systems":["#d39c1c",I,Wh],"Power electronics":["#8a5a3c",Wh,"#ffc27a"],"Control":["#b93832",Wh,"#ffd0a8"],"Measurements":["#59697c",Wh,"#ffc27a"],"Maths":["#6c5ba8",Wh,"#ffc27a"],"Communication":["#a13c66",Wh,"#ffd0a8"],"Machine learning":["#56671f",Wh,"#ffd36b"]};
+const AREAS=Object.keys(C),L=AREAS.flatMap(a=>ARC.lessons.filter(l=>l.area===a).sort((x,y)=>x.order-y.order));
+const paint=a=>{const[b,f,s]=C[a],r=document.documentElement.style;r.setProperty("--bg",b);r.setProperty("--fg",f);r.setProperty("--soft",s);r.setProperty("--rim",f===Wh?"1.5px":"0px")};
+let n=L.findIndex(l=>l.id===HERE),first=true;
+
+/* ---------- finding ---------- */
+$("#books").innerHTML=L.map((l,i)=>`<i class="bk${L[i+1]&&L[i+1].area!==l.area?" last":""}" style="background:${C[l.area][0]}"></i>`).join("");
+const bks=[...document.querySelectorAll(".bk")];
+function flip(i,dir){i=Math.max(0,Math.min(43,i));const l=L[i],d=dir??Math.sign(i-n);n=i;paint(l.area);
+ bks.forEach((b,k)=>{const g=Math.abs(k-i);b.style.transform=g?g===1?"scaleY(1.22)":g===2?"scaleY(1.08)":"":"scaleY(1.6)"});
+ const run=still?"":`<circle class="run" r="2.1"><animateMotion dur="3.6s" begin=".8s" repeatCount="indefinite" path="${l.art[0]}"/></circle>`;
+ $("#page").style.setProperty("--dir",d||1);
+ $("#page").innerHTML=`<div class="words${first?" now":""}"><p class="s">${l.title}</p><h1>${l.question}</h1>${l.id===HERE?`<button class="big" data-open>${solved.has(HERE)?"Open it again":"Open this lesson"}</button>`:`<button class="big" data-jump>Go to Sampling</button><p class="n">Only this card is ready in this preview. Sampling and false waves is the lesson that works.</p>`}</div><svg class="draw${first?" now":""}" viewBox="2 2 60 40" aria-hidden="true">${l.art.map((p,k)=>`<path pathLength="1" class="${k?"two":""}" d="${p}"/>`).join("")}${run}</svg>`;
+ $(".run")&&($(".run").style.opacity=0,setTimeout(()=>{const r=$(".run");r&&(r.style.opacity=1)},850));
+ $("#capL").textContent=l.area;$("#capR").textContent=`${l.covers} · ${l.minutes} min`;
+ const b=$("#books");b.setAttribute("aria-valuenow",i+1);b.setAttribute("aria-valuetext",`${l.title}, ${l.area}`);first=false}
+$("#page").onclick=e=>{if(e.target.closest("[data-open]"))location.hash="start";if(e.target.closest("[data-jump]"))flip(L.findIndex(l=>l.id===HERE))};
+{const b=$("#books");let on=false;const at=e=>{let k=0,m=1e9;bks.forEach((x,i)=>{const r=x.getBoundingClientRect(),g=Math.abs(e.clientX-r.left-r.width/2);if(g<m){m=g;k=i}});if(k!==n)flip(k)};
+ b.onpointerdown=e=>{on=true;b.setPointerCapture(e.pointerId);at(e)};b.onpointermove=e=>{if(on)at(e)};b.onpointerup=b.onpointercancel=()=>on=false;
+ const p=$("#page");let x0=null;p.onpointerdown=e=>{if(!e.target.closest("button"))x0=e.clientX};addEventListener("pointerup",e=>{if(x0==null)return;const d=e.clientX-x0;x0=null;if(Math.abs(d)>50)flip(n-Math.sign(d))})}
+addEventListener("keydown",e=>{if($("#find").hidden||$("#all").open||e.target.matches("input"))return;const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();flip(n+d)}});
+function sheet(){const q=$("#q").value.trim().toLowerCase().split(/\s+/).filter(Boolean),hit=L.filter(l=>q.every(w=>[l.title,l.question,l.covers,l.area,...l.courses].join(" ").toLowerCase().includes(w)));
+ $("#cols").innerHTML=AREAS.map(a=>{const s=hit.filter(l=>l.area===a);return s.length?`<section class="sub" style="--b:${C[a][0]};--f:${C[a][1]}"><h3>${a}</h3>${s.map(l=>`<button data-id="${l.id}">${l.title}${solved.has(l.id)?" (solved)":""}</button>`).join("")}</section>`:""}).join("")||"<p>No lesson has those words. Try a shorter word.</p>"}
+$("#openAll").onclick=()=>{$("#q").value="";sheet();$("#all").showModal();$("#q").focus()};$("#close").onclick=()=>$("#all").close();$("#q").oninput=sheet;
+$("#cols").onclick=e=>{const b=e.target.closest("[data-id]");if(b){$("#all").close();location.hash="";flip(L.findIndex(l=>l.id===b.dataset.id))}};
+
+/* ---------- lesson: a wheel filmed at 24 frames a second ---------- */
+const FPS=24;let f=3,ang=0,last=0,play=!still,round=0,won=false,used=false;
+const alias=x=>{const a=x-FPS*Math.round(x/FPS);return Math.abs(a)<1e-9?0:a};
+const GO=["Make the wheel spin backwards on film.","Now make it stand still on film, while it keeps turning."];
+const fmt=x=>String(+x.toFixed(1));
+function tell(){const a=alias(f),flick=Math.abs(Math.abs(a)-12)<.01;let t,ok=false;
+ if(round===0){ok=a<0&&a>=-5&&!flick;t=ok?`Got it. The wheel never changed direction. Only the film did.`:f===0?"It has stopped. It still has to go backwards.":flick?"Half a turn between frames. You cannot tell which way it goes.":a<0?"It has flipped! It is still too quick to follow. A little faster.":f>=24?(a?"Too far. It creeps forwards again.":"Frozen. You went just past backwards."):used?"The film still tells the truth. Slower will not turn it round. Try faster.":"A film is 24 pictures a second. So far it tells the truth."}
+ else{ok=f===24;t=ok?"Frozen, at 24 turns every second.":f===0?"This one really has stopped. Keep it turning.":a<0&&a>-5?`Creeping backwards. You are close.`:a>0&&f>24?"Forwards again. You went past it.":flick?"Half a turn between frames.":"Not still yet."}
+ return{t,ok,a,flick}}
+function draw(){const{t,ok,a,flick}=tell();$("#sp").value=f;$("#sp").style.setProperty("--p",`calc(28px + (100% - 56px) * ${f/30})`);$("#sp").setAttribute("aria-valuetext",`${fmt(f)} turns a second. ${t}`);
+ $("#real").textContent=fmt(f);$("#seen").textContent=flick?"?":fmt(Math.abs(a));$("#seenT").textContent=flick?"on film, either way":a===0?(f?"on film, standing still":"on film"):a<0?"on film, backwards":"on film, forwards";$("#say").textContent=t;
+ const k=Math.round(f/FPS);$("#maths").innerHTML=`<div><p class="f"><i>f</i><sub>seen</sub> = <i>f</i> − 24<i>k</i> = ${fmt(f)} − ${24*k} = ${fmt(a).replace("-","−")}</p><p>The film cannot tell the difference between ${fmt(f)} turns and ${fmt(f)} turns less any whole 24. Your eye picks the slowest one. This is called aliasing.</p></div><div><p class="f">24 &gt; 2<i>f</i></p><p>The film is honest only when it takes more than two frames per turn. Here that means below 12 turns a second.</p></div>`;
+ if(won)mini()}
+const arc=(r,a)=>{const p=d=>[r*Math.sin(d*Math.PI/180),-r*Math.cos(d*Math.PI/180)],[x,y]=p(a),s=a<0?0:1;return`M0 ${-r}A${r} ${r} 0 ${Math.abs(a)>180?1:0} ${s} ${x.toFixed(1)} ${y.toFixed(1)}`};
+const head=(r,a,c)=>{const s=a<0?-1:1;return`<path transform="rotate(${a}) translate(0 ${-r})" d="M${-13*s} -11L${3*s} 0L${-13*s} 11Z" fill="${c}"/>`};
+function mini(){const el=$("#mini");if(!el)return;const t=f/FPS*360,a=alias(f)*15,big=Math.min(t,359.9);
+ el.innerHTML=`<circle r="118" fill="#fde9de" stroke="#1b2430" stroke-width="9"/><g transform="rotate(0)"><path d="M0 -24V-104" stroke="#1b2430" stroke-width="13" stroke-linecap="round"/></g><path transform="rotate(${t%360})" d="M0 -24V-104" stroke="#d9692f" stroke-width="13" stroke-linecap="round"/><circle r="15" fill="#1b2430"/>
+ ${t>8?`<path d="${arc(62,big-12)}" fill="none" stroke="#1b2430" stroke-width="5"/>${head(62,big-12,"#1b2430")}`:""}${Math.abs(a)>8&&Math.abs(a)<179?`<path d="${arc(142,a*.86)}" fill="none" stroke="#d9692f" stroke-width="7"/>${head(142,a*.86,"#d9692f")}`:""}`;
+ $("#miniT").textContent=f===24?"One full turn between frames, so every frame looks the same.":`Between two frames it really turns ${Math.round(t)}°. Your eye sees ${Math.round(Math.abs(a))}°${a<0?" the other way":""}.`}
+function set(x){f=Math.max(0,Math.min(30,Math.round(x*2)/2));used=true;draw()}
+function commit(){if(!tell().ok||won)return;won=true;
+ $("#why").innerHTML=`<div class="whyrow"><div><svg viewBox="-165 -165 330 330" id="mini" role="img" aria-label="The wheel in two frames, one after the other"></svg></div><div>${round===0?`<h2>Your eye takes the short way</h2><p>A film is 24 still pictures a second. You never see the turning in between.</p>`:`<h2>One full turn, every frame</h2><p>Every picture catches the wheel in the same place. The film misses the turn completely.</p>`}<p id="miniT" style="font-weight:650;margin-top:10px"></p><button class="big" id="on">${round===0?"Now make it stand still":"Back to all lessons"}</button></div></div>`;
+ mini();$("#on").onclick=()=>{if(round===0)start(1);else{solved.add(HERE);location.hash=""}};
+ setTimeout(()=>{if(won)scrollTo({top:Math.min(390,innerHeight*.45)+(innerWidth<=760?160:0),behavior:still?"auto":"smooth"})},1500)}
+function start(r){round=r;won=false;if(r===0){f=3;used=false}$("#goal").textContent=GO[r];$("#why").innerHTML="";draw();scrollTo({top:0,behavior:still?"auto":"smooth"})}
+$("#sp").oninput=e=>set(+e.target.value);$("#sp").onchange=commit;
+{const s=$("#stage");let x=null,b=0;s.onpointerdown=e=>{if(e.target.closest("button,input,label"))return;x=e.clientX;b=f;if(e.pointerType!=="touch")s.setPointerCapture(e.pointerId)};s.onpointermove=e=>{if(x!=null)set(b+(e.clientX-x)/Math.min(innerWidth,1100)*30)};s.onpointerup=()=>{if(x!=null){x=null;commit()}};s.onpointercancel=()=>x=null}
+const frame=()=>{ang=(ang+f/FPS*360)%360;$("#rot").setAttribute("transform",`rotate(${ang.toFixed(2)})`)};
+function film(){$("#film").textContent=play?"Pause the film":"Play the film";$("#next").hidden=play}
+$("#film").onclick=()=>{play=!play;film()};$("#next").onclick=frame;
+function loop(t){if(!$("#lesson").hidden&&play){const k=Math.floor(t*FPS/1000);if(k!==last){if(k-last>4)last=k-1;while(last<k){frame();last++}}}requestAnimationFrame(loop)}
+// a link such as learn/a.html#pid-knobs asks for one lesson
+const asked=()=>{const id=decodeURIComponent(location.hash.slice(1));return L.some(l=>l.id===id)?id:null};
+function route(){const on=location.hash==="#start";$("#find").hidden=on;$("#lesson").hidden=!on;scrollTo(0,0);if(on){n=L.findIndex(l=>l.id===HERE);paint("Signals");ang=0;start(0);film();$("#goal").focus({preventScroll:true})}else{const id=asked();flip(id?L.findIndex(l=>l.id===id):n,1)}}
+$("#back").onclick=()=>location.hash="";addEventListener("hashchange",route);route();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

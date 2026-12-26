@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arc · Compare the designs</title>
+<link rel="icon" href="kit/arc-icon.png">
+<style>
+@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url("kit/fonts/geist-latin-wght-normal.woff2") format("woff2")}
+*,*::before,*::after{box-sizing:border-box}
+:root{--blue:#285fc5;--line:#d5dde6;--quiet:#59697c;--tint:#e8efff}
+html{scroll-padding-top:120px}
+body{margin:0;min-height:100dvh;background:#f4f6f8;color:#1b2430;font-family:Geist,system-ui,sans-serif;font-size:15px;line-height:1.45}
+body.over{overflow:hidden}
+button,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border:1px solid #bec9d6;border-radius:8px;background:#fff;color:#1b2430;text-decoration:none;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#59697c}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.main:hover{background:#1f4fa8}
+
+.top{max-width:1500px;margin:0 auto;padding:28px 24px 16px;display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;justify-content:space-between}
+.top h1{margin:0;font-size:34px;letter-spacing:-.025em;line-height:1.1;font-weight:650}
+.top p{margin:8px 0 0;color:#465568;max-width:62ch}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+
+.grid{max-width:1500px;margin:0 auto;padding:0 24px 88px}
+.heads,.row{display:grid;grid-template-columns:168px repeat(4,minmax(0,1fr));gap:16px}
+.heads{position:sticky;top:0;z-index:5;background:#f4f6f8;padding:10px 0;border-bottom:1px solid var(--line)}
+.heads b{display:block;font-weight:600}
+.heads span{color:var(--quiet);font-size:13px}
+.heads.later{margin-top:36px}
+.when{display:none}
+.row{padding:20px 0;border-bottom:1px solid var(--line)}
+.about h2{margin:0;font-size:20px;letter-spacing:-.01em;font-weight:600}
+.about p{margin:2px 0 10px;font-size:13px;color:var(--quiet);min-height:19px}
+.about textarea{display:block;width:100%;height:92px;resize:vertical;border:1px solid #778597;border-radius:8px;padding:8px 10px;background:#fff;font-size:14px}
+.about textarea::placeholder{color:var(--quiet)}
+
+.card{min-width:0}
+.pic{position:relative;display:block;aspect-ratio:1366/850;border-radius:10px;overflow:hidden;background:#e9eef4;box-shadow:0 0 0 1px var(--line);text-decoration:none;color:#465568}
+.pic:hover{box-shadow:0 0 0 2px #778597}
+.pic:focus-visible{outline-offset:4px}
+.card.fav .pic{box-shadow:0 0 0 3px var(--blue)}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.pic iframe{position:absolute;left:0;top:0;width:1366px;height:850px;border:0;transform-origin:0 0;pointer-events:none;opacity:0;transition:opacity .25s;background:#fff}
+.pic iframe.on{opacity:1}
+.pic .msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:8px;font-size:14px}
+.under{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px}
+.under .name{display:none;font-weight:600;font-size:14px}
+.tog{min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:14px;color:#465568;cursor:pointer;white-space:nowrap}
+.tog:hover{border-color:#59697c}
+.tog[aria-pressed=true]{border-color:#9db8ea;background:var(--tint);color:#1d47a3;font-weight:600}
+.tog[aria-pressed=true]::before{content:"";display:inline-block;width:10px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-3px) rotate(-45deg);margin-right:7px}
+
+.pickbar{position:fixed;z-index:8;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:#1b2430;color:#fff;border-radius:10px;padding:10px 10px 10px 18px;max-width:calc(100vw - 32px)}
+.pickbar .btn{min-height:34px}
+.said{position:fixed;z-index:30;right:20px;bottom:20px;background:#1b2430;color:#fff;border-radius:10px;padding:12px 18px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.said.on{opacity:1;transform:none}
+.label{position:fixed;left:0;bottom:0;z-index:4;font-size:12px;color:#465568;background:#fff;border:1px solid var(--line);border-width:1px 1px 0 0;border-radius:0 7px 0 0;padding:4px 10px}
+
+.view{position:fixed;inset:0;z-index:20;background:#dfe5ec;display:flex;flex-direction:column}
+.bar{flex:none;min-height:54px;display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fff;border-bottom:1px solid #bec9d6}
+.bar .title{font-weight:600;margin-left:4px;white-space:nowrap}
+.bar .gap{flex:1}
+.seg{display:inline-flex;border:1px solid #bec9d6;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{min-height:36px;padding:0 12px;border:0;border-left:1px solid var(--line);background:none;cursor:pointer;color:#465568;white-space:nowrap}
+.seg button:first-child{border-left:0}
+.seg button:hover{background:#f4f6f8}
+.seg button:focus-visible{outline-offset:-3px}
+.seg button[aria-pressed=true]{background:var(--tint);color:#1d47a3;font-weight:600}
+.panes{flex:1;min-height:0;display:flex;gap:10px}
+.pane{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff}
+.side .panes{padding:10px}
+.side .pane{border-radius:10px;overflow:hidden}
+.pane header{flex:none;display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid var(--line)}
+.pane select{flex:1;min-width:0;min-height:38px;border:1px solid #778597;border-radius:8px;background:#fff;padding:0 8px;font-weight:600}
+.room{position:relative;flex:1;min-height:0;overflow:auto;background:#e9eef4}
+.room.live{overflow:hidden}
+.room iframe{position:absolute;top:0;border:0;background:#fff;transform-origin:0 0}
+.room img{display:block;width:100%;max-width:1366px;margin:0 auto}
+.room p{margin:0;padding:48px 20px;text-align:center;color:#465568}
+
+@media(max-width:900px){
+ .heads{display:none}.about .when{display:block;margin-bottom:0;font-size:14px;color:#465568}
+ .top{padding:22px 16px 12px}.top h1{font-size:28px}
+ .grid{padding:0 16px 88px}
+ .row{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+ .about{grid-column:1/-1}
+ .about textarea{height:60px}
+ .under{flex-wrap:wrap}.under .name{display:block;width:100%}
+ .tog{padding:0 8px;font-size:13px}
+ .long{display:none}
+ .size,.bar .title{display:none}
+ .bar{padding:8px 10px;gap:8px}
+ .seg button{padding:0 11px}
+}
+@media(max-width:1240px){.bar .title{display:none}}
+@media(max-width:700px){.side .panes{flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="compare-page">
+ <header class="top">
+  <div>
+   <h1>Which Arc do you like?</h1>
+   <p>Each row is one page of the site. Click a picture to open it and use it. Mark the one you like best in each row.</p>
+  </div>
+  <div class="acts">
+   <a class="btn" href="small-ideas/index.html">Ten small ideas</a>
+   <button class="btn" id="openSide">Side by side</button>
+   <button class="btn main" id="copy">Copy my choices</button>
+  </div>
+ </header>
+ <main class="grid" id="grid">
+  <div class="heads" aria-hidden="true"><div></div>
+   <div><b>Today</b><span>What the site looks like now</span></div>
+   <div><b>A · Live wire</b><span>Today's look, brought to life</span></div>
+   <div><b>B · Lab bench</b><span>Scopes, dials and switches</span></div>
+   <div><b>C · Big colour</b><span>One big moving picture</span></div>
+  </div>
+ </main>
+ <div class="label">Compare the designs</div>
+</div>
+<div class="pickbar" id="pickbar" hidden><span id="picktext"></span><button class="btn" id="pickoff">Cancel</button></div>
+<div id="over"></div>
+<div class="said" id="said" role="status"></div>
+<script>
+(() => {
+const PAGES = [["home","Home"],["map","Map"],["learn","Learn"],["studios","Studios"],["practise","Practise"]];
+const LOOKS = [["today","Today"],["a","A · Live wire"],["b","B · Lab bench"],["c","C · Big colour"]];
+const LANDING = [["d","D · Pop out"],["e","E · Follow the spark"],["f","F · Take it apart"],["g","G · The machine"]]; // for later: its own four looks, no "today"
+const looksOf = (p) => p === "landing" ? LANDING : LOOKS;
+const pageName = Object.fromEntries(PAGES), lookName = Object.fromEntries([...LOOKS, ...LANDING]);
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const file = (p, l) => l === "today" ? `kit/now/${p}.png` : `${p}/${l}.html`;
+const full = (p, l) => `${pageName[p]} · ${lookName[l].replace(" · ", " ")}`;
+
+// ---- what the owner chose (kept in this browser)
+const KEY = "arc-design-choices";
+let saved = { fav: {}, note: {}, ideas: [] };
+const load = () => { try { saved = Object.assign({ fav: {}, note: {}, ideas: [] }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+load();
+
+// ---- is a mock-up there yet? fetch over http; a script tag as the probe for files opened by double-click
+const state = {}; // "home/a" -> true | false
+let sawError = false;
+window.addEventListener("error", (e) => { if (/\/[a-g]\.html/.test(e.filename || "") || /^Script error/.test(e.message || "")) { sawError = true; e.preventDefault(); } }, true);
+function probe(id) {
+  const url = `${id}.html?look=${Date.now()}`;
+  if (location.protocol.startsWith("http"))
+    return fetch(url, { cache: "no-store" }).then((r) => r.ok ? r.text() : "").then((t) => t.trim().length > 200 && !t.includes('id="compare-page"')).catch(() => false);
+  return new Promise((done) => {
+    const s = document.createElement("script"); sawError = false;
+    s.onload = () => { s.remove(); done(sawError); };   // a page is not a script, so a page with content always complains
+    s.onerror = () => { s.remove(); done(false); };
+    s.src = url; document.head.append(s);
+  });
+}
+async function probeAll() {
+  for (const [p] of PAGES) for (const [l] of looksOf(p)) {
+    if (l === "today") continue;
+    const id = `${p}/${l}`; if (state[id]) continue;
+    state[id] = await probe(id); paint(id);
+  }
+  queueLive();
+}
+
+// ---- the grid
+const grid = $("#grid");
+for (const [p, name] of PAGES) {
+  if (p === "landing") grid.insertAdjacentHTML("beforeend", `<div class="heads later" aria-hidden="true"><div><b>For later</b><span>When there is an app</span></div><div><b>D · Pop out</b><span>Arc comes out of the page</span></div><div><b>E · Follow the spark</b><span>Scroll from power station to laptop</span></div><div><b>F · Take it apart</b><span>A laptop opens into layers</span></div><div><b>G · The machine</b><span>A 3D motor you can turn</span></div></div>`);
+  const row = document.createElement("section"); row.className = "row"; row.dataset.page = p; row.setAttribute("aria-label", name);
+  row.innerHTML = `<div class="about"><h2>${name}</h2>${p === "landing" ? `<p class="when">For later, when there is an app.</p>` : ""}<p class="state"></p><label class="vh" for="note-${p}">Note about ${name}</label><textarea id="note-${p}" placeholder="Add a note"></textarea></div>` +
+    looksOf(p).map(([l, look]) => `<div class="card" data-id="${p}/${l}"><a class="pic" href="#view=${p}/${l}" aria-label="Open ${full(p, l)}">${l === "today"
+      ? `<img src="${file(p, l)}" alt="">` : `<span class="msg">Looking for it</span>`}</a>
+      <div class="under"><span class="name">${look}</span><button class="tog favb" aria-pressed="false" aria-label="Favourite: ${full(p, l)}">Favourite</button><button class="tog cmpb" aria-pressed="false" aria-label="Compare ${full(p, l)}">Compare</button></div></div>`).join("");
+  grid.append(row);
+  const note = $("textarea", row); note.value = saved.note[p] || "";
+  note.addEventListener("input", () => { load(); saved.note[p] = note.value; save(); });
+}
+function paint(id) {
+  const pic = $(`.card[data-id="${id}"] .pic`), msg = $(".msg", pic); if (!msg) return;
+  if (!state[id]) { msg.textContent = "Being made"; return; }
+  msg.textContent = id.startsWith("landing") ? "Moves when you point at it" : "Moves when it is in view";
+  if (!$("img", pic)) { const i = new Image(); i.alt = ""; i.onload = () => { if (i.naturalWidth > i.naturalHeight) msg.after(i); }; const n = id.replace("/", "-"); i.onerror = () => { i.onerror = null; i.src = `_shots/${n}.png`; }; i.src = `_shots/still-${n}.jpg`; }
+}
+function paintFavs() {
+  for (const [p] of PAGES) {
+    const f = saved.fav[p];
+    for (const c of $$(`.row[data-page="${p}"] .card`)) { const on = c.dataset.id === `${p}/${f}`; c.classList.toggle("fav", on); $(".favb", c).setAttribute("aria-pressed", on); }
+    $(`.row[data-page="${p}"] .about .state`).textContent = f ? `You like ${lookName[f].replace(" · ", " ")}` : "Nothing chosen yet";
+  }
+}
+function setFav(p, l) { load(); if (saved.fav[p] === l) delete saved.fav[p]; else saved.fav[p] = l; save(); paintFavs(); }
+paintFavs();
+
+let picked = null;
+function paintPick() {
+  for (const b of $$(".cmpb")) b.setAttribute("aria-pressed", b.closest(".card").dataset.id === picked);
+  $("#pickbar").hidden = !picked;
+  if (picked) $("#picktext").textContent = `${full(...picked.split("/"))}. Now press Compare on one more.`;
+}
+grid.addEventListener("click", (e) => {
+  const c = e.target.closest(".card"); if (!c) return; const id = c.dataset.id;
+  if (e.target.closest(".favb")) setFav(...id.split("/"));
+  else if (e.target.closest(".cmpb")) {
+    if (picked === id) picked = null; else if (picked) { const a = picked; picked = null; location.hash = `side=${a},${id}`; } else picked = id;
+    paintPick();
+  }
+});
+$("#pickoff").onclick = () => { picked = null; paintPick(); };
+
+// ---- live previews: one row at a time, so never more than three pages run. Landing pages are 3D: one at a time
+let liveRow = null, wish = null, wishCard = null, timer = 0;
+const rows = $$(".row");
+function nearest() { const mid = innerHeight / 2; return rows.reduce((a, b) => { const d = (r) => { const q = r.getBoundingClientRect(); return Math.abs((q.top + q.bottom) / 2 - mid); }; return d(b) < d(a) ? b : a; }); }
+const onScreen = (r) => { const q = r.getBoundingClientRect(); return q.bottom > 60 && q.top < innerHeight - 40; };
+function queueLive(ms = 220) { clearTimeout(timer); timer = setTimeout(goLive, ms); }
+function goLive() {
+  const want = document.hidden || $("#over").firstChild ? null : (wish && onScreen(wish) ? wish : nearest());
+  if (want !== liveRow) { $$(".pic iframe").forEach((f) => f.remove()); liveRow = want; }
+  if (!want) return;
+  let cards = $$(".card", want);
+  if (want.dataset.page === "landing") {
+    const ready = cards.filter((c) => state[c.dataset.id]); cards = ready.length ? [ready.includes(wishCard) ? wishCard : ready.find((c) => $("iframe", c)) || ready[0]] : [];
+    $$(".pic iframe", want).forEach((f) => { if (f.closest(".card") !== cards[0]) f.remove(); });
+  }
+  for (const c of cards) {
+    const id = c.dataset.id, pic = $(".pic", c);
+    if (!state[id] || $("iframe", pic)) continue;
+    const f = document.createElement("iframe"); f.tabIndex = -1; f.inert = true; f.title = ""; f.setAttribute("aria-hidden", "true");
+    f.style.transform = `scale(${pic.clientWidth / 1366})`;
+    f.onload = () => f.classList.add("on"); f.src = `${id}.html`; pic.append(f);
+  }
+}
+addEventListener("scroll", () => { wish = null; queueLive(); }, { passive: true });
+addEventListener("resize", () => { $$(".pic iframe").forEach((f) => f.style.transform = `scale(${f.parentNode.clientWidth / 1366})`); fit(); queueLive(); });
+document.addEventListener("visibilitychange", () => { queueLive(); if (!document.hidden) { load(); probeAll(); } });
+for (const r of rows) for (const ev of ["pointerover", "focusin"]) r.addEventListener(ev, (e) => { const c = e.target.closest(".card"); if (wish !== r || (c && c !== wishCard)) { wish = r; wishCard = c || wishCard; queueLive(280); } });
+
+// ---- full size, and side by side
+const over = $("#over"); let size = innerWidth < 700 ? "phone" : "computer", back = null;
+const ok = (id) => { const [p, l] = (id || "").split("/"); return pageName[p] && looksOf(p).some(([k]) => k === l) ? [p, l] : null; };
+function fill(room, id) {
+  room.textContent = ""; room.classList.remove("live"); const [p, l] = id.split("/");
+  if (l === "today") { const i = new Image(); i.src = file(p, l); i.alt = `Today's ${pageName[p]} page, as a picture`; room.append(i); return; }
+  if (state[id] === false) { room.innerHTML = "<p>Being made. Reload to look again.</p>"; return; }
+  const f = document.createElement("iframe"); f.title = full(p, l); f.src = `${id}.html`; room.classList.add("live"); room.append(f); fit();
+}
+function fit() {
+  for (const f of $$(".room iframe")) {
+    const W = f.parentNode.clientWidth, H = f.parentNode.clientHeight, side = !!f.closest(".side");
+    const w = size === "phone" && innerWidth >= 700 ? 390 : side && size === "computer" ? Math.max(W, 1366) : W, k = Math.min(1, W / w);
+    f.style.width = w + "px"; f.style.height = H / k + "px"; f.style.transform = `scale(${k})`; f.style.left = Math.max(0, (W - w * k) / 2) + "px";
+  }
+}
+const sizer = () => `<div class="seg size" role="group" aria-label="Screen size"><button data-size="computer" aria-pressed="${size === "computer"}">Computer</button><button data-size="phone" aria-pressed="${size === "phone"}">Phone</button></div>`;
+const backB = `<button class="btn" data-back>Back<span class="long">&nbsp;to all designs</span></button>`;
+function show() {
+  const h = decodeURIComponent(location.hash.slice(1)), was = !!over.firstChild; over.textContent = "";
+  const v = h.startsWith("view=") && ok(h.slice(5)), s = h.startsWith("side=") && h.slice(5).split(",").map(ok);
+  const sideOk = s && s.length === 2 && s[0] && s[1];
+  document.body.classList.toggle("over", !!(v || sideOk)); $("#compare-page").inert = !!(v || sideOk); $("#pickbar").hidden = !picked || !!(v || sideOk);
+  if (!v && !sideOk) { if (was && back) (back.isConnected ? back : document.body).focus({ preventScroll: true }); goLive(); return; }
+  if (!was) back = document.activeElement;
+  const box = document.createElement("div"); over.append(box);
+  goLive(); // stops the small previews
+  if (v) {
+    const [p, l] = v; box.className = "view";
+    box.innerHTML = `<div class="bar">${backB}<span class="title">${pageName[p]}</span><div class="seg" role="group" aria-label="Which design">${looksOf(p).map(([k, n]) => `<button data-look="${k}" aria-pressed="${k === l}" aria-label="${n}">${k === "today" ? n : `${n[0]}<span class="long">${n.slice(1)}</span>`}</button>`).join("")}</div><span class="gap"></span>${l === "today" ? "" : sizer()}<button class="tog favb" aria-pressed="${saved.fav[p] === l}" aria-label="Favourite: ${full(p, l)}">Favourite</button></div><div class="panes"><div class="room" style="flex:1"></div></div>`;
+    fill($(".room", box), `${p}/${l}`);
+    $(".favb", box).onclick = (e) => { setFav(p, l); e.currentTarget.setAttribute("aria-pressed", saved.fav[p] === l); };
+    box.addEventListener("click", (e) => { const b = e.target.closest("[data-look]"); if (b) { swap(`view=${p}/${b.dataset.look}`); $(`[data-look="${b.dataset.look}"]`).focus(); } });
+  } else {
+    const ids = s.map((x) => x.join("/")); box.className = "view side";
+    const opts = (id) => PAGES.map(([p, n]) => `<optgroup label="${n}">${looksOf(p).map(([l]) => `<option value="${p}/${l}"${id === `${p}/${l}` ? " selected" : ""}>${full(p, l)}</option>`).join("")}</optgroup>`).join("");
+    box.innerHTML = `<div class="bar">${backB}<span class="title">Side by side</span><span class="gap"></span>${sizer()}</div><div class="panes">${ids.map((id, i) => `<section class="pane"><header><select aria-label="${i ? "Right" : "Left"} design">${opts(id)}</select><button class="tog favb">Favourite</button></header><div class="room"></div></section>`).join("")}</div>`;
+    $$(".pane", box).forEach((pane, i) => {
+      const favb = $(".favb", pane), mark = () => $$(".pane", box).forEach((q, j) => { const [p, l] = ids[j].split("/"); const b = $(".favb", q); b.setAttribute("aria-pressed", saved.fav[p] === l); b.setAttribute("aria-label", `Favourite: ${full(p, l)}`); });
+      $("select", pane).onchange = (e) => { ids[i] = e.target.value; history.replaceState(null, "", `#side=${ids.join(",")}`); fill($(".room", pane), ids[i]); mark(); };
+      favb.onclick = () => { setFav(...ids[i].split("/")); mark(); };
+      fill($(".room", pane), ids[i]); mark();
+    });
+  }
+  $("[data-back]", box).onclick = close;
+  box.addEventListener("click", (e) => { const b = e.target.closest("[data-size]"); if (!b) return; size = b.dataset.size; $$("[data-size]", box).forEach((x) => x.setAttribute("aria-pressed", x === b)); fit(); });
+  $("[data-back]", box).focus();
+}
+function swap(h) { history.replaceState(null, "", "#" + h); show(); }
+function close() { location.hash = "all"; }
+addEventListener("hashchange", show);
+addEventListener("keydown", (e) => { if (e.key === "Escape") { if (over.firstChild) close(); else if (picked) { picked = null; paintPick(); } } });
+$("#openSide").onclick = () => { const p = (liveRow || rows[0]).dataset.page; const [first, second] = looksOf(p).map(([l]) => l), f = saved.fav[p]; location.hash = `side=${p}/${first},${p}/${f && f !== first ? f : second}`; };
+
+// ---- copy
+function words() {
+  load();
+  const out = ["My choices for Arc", ""];
+  for (const [p, n] of PAGES) { const f = saved.fav[p], t = (saved.note[p] || "").trim(); out.push(`${n}: ${f ? lookName[f].replace(" · ", " ") : "not chosen"}${t ? `. Note: ${t}` : ""}`); }
+  out.push("", `Small ideas to keep: ${saved.ideas.length ? saved.ideas.join(", ") : "none marked"}`);
+  return out.join("\n");
+}
+let saidT; function say(t) { const s = $("#said"); s.textContent = t; s.classList.add("on"); clearTimeout(saidT); saidT = setTimeout(() => s.classList.remove("on"), 2600); }
+$("#copy").onclick = async () => {
+  const t = words(); let done = false;
+  try { await navigator.clipboard.writeText(t); done = true; } catch {
+    const a = document.createElement("textarea"); a.value = t; a.style.cssText = "position:fixed;top:0;opacity:0"; document.body.append(a); a.select();
+    try { done = document.execCommand("copy"); } catch {} a.remove(); $("#copy").focus();
+  }
+  if (done) say("Copied. Paste it anywhere."); else prompt("Copy this text", t);
+};
+
+show(); probeAll();
+})();
+</script>
+</body>
+</html>

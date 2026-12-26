@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practise · Arc · Lab bench</title>
+<link rel="icon" href="../kit/arc-icon.png">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root { --blue: #285fc5; --blue-ink: #1d47a3; --ink: #1b2430; --body: #465568; --mine: #a8480f; --line: #c9d3de; --glass: #f7fbfc; --grat: #d9e5ea; }
+html { background: #edf1f5; }
+body { position: relative; height: auto; min-height: 100dvh; overflow: visible; overflow-x: clip; background: #edf1f5; font-size: 16px; line-height: 1.45; }
+a { color: var(--blue-ink); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+.b-top { max-width: 1326px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 20px; }
+.b-brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; color: var(--ink); text-decoration: none; }
+.b-brand img { width: 30px; }
+.b-nav { margin-left: auto; display: flex; background: #dde4ec; border-radius: 10px; padding: 3px; }
+.b-nav a { padding: 8px 18px; border-radius: 8px; text-decoration: none; color: var(--body); font-weight: 550; }
+.b-nav a:hover { color: var(--ink); } .b-nav a[aria-current] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px #1b243026; }
+main { max-width: 1326px; margin: 0 auto; padding: 0 20px 60px; }
+.b-unit { display: grid; grid-template-columns: 262px minmax(0, 1fr) 282px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 0 #fff inset, 0 10px 24px -18px #1b243055; }
+.b-left { border-right: 1px solid var(--line); padding: 20px 16px 18px 18px; display: flex; flex-direction: column; }
+.b-left h2, .b-right h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.b-sel { position: relative; margin-top: 12px; padding-left: 104px; }
+.b-sel svg { position: absolute; left: -6px; top: 0; width: 110px; height: 100%; overflow: visible; touch-action: none; cursor: grab; }
+.b-opt { display: flex; flex-direction: column; justify-content: center; width: 100%; height: 72px; border: 0; background: none; text-align: left; padding: 0 0 0 6px; font-size: 14.5px; line-height: 1.22; color: var(--body); }
+.b-opt small { font-size: 13px; color: #59697c; font-weight: 400; } .b-opt:hover { color: var(--ink); }
+.b-opt[aria-checked=true] { color: var(--ink); font-weight: 650; }
+.b-held { margin-top: auto; padding-top: 14px; font-size: 14px; color: var(--body); }
+.b-held button { display: block; margin-top: 4px; border: 1.5px solid var(--line); background: #fff; border-radius: 9px; padding: 8px 12px; color: var(--blue-ink); font-weight: 600; text-align: left; } .b-held button:hover { border-color: var(--blue); }
+.b-mid { padding: 18px 22px 16px; min-width: 0; }
+.b-mid h2 { font-size: 26px; letter-spacing: -.02em; line-height: 1.2; font-weight: 650; margin: 0 0 12px; }
+.b-glass { background: var(--glass); border: 1.5px solid #b7c5d1; border-radius: 12px; overflow: hidden; height: 430px; }
+.b-glass svg { display: block; width: 100%; height: 100%; }
+.b-key { display: flex; flex-wrap: wrap; gap: 4px 22px; min-height: 28px; padding-top: 9px; font-size: 14.5px; color: var(--body); font-variant-numeric: tabular-nums; }
+.b-key span { display: inline-flex; align-items: center; gap: 8px; } .b-key i { width: 26px; height: 0; border-top: 3.5px solid var(--blue); border-radius: 2px; } .b-key .y { color: var(--mine); font-weight: 600; } .b-key .y i { border-color: var(--mine); border-top-style: dashed; } .b-key .r { color: var(--blue-ink); font-weight: 600; } .b-key .t i { border-color: #93a3b5; border-top-width: 2px; }
+.b-right { border-left: 1px solid var(--line); padding: 20px 20px 18px; display: flex; flex-direction: column; }
+.b-dial { width: 176px; height: 176px; margin: 10px auto 12px; touch-action: none; cursor: grab; border-radius: 50%; display: block; user-select: none; } .b-dial:active { cursor: grabbing; } .b-dial:focus-visible { border-radius: 50%; }
+.b-read { display: flex; align-items: center; border: 1.5px solid #8b9aab; border-radius: 10px; background: var(--glass); } .b-read:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px #cfddf7; }
+.b-read input { flex: 1; min-width: 0; font: 500 24px "Geist Mono", monospace; border: 0; background: none; padding: 9px 4px 9px 14px; color: var(--ink); outline: none; text-align: right; } .b-read input::placeholder { color: #66758a; font: 400 16px Geist, sans-serif; } .b-read span { padding: 0 14px 0 6px; color: var(--body); font-size: 18px; min-width: 46px; }
+.b-tip { font-size: 13.5px; color: var(--body); margin: 7px 0 12px; }
+.b-btn { border: 1px solid var(--blue-ink); background: var(--blue); color: #fff; font-weight: 600; border-radius: 10px; min-height: 46px; padding: 9px 14px; box-shadow: 0 4px 0 #1b3f8f; transition: transform .08s, box-shadow .08s; } .b-btn:hover { background: #2357b7; } .b-btn:active { transform: translateY(4px); box-shadow: 0 0 0 #1b3f8f; }
+.b-btn.soft { background: #fff; color: var(--ink); border-color: #aebbc9; box-shadow: 0 4px 0 #c5d0db; } .b-btn.soft:hover { background: #f4f7fa; } .b-btn.soft:active { box-shadow: 0 0 0 #c5d0db; }
+.b-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; } .b-btns .soft:not(.wide) { padding: 9px 4px; font-size: 15px; } .b-btns .wide { grid-column: 1 / -1; }
+.b-say { margin: 0; min-height: 0; padding: 14px 22px; border-top: 1px solid var(--line); grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; min-height: 53px; }
+.b-say b { font-weight: 650; } .b-say strong { font-size: 19px; color: var(--blue-ink); } .b-say span { color: var(--body); }
+.b-strip { list-style: none; margin: 0 26px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; overflow: hidden; transform-origin: top; } .b-strip:empty { display: none; }
+.b-strip li { padding: 14px 20px 16px; border-left: 1px solid var(--grat); } .b-strip li:first-child { border-left: 0; } .b-strip li.new { animation: feed .5s cubic-bezier(.2,.8,.3,1) both; } @keyframes feed { from { transform: translateY(-60%); opacity: 0; } }
+.b-strip p { margin: 0 0 6px; }
+.f { font-size: 17px; font-weight: 500; line-height: 2; } .f b { background: #e8efff; color: var(--blue-ink); padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+.fr { display: inline-flex; flex-direction: column; text-align: center; vertical-align: middle; line-height: 1.25; font-size: .9em; } .fr > span:first-child { border-bottom: 1.5px solid; padding: 0 5px 2px; } .fr > span:last-child { padding: 2px 5px 0; } sup, sub { font-size: .72em; line-height: 0; } .rt > span { border-top: 1.5px solid; padding: 0 2px; }
+.b-all { margin: 22px 4px 0; color: var(--body); font-size: 14.5px; } .b-all summary { cursor: pointer; color: var(--blue-ink); width: max-content; padding: 6px 0; } .b-all dl { display: grid; grid-template-columns: 150px 1fr; gap: 8px 16px; margin: 8px 0 0; } .b-all dt { font-weight: 650; color: var(--ink); } .b-all dd { margin: 0; }
+.b-tag { position: absolute; left: 12px; bottom: 10px; font-size: 12.5px; color: var(--body); background: #edf1f5; padding: 3px 8px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* drawings */
+.b-glass text { font: 500 15px Geist, sans-serif; fill: var(--ink); } .b-glass text.s { font-size: 13.5px; font-weight: 450; fill: var(--body); } .b-glass text.n { font: 500 14px "Geist Mono", monospace; } .b-glass text.q { font-size: 17px; font-weight: 650; fill: var(--blue-ink); } .b-glass text.halo { paint-order: stroke; stroke: var(--glass); stroke-width: 6px; }
+.grat { stroke: var(--grat); stroke-width: 1; fill: none; } .grat.m { stroke: #a9bcc6; } .w { stroke: #6f8096; stroke-width: 2; fill: none; } .p { stroke: var(--ink); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; } .ps { fill: var(--glass); } .dot { fill: var(--ink); }
+.tR { stroke: var(--blue); stroke-width: 3.5; fill: none; stroke-linejoin: round; } .tY { stroke: var(--mine); stroke-width: 3; fill: none; stroke-dasharray: 8 6; stroke-linejoin: round; } .tT { stroke: #93a3b5; stroke-width: 1.6; fill: none; }
+.sweep { stroke-dasharray: 1; animation: sweep 1.2s linear both; } @keyframes sweep { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.nd { transition: transform .9s cubic-bezier(.25,1.7,.45,1), opacity .3s; } .nd path { stroke-width: 3.5; stroke-linecap: round; fill: none; } .nd.y path { stroke: var(--mine); stroke-dasharray: 9 6; } .nd.r path { stroke: var(--blue); }
+@media (max-width: 1120px) { .b-unit { grid-template-columns: 1fr 282px; } .b-left { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--line); } .b-sel { max-width: 420px; } .b-held { margin-top: 0; } }
+@media (max-width: 820px) {
+  .b-top { padding: 8px 10px; gap: 8px; } .b-brand span { display: none; } .b-nav { flex: 1; justify-content: space-between; } .b-nav a { padding: 9px 8px; font-size: 15px; }
+  main { padding: 0 10px 14px; } .b-unit { display: flex; flex-direction: column; } .b-left { padding: 14px; } .b-opt { height: 52px; } .b-mid { padding: 14px 12px; } .b-mid h2 { font-size: 23px; } .b-glass { height: 440px; } .b-glass.scope { height: 320px; }
+  .b-right { border-left: 0; border-top: 1px solid var(--line); padding: 14px; } .b-right, .b-unit ~ * { order: 9; } .b-say { padding: 12px 14px; border-top: 0; display: block; } .b-say b, .b-say strong { display: block; } .b-strip { grid-template-columns: 1fr; margin: 0 12px; } .b-strip li { border-left: 0; border-top: 1px solid var(--grat); padding: 12px 14px; }
+  .b-all dl { grid-template-columns: 1fr; gap: 2px; } .b-all dd { margin-bottom: 10px; } .b-tag { position: static; padding: 0 16px 14px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="b-top">
+  <a class="b-brand" href="../home/b.html" aria-label="Arc, home"><img src="../kit/arc-icon.png" alt=""><span>Arc</span></a>
+  <nav class="b-nav" aria-label="Main"><a href="../home/b.html">Home</a><a href="../learn/b.html">Learn</a><a href="../map/b.html">Map</a><a href="b.html" aria-current="page">Practise</a><a href="../studios/b.html">Studios</a></nav>
+</header>
+<main>
+  <h1 class="sr">Practise</h1>
+  <div class="b-unit">
+    <section class="b-left" aria-labelledby="hs"><h2 id="hs">Turn to a question</h2>
+      <div class="b-sel" id="sel" role="radiogroup" aria-labelledby="hs"><svg id="knob" aria-hidden="true"></svg></div>
+      <div class="b-held" id="held" hidden>Held for later<button type="button"></button></div>
+    </section>
+    <section class="b-mid"><h2 id="ask"></h2><p class="sr" id="given"></p><div class="b-glass" id="glass"></div><div class="b-key" id="key"></div></section>
+    <form class="b-right" id="form" novalidate><h2>Set your answer</h2>
+      <svg class="b-dial" id="dial" viewBox="-100 -100 200 200" role="slider" tabindex="0" aria-label="Answer dial"></svg>
+      <div class="b-read"><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="or type it" aria-labelledby="ask" aria-describedby="given tip"><span id="unit"></span></div>
+      <p class="b-tip" id="tip"></p>
+      <div class="b-btns"><button class="b-btn wide" id="check">Check</button><button class="b-btn soft" type="button" id="step">Show a step</button><button class="b-btn soft" type="button" id="new">New numbers</button></div>
+    </form>
+    <p class="b-say" id="say" role="status"></p>
+  </div>
+  <ol class="b-strip" id="strip" aria-label="Worked steps"></ol>
+  <details class="b-all"><summary>Every question in Arc</summary><dl id="all"></dl></details>
+</main>
+<div class="b-tag">B · Lab bench · Practise</div>
+<script src="../kit/data.js"></script>
+<script>
+/* ===== Question engine: the same code in a.html, b.html and c.html ===== */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const near = (a, b, t) => Math.abs(a - b) <= t * Math.abs(b) + 1e-15;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const frac = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const root = (a) => `<span class="rt">√<span>${a}</span></span>`;
+const PRE = { p: 1e-12, n: 1e-9, u: 1e-6, "µ": 1e-6, "μ": 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
+const PLAIN = ["rpm", "%", ""]; // units that take no prefix
+const LIVE = { divider: "a", rc_charge: "a", resonance: "a", opamp_config: "a", diode_average: "a", meter_loading: "b", bridge_balance: "b", second_order_specs: "b", sampling_alias: "b", slip: "c", surge: "c", boost_ccm: "c", eigen: "c" };
+
+/* 4700 → "4.7 kΩ" */
+function fmt(v, unit = "", sig = 3) {
+  const sign = v < 0 ? "−" : ""; let a = Math.abs(v), p = "";
+  if (!PLAIN.includes(unit) && a > 0) for (const [q, m] of [["G", 1e9], ["M", 1e6], ["k", 1e3], ["", 1], ["m", 1e-3], ["µ", 1e-6], ["n", 1e-9], ["p", 1e-12]]) if (a >= m * 0.9995 || q === "p") { a /= m; p = q; break; }
+  const n = PLAIN.includes(unit) ? Math.max(sig, 4) : sig;
+  const t = a >= 10 ** n ? String(Math.round(a)) : String(+a.toPrecision(n));
+  return sign + t + (unit === "%" ? "%" : unit || p ? "\u00a0" + p + unit : "");
+}
+/* "4.7k", "10u", "4k7", "1,440", "2.4 kHz", "36 kV" → a number in the base unit */
+function parse(raw, unit = "", boxPre = "") {
+  let s = String(raw).trim().replace(/[−–]/g, "-").replace(/\s+/g, "").replace(/ohms?/i, "Ω");
+  if (!s) return { err: "Type a number first." };
+  s = /^[+-]?\d{1,3}(,\d{3})+(?!\d)/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
+  const between = s.match(/^([+-]?\d+)([pnuµμmkKMGR])(\d+)(.*)$/);
+  if (between) s = between[1] + "." + between[3] + (between[2] === "R" ? "" : between[2]) + between[4];
+  const m = s.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(.*)$/);
+  if (!m) return { err: "That is not a number yet. Try 4.7k or 0.25." };
+  const n = parseFloat(m[1]), tail = m[2], same = (a) => a.toLowerCase() === unit.toLowerCase();
+  if (tail === "") return { v: n * (PRE[boxPre] || 1) };
+  if (same(tail) || (unit === "Ω" && tail === "R") || (unit === "rpm" && /^r\/min$/i.test(tail))) return { v: n };
+  if (PRE[tail[0]] && (tail.length === 1 || same(tail.slice(1)))) return { v: n * PRE[tail[0]] };
+  return { err: unit ? `This one is in ${boxPre}${unit}.` : "This one is a plain number." };
+}
+/* New numbers, never ones where a common slip lands on the right answer. A slip is [value, hint, true if it may coincide]. */
+function make(q) {
+  let g, i = 0;
+  do { g = q.gen(); i++; } while (i < 400 && (JSON.stringify(g) === q.last || q.slips(g).some(([v, , soft]) => !soft && near(v, q.ans(g), q.apart || 0.05))));
+  q.last = JSON.stringify(g); return g;
+}
+function judge(q, g, v) {
+  const a = q.ans(g), tol = q.tol || 0.02;
+  if (near(v, a, tol)) return { ok: true };
+  for (const [sv, say] of q.slips(g)) if (near(v, sv, Math.min(0.012, tol))) return { ok: false, slip: true, say };
+  const r = v / a;
+  if (near(-r, 1, tol)) return { ok: false, slip: true, say: "Right size, wrong sign." };
+  if (!PLAIN.includes(q.unit)) for (const e of [3, 6, 9, -3, -6, -9]) if (near(r, 10 ** e, tol)) return { ok: false, slip: true, say: `The digits are right. Check the prefix: you are ${e > 0 ? "too big" : "too small"} by ${{ 3: "1000", 6: "a million", 9: "a billion" }[Math.abs(e)]}.` };
+  if (near(r, 10, tol) || near(r, 0.1, tol)) return { ok: false, slip: true, say: "The digits are right. Check where the decimal point goes." };
+  return { ok: false, slip: false, say: `${Math.abs(v) > Math.abs(a) ? "Too big" : "Too small"}. ${q.nudge}` };
+}
+/* What happens in a visit. Each look supplies view(state, why) and nothing else is shared. */
+const Arc = {
+  Q: {}, s: null, view() {}, key: "", mem: { n: 0, missed: [] },
+  load() { try { const m = JSON.parse(localStorage.getItem(this.key)); if (m && Array.isArray(m.missed)) this.mem = { n: m.n | 0, missed: m.missed.filter((x) => this.Q[x.k]) }; } catch {} },
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.mem)); } catch {} },
+  open(k, g, why = "open") { this.mem.n++; this.save(); this.s = { k, q: this.Q[k], g: g || make(this.Q[k]), val: null, text: "", status: "ask", tries: 0, step: 0, again: !!g }; this.view(this.s, why); },
+  /* live typing: the picture follows, nothing is judged */
+  type(text) { const s = this.s, p = parse(text, s.q.unit, s.q.pre); s.text = text; s.val = p.err ? null : p.v; if (s.status !== "ask") { s.status = "ask"; s.say = ""; } this.view(s, "type"); },
+  check() {
+    const s = this.s, p = parse(s.text, s.q.unit, s.q.pre);
+    if (p.err) { s.say = p.err; this.view(s, "bad"); return; }
+    s.val = p.v; const j = judge(s.q, s.g, p.v), id = JSON.stringify([s.k, s.g]), at = this.mem.missed.findIndex((m) => JSON.stringify([m.k, m.g]) === id);
+    if (j.ok) { if (s.again && !s.tries && at >= 0) this.mem.missed.splice(at, 1); s.status = "ok"; s.say = ""; }
+    else { s.tries++; if (at < 0) this.mem.missed.push({ k: s.k, g: s.g, n: this.mem.n }); else this.mem.missed[at].n = this.mem.n; this.mem.missed = this.mem.missed.slice(-6); s.status = "wrong"; s.say = j.say; }
+    this.save(); this.view(s, "check");
+  },
+  nextStep() { const s = this.s, n = s.q.steps(s.g).length; if (s.step < n) s.step++; this.view(s, "step"); },
+  /* a missed question comes back only after another one has been opened */
+  later() { const id = JSON.stringify([this.s?.k, this.s?.g]); return this.mem.missed.find((m) => m.n < this.mem.n && JSON.stringify([m.k, m.g]) !== id); },
+};
+const told = (s) => s.status === "ok" || s.step >= s.q.steps(s.g).length; // may the right value be named?
+const shown = (s) => s.status !== "ask" || told(s);                          // may the right drawing appear?
+const KIND = Object.fromEntries(window.ARC.kinds.map((k) => [k.id, k]));
+const TOPIC = Object.fromEntries(window.ARC.graph.concepts.map((c) => [c.id, c]));
+const AREAS = window.ARC.areaOrder.map((id) => ({ id, label: window.ARC.graph.lanes.find((l) => l.id === id).label, kinds: window.ARC.kinds.filter((k) => k.practice && k.topic && TOPIC[k.topic].lane === id) }));
+const ART = { divider: "loops-and-nodes", rc_charge: "charging-ringing", resonance: "spinning-arrows" };
+const artFor = (k) => (window.ARC.lessons.find((l) => (ART[k.id] ? l.id === ART[k.id] : (l.topics || []).includes(k.topic))) || {}).art || [];
+/* ===== end of the shared engine ===== */
+
+/* ---------- the four questions of this look ---------- */
+Arc.key = "arc-looks-practise-b";
+const par = (a, b) => (a * b) / (a + b);
+Arc.Q = {
+  meter_loading: {
+    name: "What a voltmeter really reads", ask: "What does the meter read?", unit: "V", apart: 0.12, nudge: "The meter sits beside R2. Combine those two first.", dial: { min: 0, max: (g) => g.E, turns: 3 },
+    gen: () => ({ E: pick([9, 10, 12, 15, 24]), R1: pick([10e3, 22e3, 47e3, 100e3, 150e3]), R2: pick([22e3, 47e3, 100e3, 150e3, 220e3]), Rm: pick([20e3, 50e3, 100e3, 200e3]) }),
+    ans: (g) => (g.E * par(g.R2, g.Rm)) / (g.R1 + par(g.R2, g.Rm)),
+    slips: (g) => [
+      [(g.E * g.R2) / (g.R1 + g.R2), "That is the voltage before the meter is joined. The meter takes some current too."],
+      [(g.E * (g.R2 + g.Rm)) / (g.R1 + g.R2 + g.Rm), "You added the meter in line with R2. It sits beside R2, so combine them in parallel."],
+      [(g.E * g.Rm) / (g.R1 + g.Rm), "You left out R2. The meter and R2 share the current."],
+      [(g.E * g.R1) / (g.R1 + par(g.R2, g.Rm)), "That is the voltage across R1. The meter is across R2."],
+      [g.E, "That is the whole supply. Some of it drops across R1."]],
+    given: (g) => `Supply ${fmt(g.E, "V")}, R1 ${fmt(g.R1, "Ω")}, R2 ${fmt(g.R2, "Ω")}. A voltmeter of ${fmt(g.Rm, "Ω")} is across R2.`,
+    steps: (g) => { const p = par(g.R2, g.Rm); return [
+      ["The meter is a resistor beside R2.", `R2 ∥ meter = ${frac(`${fmt(g.R2, "Ω")} × ${fmt(g.Rm, "Ω")}`, `${fmt(g.R2, "Ω")} + ${fmt(g.Rm, "Ω")}`)} = ${fmt(p, "Ω")}`],
+      ["That shares the supply with R1.", `share = ${frac(fmt(p, "Ω"), `${fmt(g.R1, "Ω")} + ${fmt(p, "Ω")}`)} = ${fmt(+(p / (g.R1 + p)).toPrecision(3))}`],
+      ["Take that share of the supply.", `reading = ${fmt(g.E, "V")} × ${fmt(+(p / (g.R1 + p)).toPrecision(3))} = <b>${fmt((g.E * p) / (g.R1 + p), "V")}</b>`]]; },
+    mean: (g, v) => { if (v >= g.E) return "Yours is above the supply. The needle would hit the end."; if (v <= 0) return "Yours leaves the needle at rest."; const Rp = (g.R1 * v) / (g.E - v); return Rp >= g.R2 * 0.999 ? "A meter can only pull the voltage down. Yours is at or above the voltage without a meter." : `Yours would need a meter of ${fmt(1 / (1 / Rp - 1 / g.R2), "Ω")}.`; },
+  },
+  bridge_balance: {
+    name: "Balance a bridge", ask: "Which S brings the needle to zero?", unit: "Ω", nudge: "At balance both sides split the supply in the same ratio.", dial: { min: 1, max: () => 1e6, log: true, turns: 5 },
+    gen: () => { let g; do g = { P: pick([10, 100, 1e3]), Q: pick([10, 100, 1e3]), R: pick([124, 186, 235, 312, 365, 482, 560, 748, 1270, 2340]) }; while (g.P === g.Q); return g; },
+    ans: (g) => (g.R * g.Q) / g.P,
+    slips: (g) => [
+      [(g.R * g.P) / g.Q, "Your ratio is upside down. S sits beside Q, so it is R × Q / P."],
+      [g.R, "That only balances when P and Q are equal."],
+      [(g.P * g.Q) / g.R, "Check which arms face each other: P × S = Q × R."]],
+    given: (g) => `Arms: P ${fmt(g.P, "Ω")} above Q ${fmt(g.Q, "Ω")}, R ${fmt(g.R, "Ω")} above the unknown S. 2 V across the bridge.`,
+    steps: (g) => [
+      ["The needle rests at zero when both middle points are at the same voltage.", `${frac("P", "Q")} = ${frac("R", "S")}`],
+      ["Turn that around for S.", `S = R × ${frac("Q", "P")}`],
+      ["Put the numbers in.", `S = ${fmt(g.R, "Ω")} × ${frac(fmt(g.Q, "Ω"), fmt(g.P, "Ω"))} = <b>${fmt((g.R * g.Q) / g.P, "Ω")}</b>`]],
+    off: (g, S) => 2 * (S / (g.R + S) - g.Q / (g.P + g.Q)),
+    mean: (g, v) => { if (v <= 0) return "A resistor has to be above zero."; const d = Arc.Q.bridge_balance.off(g, v); return `With yours in place the needle swings ${d > 0 ? "right" : "left"}. There are ${fmt(Math.abs(d), "V")} across it.`; },
+  },
+  second_order_specs: {
+    name: "Second-order step response", ask: "How far does it overshoot?", unit: "%", nudge: "More damping means less overshoot.", dial: { min: 0, max: () => 100, turns: 3 },
+    gen: () => ({ z: pick([0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6]), w: pick([2, 4, 5, 8, 10, 20]) }),
+    ans: (g) => 100 * Math.exp((-Math.PI * g.z) / Math.sqrt(1 - g.z * g.z)),
+    slips: (g) => { const a = Arc.Q.second_order_specs.ans(g); return [
+      [100 * Math.exp(-Math.PI * g.z), "You may have left out √(1 − ζ²) under the ζ.", true],
+      [a / 100, "That is the fraction. Multiply by 100 for percent."],
+      [100 + a, "That is the height of the peak. Overshoot is only the part above the target."],
+      [100 * Math.exp((-Math.PI * g.z) / (1 - g.z * g.z)), "The square root is missing under the ζ.", true],
+      [100 * g.z, "That is the damping itself, in percent."],
+      [100 * Math.exp(-g.z / Math.sqrt(1 - g.z * g.z)), "The π is missing in the power."]]; },
+    given: (g) => `Damping ζ is ${g.z}. Natural frequency is ${g.w} rad/s. The input steps from 0 to 1.`,
+    steps: (g) => { const r = Math.sqrt(1 - g.z * g.z), x = (Math.PI * g.z) / r, a = 100 * Math.exp(-x); return [
+      ["Only the damping matters here. The speed ω does not.", `${root("1 − ζ²")} = ${root(`1 − ${g.z}²`)} = ${+r.toPrecision(3)}`],
+      ["Find the power of e.", `${frac("πζ", root("1 − ζ²"))} = ${frac(`π × ${g.z}`, +r.toPrecision(3))} = ${+x.toPrecision(3)}`],
+      ["The first peak is this far above the target.", `100 × e<sup>−${+x.toPrecision(3)}</sup> = <b>${fmt(+a.toPrecision(3), "%")}</b>`]]; },
+    zOf: (v) => { if (v <= 0) return 1; if (v >= 100) return 0; const L = -Math.log(v / 100); return L / Math.hypot(Math.PI, L); },
+    mean: (g, v) => v < 0 ? "An overshoot cannot be below zero." : v >= 100 ? "Yours would keep swinging for ever, or worse." : v < 0.05 ? "Yours would not overshoot at all." : `Yours is what a damping of ${Arc.Q.second_order_specs.zOf(v).toFixed(2)} would do.`,
+  },
+  sampling_alias: {
+    name: "Aliasing", ask: "What frequency do the samples show?", unit: "Hz", nudge: "Take away whole sampling rates until you are within half of one.", dial: { min: 0, max: (g) => g.fs / 2, turns: 2 },
+    gen: () => { const fs = pick([1e3, 2e3, 5e3, 8e3, 10e3]), a = pick([0.1, 0.15, 0.2, 0.3, 0.35, 0.4]); return { fs, f: Math.round(fs * (pick([1, 1, 2]) + pick([-1, 1]) * a)) }; },
+    ans: (g) => Math.abs(g.f - Math.round(g.f / g.fs) * g.fs),
+    slips: (g) => { const m = g.f % g.fs, out = [
+      [g.f, `That is the real tone. Samples at ${fmt(g.fs, "Hz")} cannot show anything above ${fmt(g.fs / 2, "Hz")}.`],
+      [g.fs / 2, "That is the highest they can show, not where this tone lands."],
+      [Math.abs(g.f - g.fs / 2), "Take away the whole sampling rate, not half of it.", true]];
+      if (m > g.fs / 2) out.push([m, "That is still above half the sampling rate. Take it from the sampling rate."]);
+      if (Math.abs(g.f - g.fs) > g.fs / 2) out.push([Math.abs(g.f - g.fs), "One sampling rate is not enough here. Take away another."]);
+      return out; },
+    given: (g) => `A ${fmt(g.f, "Hz")} tone, sampled ${g.fs} times a second.`,
+    steps: (g) => { const m = Math.round(g.f / g.fs), a = Arc.Q.sampling_alias.ans(g); return [
+      ["Samples can only show up to half their own rate.", `${frac("f<sub>s</sub>", "2")} = ${fmt(g.fs / 2, "Hz")}. The tone, ${fmt(g.f, "Hz")}, is above it.`],
+      ["Find the nearest whole number of sampling rates.", `${fmt(g.f, "Hz")} ÷ ${fmt(g.fs, "Hz")} = ${+(g.f / g.fs).toPrecision(3)}, nearest is ${m}`],
+      ["The distance to it is what you see.", `| ${fmt(g.f, "Hz")} − ${m > 1 ? m + " × " : ""}${fmt(g.fs, "Hz")} | = <b>${fmt(a, "Hz")}</b>`]]; },
+    mean: (g, v) => { const r = Math.abs(v) % g.fs, a = Arc.Q.sampling_alias.ans(g); return near(r, a, 0.02) || near(g.fs - r, a, 0.02) ? "Your wave does go through the dots, but a slower one does too. The slowest is what you see." : "Your wave misses the dots."; },
+  },
+};
+
+/* ---------- drawing parts ---------- */
+const T = (x, y, t, c = "", a = "start") => `<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${t}</text>`;
+const zig = (x1, y1, x2, y2) => { const L = Math.hypot(x2 - x1, y2 - y1), a = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI, n = 6, z = Math.min(52, L * 0.62), o = (L - z) / 2, w = z / n; let d = `M0 0H${o}`; for (let i = 0; i < n; i++) d += `L${o + (i + 0.25) * w} -8L${o + (i + 0.75) * w} 8`; return `<path class="p" transform="translate(${x1} ${y1}) rotate(${a})" d="${d}L${o + z} 0H${L}"/>`; };
+const poly = (f, a, b, n) => { let d = ""; for (let i = 0; i <= n; i++) { const [x, y] = f(a + ((b - a) * i) / n); d += (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); } return d; };
+const grid = (x, y, w, h, nx, ny) => { let o = ""; for (let i = 0; i <= nx; i++) o += `<path class="grat${i === nx / 2 ? " m" : ""}" d="M${x + (w * i) / nx} ${y}v${h}"/>`; for (let i = 0; i <= ny; i++) o += `<path class="grat${i === ny / 2 ? " m" : ""}" d="M${x} ${y + (h * i) / ny}h${w}"/>`; for (let i = 0; i <= nx * 5; i++) o += `<path class="grat m" d="M${x + (w * i) / nx / 5} ${y + h / 2 - 3}v6"/>`; return o; };
+/* a moving-needle meter: 100° of scale */
+const SW = 50;
+function face(cx, cy, r, ticks, sub, title, rest = -SW) {
+  const P = (a, q) => [cx + q * Math.sin((a * Math.PI) / 180), cy - q * Math.cos((a * Math.PI) / 180)]; let o = `<path class="p" style="stroke-width:1.5" d="M${P(-SW, r)}A${r} ${r} 0 0 1 ${P(SW, r)}"/>`; const n = ticks.length - 1;
+  for (let i = 0; i <= n * sub; i++) { const a = -SW + (2 * SW * i) / (n * sub), M = i % sub === 0; o += `<path class="p" style="stroke-width:${M ? 2 : 1}" d="M${P(a, r)}L${P(a, r - (M ? 14 : 8))}"/>`; if (M) { const [x, y] = P(a, r + 15); o += T(x, y + 4, ticks[i / sub], "n", "middle"); } }
+  const nd = (c) => `<g class="nd ${c}" style="transform-origin:${cx}px ${cy}px;transform:rotate(${rest}deg);opacity:0"><path d="M${cx} ${cy}V${cy - r + 10}"/></g>`;
+  return o + T(cx, cy + 32, title, "s", "middle") + nd("r") + nd("y") + `<circle cx="${cx}" cy="${cy}" r="9" class="dot"/>`;
+}
+const turn = (c, deg, on = true) => { const n = $("#glass .nd." + c); n.style.transform = `rotate(${deg}deg)`; n.style.opacity = on ? 1 : 0; };
+const boxes = (W, H) => W > 560 ? { a: [0, 0, W * 0.46, H], b: [W * 0.46, 0, W * 0.54, H] } : { a: [0, 0, W, H * 0.5], b: [0, H * 0.5, W, H * 0.5] };
+const VIEW = {
+  meter_loading: {
+    mount(g, W, H) {
+      const { a, b } = boxes(W, H), h = Math.min(260, a[3] - 40), x = a[0] + a[2] / 2 - 128, y = a[1] + (a[3] - h) / 2, xs = x + 24, x2 = x + 134, xm = x + 226, ym = y + h / 2, yb = y + h; this.max = [10, 15, 20, 30].find((m) => m >= g.E); const n = this.max / 5, big = n > 4 ? 6 : 5, t = [...Array((this.max === 15 ? 3 : this.max === 30 ? 6 : this.max === 20 ? 4 : 5) + 1)].map((_, i, A) => (this.max / (A.length - 1)) * i);
+      const r = Math.min(b[2] / 2 / 0.95, (b[3] - 76) / 1.02, 270) , cx = b[0] + b[2] / 2 - 4, cy = Math.min(b[1] + b[3] / 2 + r * 0.55, b[1] + b[3] - 44);
+      return `<path class="w" d="M${xs} ${ym - 7}V${y}H${x2}M${xs} ${ym + 7}V${yb}H${xm}V${ym + h / 4 + 22}M${x2} ${ym}H${xm}V${ym + h / 4 - 22}"/><path class="p" d="M${xs - 16} ${ym - 6}h32M${xs - 8} ${ym + 6}h16"/>` + zig(x2, y, x2, ym) + zig(x2, ym, x2, yb) + `<circle class="p ps" cx="${xm}" cy="${ym + h / 4}" r="22"/>` + T(xm, ym + h / 4 + 6, "V", "", "middle") + `<circle class="dot" cx="${x2}" cy="${ym}" r="4"/><circle class="dot" cx="${x2}" cy="${yb}" r="4"/>` +
+        T(xs + 22, ym + 5, fmt(g.E, "V"), "halo") + T(x2 + 16, y + h / 4 + 5, `R1 ${fmt(g.R1, "Ω")}`) + T(x2 - 15, ym + h / 4 - 4, "R2", "halo", "end") + T(x2 - 15, ym + h / 4 + 14, fmt(g.R2, "Ω"), "halo", "end") + T(xm + 26, ym - 12, `meter ${fmt(g.Rm, "Ω")}`, "halo", "end") +
+        face(cx, cy, r, t.map(String), 5, "volts");
+    },
+    update(g, v, show) { const d = (u) => clamp(-SW + (2 * SW * u) / this.max, -SW - 4, SW + 5); turn("y", v === null ? -SW : d(v)); turn("r", show ? d(Arc.Q.meter_loading.ans(g)) : -SW, show); },
+  },
+  bridge_balance: {
+    mount(g, W, H) {
+      const { a, b } = boxes(W, H), q = Math.min(104, a[3] / 2 - 14), cx = a[0] + a[2] / 2 + 22, cy = a[1] + a[3] / 2, xb = cx - q - 34; const r = Math.min(b[2] / 2 / 0.95, (b[3] - 76) / 1.02, 270), mx = b[0] + b[2] / 2 - 4, my = Math.min(b[1] + b[3] / 2 + r * 0.55, b[1] + b[3] - 44);
+      return `<path class="w" d="M${cx} ${cy - q}H${xb}V${cy - 7}M${xb} ${cy + 7}V${cy + q}H${cx}M${cx - q} ${cy}H${cx + q}"/><path class="p" d="M${xb - 14} ${cy - 6}h28M${xb - 7} ${cy + 6}h14"/>` + zig(cx, cy - q, cx - q, cy) + zig(cx - q, cy, cx, cy + q) + zig(cx, cy - q, cx + q, cy) + zig(cx + q, cy, cx, cy + q) + `<circle class="p ps" cx="${cx}" cy="${cy}" r="19"/><g id="gn" style="transform-origin:${cx}px ${cy + 10}px;transition:transform .8s cubic-bezier(.25,1.7,.45,1)"><path class="p" d="M${cx} ${cy + 10}v-20"/></g>` +
+        `<path class="p" d="M${cx + 38} ${cy}h26" style="stroke:var(--glass);stroke-width:6"/><g id="sw" style="transform-origin:${cx + 38}px ${cy}px;transform:rotate(-28deg);transition:transform .18s"><path class="p" d="M${cx + 38} ${cy}h26"/></g><circle class="dot" cx="${cx + 38}" cy="${cy}" r="3.5"/><circle class="dot" cx="${cx + 64}" cy="${cy}" r="3.5"/>` +
+        [["P", g.P, -1, -1], ["Q", g.Q, -1, 1], ["R", g.R, 1, -1]].map(([n, u, sx, sy]) => T(cx + sx * (q / 2 + 14), cy + sy * (q / 2 + 12) + 5, `${n} ${fmt(u, "Ω")}`, "halo", sx < 0 ? "end" : "start")).join("") + T(cx + q / 2 + 14, cy + q / 2 + 18, "S = ?", "q halo") + T(xb - 6, cy + 30, "2 V", "s halo", "end") +
+        face(mx, my, r, ["−1", "−0.5", "0", "0.5", "1"], 5, "volts across the bridge", 0);
+    },
+    update(g, v, show, tell) { const o = Arc.Q.bridge_balance.off, d = (u) => clamp(u, -1.08, 1.08) * SW, dv = v !== null && v > 0 ? o(g, v) : 0; turn("y", show && v !== null ? d(dv) : 0, show && v !== null); turn("r", 0, show); $("#gn").style.transform = `rotate(${show && v !== null ? clamp(dv * 60, -45, 45) : 0}deg)`; $("#sw").style.transform = `rotate(${show ? 0 : -28}deg)`; $("#glass text.q").textContent = tell ? `S = ${fmt(Arc.Q.bridge_balance.ans(g), "Ω")}` : "S = ?"; },
+    idle: "Check closes the switch to the needle.",
+  },
+  second_order_specs: {
+    scope: true,
+    mount(g, W, H) { const x = 46, y = 40, w = W - 64, h = H - 82; this.b = { x, y, w, h, T: 14 / g.w }; return T(x, 26, `ζ = ${g.z}`) + T(x + 86, 26, `ω = ${g.w} rad/s`) + grid(x, y, w, h, 10, 8) + [0, 0.5, 1, 1.5, 2].map((u) => T(x - 8, y + h - (u / 2) * h + 5, u, "n", "end")).join("") + `<path class="tT" d="M${x} ${y + h}V${y + h / 2}H${x + w}"/>` + T(x + w - 4, y + h / 2 + 18, "target", "s halo", "end") + T(x + w, H - 14, `${fmt(this.b.T / 10, "s")} per square`, "s", "end") + `<g id="tr"></g>`; },
+    update(g, v, show, tell, why) {
+      const { x, y, w, h, T: E } = this.b, Y = (u) => y + h - (clamp(u, 0, 2.1) / 2) * h, X = (t) => x + (t / E) * w, resp = (z) => (t) => { if (z >= 0.999) return [X(t), Y(1 - Math.exp(-g.w * t) * (1 + g.w * t))]; const r = Math.sqrt(1 - z * z), wd = g.w * r; return [X(t), Y(1 - Math.exp(-z * g.w * t) * (Math.cos(wd * t) + (z / r) * Math.sin(wd * t)))]; }; let o = "";
+      const pk = (z) => Math.PI / (g.w * Math.sqrt(1 - z * z));
+      if (show) { const a = Arc.Q.second_order_specs.ans(g); o += `<path class="tR${why === "check" ? " sweep" : ""}" pathLength="1" d="${poly(resp(g.z), 0, E, 260)}"/><circle cx="${X(pk(g.z))}" cy="${Y(1 + a / 100)}" r="6" fill="var(--blue)"/>`; }
+      if (v !== null) { const z = Arc.Q.second_order_specs.zOf(v); o += `<path class="tY" d="${poly(resp(z), 0, E, 260)}"/>`; if (z < 0.98) o += `<circle cx="${X(pk(z))}" cy="${Y(1 + Math.min(v, 100) / 100)}" r="6" fill="var(--mine)"/>`; }
+      $("#tr").innerHTML = o;
+    },
+    idle: "Turn the dial. The trace shows what your answer would look like.",
+  },
+  sampling_alias: {
+    scope: true, N: 10,
+    mount(g, W, H) { const x = 18, y = 40, w = W - 36, h = H - 82; this.b = { x, y, w, h }; const X = (n) => x + (n / this.N) * w, Y = (u) => y + h / 2 - u * h * 0.37; let o = T(x, 26, `Tone ${fmt(g.f, "Hz")}`) + T(x + w, 26, `sampled at ${fmt(g.fs, "Hz")}`, "", "end") + grid(x, y, w, h, 10, 8) + `<path class="tT" d="${poly((n) => [X(n), Y(Math.cos((2 * Math.PI * g.f * n) / g.fs))], 0, this.N, 900)}"/><g id="tr"></g>`; for (let n = 0; n <= this.N; n++) o += `<circle class="dot" cx="${X(n)}" cy="${Y(Math.cos((2 * Math.PI * g.f * n) / g.fs))}" r="6"/>`; return o + T(x + w, H - 14, `${fmt(1 / g.fs, "s")} per square`, "s", "end"); },
+    update(g, v, show, tell, why) { const { x, y, w, h } = this.b, X = (n) => x + (n / this.N) * w, Y = (u) => y + h / 2 - u * h * 0.37, wave = (f) => poly((n) => [X(n), Y(Math.cos((2 * Math.PI * f * n) / g.fs))], 0, this.N, 900); $("#tr").innerHTML = (show ? `<path class="tR${why === "check" ? " sweep" : ""}" pathLength="1" d="${wave(Arc.Q.sampling_alias.ans(g))}"/>` : "") + (v !== null ? `<path class="tY" d="${wave(clamp(Math.abs(v), 0, g.fs * 4))}"/>` : ""); },
+    idle: "Turn the dial until your wave goes through every dot.",
+  },
+};
+
+/* ---------- selector ---------- */
+const KS = Object.keys(Arc.Q), rowH = () => (innerWidth <= 820 ? 52 : 72);
+$("#sel").insertAdjacentHTML("beforeend", KS.map((k) => `<button type="button" class="b-opt" role="radio" data-k="${k}">${KIND[k].title}<small>${AREAS.find((a) => a.kinds.includes(KIND[k])).label}</small></button>`).join(""));
+function knob() {
+  const h = rowH(), H = h * KS.length, cx = 46, cy = H / 2, i = Arc.s ? KS.indexOf(Arc.s.k) : 0, Y = (j) => h * (j + 0.5), ang = (j) => (Math.atan2(Y(j) - cy, 66) * 180) / Math.PI, svg = $("#knob"); svg.setAttribute("viewBox", `0 0 110 ${H}`);
+  if (svg.dataset.h !== String(h)) { svg.dataset.h = h; svg.innerHTML = KS.map((_, j) => { const a = (ang(j) * Math.PI) / 180; return `<path data-l="${j}" d="M${cx + 47 * Math.cos(a)} ${cy + 47 * Math.sin(a)}L104 ${Y(j)}" fill="none"/>`; }).join("") + `<circle cx="${cx}" cy="${cy}" r="40" fill="#fff" stroke="#8b9aab" stroke-width="1.5"/><g id="kp" style="transform-origin:${cx}px ${cy}px;transition:transform .28s cubic-bezier(.3,1.5,.5,1)"><circle cx="${cx}" cy="${cy}" r="32" fill="#f1f4f7" stroke="#b9c5d1"/>${[...Array(24)].map((_, n) => `<path d="M${cx + 32} ${cy}h4" stroke="#b9c5d1" transform="rotate(${n * 15} ${cx} ${cy})"/>`).join("")}<path d="M${cx + 8} ${cy}H${cx + 30}" stroke="#285fc5" stroke-width="5" stroke-linecap="round"/></g>`; }
+  $("#kp").style.transform = `rotate(${ang(i)}deg)`; $$("#knob [data-l]").forEach((p, j) => { p.setAttribute("stroke", j === i ? "#285fc5" : "#c3cedb"); p.setAttribute("stroke-width", j === i ? 2.5 : 1.5); });
+}
+const go = (k, g) => { if (k !== Arc.s.k || g) Arc.open(k, g); };
+$("#sel").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) go(b.dataset.k); };
+$("#sel").onkeydown = (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const i = (KS.indexOf(Arc.s.k) + d + KS.length) % KS.length; go(KS[i]); $(`.b-opt[data-k="${KS[i]}"]`).focus(); };
+$("#knob").onpointerdown = (e) => { const s = $("#knob"); s.setPointerCapture(e.pointerId); const mv = (ev) => { const r = s.getBoundingClientRect(), h = rowH(), a = Math.atan2(ev.clientY - (r.top + r.height / 2), Math.max(8, ev.clientX - (r.left + 46))), y = (h * KS.length) / 2 + Math.tan(a) * 66; go(KS[clamp(Math.floor(y / h), 0, KS.length - 1)]); }; mv(e); s.onpointermove = mv; s.onpointerup = s.onpointercancel = () => { s.onpointermove = null; }; };
+
+/* ---------- answer dial ---------- */
+let turnAt = 0; // position along the range, 0 to 1
+const range = () => { const { q, g } = Arc.s; return { lo: q.dial.min, hi: q.dial.max(g), log: q.dial.log, turns: q.dial.turns }; };
+const fromPos = (p) => { const r = range(); return r.log ? r.lo * (r.hi / r.lo) ** p : r.lo + p * (r.hi - r.lo); };
+const toPos = (v) => { const r = range(); return clamp(r.log ? Math.log(Math.max(v, r.lo) / r.lo) / Math.log(r.hi / r.lo) : (v - r.lo) / (r.hi - r.lo), 0, 1); };
+$("#dial").innerHTML = `<circle r="96" fill="#fff" stroke="#8b9aab" stroke-width="1.5"/><path d="M0 -96v13" stroke="#285fc5" stroke-width="5" stroke-linecap="round"/><g id="dg"><circle r="80" fill="#f1f4f7" stroke="#b9c5d1"/>${[...Array(60)].map((_, i) => `<path d="M0 -80v${i % 5 ? 7 : 13}" stroke="#7b8b9d" stroke-width="${i % 5 ? 1 : 2}" transform="rotate(${i * 6})"/>`).join("")}<circle cy="-42" r="17" fill="#fff" stroke="#b9c5d1" stroke-width="1.5"/></g>`;
+const short = (v) => { const [n, p = ""] = fmt(v, Arc.s.q.unit === "%" ? "" : Arc.s.q.unit, 3).split("\u00a0"); return n.replace("−", "-") + (Arc.s.q.unit === "%" ? "" : p.replace(Arc.s.q.unit, "")); };
+const drawDial = () => { const r = range(), d = $("#dial"); $("#dg").setAttribute("transform", `rotate(${turnAt * r.turns * 360})`); d.setAttribute("aria-valuemin", r.lo); d.setAttribute("aria-valuemax", r.hi); d.setAttribute("aria-valuenow", +fromPos(turnAt).toPrecision(3)); d.setAttribute("aria-valuetext", Arc.s.val === null ? "not set" : fmt(Arc.s.val, Arc.s.q.unit)); };
+const setPos = (p) => { turnAt = clamp(p, 0, 1); const t = short(+fromPos(turnAt).toPrecision(3)); $("#in").value = t; Arc.type(t); };
+{ const d = $("#dial"); let last = null; const ang = (e) => { const r = d.getBoundingClientRect(); return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI; };
+  d.onpointerdown = (e) => { d.setPointerCapture(e.pointerId); last = ang(e); e.preventDefault(); d.focus({ preventScroll: true }); };
+  d.onpointermove = (e) => { if (last === null) return; const a = ang(e); let k = a - last; if (k > 180) k -= 360; if (k < -180) k += 360; last = a; setPos(turnAt + k / 360 / range().turns); };
+  d.onpointerup = d.onpointercancel = () => { last = null; };
+  d.onkeydown = (e) => { const k = { ArrowRight: 0.004, ArrowUp: 0.004, ArrowLeft: -0.004, ArrowDown: -0.004, PageUp: 0.04, PageDown: -0.04 }[e.key]; if (e.key === "Enter") { e.preventDefault(); Arc.check(); return; } if (e.key === "Home" || e.key === "End") { e.preventDefault(); setPos(e.key === "End" ? 1 : 0); return; } if (k) { e.preventDefault(); setPos(turnAt + k); } }; }
+
+/* ---------- the page ---------- */
+let size = "";
+function mount() { const s = Arc.s, V = VIEW[s.k], G = $("#glass"); G.classList.toggle("scope", !!V.scope); const W = Math.round(G.clientWidth), H = Math.round(G.clientHeight); size = W + "x" + H; G.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img">${V.mount(s.g, W, H)}</svg>`; G.firstChild.setAttribute("aria-label", s.q.given(s.g)); void G.offsetWidth; }
+Arc.view = (s, why) => {
+  const { q, g } = s, V = VIEW[s.k], n = q.steps(g).length, tell = told(s), show = shown(s);
+  if (why === "open") { history.replaceState(null, "", "#" + s.k); mount(); $("#ask").textContent = q.ask; $("#given").textContent = q.given(g); $("#unit").textContent = q.unit; $("#in").value = ""; turnAt = q.dial.log ? 0.5 : 0; $("#tip").textContent = "Within 2% is right. " + (q.unit === "%" ? "12.5 works." : q.unit === "V" ? "0.5 and 500m both work." : "4.7k and 4700 both work."); $$(".b-opt").forEach((b) => { const on = b.dataset.k === s.k; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; }); knob(); }
+  if (why === "type" && s.val !== null && document.activeElement === $("#in")) turnAt = toPos(s.val);
+  drawDial(); const mine = s.status === "ok" ? null : s.val; V.update(g, mine, show, tell, why);
+  $("#key").innerHTML = (mine !== null && (show || !V.idle || V.scope) ? `<span class="y"><i></i>Yours ${fmt(mine, q.unit)}</span>` : "") + (show ? `<span class="r"><i></i>Right${tell ? " " + fmt(+q.ans(g).toPrecision(3), q.unit) : ""}</span>` : "") + (s.k === "sampling_alias" ? `<span class="t"><i></i>The real tone</span>` : "") + (s.status === "ask" && s.val === null && V.idle ? `<span>${V.idle}</span>` : s.status === "ask" && s.k === "bridge_balance" && !show ? `<span>${V.idle}</span>` : "");
+  $("#say").innerHTML = s.status === "ok" ? `<strong>Yes, ${fmt(+q.ans(g).toPrecision(3), q.unit)}.</strong><span>${s.step < n ? "Look at the steps, or take new numbers." : "Take new numbers when you are ready."}</span>` : s.status === "wrong" ? `<b>${s.say}</b><span>${q.mean(g, s.val)}</span>` : why === "bad" ? `<b>${s.say}</b>` : `<span>${q.given(g)}</span>`;
+  $("#step").disabled = false; $("#step").hidden = s.step >= n; $("#step").textContent = s.step ? "Next step" : "Show a step"; $("#check").hidden = s.status === "ok"; $("#new").classList.toggle("soft", s.status !== "ok"); $("#new").classList.toggle("wide", s.step >= n);
+  $("#strip").innerHTML = q.steps(g).slice(0, s.step).map(([t, f], i) => `<li class="${why === "step" && i === s.step - 1 ? "new" : ""}"><p>${t}</p><div class="f">${f}</div></li>`).join("");
+  const m = Arc.later(), h = $("#held"); h.hidden = !m; if (m) { const b = $("button", h); b.textContent = KIND[m.k].title; b.onclick = () => Arc.open(m.k, m.g); }
+};
+$("#form").onsubmit = (e) => { e.preventDefault(); Arc.check(); if (Arc.s.status === "ok") $("#new").focus({ preventScroll: true }); if (innerWidth <= 820 && Arc.s.status !== "ask") $("#ask").scrollIntoView({ behavior: STILL ? "auto" : "smooth" }); };
+$("#in").oninput = (e) => Arc.type(e.target.value);
+$("#step").onclick = () => { Arc.nextStep(); if ($("#step").hidden) $("#new").focus({ preventScroll: true }); $("#strip").lastElementChild.scrollIntoView({ block: "nearest", behavior: STILL ? "auto" : "smooth" }); };
+$("#new").onclick = () => { Arc.open(Arc.s.k); $("#in").focus({ preventScroll: true }); };
+$("#all").innerHTML = AREAS.map((a) => `<dt>${a.label}</dt><dd>${a.kinds.map((k) => LIVE[k.id] === "b" ? `<a href="#${k.id}">${k.title}</a>` : LIVE[k.id] ? `<a href="${LIVE[k.id]}.html#${k.id}">${k.title}</a> (in look ${LIVE[k.id].toUpperCase()})` : k.title).join(", ")}</dd>`).join("");
+addEventListener("hashchange", () => { const k = location.hash.slice(1); if (Arc.Q[k] && k !== Arc.s.k) { Arc.open(k); scrollTo(0, 0); } });
+addEventListener("resize", () => { knob(); const G = $("#glass"); if (size !== Math.round(G.clientWidth) + "x" + Math.round(G.clientHeight)) { mount(); Arc.view(Arc.s, "size"); } });
+Arc.load(); const want = location.hash.slice(1); Arc.open(Arc.Q[want] ? want : "sampling_alias");
+</script>
+</body>
+</html>
