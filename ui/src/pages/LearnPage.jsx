@@ -19,17 +19,6 @@ const REVISION_VIEWS = [
   { id: "map", label: "Map" },
   { id: "outline", label: "Outline" },
 ];
-const REVISION_VIEW_KEY = "arc.revision.view";
-
-function readRevisionView() {
-  try {
-    const v = localStorage.getItem(REVISION_VIEW_KEY);
-    if (REVISION_VIEWS.some((x) => x.id === v)) return v;
-  } catch {
-    /* private mode: use the default */
-  }
-  return REVISION_VIEWS[0].id;
-}
 
 function useNarrow(px = 900) {
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(`(max-width: ${px}px)`).matches);
@@ -137,9 +126,17 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
   const tab = useLayout((s) => s.learnTab);
   const focus = useLayout((s) => s.revisionFocus);
   const narrow = useNarrow(900);
-  const [viewPref, setViewPref] = useState(readRevisionView);
+  // Opening the Revision Map always starts on the Roadmap; a view picked earlier is not restored.
+  const [viewPref, setViewPref] = useState(REVISION_VIEWS[0].id);
   const [picked, setPicked] = useState(false);
   const [mapStageSubject, setMapStageSubject] = useState("circuits");
+  // Each time the Revision Map section is opened, it starts on the Roadmap.
+  useEffect(() => {
+    if (tab === "revision") {
+      setViewPref(REVISION_VIEWS[0].id);
+      setPicked(false);
+    }
+  }, [tab]);
   // Only the map can filter by course, so a "What this builds on" link opens there until another view is picked.
   const courseLink = !picked && Boolean(focus?.startsWith("subject:"));
   // The board and the map need a wide page; a phone offers the other two.
@@ -149,11 +146,6 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
   function pickView(id) {
     setPicked(true);
     setViewPref(id);
-    try {
-      localStorage.setItem(REVISION_VIEW_KEY, id);
-    } catch {
-      /* private mode: not remembered */
-    }
   }
   const current = data?.current_semester ?? 5;
   const [sem, setSem] = useState(null);

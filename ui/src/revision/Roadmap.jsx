@@ -346,6 +346,7 @@ export function Roadmap({ index, onNavigate, focus }) {
         ws.goal = null;
         ws.trip = [];
         setGoal(null);
+        setWide(false); // back on the whole wire: the Formulas dock closes
         updateHot();
         return;
       }
@@ -355,6 +356,7 @@ export function Roadmap({ index, onNavigate, focus }) {
       const idx = model.place.get(id) ?? 0;
       ws.at = idx;
       setGoal(id);
+      setWide(true); // a chosen stop opens its Formulas dock
       setAt(idx);
       setToured(true);
 
