@@ -1073,7 +1073,7 @@
 }
 
 /* ---- Outline view (preserved cleanly) ---- */
-.rm-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--rm-panel-w); gap: 14px; min-height: 0; flex: 1; }
+.rm-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--rv-panel-w, var(--rm-panel-w)); gap: 14px; min-height: 0; flex: 1; }
 .rm-outline-list { border: 1px solid #d5dde6; border-radius: 0; background: #ffffff; padding: 6px 14px 14px; max-height: calc(100vh - 240px); overflow: auto; }
 .rm-outline-sem { margin: 14px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #465568; }
 .rm-outline-subj-title { margin: 10px 0 4px; font-size: 14px; color: #1b2430; display: flex; gap: 8px; align-items: baseline; }

@@ -124,7 +124,7 @@ export function Outline({ index, data, onNavigate, focus }) {
           resizable={panelSplit}
           label="Resize concept panel"
           media="(min-width: 861px)"
-          frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--rv-panel-w)" }}
+          frameStyle={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "var(--rv-panel-w, var(--rm-panel-w))" }}
         />
       </div>
     </div>
