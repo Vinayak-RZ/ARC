@@ -166,10 +166,10 @@ test("a lab number is compared with the maths, and the other machines are one pr
   await expect(speed(page)).toHaveText("1762");
 });
 
-test("the machines without a page of their own yet show results, fit a phone and pass the accessibility scan", async ({ page }) => {
+test("the machine without a page of its own yet shows results, fit a phone and pass the accessibility scan", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  for (const name of ["Transformer", "Synchronous generator"]) {
+  for (const name of ["Transformer"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 0.9 }); // the switch scrolls to it
     await expect(page.locator(".bn-picture svg")).toBeVisible();

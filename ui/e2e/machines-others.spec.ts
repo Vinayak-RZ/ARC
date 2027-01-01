@@ -98,3 +98,50 @@ test("DC motor: load it, move its line, tame the start and turn one wire by hand
   await fits(page);
   await swipes(page, '[data-id="safe"]');
 });
+
+test("synchronous generator: switch loads, hold the voltage, drag the current and let it all go", async ({ page }) => {
+  await open(page, "Synchronous generator");
+  await expect(big(page)).toHaveText("230");
+  for (const name of ["Current", "Power", "Angle", "Regulation"]) await expect(meter(page, name)).toContainText("Verified");
+  await expect(meter(page, "Regulation")).toContainText("25.4 %");
+
+  // A fan pulls the voltage down, the capacitor pushes it up, and the magnet brings it back.
+  await page.getByRole("button", { name: "Second fan, on" }).click();
+  await expect(side(page)).toContainText("Switching the second fan off pushed the voltage up by 25 V.");
+  await expect(big(page)).toHaveText("255");
+  await page.getByRole("button", { name: "Second fan, off" }).press("Enter");
+  await expect(big(page)).toHaveText("230");
+  await page.getByRole("button", { name: "Capacitor, off" }).click();
+  await expect(big(page)).toHaveText("274");
+  await expect(side(page)).toContainText("At 274 V the lamps would soon burn out.");
+  const magnet = page.getByLabel("Voltage the magnet makes, V", { exact: true });
+  await magnet.fill("242.6");
+  await magnet.press("Enter");
+  await expect(big(page)).toHaveText("230");
+  await expect(side(page)).toContainText("Verified");
+  await page.getByRole("button", { name: "Reset" }).click();
+
+  // The knob follows the pointer: up is ahead of the voltage, and then more comes out.
+  const knob = page.getByRole("slider", { name: /^Tip of the current arrow/ });
+  await drag(page, await middle(page, /^Tip of the current arrow/), 0, -90);
+  await expect(knob).toHaveAttribute("aria-valuetext", /leading$/);
+  await expect(page.locator(".mx-say.is-curve")).toContainText("A capacitor helps the magnet.");
+  expect(Number(await big(page).textContent())).toBeGreaterThan(270);
+  await knob.press("Home");
+  await expect(knob).toHaveAttribute("aria-valuetext", "no current");
+  await knob.press("ArrowRight");
+  await expect(knob).toHaveAttribute("aria-valuetext", /power factor 1$/);
+
+  await page.getByRole("button", { name: "Reset" }).click();
+  await side(page).getByRole("button", { name: "All off" }).click();
+  await expect(big(page)).toHaveText("289");
+  await expect(page.locator(".mx")).toContainText("It jumps up by 59 V, which is 25.4% of 230 V.");
+  await side(page).getByRole("button", { name: "Back on" }).click();
+  await expect(big(page)).toHaveText("230");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "Synchronous generator");
+  await expect(side(page)).toContainText("Motion is off.");
+  await fits(page);
+  await swipes(page, '[data-id="fan1"]');
+});
