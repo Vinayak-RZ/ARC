@@ -64,7 +64,7 @@ function useLoading() {
       : { tone: err > 10 ? "bad" : "warn", text: `It reads ${v.read.toFixed(2)} V, but the point sat at 5 V before you touched it. The meter itself pulled it down by ${Math.round(err)}%.` },
     left: { title: "The voltmeter becomes part of the circuit", chart: <LoadDrawing read={v.read} real={v.real} rv={resist(rv)} /> },
     right: { title: "What it reads, against how good it is", chart: (
-      <LineChart label={`Reading ${v.read.toFixed(2)} volts`} x={[4, 7]} y={[0, 6]} xTicks={[4, 5, 6, 7]} fmtX={(e) => ["10 kΩ", "100 kΩ", "1 MΩ", "10 MΩ"][e - 4]} xLabel="voltmeter resistance" yLabel="reading (V)" lines={[{ points: sample((e) => loaded({ volts: 10, r: 100e3, rv: 10 ** e }).read, 4, 7) }]} marks={[{ y: 5, label: "true voltage" }]} dots={[{ x: k, y: v.read, tone: err < 1 ? "good" : "bad" }]} />
+      <LineChart label={`Reading ${v.read.toFixed(2)} volts`} x={[4, 7]} y={[0, 6]} xTicks={[4, 5, 6, 7]} fmtX={(e) => ["10 k", "100 k", "1 M", "10 M"][e - 4]} xLabel="voltmeter resistance (Ω)" yLabel="reading (V)" lines={[{ points: sample((e) => loaded({ volts: 10, r: 100e3, rv: 10 ** e }).read, 4, 7) }]} marks={[{ y: 5, label: "true voltage" }]} dots={[{ x: k, y: v.read, tone: err < 1 ? "good" : "bad" }]} />
     ) },
     controls: <Slider label="Meter" value={k} min={4} max={7} step={0.01} shown={resist(rv)} onChange={setK} />,
     goal: { text: "Find a voltmeter good enough to be within 1%.", done: err < 1 },

@@ -48,4 +48,4 @@
 .st-column > :not(.st-stage) { flex: 1; min-height: 0; }
 .studio-labs .lab-shell { padding: 0; }
 .studio-labs .lab-shell-grid { padding: var(--ee-space-m) var(--ee-space-l) var(--ee-space-l); }
-.cx-pane > .st-stage { flex: none; }
+.cx-pane > .st-stage { flex: none; padding-block: 4px 6px; } /* step chart and Bode both fit 1440x900 */

@@ -338,7 +338,7 @@ export function DocumentsTab({ tabBar, onThemeChange }) {
                 <span className="lib-exhibit-stat">{docs ? plural(docs.length, "volume") : "Loading"}</span>
               </div>
               {shown.length ? (
-                <div className="doc-stage-rack">
+                <div className="doc-stage-rack" aria-hidden="true">{/* the shelf below offers the same documents by name */}
                   {shown.slice(0, 10).map((d, idx) => {
                     const tk = docSubjectKey(d.subject);
                     const t = themeForSubject(tk);
@@ -348,6 +348,7 @@ export function DocumentsTab({ tabBar, onThemeChange }) {
                         key={d.key}
                         type="button"
                         className="doc-stage-spine"
+                        tabIndex={-1}
                         title={d.title}
                         aria-label={`Open ${d.title}`}
                         style={{ "--bk-bg": t.bg, "--bk-on": t.on, "--book-h": `${h}px` }}
