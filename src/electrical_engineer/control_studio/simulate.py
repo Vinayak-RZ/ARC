@@ -6,8 +6,13 @@ import math
 from pathlib import Path
 from typing import Any
 
-from electrical_engineer.control_studio.compose import compose_closed_loop
+from electrical_engineer.control_studio.compose import (
+    compose_closed_loop,
+    only_first_source,
+    other_source_responses,
+)
 from electrical_engineer.control_studio.library import num_param
+from electrical_engineer.control_studio.schema import StudioError
 from electrical_engineer.engines.control_runner import control_available
 from electrical_engineer.runner.runs import safe_join
 
@@ -33,6 +38,34 @@ def _source_filter(source: dict[str, Any] | None):
         w = 2.0 * math.pi * num_param(p, "frequency_hz", default=1.0)
         return control.tf([a * w, 0.0], [1.0, 0.0, w * w]), lambda t: a * np.sin(w * t)
     return control.tf([a], [1.0]), lambda t: np.full_like(t, a)
+
+
+def _proper(sys) -> bool:
+    import numpy as np
+
+    return len(np.trim_zeros(sys.num[0][0], "f")) <= len(np.trim_zeros(sys.den[0][0], "f"))
+
+
+def _other_sources(diagram: dict[str, Any], mode: str) -> tuple[list[tuple[Any, ...]], list[str]]:
+    """[(source block, T, T*shape, r(t))] for the sources after the first, plus unchecked reasons.
+
+    All or nothing: if one cannot be added, none is, and the reason says so.
+    """
+    if not mode.startswith("wired"):  # a model from meta: compose_closed_loop has said what is left out
+        return [], []
+    try:
+        responses, reasons = other_source_responses(diagram)
+    except StudioError as exc:
+        return [], [only_first_source(diagram, str(exc))]
+    parts = []
+    for block, name, tf in responses:
+        shape, reference = _source_filter(block)
+        driven = tf * shape
+        if not _proper(driven):
+            why = f"the response to {name} jumps without limit (a derivative with nothing to smooth it)"
+            return [], [only_first_source(diagram, why)]
+        parts.append((block, tf, driven, reference))
+    return parts, reasons
 
 
 def _error_constants(num, den, kind: str, size: float) -> dict[str, Any]:
@@ -239,10 +272,22 @@ def simulate(
     kind = source["type"] if source else "step"
     shape, reference = _source_filter(source)
     driven = sys * shape
+    others, more = _other_sources(diagram, meta["mode"])
+    reasons = list(dict.fromkeys([*meta["unchecked_reasons"], *more]))
+    # Routh describes the loop seen from the first source; the summed response also needs the other paths stable.
+    stable = stable and all(routh_hurwitz(tf.den[0][0].tolist())["stable"] for _, tf, _, _ in others)
+
+    def respond(times):
+        """The response to all sources together."""
+        tt, yy = control.step_response(driven, T=times)
+        for _, _, part, _ in others:
+            yy = yy + control.step_response(part, T=times)[1]
+        return tt, yy
+
     run_dir = run_dir or safe_join(Path("runs"), "_control_studio_scratch")
     if t_final == "auto" or t_final is None:
         t_probe = np.linspace(0, 10.0, 500)
-        t_p, y_p = control.step_response(driven, T=t_probe)
+        t_p, y_p = respond(t_probe)
         probe = _step_metrics(t_p, y_p, float(reference(t_p)[-1]), 10.0, stable=stable)
         t_final = _auto_t_final(margins, t_settle=probe.get("t_settle_s"))
     t_final = float(t_final)
@@ -250,7 +295,7 @@ def simulate(
     step_png = run_dir / "studio_step.png"
     impulse_png = run_dir / "studio_impulse.png"
     t = np.linspace(0, t_final, max(500, int(t_final * 50)))
-    t_step, y_step = control.step_response(driven, T=t)
+    t_step, y_step = respond(t)
     t_imp, y_imp = control.impulse_response(sys, T=t)
 
     r_step = reference(t_step)
@@ -274,13 +319,24 @@ def simulate(
         _draw_curves(curves, unit)
 
     # The final value exists only for a stable loop driven by a step, and is T(0)*amplitude whatever the window.
-    y_ss = float(num[-1] / den[-1]) * setpoint if stable and kind == "step" else None
+    steps = kind == "step" and all(block["type"] == "step" for block, *_ in others)
+    y_ss = float(num[-1] / den[-1]) * setpoint if stable and steps else None
+    if y_ss is not None:
+        y_ss += sum(float(tf.num[0][0][-1] / tf.den[0][0][-1]) * float(r(t_step)[-1]) for _, tf, _, r in others)
     size = float(shape.num[0][0][0])
     error_constants = _error_constants(num, den, kind, size) if stable else None
+    if others and error_constants:
+        # The error the other sources leave: r - y of the sum, which exists only when every source is a step.
+        error_constants["ess_step"] = None
+        if steps:
+            ess = setpoint - y_ss
+            error_constants["ess_step"] = 0.0 if abs(ess) <= 1e-6 else ess
+        if "ess_ramp" in error_constants:
+            error_constants["ess_ramp"] = None
     return {
         "ok": True,
-        "unchecked": bool(meta["unchecked_reasons"]),
-        "unchecked_reasons": meta["unchecked_reasons"],
+        "unchecked": bool(reasons),
+        "unchecked_reasons": reasons,
         "tool": "python-control",
         "step_png": str(step_png),
         "impulse_png": str(impulse_png),
