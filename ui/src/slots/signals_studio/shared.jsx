@@ -223,7 +223,7 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
         adopt(st);
         if (Object.keys(pending.current).length) timer.current = setTimeout(save, SAVE_MS);
         const fromUrl = new URLSearchParams(window.location.search).get("sv");
-        if (!fromUrl && st.view) setView(st.view, { quiet: true });
+        if ((!fromUrl || fromUrl === "music") && st.view) setView(st.view, { quiet: true });
         else put({ view, show: true });
       })
       .catch(() => {});
