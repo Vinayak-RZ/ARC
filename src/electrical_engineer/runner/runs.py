@@ -27,6 +27,12 @@ class UnsafePathError(ValueError):
     """A caller-supplied id or name that is not one plain entry of its folder."""
 
 
+def _real(path: Path) -> Path:
+    """``path`` with links followed. While another process swaps a file in, Windows gives its path in the
+    long ``\\\\?\\C:\\...`` form, which would not compare equal to the same place written plainly."""
+    return Path(str(path.resolve()).removeprefix("\\\\?\\"))
+
+
 def safe_join(base: Path, *names: str) -> Path:
     """``base/name/...`` where every name is a single entry that stays inside its parent.
 
@@ -44,7 +50,7 @@ def safe_join(base: Path, *names: str) -> Path:
             raise UnsafePathError(f"invalid id or name: {name[:80]!r}")
         child = base / name
         try:
-            inside = base.resolve() in child.resolve().parents
+            inside = _real(base) in _real(child).parents
         except (OSError, RuntimeError):  # a link loop, or a target that cannot be read
             inside = False
         if not inside:
@@ -74,7 +80,7 @@ def _refuse_links_out(folder: Path) -> None:
 def stay_inside(folder: Path, path: Path) -> Path:
     """``path``, unless a link on the way leads out of ``folder``."""
     try:
-        inside = path.resolve().is_relative_to(folder.resolve())
+        inside = _real(path).is_relative_to(_real(folder))
     except (OSError, RuntimeError):
         inside = False
     if not inside:

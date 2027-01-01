@@ -22,6 +22,8 @@ from __future__ import annotations
 import json
 import re
 import time
+from collections.abc import Callable
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +52,17 @@ MERGE_WINDOW_MS = 1500
 STORE = SessionStore("signals_studio", PREFIX, error=SignalsStudioError, merge_window_ms=MERGE_WINDOW_MS, root=lambda: project_root())
 
 _WS = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _locked(change: Callable[..., Any]) -> Callable[..., Any]:
+    """Hold the store's lock for a whole change, from reading the workspace to saving it."""
+
+    @wraps(change)
+    def run(*args: Any, root: Path | None = None, **kwargs: Any) -> Any:
+        with STORE.lock(root):
+            return change(*args, root=root, **kwargs)
+
+    return run
 
 
 def _now_ms() -> int:
@@ -213,6 +226,7 @@ def _author(author: str) -> str:
     return author
 
 
+@_locked
 def apply_change(
     *,
     author: str,
@@ -267,6 +281,7 @@ def apply_change(
     return state
 
 
+@_locked
 def reset(*, author: str, view: str | None = None, workspace: str | None = None, root: Path | None = None) -> dict[str, Any]:
     """Put one view (or every view) back to its defaults: one undo step."""
     author = _author(author)
@@ -284,6 +299,7 @@ def reset(*, author: str, view: str | None = None, workspace: str | None = None,
     return load_state(root, workspace=sid)
 
 
+@_locked
 def undo(*, author: str = "human", workspace: str | None = None, root: Path | None = None) -> dict[str, Any]:
     sid = workspace_id(workspace)
     _ensure(sid, root)
@@ -291,6 +307,7 @@ def undo(*, author: str = "human", workspace: str | None = None, root: Path | No
     return load_state(root, workspace=sid)
 
 
+@_locked
 def redo(*, author: str = "human", workspace: str | None = None, root: Path | None = None) -> dict[str, Any]:
     sid = workspace_id(workspace)
     _ensure(sid, root)
@@ -298,6 +315,7 @@ def redo(*, author: str = "human", workspace: str | None = None, root: Path | No
     return load_state(root, workspace=sid)
 
 
+@_locked
 def open_workspace(
     workspace: str | None = None, *, title: str | None = None, run_id: str | None = None, root: Path | None = None
 ) -> dict[str, Any]:
@@ -321,6 +339,7 @@ def list_workspaces(root: Path | None = None, *, limit: int = 20) -> list[dict[s
     return rows
 
 
+@_locked
 def add_note(text: str, *, author: str, view: str | None = None, workspace: str | None = None, root: Path | None = None) -> dict[str, Any]:
     author = _author(author)
     text = str(text or "").strip()
@@ -358,10 +377,10 @@ def save_results(view: str, revision: int, readouts: list[dict[str, Any]], root:
         if isinstance(r, dict)
     ]
     path = _results_path(workspace_id(workspace), root)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data = load_results(root, workspace=workspace)
-    data[view] = {"revision": int(revision), "at_ms": _now_ms(), "readouts": clean}
-    write_file(path, json.dumps(data, indent=2))
+    with STORE.lock(root):
+        data = load_results(root, workspace=workspace)
+        data[view] = {"revision": int(revision), "at_ms": _now_ms(), "readouts": clean}
+        write_file(path, json.dumps(data, indent=2))
 
 
 def load_results(root: Path | None = None, *, workspace: str | None = None) -> dict[str, Any]:

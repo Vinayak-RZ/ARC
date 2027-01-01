@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import math
 import re
 import zlib
@@ -70,6 +71,11 @@ def dense_embed(texts: list[str]) -> list[list[float]]:
         _model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
     vectors = _model.encode(texts, normalize_embeddings=True)
     return [list(map(float, row)) for row in vectors]
+
+
+def dense_model_installed() -> bool:
+    """True when dense_embed uses the real model; the hash fallback scores are not meaningful on their own."""
+    return importlib.util.find_spec("sentence_transformers") is not None
 
 
 def cosine(a: list[float], b: list[float]) -> float:
