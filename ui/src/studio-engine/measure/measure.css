@@ -1,18 +1,55 @@
 .ms { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: auto; }
 .ms .ms-work { height: auto; overflow: visible; flex: none; }
 .ms .st-stage .bn-kinds { grid-column: auto; }
-.ms-read { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 36px; margin: 0; }
+/* Big colour: the bridge and its needle on the subject's colour. The drawings take the stage's colours. */
+.ms-stage {
+  --ee-color-ink: var(--on); --ee-color-body: var(--on); --ee-color-muted: var(--on); --ee-color-surface-card: var(--bg);
+  --ee-color-primary: var(--hi); --ee-color-primary-ink: var(--hi); --ee-color-primary-tint: var(--shade);
+  --ee-color-hairline: color-mix(in srgb, var(--on) 40%, var(--bg)); --ee-color-hairline-strong: color-mix(in srgb, var(--on) 55%, var(--bg));
+  display: grid; flex: none; gap: 12px; padding: 4px clamp(16px, 2.4vw, 32px) 20px; background: var(--bg); color: var(--on); font-family: var(--bc-font);
+}
+.ms-stage.is-stale .ms-top { opacity: 0.4; }
+.ms-goal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; margin: 0; padding: 10px 16px; background: var(--block); font-size: 17px; font-weight: 650; }
+.ms-goal.is-won { background: #ffffff; color: var(--bc-ink); animation: ms-won 0.6s var(--bc-ease); }
+@keyframes ms-won { 40% { transform: scale(1.015); } }
+.ms-top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: center; }
+.ms-meter { display: grid; justify-items: center; gap: 8px; }
+.ms-dial { width: 100%; max-width: 260px; overflow: visible; }
+.ms-arc, .ms-zero { fill: none; stroke-width: 6; stroke-linecap: round; }
+.ms-arc { stroke: var(--on); }
+.ms-zero { stroke: var(--hi); stroke-width: 14; stroke-linecap: butt; }
+.ms-mark { stroke: var(--on); stroke-width: 2.5; }
+.ms-hand { stroke: var(--on); stroke-width: 4; stroke-linecap: round; transform-origin: 110px 110px; transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.ms-hub { fill: var(--on); }
+.ms-dial text { font-size: 14px; font-weight: 650; fill: var(--on); }
+.ms-flow { fill: none; stroke: var(--hi); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 0.1 22; animation: ms-flow linear infinite; }
+@keyframes ms-flow { to { stroke-dashoffset: -22.1; } }
+.ms-read { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: 0; text-align: center; }
 .ms-read dt { font-size: 14px; line-height: 19px; font-weight: 550; }
-.ms-read dd { margin: 0; font-size: clamp(20px, 2.2vw, 28px); line-height: 1.15; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.ms-read .ms-big dd { font-size: clamp(30px, 3.4vw, 46px); min-width: 5.2em; }
+.ms-read dd { margin: 0; font-size: 22px; line-height: 1.15; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.ms-read .ms-big { flex: 1 1 100%; }
+.ms-read .ms-big dd { font-size: clamp(36px, 4vw, 56px); }
+.ms-knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 32px; }
+.ms-knobs .bn-value > label { color: var(--on); font-size: 16px; font-weight: 650; }
+.ms-knobs .bn-number { background: #ffffff; border-color: #ffffff; border-radius: 12px; }
+.ms-knobs .bn-number input { color: var(--bc-ink); }
+.ms-knobs .bn-number i { color: var(--bc-body); }
+.ms-knobs .bn-value small { color: var(--on); }
+.ms-knobs input[type="range"] { accent-color: var(--hi); }
+.ms-feed { display: grid; gap: 4px; font-size: 16px; font-weight: 650; }
+.ms-feed span { display: flex; justify-content: space-between; }
+.ms-feed input { width: 100%; height: 24px; margin: 0; }
+.ms-feed small { font-size: 14px; font-weight: 500; }
+.ms-stage .chip { min-height: 38px; padding: 0 16px; border: 2px solid color-mix(in srgb, var(--on) 55%, var(--bg)); background: var(--bg); color: var(--on); font-weight: 650; cursor: pointer; }
+.ms-stage .chip[aria-pressed="true"] { background: var(--on); border-color: var(--on); color: var(--bg); }
+.ms-stage :focus-visible { outline: 3px solid var(--on); outline-offset: 3px; }
 .ms-head { margin: 0; font-size: 14px; line-height: 19px; font-weight: 700; }
 .ms-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ms-needle { stroke: var(--ee-color-primary); stroke-width: 3; stroke-linecap: round; }
 .ms-drawings { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 24px; }
 .ms-drawings .bn-picture { flex: 1 1 380px; max-width: 620px; min-width: 0; }
 .ms-phasor { flex: 0 1 200px; margin: 0; }
-.ms-phasor figcaption { font-size: 13px; line-height: 18px; color: var(--ee-color-muted); text-align: center; }
-@media (max-width: 900px) { .ms { display: block; } .ms-read { gap: 6px 20px; } .ms-drawings .bn-picture { flex-basis: 100%; } }
-@media (max-width: 560px) { .ms .st-stage .bn-kinds { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding: 5px; margin: -5px; } .ms .st-stage .bn-kinds .chip { flex: none; } }
-/* On a phone the bridge sits right under the reading, so you see it move. */
-@media (max-width: 560px) { .ms .ms-drawings { order: -1; } }
+.ms-phasor figcaption { font-size: 14px; line-height: 18px; color: var(--on); text-align: center; }
+@media (max-width: 900px) { .ms { display: block; } .ms-top { grid-template-columns: minmax(0, 1fr); } .ms-drawings .bn-picture { flex-basis: 100%; } .ms-stage { padding: 4px 12px 16px; } }
+@media (max-width: 560px) { .ms .st-stage .bn-kinds { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding: 5px; margin: -5px; } .ms .st-stage .bn-kinds .chip { flex: none; } .ms-goal { font-size: 15px; } .ms-dial { max-width: 180px; } }
+@media (prefers-reduced-motion: reduce) { .ms-flow { animation: none; } .ms-hand { transition: none; } }

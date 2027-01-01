@@ -17,6 +17,18 @@ test("a Wheatstone bridge hides the part until the knobs balance it", async ({ p
   await expect(read).not.toContainText("?");
 });
 
+test("finding the hidden part is counted, and the detector can be heard", async ({ page }) => {
+  await page.goto(`${BASE}/?view=studio&tab=bridge`);
+  const goal = page.locator(".ms-goal");
+  await expect(goal).toContainText("Parts found: 0");
+  await page.getByLabel("R3", { exact: true }).fill("100");
+  await page.getByLabel("R3", { exact: true }).fill("235");
+  await expect(goal).toContainText("Found it in");
+  await expect(goal).toContainText("Parts found: 1");
+  await page.getByRole("button", { name: /Listen/ }).click();
+  await expect(page.getByRole("button", { name: /Listening/ })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("the meter link opens on the ammeter, and its range is checked", async ({ page }) => {
   await page.goto(`${BASE}/?view=studio&tab=meter`);
   await expect(page.getByRole("button", { name: "Ammeter", exact: true })).toHaveAttribute("aria-pressed", "true");
