@@ -3,7 +3,7 @@ import { LESSONS } from "./registry.js";
 import { isFinished, useDone } from "./progress.js";
 import "./learn-shelf.css";
 
-/* Faithful React port of docs/design/big-colour/references/pages/learn/c.html.
+/* Faithful React port of design-system/references/pages/learn/c.html.
    One featured lesson fills the subject-colour stage with its smoothed SVG drawing
    and the 44-lesson rainbow colour-bar shelf runs along the bottom. */
 

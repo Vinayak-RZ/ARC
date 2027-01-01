@@ -22,8 +22,7 @@ artifacts/kernel-harden/raw/
 ui/test-results/
 .electrical-engineer/learn/
 
-# capture scratch (run backups and local round output before review)
-artifacts/ux-review/_runs_backup/
+# capture scratch
 build/readme-clips/
 
 # Institute documents downloaded for the revision graph intake. Referenced by URL in docs/planning/REVISION_GRAPH_INTAKE.md.

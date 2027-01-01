@@ -86,7 +86,7 @@ components:
     height: "36px"
 ---
 
-> **This is the current look, not the new one.** New product pages use [Big colour](big-colour/README.md). See [which design applies where](README.md).
+> **This is the current look, not the new one.** New product pages use [Big colour](../../design-system/README.md). See [which design applies where](README.md).
 
 
 # Design System: Learning

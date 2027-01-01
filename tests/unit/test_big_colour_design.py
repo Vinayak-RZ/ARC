@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 DESIGN = Path(__file__).resolve().parents[2] / "docs" / "design"
-BIG = DESIGN / "big-colour"
+BIG = Path(__file__).resolve().parents[2] / "design-system"
 DOCS = [
     DESIGN / "README.md",
     *sorted(BIG.glob("*.md")),
@@ -56,7 +56,7 @@ def test_guide_table_matches_the_stylesheet(subject: str) -> None:
     assert row in guide
 
 
-@pytest.mark.parametrize("doc", DOCS, ids=lambda p: str(p.relative_to(DESIGN)))
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: str(p.relative_to(DESIGN.parents[1])))
 def test_links_lead_somewhere(doc: Path) -> None:
     links = re.findall(r"\]\(([^)\s]+)\)", doc.read_text(encoding="utf-8"))
     missing = [

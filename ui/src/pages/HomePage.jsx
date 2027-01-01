@@ -5,7 +5,7 @@ import { useForms } from "../solve/useForms.js";
 import { useStageTopBar } from "../bcSubject.js";
 import "./home-bc.css";
 
-/* Faithful React port of docs/design/colour-and-wire/home.html (arc-home.html).
+/* Faithful React port of design-system/colour-and-wire/home.html (arc-home.html).
    Big colour blocks + ONE continuous Live wire running from the battery at the top
    through the live RLC circuit, the "Will it ring?" plot, all 12 uniform subject tiles,
    the 4-tile Studio mosaic, and ending in ground at the bottom. */

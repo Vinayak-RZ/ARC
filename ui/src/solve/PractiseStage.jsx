@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForms } from "./useForms.js";
 import "./practise-bc.css";
 
-/* Faithful React port of docs/design/big-colour/references/pages/practise/c.html.
+/* Faithful React port of design-system/references/pages/practise/c.html.
    Full-bleed blue header + 4-column animated canvas mosaic (slip, surge, boost_ccm, eigen),
    full-screen interactive question mode with side-by-side wrong-answer split canvas,
    and Every question list wired to all real ARC practice kinds. */
