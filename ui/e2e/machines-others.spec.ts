@@ -91,8 +91,9 @@ test("DC motor: load it, move its line, tame the start and turn one wire by hand
   await expect(page.getByText("Now it comes away from you, under S.")).toBeVisible();
 
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "DC motor");
   await page.getByRole("button", { name: "Hang the anvil, 110 newton metres" }).click();
-  await expect(side(page)).toContainText("Verified");
+  await expect(big(page)).toHaveText("1386", { timeout: 1000 }); // at once
   await expect(side(page)).toContainText("Motion is off.");
   await fits(page);
   await swipes(page, '[data-id="safe"]');
