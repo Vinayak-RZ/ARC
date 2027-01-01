@@ -51,6 +51,7 @@ import { CircuitInspector } from "./circuit/CircuitInspector.jsx";
 import { CircuitDock } from "./circuit/CircuitDock.jsx";
 import { CircuitHeaderControls, defaultTitleForPreset } from "./circuit/CircuitHeaderControls.jsx";
 import { CircuitImport } from "./circuit/CircuitImport.jsx";
+import { codeInHash, decodeCircuit, encodeCircuit, shareLink } from "./circuit/share.js";
 import { electricalSignature, engineOf, simulateFailure } from "./circuit/dockState.js";
 import { CircuitZoomCluster } from "./circuit/CircuitZoomCluster.jsx";
 import "../control-studio/studio.css";
@@ -211,6 +212,10 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   const autoSimForRun = useRef("");
   const simToken = useRef(0);
   const userTouched = useRef(false);
+  // A circuit opened from a link is only looked at until something changes it; until then the
+  // reader's own saved circuit is left alone and a reload still shows the shared one.
+  const viewingShared = useRef(false);
+  const [shareNote, setShareNote] = useState("");
   const [presetId, setPresetId] = useState(() => {
     if (studyKind === "rectifier") return "full1";
     if (studyKind === "inverter") return "six-step";
@@ -428,11 +433,18 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       return () => es.close();
     }
     if (hydrated.current) return;
-    const graph = readStoredGraph(storageKey) || initialGraph || SERIES_RLC;
-    const { nodes: n, edges: e } = toFlow(graph);
-    setNodes(decorateCircuitNodes(n, "r1", displayMeta, e));
-    setEdges(e);
-    if (!presetId) setPresetId("rlc");
+    const own = readStoredGraph(storageKey) || initialGraph || SERIES_RLC;
+    const code = codeInHash(window.location.hash);
+    const shared = code ? decodeCircuit(code) : null;
+    const { nodes: n, edges: e } = toFlow(shared ? shared.graph : own);
+    if (shared) {
+      openShared(shared, own);
+    } else {
+      setNodes(decorateCircuitNodes(n, "r1", displayMeta, e));
+      setEdges(e);
+      if (code) setMsg("That link does not hold a circuit Arc can read. Ask for it to be sent again.");
+      if (!presetId) setPresetId("rlc");
+    }
     hydrated.current = true;
     graphReady.current = Boolean(n.length);
     setFitKey((k) => k + 1);
@@ -456,15 +468,23 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     };
   }, []);
 
+  const adoptShared = useCallback(() => {
+    if (!viewingShared.current) return;
+    viewingShared.current = false;
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }, []);
+
   const snapshot = useCallback(() => {
+    adoptShared();
     past.current = [...past.current, cloneGraph(nodesRef.current, edgesRef.current, presetIdRef.current)].slice(-40);
     future.current = [];
     setCanUndo(true);
     setCanRedo(false);
-  }, [cloneGraph]);
+  }, [adoptShared, cloneGraph]);
 
   const restoreHistory = useCallback(
     (entry) => {
+      adoptShared();
       const restored = cloneGraph(entry.nodes, entry.edges, entry.presetId);
       setNodes(restored.nodes);
       setEdges(restored.edges);
@@ -481,7 +501,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       }
       setFitKey((k) => k + 1);
     },
-    [cloneGraph, setEdges, setNodes, studyKind],
+    [adoptShared, cloneGraph, setEdges, setNodes, studyKind],
   );
 
   const undo = useCallback(() => {
@@ -553,6 +573,10 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             setSaveState("failed");
             setMsg("Could not save shared circuit.");
           });
+        return;
+      }
+      if (viewingShared.current) {
+        setSaveState("saved");
         return;
       }
       setSaveState("saving");
@@ -858,6 +882,59 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       setStudyParams((p) => ({ ...p, kind: id }));
     }
     setFitKey((k) => k + 1);
+  }
+
+  /** Put a circuit from a link on the canvas, with the reader's own one step back on Undo. */
+  function openShared({ graph, title, labels }, own) {
+    const mine = toFlow(own);
+    past.current = [cloneGraph(mine.nodes, mine.edges, presetIdRef.current)];
+    future.current = [];
+    setCanUndo(true);
+    setCanRedo(false);
+    viewingShared.current = true;
+    const { nodes: n, edges: e } = toFlow(graph);
+    setDisplayMeta(labels);
+    setNodes(decorateCircuitNodes(n, "", labels, e));
+    setEdges(e);
+    setPresetId("");
+    setSim(null);
+    setSimError(null);
+    setStudy(null);
+    setDocTitle(title || "Shared circuit");
+    titleTouched.current = true;
+    setShareNote("This circuit was shared with you. Change anything. Undo brings back your own.");
+    setFitKey((k) => k + 1);
+  }
+
+  useEffect(() => {
+    if (linkedRunId) return undefined;
+    // A second link pasted into the same tab only changes the part after #, so the page stays.
+    const onHash = () => {
+      const shared = decodeCircuit(codeInHash(window.location.hash));
+      if (shared) openShared(shared, fromFlow(nodesRef.current, edgesRef.current));
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  });
+
+  async function shareCircuit() {
+    const code = encodeCircuit(fromFlow(nodesRef.current, edgesRef.current), docTitle, displayMeta);
+    const link = shareLink(code, window.location.href, import.meta.env.VITE_PUBLIC_URL);
+    const local = /^(localhost|127\.|\[::1\])|\.localhost$/.test(new URL(link).hostname);
+    const where = local ? " It opens only on this computer, because Arc is running here." : "";
+    try {
+      // A phone gets its own share sheet; a computer gets the link on the clipboard.
+      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+        await navigator.share({ title: docTitle || "A circuit on Arc", url: link });
+        setShareNote("");
+        return;
+      }
+      await navigator.clipboard.writeText(link);
+      setShareNote(`Link copied. Whoever opens it gets this circuit.${where}`);
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+      window.prompt("Copy this link. Whoever opens it gets this circuit.", link);
+    }
   }
 
   function openImported({ graph, name, complete, notes }) {
@@ -1223,6 +1300,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
             ))}
           </div>
           <span className="st-note">Ideal switches</span>
+          <button type="button" className="chip" onClick={shareCircuit}>Share</button>
           <button
             type="button"
             className="st-run studio-circuit-simulate-btn"
@@ -1233,6 +1311,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
           </button>
         </StudioStage>
         {collabChrome}
+        {shareNote ? <div className="cs-share-note" role="status"><span>{shareNote}</span></div> : null}
         <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
           <div className="cs-app control-studio studio studio-circuit-app is-pe-study">
             <div className="pe-study-rail" role="group" aria-label="Study parameters">
@@ -1339,6 +1418,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         saveState={saveState}
         simBusy={simBusy}
         onRun={() => runSimulate(null, { silent: false })}
+        onShare={shareCircuit}
         onImport={() => importRef.current?.pick()}
         onCopyNetlist={copyNetlist}
         onDownloadCir={downloadCir}
@@ -1346,6 +1426,12 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         onClearCanvas={clearCanvas}
       />
       <CircuitImport ref={importRef} onOpen={openImported} />
+      {shareNote ? (
+        <div className="cs-share-note" role="status">
+          <span>{shareNote}</span>
+          <button type="button" aria-label="Dismiss" onClick={() => setShareNote("")}>×</button>
+        </div>
+      ) : null}
       <div ref={shellRef} className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
         <div
           ref={studioRef}

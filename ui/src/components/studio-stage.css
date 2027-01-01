@@ -42,7 +42,7 @@
 .product-shell.is-bc-bleed .app-topbar .cs-run-split, .product-shell.is-bc-bleed .app-topbar .cs-run-split * { color: var(--bc-topbar-bg) !important; }
 .product-shell.is-bc-bleed .app-topbar .cs-topbar-actions .cs-btn-primary, .product-shell.is-bc-bleed .app-topbar .cs-topbar-actions .cs-btn-primary * { background: var(--bc-topbar-on) !important; color: var(--bc-topbar-bg) !important; }
 .product-shell.is-bc-bleed .app-topbar .cs-menu button { color: var(--ee-color-ink) !important; }
-.product-shell.is-bc-bleed .app-topbar :is(.cs-doc-icon, .cs-doc-title-btn, .cs-doc-chevron, .cs-overflow-btn) { color: var(--bc-topbar-on) !important; }
+.product-shell.is-bc-bleed .app-topbar :is(.cs-doc-icon, .cs-doc-title-btn, .cs-doc-chevron, .cs-overflow-btn, .cs-share-btn) { color: var(--bc-topbar-on) !important; }
 @media (max-width: 760px) { .st-stage { padding: 8px 12px 12px; gap: 8px 12px; } .st-note.is-hint { display: none; } .st-stage .st-run { margin-left: 0; } }
 .st-column { display: flex; flex-direction: column; }
 .st-column > :not(.st-stage) { flex: 1; min-height: 0; }
