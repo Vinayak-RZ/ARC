@@ -5,7 +5,7 @@ import { Bench } from "../bench/Bench.jsx";
 import "./machines.css";
 
 // Each machine is loaded when it is chosen. The ones without a page of their own yet open as a small study.
-const PLAY = { induction: lazy(() => import("./MachinesPlay.jsx")) };
+const PLAY = { induction: lazy(() => import("./MachinesPlay.jsx")), dc: lazy(() => import("./DcPlay.jsx")) };
 const MACHINES = [["induction", "Induction motor"], ["transformer", "Transformer"], ["synchronous", "Synchronous generator"], ["dc", "DC motor"]];
 
 /** Machines: four of them to load, drag and spoil. */

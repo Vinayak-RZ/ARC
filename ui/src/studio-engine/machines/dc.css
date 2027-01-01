@@ -1,0 +1,18 @@
+/* Machines studio, the DC motor. Shared parts are in machines.css. */
+.mx-fig .carbon { fill: var(--bc-ink); } .mx-fig .carbon.sk { stroke: var(--bc-ink); }
+.mx-fig .north-side { fill: color-mix(in srgb, var(--hi) 66%, var(--bc-ink)); }
+.mx-fig .wire { stroke: var(--copper-dark); stroke-width: 3; }
+.mx-fig .mark { fill: none; stroke: var(--bc-ink); stroke-linecap: round; }
+.mx-fig .push { fill: var(--m0); stroke: var(--m6); stroke-width: 7; paint-order: stroke; stroke-linejoin: round; }
+.mx-curve .dc-link { stroke-width: 9; stroke-dasharray: 1 14; }
+.mx-curve .dc-updown { fill: none; stroke: var(--bc-ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.dc-volts { margin: 26px 0; }
+.dc-volts .bar { height: 46px; background: var(--hi); }
+.dc-volts .bar i { display: block; height: 100%; background: var(--m2); border-right: 4px solid var(--bg); }
+.dc-volts p { display: flex; justify-content: space-between; margin-top: 10px; font-size: 16px; font-weight: 550; }
+.dc-volts b { display: block; font-size: clamp(32px, 3.6cqw, 48px); font-weight: 700; line-height: 1.05; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.dc-volts .is-hi { text-align: right; }
+.dc-volts .is-hi b { color: var(--hi); }
+.mx-rotors .dc-starter { transform: none !important; }
+.dc-starter path { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.mx-circuit circle.is-load { stroke: var(--ee-color-primary-ink); }
