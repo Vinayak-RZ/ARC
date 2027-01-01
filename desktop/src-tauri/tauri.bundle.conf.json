@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "publisher": "Arc",
+    "category": "Education",
+    "shortDescription": "Electrical engineering workspace",
+    "license": "Apache-2.0",
+    "resources": { "../server-dist/arc-server": "server", "../ngspice-dist": "ngspice" },
+    "windows": {
+      "nsis": { "installMode": "currentUser" }
+    },
+    "macOS": { "signingIdentity": "-" }
+  }
+}

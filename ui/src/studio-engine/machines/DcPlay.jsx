@@ -45,16 +45,17 @@ function Circuit({ m, a, onSet }) {
 }
 
 /** The DC motor lifts things on a rope. Its state lives on this page only; Arc's model checks the settled numbers. */
-export default function DcPlay({ stage, sent, onNavigate }) {
+export default function DcPlay({ stage, sent, kept, onNavigate }) {
   const calm = useCalm();
   const figure = useRef(null), trace = useRef(null), floor = useRef(null), lineTitle = useRef(null);
-  const [m, setM] = useState(() => (sent ? sentDc(sent) : START));
+  const [m, setM] = useState(() => kept.m || (sent ? sentDc(sent) : START));
   const load = m.t_load;
   const [max] = useState(() => Math.max(ROPE, Math.ceil(load / 10) * 10));
   // It starts when the page opens, so that the rush of current is the first thing to see.
   const sim = useRef({ rpm: calm ? settle(m, load) : 0, angle: 0.15, pen: null, clock: 0, seen: true }).current;
   const [rpm, setRpm] = useState(sim.rpm);
-  const [on, setOn] = useState(true);
+  const [on, setOn] = useState(kept.on ?? true);
+  Object.assign(kept, { m, on });
   const [peak, setPeak] = useState(calm ? 0 : rush(m)); // the most current since the last start
   const [hand, setHand] = useState(null); // degrees, while the picture is turned by hand
   const [pulled, setPulled] = useState(null); // what hangs there although it weighs something else: { id, load }
@@ -134,7 +135,7 @@ export default function DcPlay({ stage, sent, onNavigate }) {
     <div className="mx">
       {stage(server.online ? "" : "Arc is not answering. The motor still runs, but nothing is checked.")}
       <section className="mx-floor" ref={floor} aria-label="DC motor">
-        <div className="mx-machine"><MotorFigure figure={figure} view={view} calm={calm} create={createDcFigure} label={LABEL} onHang={(id, n) => setLoad(n, id)} onPull={(v) => setLoad(v, thing)} onPulled={() => {}} onCut={() => setLoad(0)} /></div>
+        <div className="mx-machine"><MotorFigure figure={figure} view={view} calm={calm} create={createDcFigure} label={LABEL} onHang={(id, n) => setLoad(n, id)} onPull={(v) => setLoad(v, thing)} onCut={() => setLoad(0)} /></div>
         <div className="mx-side">
           <section className="mx-part is-first" aria-label="Lift it">
             <p className="mx-speed"><b data-testid="mx-speed">{fix(shown.rpm.value)}</b><span>turns a minute <Mark status={shown.rpm.status} /></span></p>

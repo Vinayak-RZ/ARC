@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ask } from "./ask.js";
 
 /**
  * Arc's checked numbers for a steady state: { key: { value, status, reason? } }, or null while there are none.
@@ -10,20 +11,19 @@ export function useServer(body) {
   const key = body ? JSON.stringify({ ...body, skip_svg: true }) : "";
   useEffect(() => {
     if (!key) return undefined;
-    const stop = new AbortController();
-    let again = 0;
-    const ask = async () => {
-      try {
-        const r = await fetch("/api/syllabus/machine", { method: "POST", headers: { "Content-Type": "application/json" }, body: key, signal: stop.signal });
-        const out = await r.json();
-        setOnline(true);
-        setAnswer({ key, values: out.values || {} });
-      } catch (e) {
-        if (e.name !== "AbortError") { setOnline(false); again = setTimeout(ask, 2000); }
-      }
-    };
-    again = setTimeout(ask, 120);
-    return () => { clearTimeout(again); stop.abort(); };
+    let wanted = true, pause = 500;
+    const check = () => ask("/api/syllabus/machine", { method: "POST", headers: { "Content-Type": "application/json" }, body: key }).then(
+      (out) => { if (wanted) { setOnline(true); setAnswer({ key, values: out.values || {} }); } },
+      (e) => {
+        if (!wanted) return;
+        if (e.refused) { setAnswer({ key, values: {} }); return; }
+        setOnline(false);
+        id = setTimeout(check, pause);
+        pause = Math.min(8000, pause * 2);
+      },
+    );
+    let id = setTimeout(check, 120);
+    return () => { wanted = false; clearTimeout(id); };
   }, [key]);
   return { values: key && answer?.key === key ? answer.values : null, online };
 }

@@ -40,6 +40,16 @@ def _exit_with_parent() -> None:
     empty = os.open(os.devnull, os.O_RDONLY)
     os.dup2(empty, 0)
     os.close(empty)
+    if os.name == "nt":
+        # Programs Arc starts are handed Windows' own idea of stdin, which dup2 does not always
+        # move: it can still name the closed pipe, and then ngspice fails with WinError 6.
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        set_std_handle = ctypes.windll.kernel32.SetStdHandle
+        set_std_handle.argtypes = [wintypes.DWORD, wintypes.HANDLE]
+        set_std_handle(wintypes.DWORD(-10), msvcrt.get_osfhandle(0))  # -10: STD_INPUT_HANDLE
 
     def wait() -> None:
         while os.read(pipe, 1024):

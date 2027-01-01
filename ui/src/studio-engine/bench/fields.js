@@ -41,7 +41,7 @@ export const BENCH = {
     },
   },
   smith: {
-    title: "Smith chart",
+    title: "Transmission lines",
     kinds: {
       load: {
         name: "Load on a line", lesson: "wire-echo", practise: "surge",

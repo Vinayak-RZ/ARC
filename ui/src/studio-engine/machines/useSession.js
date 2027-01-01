@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { ask } from "./ask.js";
 import { START, join, overlay } from "./motor.js";
 
 const BASE = "/api/machines-studio";
@@ -7,22 +8,20 @@ const POLL_MS = 1000;
 const NAMES = { v_line_v: "voltage", f_hz: "supply frequency", f_rated_hz: "rated frequency", poles: "poles", r1_ohm: "stator resistance", x1_ohm: "stator leakage", r2_ohm: "rotor resistance", x2_ohm: "rotor leakage", xm_ohm: "magnetising reactance", load_nm: "load", v_follows_f: "voltage rule", slip: "speed", speed_rpm: "speed" };
 
 const settings = (doc) => ({ ...doc.motor, load_nm: doc.load_nm, v_follows_f: doc.v_follows_f, slip: doc.slip, speed_rpm: doc.speed_rpm });
-/** A call to Arc. `session` in the address picks a saved motor other than the shared one. */
-async function call(path, body, method = "POST") {
-  const session = new URLSearchParams(window.location.search).get("session");
-  const url = `${BASE}/${path}${session ? `${path.includes("?") ? "&" : "?"}session=${encodeURIComponent(session)}` : ""}`;
-  const r = await fetch(url, body === undefined ? undefined : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
-  const out = await r.json();
-  if (!r.ok) throw Object.assign(new Error(out.error || "Arc could not use this value."), { refused: true });
-  return out;
+/** `session` in the address picks a saved motor other than the shared one. Read it once: on the way to another page the address changes before the last edit is sent. */
+export const sessionName = () => new URLSearchParams(window.location.search).get("session") || "";
+
+async function call(name, path, body, method = "POST") {
+  const url = `${BASE}/${path}${name ? `${path.includes("?") ? "&" : "?"}session=${encodeURIComponent(name)}` : ""}`;
+  return ask(url, body === undefined ? {} : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
 }
 
 /**
- * The motor this page shares with agents (see src/electrical_engineer/machines_studio). An edit shows at once and is
+ * The motor this page shares with agents (see src/electrical_engineer/machines_studio), by the name `sessionName` gave at the start. An edit shows at once and is
  * sent after a pause. Requests go one after the other, so an undo can never overtake the edit before it.
  * `onOutside` hears about a change that did not come from this page.
  */
-export function useSession(onOutside) {
+export function useSession(name, onOutside) {
   const [, redraw] = useReducer((n) => n + 1, 0);
   const [online, setOnline] = useState(true);
   const [notice, setNotice] = useState("");
@@ -38,6 +37,15 @@ export function useSession(onOutside) {
     return s.chain;
   }, [s]);
 
+  /** Say what an agent changed. `expected` is what this page thought the state was, `by` who changed it. */
+  const compare = useCallback((expected, now, by) => {
+    const was = settings(expected), is = settings(now);
+    const changed = [...new Set(Object.keys(is).filter((k) => is[k] !== was[k]).map((k) => NAMES[k]))];
+    if (!changed.length) return;
+    if (by === "agent") setNotice(changed.length > 3 ? "Your agent set up another motor." : `Your agent changed the ${changed.join(" and the ")}.`);
+    heard.current?.(now, false);
+  }, []);
+
   const flush = useCallback(() => {
     clearTimeout(s.timer);
     s.timer = 0;
@@ -47,7 +55,9 @@ export function useSession(onOutside) {
       s.sending = s.waiting;
       s.waiting = null;
       try {
-        s.server = await call("state", s.sending, "PUT");
+        const before = s.server;
+        s.server = await call(name, "state", s.sending, "PUT");
+        if (before) compare(overlay(before, s.sending), s.server, s.server.author_before);
       } catch (e) {
         if (!e.refused) s.waiting = join(s.sending, s.waiting || {}); // tried again with the next poll
         throw e;
@@ -55,7 +65,7 @@ export function useSession(onOutside) {
         s.sending = null;
       }
     });
-  }, [queue, s]);
+  }, [compare, name, queue, s]);
 
   const edit = useCallback((values) => {
     s.waiting = join(s.waiting || {}, values);
@@ -69,10 +79,10 @@ export function useSession(onOutside) {
     flush();
     let after = null;
     await queue(async () => {
-      try { after = s.server = await call(path, body); } catch (e) { if (!e.refused) throw e; }
+      try { after = s.server = await call(name, path, body); } catch (e) { if (!e.refused) throw e; }
     });
     return after;
-  }, [flush, queue, s]);
+  }, [flush, name, queue, s]);
 
   useEffect(() => {
     const pull = () => {
@@ -80,20 +90,25 @@ export function useSession(onOutside) {
       if (s.waiting) { if (!s.timer) flush(); return; }
       queue(async () => {
         const before = s.server;
-        const now = await call(`state${before ? `?since=${before.revision}` : ""}`);
+        const now = await call(name, `state${before ? `?since=${before.revision}` : ""}`);
         if (now.unchanged) return;
         s.server = now;
-        const was = before && settings(before), is = settings(now);
-        const changed = before ? [...new Set(Object.keys(is).filter((k) => is[k] !== was[k]).map((k) => NAMES[k]))] : [];
-        if (changed.length && now.last_author === "agent") setNotice(changed.length > 3 ? "Your agent set up another motor." : `Your agent changed the ${changed.join(" and the ")}.`);
-        if (changed.length || !before) heard.current?.(now, !before);
+        if (before) compare(before, now, now.last_author);
+        else heard.current?.(now, true);
       });
     };
     pull();
     const id = setInterval(pull, POLL_MS);
-    window.addEventListener("pagehide", flush);
-    return () => { clearInterval(id); window.removeEventListener("pagehide", flush); flush(); };
-  }, [flush, queue, s]);
+    // Leaving: the waiting edit goes out at once. The queue may be busy, and it ends with the page.
+    const leave = () => {
+      clearTimeout(s.timer);
+      s.timer = 0;
+      if (s.waiting) call(name, "state", s.waiting, "PUT").catch(() => {});
+      s.waiting = null;
+    };
+    window.addEventListener("pagehide", leave);
+    return () => { clearInterval(id); window.removeEventListener("pagehide", leave); leave(); };
+  }, [compare, flush, name, queue, s]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -118,8 +133,12 @@ export function useChecked({ doc, saved, server }, slip) {
   const body = saved && slip !== null && !fits ? JSON.stringify({ ...settings(doc), speed_rpm: null, slip }) : "";
   useEffect(() => {
     if (!body) return undefined;
-    let wanted = true;
-    const id = setTimeout(() => call("compute", JSON.parse(body)).then((out) => wanted && setTrial({ body, values: out.results.point.values }), () => {}), 150);
+    let wanted = true, pause = 500;
+    const ask = () => call("", "compute", JSON.parse(body)).then(
+      (out) => wanted && setTrial({ body, values: out.results.point.values }),
+      () => { if (wanted) { id = setTimeout(ask, pause); pause = Math.min(8000, pause * 2); } },
+    );
+    let id = setTimeout(ask, 150);
     return () => { wanted = false; clearTimeout(id); };
   }, [body]);
   return fits ? point : trial?.body === body && body ? trial.values : null;

@@ -1,7 +1,7 @@
 """HTTP routes for the Machines Studio page. Every route takes ``?session=`` (default: the shared one).
 
-GET  /api/machines-studio/state      state plus results with the curve (``since`` skips unchanged)
-PUT  /api/machines-studio/state      a student's edit: any settings, e.g. {"load_nm": 80}
+GET  /api/machines-studio/state      state plus results (``since=<revision>`` skips unchanged, ``curve=true`` adds the curve)
+PUT  /api/machines-studio/state      a student's edit: any settings, e.g. {"load_nm": 80}. ``author_before`` says who edited last
 POST /api/machines-studio/example    {"example": "460v_60hz"}
 POST /api/machines-studio/compute    results for trial settings, nothing saved
 POST /api/machines-studio/reset | /undo | /redo
@@ -27,9 +27,10 @@ def _bad(exc: Exception, status: int = 400) -> JSONResponse:
 
 
 def register_machines_studio_routes(app: FastAPI, *, root: Path) -> None:
-    def act(verb: str, session: str | None, args: dict | None = None, status: int = 400):
+    def act(verb: str, session: str | None, args: dict | None = None, status: int = 400, curve: bool = False):
         try:
-            return mcp_tools.run(verb, {**(args or {}), "session_id": session}, author="human", curve=True, root=root)
+            before = {"author_before": state.load_state(session, root)["last_author"]} if verb == "set" else {}
+            return {**mcp_tools.run(verb, {**(args or {}), "session_id": session}, author="human", curve=curve, root=root), **before}
         except state.MachinesStudioError as exc:
             return _bad(exc, status)
 
@@ -44,14 +45,14 @@ def register_machines_studio_routes(app: FastAPI, *, root: Path) -> None:
         return body
 
     @app.get(f"{BASE}/state")
-    async def get_state(session: str | None = None, since: int | None = None):
+    async def get_state(session: str | None = None, since: int | None = None, curve: bool = False):
         try:
             revision = state.load_state(session, root)["revision"]
         except state.MachinesStudioError as exc:
             return _bad(exc)
-        if since is not None and revision <= since:
+        if revision == since:  # a lower one means that the saved file was removed and the motor starts again
             return {"revision": revision, "unchanged": True}
-        return act("get_state", session)
+        return act("get_state", session, curve=curve)
 
     def post(verb: str, path: str, method: str = "POST", status: int = 400) -> None:
         async def endpoint(request: Request, session: str | None = None):

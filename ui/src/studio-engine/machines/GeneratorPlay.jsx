@@ -59,10 +59,11 @@ function Circuit({ g, now, onSet }) {
 }
 
 /** The synchronous generator feeds what you switch on. Its state lives on this page only; Arc's model checks the numbers. */
-export default function GeneratorPlay({ stage, sent, onNavigate }) {
+export default function GeneratorPlay({ stage, sent, kept, onNavigate }) {
   const calm = useCalm();
   const figure = useRef(null), trace = useRef(null), floor = useRef(null), arrowTitle = useRef(null);
-  const [g, setG] = useState(() => (sent ? sentGenerator(sent) : START));
+  const [g, setG] = useState(() => kept.g || (sent ? sentGenerator(sent) : START));
+  kept.g = g;
   const [last, setLast] = useState(null);
   const [off, setOff] = useState(null); // what was switched on before everything was let go: { on, own }
   const load = total(g), now = solve(g), idle = Math.hypot(load.p, load.q) < 1e-9;

@@ -9,10 +9,10 @@ const TAP = 6; // pixels: less than this is a tap, more is a drag
  * Another motor that lifts the same things brings its own `create` and `label`.
  * `view` is what figure.load() shows, plus { on, lamp, metal, out, max, load, words }. `figure` gets the drawing, for the clock to turn.
  */
-export function MotorFigure({ figure, view, calm, onHang, onPull, onPulled, onCut, create = createFigure, label = LABEL }) {
+export function MotorFigure({ figure, view, calm, onHang, onPull, onCut, create = createFigure, label = LABEL }) {
   const ref = useRef(null);
   const now = useRef({});
-  now.current = { view, calm, onHang, onPull, onPulled, onCut };
+  now.current = { view, calm, onHang, onPull, onCut };
   const draw = useRef(() => {});
 
   useLayoutEffect(() => {
@@ -94,7 +94,7 @@ export function MotorFigure({ figure, view, calm, onHang, onPull, onPulled, onCu
       touched = true;
       now.current.onPull(Math.round(from.load + (dy / Math.max(130, TRAVEL / fig.unit())) * from.max));
     });
-    on(load, "lostpointercapture", () => { const tap = from && from.far <= TAP; from = null; load.classList.remove("is-held"); if (tap) cut(); else now.current.onPulled(); });
+    on(load, "lostpointercapture", () => { const tap = from && from.far <= TAP; from = null; load.classList.remove("is-held"); if (tap) cut(); });
     on(load, "keydown", (e) => {
       const { view: v } = now.current;
       const step = { ArrowDown: 2, ArrowRight: 2, ArrowUp: -2, ArrowLeft: -2, PageDown: 20, PageUp: -20 }[e.key];

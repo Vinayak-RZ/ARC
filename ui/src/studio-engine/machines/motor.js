@@ -37,7 +37,7 @@ export function at(c, slip) {
   const current = Math.hypot(i1r, i1i);
   const gap = (3 * c.r2 * slip * (v * c.xm) ** 2) / det; // power across the air gap
   const torque = gap / ((2 * Math.PI * syncRpm(c)) / 60);
-  return { slip, rpm: syncRpm(c) * (1 - slip), torque, current, rotorCurrent: (v * Math.abs(slip) * c.xm) / Math.sqrt(det), efficiency: slip >= 0 && slip <= 1 ? (100 * gap * (1 - slip)) / (3 * v * i1r) : null };
+  return { slip, rpm: syncRpm(c) * (1 - slip), torque, current, rotorCurrent: (v * Math.abs(slip) * c.xm) / Math.sqrt(det), efficiency: slip >= 0 && slip <= 1 && i1r > 0 ? (100 * gap * (1 - slip)) / (3 * v * i1r) : null };
 }
 
 /** The most it can pull while motoring. `possible` is false when that is already at standstill. */

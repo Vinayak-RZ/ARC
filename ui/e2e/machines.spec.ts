@@ -102,6 +102,8 @@ test("an agent's edit appears on the open page, and undo takes it back", async (
 
 test("the load can be pulled, the point dragged and everything moved with the keyboard", async ({ page }) => {
   await open(page);
+  const broken: string[] = [];
+  page.on("pageerror", (e) => broken.push(e.message));
   const rope = page.getByRole("slider", { name: "Load on the rope. Arrow keys pull it, Enter cuts it loose" });
   const box = (await rope.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -110,6 +112,7 @@ test("the load can be pulled, the point dragged and everything moved with the ke
   await page.mouse.up();
   expect(Number(await rope.getAttribute("aria-valuenow"))).toBeGreaterThan(90);
   await expect(page.getByRole("button", { name: "Hang the crate" })).toHaveCount(0); // still the crate, pulled harder
+  expect(broken).toEqual([]);
   await rope.press("Home");
   await expect(load(page)).toHaveValue("0");
   await expect(speed(page)).toHaveText("1500");
@@ -166,6 +169,98 @@ test("a lab number is compared with the maths, and the other machines are one pr
   await expect(speed(page)).toHaveText("1762");
 });
 
+test("stopped or stalled, it is still so after a reload and after a look at another machine", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Hang the piano, 200 newton metres" }).click();
+  await expect(speed(page)).toHaveText("0", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Hang the anvil, 110 newton metres" }).click();
+  await expect(load(page)).toHaveValue("110"); // it could carry this, but not start it
+  await expect(side(page)).toContainText("Stalled.");
+  await page.reload();
+  await expect(load(page)).toHaveValue("110");
+  await expect(side(page)).toContainText("Stalled.");
+  await expect(side(page)).toContainText("Verified");
+  await expect(speed(page)).toHaveText("0");
+  await page.getByRole("button", { name: "DC motor" }).click();
+  await load(page).fill("30");
+  await load(page).press("Enter");
+  await page.getByRole("button", { name: "Induction motor" }).click();
+  await expect(load(page)).toHaveValue("110");
+  await expect(side(page)).toContainText("Stalled.");
+  await page.getByRole("button", { name: "DC motor" }).click();
+  await expect(load(page)).toHaveValue("30");
+  await page.getByRole("button", { name: "Induction motor" }).click();
+
+  await load(page).fill("50");
+  await load(page).press("Enter");
+  await expect(speed(page)).toHaveText("1467", { timeout: 15_000 });
+  await side(page).getByRole("button", { name: "Stop" }).click();
+  await expect(speed(page)).toHaveText("0");
+  await page.reload();
+  await expect(load(page)).toHaveValue("50");
+  await expect(side(page).getByRole("button", { name: "Start" })).toBeVisible();
+  await expect(speed(page)).toHaveText("0");
+});
+
+test("an edit is saved when the page closes while another request is open", async ({ page }) => {
+  // Every reply reaches the page late, so that something is always under way.
+  await page.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = async (...args) => { const r = await real(...args); if (String(args[0]).includes("machines-studio")) await new Promise((k) => setTimeout(k, 900)); return r; };
+  });
+  const session = await open(page);
+  for (const value of [81, 82, 83]) {
+    const asked = page.waitForRequest(/machines-studio\/state\?since/);
+    await asked;
+    await load(page).fill(String(value));
+    await load(page).press("Enter");
+    await page.reload();
+    await expect.poll(async () => (await saved(page, session)).load_nm).toBe(value);
+    await expect(load(page)).toHaveValue(String(value));
+  }
+  // Leaving while the new rotor is on its way in: it is fitted all the same.
+  await page.getByRole("button", { name: "Brass" }).click();
+  await page.getByRole("button", { name: "DC motor" }).click();
+  await expect.poll(async () => (await saved(page, session)).motor.r2_ohm).toBe(0.92);
+});
+
+test("a check that fails is tried again, and a server that says nothing is named", async ({ page }) => {
+  await open(page);
+  let calls = 0;
+  await page.route("**/machines-studio/compute*", (route) => { calls += 1; return calls < 3 ? route.abort() : route.continue(); });
+  await page.getByRole("button", { name: "Hang the piano, 200 newton metres" }).click();
+  await expect(speed(page)).toHaveText("0", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Hang the anvil, 110 newton metres" }).click();
+  await expect.poll(() => calls, { timeout: 10_000 }).toBe(3);
+  await expect(side(page)).toContainText("Verified");
+
+  await page.route("**/machines-studio/state*", () => {}); // taken, never answered
+  await load(page).fill("40");
+  await load(page).press("Enter");
+  await expect(page.locator(".st-note")).toContainText("Arc is not answering.", { timeout: 20_000 });
+  await expect(side(page)).toContainText("Unchecked", { timeout: 15_000 });
+  await page.unroute("**/machines-studio/state*");
+  await expect(page.locator(".st-note")).toHaveText("", { timeout: 20_000 });
+  await expect(side(page)).toContainText("Verified");
+  await expect(load(page)).toHaveValue("40");
+});
+
+test("without stator resistance and load there is no efficiency, and nothing breaks", async ({ page }) => {
+  const session = await open(page);
+  const broken: string[] = [];
+  page.on("pageerror", (e) => broken.push(e.message));
+  await page.getByLabel("R1 stator resistance, Ω", { exact: true }).fill("0");
+  await page.getByLabel("R1 stator resistance, Ω", { exact: true }).press("Enter");
+  await page.getByRole("slider", { name: /^Load on the rope\. / }).press("Enter");
+  await expect(speed(page)).toHaveText("1500");
+  await expect(meter(page, "Efficiency")).toContainText("– %");
+  await expect(meter(page, "Efficiency")).toContainText("No power goes in and none comes out");
+  expect((await saved(page, session)).motor.r1_ohm).toBe(0);
+  await page.reload();
+  await expect(page.getByLabel("R1 stator resistance, Ω", { exact: true })).toHaveValue("0");
+  expect(broken).toEqual([]);
+});
+
 test("with reduced motion it is simply there", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
@@ -214,4 +309,14 @@ test("a finger that swipes over the motor scrolls the page", async ({ browser })
   await expect.poll(async () => Number(await load(page).inputValue())).toBeGreaterThan(80);
   expect(await top()).toBe(before);
   await context.close();
+});
+
+test("an edit made just before leaving for another page goes to the same motor", async ({ page }) => {
+  const session = await open(page);
+  const shared = (await (await page.request.get(`${BASE}/api/machines-studio/state`)).json()).load_nm;
+  await load(page).fill("77");
+  await load(page).press("Enter");
+  await page.getByRole("button", { name: "Home", exact: true }).first().click(); // takes `session` out of the address
+  await expect.poll(async () => (await saved(page, session)).load_nm).toBe(77);
+  expect((await (await page.request.get(`${BASE}/api/machines-studio/state`)).json()).load_nm).toBe(shared);
 });

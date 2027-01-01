@@ -27,7 +27,8 @@ test("every number agrees with Arc's Python solver, on both sides of the curve",
     near(a.torque, want.torque_nm, `${name} torque`);
     near(a.current, want.current_a, `${name} current`);
     // Generating: the server divides the other way round, so the page shows the server's number only.
-    if (a.efficiency !== null) near(a.efficiency, want.efficiency_pct, `${name} efficiency`);
+    if (want.efficiency_pct === null) assert.equal(a.efficiency, null, name);
+    else if (a.efficiency !== null) near(a.efficiency, want.efficiency_pct, `${name} efficiency`);
   }
 });
 

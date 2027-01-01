@@ -71,10 +71,11 @@ function Circuit({ t, onSet }) {
 }
 
 /** The transformer feeds a street. Its state lives on this page only; Arc's model checks the numbers. */
-export default function TransformerPlay({ stage, sent, onNavigate }) {
+export default function TransformerPlay({ stage, sent, kept, onNavigate }) {
   const calm = useCalm();
   const figure = useRef(null), floor = useRef(null), curveTitle = useRef(null);
-  const [t, setT] = useState(() => (sent ? sentTransformer(sent) : START));
+  const [t, setT] = useState(() => kept.t || (sent ? sentTransformer(sent) : START));
+  kept.t = t;
   const [was, setWas] = useState(null); // what was connected before everything was switched off
   const sim = useRef({ wave: 1, seen: true }).current, live = useRef({});
   const a = at(t), x = a.x, words = sentence(t, a), idle = x < 1e-9, m = top(t);

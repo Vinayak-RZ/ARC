@@ -18,6 +18,7 @@ export default function MachinesPage({ onNavigate }) {
   const Play = MACHINES.find(([id]) => id === kind)[2];
   useEffect(() => useLayout.getState().setStudioPrefill(null), []); // used once
   const choices = useRef(null), pressed = useRef(false);
+  const kept = useRef({}).current; // what each machine was set to, while the student looks at another
   // On a phone the switch scrolls sideways. Keep the chosen machine in sight.
   // The bar belongs to the machine's own page, so it is a new one after each choice: the keyboard moves over to it.
   const show = (n) => {
@@ -37,7 +38,7 @@ export default function MachinesPage({ onNavigate }) {
   );
   return (
     <Suspense fallback={<div className="mx">{stage("")}<div className="mx-floor mx-wait" aria-busy="true" /></div>}>
-      <Play key={kind} stage={stage} sent={sent} onSent={() => setSent(null)} onNavigate={onNavigate} />
+      <Play key={kind} kept={(kept[kind] ||= {})} stage={stage} sent={sent} onSent={() => setSent(null)} onNavigate={onNavigate} />
     </Suspense>
   );
 }
