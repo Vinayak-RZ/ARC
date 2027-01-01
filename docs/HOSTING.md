@@ -35,7 +35,9 @@ board there. Vercel's Upstash integration sets the first two variables itself.
 | `ARC_STORE_PREFIX` | Start of every key, `arc` by default. Give previews their own. |
 | `ARC_STORE_DAYS` | How long unused work stays in the store, 7 by default. |
 
-Live updates between two open pages still need both to reach the same copy. To reset the board in
+If two copies change the same file at the same moment, the last one wins. While the store cannot be
+read, changes are refused with a 503 so that older work is not saved over newer. Live updates between
+two open pages still need both to reach the same copy. To reset the board in
 the store, delete the Bhawan's field from `arc:board:fixes` and `arc:board:best`.
 
 ## What the server needs

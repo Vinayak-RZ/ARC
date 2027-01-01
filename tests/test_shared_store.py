@@ -87,13 +87,29 @@ def test_a_run_saved_on_one_copy_is_on_the_other(tmp_path, redis):
     assert browser(two).get(f"/api/runs/{run_id}").status_code == 404  # still private
 
 
-def test_the_site_still_answers_when_the_store_is_down(tmp_path, redis):
+def test_pages_still_answer_when_the_store_is_down_but_nothing_is_saved(tmp_path, redis):
     app = copy_of_server(tmp_path, "one", redis)
     redis.down = True
     client = browser(app)
-    client.get("/")
-    assert client.get(f"/api/runs/{run_example(client)}").status_code == 200
+    assert client.get("/").status_code == 200
+    example = client.get("/api/examples").json()["examples"][0]["id"]
+    assert client.post(f"/api/examples/{example}/run", json={}).status_code == 503
     assert client.get("/api/bhawans").status_code == 503
+
+
+def test_a_failed_read_does_not_overwrite_newer_work(tmp_path, redis):
+    one, two = copy_of_server(tmp_path, "one", redis), copy_of_server(tmp_path, "two", redis)
+    first = browser(one)
+    first.get("/")
+    old = run_example(first)
+    redis.down = True  # a fresh copy cannot read, then the store comes back
+    second = browser(two, first.cookies)
+    second.get("/api/runs")
+    redis.down = False
+    new = run_example(second)
+    third = browser(copy_of_server(tmp_path, "three", redis), first.cookies)
+    assert third.get(f"/api/runs/{old}").status_code == 200
+    assert third.get(f"/api/runs/{new}").status_code == 200
 
 
 def test_the_bhawan_board_is_shared(tmp_path, redis):

@@ -261,6 +261,8 @@ class Hosted:
 
         visitor = _cookie(headers)
         known = bool(visitor) and (self.visitors / visitor).is_dir()
+        if visitor and not known and self.store:  # back again, on a fresh copy of the server
+            known = await self.store.holds(visitor)
         if not known:
             address = _address(headers, scope)
             if not self.arrivals.allow(address):
@@ -272,8 +274,15 @@ class Hosted:
         folder = self._make_folder(self.visitors / visitor)
         os.utime(folder)
         if self.store:
-            await self.store.pull(visitor, folder)
-            send = _with_push(send, self.store, visitor, folder)
+            if await self.store.pull(visitor, folder):
+                send = _with_push(send, self.store, visitor, folder)
+            elif writing:  # saving now could overwrite newer work that could not be read
+                await JSONResponse(
+                    {"error": "Arc cannot reach your saved work. Try again in a moment."},
+                    status_code=503,
+                    headers={"Retry-After": "5"},
+                )(scope, receive, send)
+                return
         if writing and not self.writes.allow(visitor):
             await JSONResponse({"error": "Slow down a little, then try again."}, status_code=429)(scope, receive, send)
             return

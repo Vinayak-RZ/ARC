@@ -124,22 +124,35 @@ class SharedStore:
         """The local folder has been deleted."""
         self._states.pop(visitor, None)
 
-    async def pull(self, visitor: str, folder: Path) -> None:
-        """Bring the folder up to date with changes made by other copies of the server."""
+    async def holds(self, visitor: str) -> bool:
+        """Whether this visitor has saved work here already. False if the store cannot say."""
+        try:
+            return await self.redis.run("GET", self._keys(visitor)[0]) is not None
+        except (httpx.HTTPError, ValueError):
+            return False
+
+    async def pull(self, visitor: str, folder: Path) -> bool:
+        """Bring the folder up to date with changes made by other copies of the server.
+
+        False if that failed. The folder may then be older than the store, so nothing from it
+        must be pushed, or it would overwrite the newer work.
+        """
         state = self._state(visitor)
         number, units, stamps = self._keys(visitor)
         async with state.lock:
             try:
                 version = await self.redis.run("GET", number)
                 if version is None or version == state.version:
-                    return
+                    return True
                 remote = _pairs(await self.redis.run("HGETALL", stamps))
                 wanted = [u for u, stamp in remote.items() if state.stamps.get(u) != stamp and _safe(u)]
                 packed = await self.redis.run("HMGET", units, *wanted) if wanted else []
                 await asyncio.to_thread(self._apply, folder, state, remote, dict(zip(wanted, packed, strict=True)))
                 state.version = version
+                return True
             except (httpx.HTTPError, OSError, ValueError, tarfile.TarError, lzma.LZMAError):
                 _LOG.warning("could not read saved work from the store", exc_info=True)
+                return False
 
     def _apply(self, folder: Path, state: _State, remote: dict[str, str], fetched: dict[str, str | None]) -> None:
         for unit in [u for u in state.stamps if u not in remote]:  # deleted elsewhere
@@ -156,46 +169,46 @@ class SharedStore:
     async def push(self, visitor: str, folder: Path) -> None:
         """Send what has changed in the folder since it last matched the store."""
         state = self._state(visitor)
-        number, units, stamps = self._keys(visitor)
         async with state.lock:
             try:
                 local = await asyncio.to_thread(_units, folder)
-                changed = [u for u, signature in local.items() if state.units.get(u) != signature]
                 gone = [u for u in state.units if u not in local]
-                if not changed and not gone:
-                    return
                 sent: dict[str, str] = {}
                 size = 0
-                for unit in changed:
+                for unit in [u for u, signature in local.items() if state.units.get(u) != signature]:
                     packed = await asyncio.to_thread(_pack, folder, unit)
                     if len(packed) > _UNIT_MAX:
                         _LOG.warning("too large to keep in the store: %s", unit)
                         continue
-                    if size + len(packed) > _SEND_MAX:
-                        break  # the rest goes with the next request
+                    if size + len(packed) > _SEND_MAX:  # as many requests as it takes
+                        await self._send(visitor, state, local, sent, [])
+                        sent, size = {}, 0
                     sent[unit] = packed
                     size += len(packed)
-                commands: list[list] = []
-                new = {u: hashlib.sha256(p.encode()).hexdigest() for u, p in sent.items()}
-                if sent:
-                    commands.append(["HSET", units, *(x for pair in sent.items() for x in pair)])
-                    commands.append(["HSET", stamps, *(x for pair in new.items() for x in pair)])
-                if gone:
-                    commands += [["HDEL", units, *gone], ["HDEL", stamps, *gone]]
-                if not commands:
-                    return
-                commands += [["INCR", number], *(["EXPIRE", key, self.keep_seconds] for key in (number, units, stamps))]
-                answers = await self.redis.together(*commands)
-                version = str(answers[-4])
-                # Another copy wrote in between: read everything again next time.
-                state.version = version if int(version) == int(state.version or 0) + 1 else None
-                state.units.update({u: local[u] for u in sent})
-                state.stamps.update(new)
-                for unit in gone:
-                    state.units.pop(unit, None)
-                    state.stamps.pop(unit, None)
+                if sent or gone:
+                    await self._send(visitor, state, local, sent, gone)
             except (httpx.HTTPError, OSError, ValueError, tarfile.TarError):
                 _LOG.warning("could not send saved work to the store", exc_info=True)
+
+    async def _send(self, visitor: str, state: _State, local: dict[str, str], sent: dict[str, str], gone: list[str]) -> None:
+        number, units, stamps = self._keys(visitor)
+        commands: list[list] = []
+        new = {u: hashlib.sha256(p.encode()).hexdigest() for u, p in sent.items()}
+        if sent:
+            commands.append(["HSET", units, *(x for pair in sent.items() for x in pair)])
+            commands.append(["HSET", stamps, *(x for pair in new.items() for x in pair)])
+        if gone:
+            commands += [["HDEL", units, *gone], ["HDEL", stamps, *gone]]
+        commands += [["INCR", number], *(["EXPIRE", key, self.keep_seconds] for key in (number, units, stamps))]
+        answers = await self.redis.together(*commands)
+        version = str(answers[-4])
+        # Another copy wrote in between: read everything again next time.
+        state.version = version if int(version) == int(state.version or 0) + 1 else None
+        state.units.update({u: local[u] for u in sent})
+        state.stamps.update(new)
+        for unit in gone:
+            state.units.pop(unit, None)
+            state.stamps.pop(unit, None)
 
     async def count_fix(self, bhawan: str, seconds: int) -> None:
         await self.redis.together(
