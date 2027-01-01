@@ -1446,6 +1446,14 @@ def create_app(root: Path | None = None) -> FastAPI:
         def spa() -> FileResponse:
             return FileResponse(index)
 
+        motor = ui_dist / "motor.html"
+        if motor.is_file():
+            # The QR poster challenge.
+            @app.get("/motor")
+            @app.get("/motor.html")
+            def motor_page() -> FileResponse:
+                return FileResponse(motor)
+
         @app.get("/gallery")
         def gallery_spa() -> FileResponse:
             return FileResponse(index)
