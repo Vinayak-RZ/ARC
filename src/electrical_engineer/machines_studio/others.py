@@ -1,4 +1,4 @@
-"""The DC motor, each number worked out twice. The ``machine`` simulator hands these ``values`` to the page.
+"""The DC motor and the synchronous generator, each number worked out twice. The ``machine`` simulator hands these ``values`` to the page.
 
 The same rule as for the induction motor: a number is verified only when a second, different method agrees.
 """
@@ -60,4 +60,32 @@ def dc_values(v: float, ra: float, kt: float, t_load: float) -> Values:
             "%",
             why=too_heavy or "With no current there is no power to compare.",
         ),
+    }
+
+
+def synchronous_values(
+    v: float, i: float, pf: float, pf_type: str, xs: float, ra: float, row: dict[str, Any], given_e: Any = None
+) -> Values:
+    """A generator at its terminals. ``row`` is the sum of arrows, V + I (Ra + jXs), from ``synchronous_regulation``.
+
+    The second method uses no arrows: the textbook's closed formulas, with the load angle measured from the current.
+    The load is a fixed impedance, so its own ratio i / v is all it needs to find the voltage from ``given_e``.
+    """
+    phi = {"lag": 1, "lead": -1, "unity": 0}[pf_type] * math.acos(pf)
+    along, across = math.cos(phi) + i / v * ra, math.sin(phi) + i / v * xs  # per volt at the terminals
+    size = math.hypot(along, across)
+    v2 = float(given_e) / size if given_e is not None else v
+    e2, i2 = v2 * size, v2 * i / v
+    delta2 = math.atan2(across, along) - phi
+    z, turn = math.hypot(ra, xs), math.atan2(xs, ra)
+    power2 = 3 * v2 / z * (e2 * math.cos(turn - delta2) - v2 * math.cos(turn)) if z else None
+    e = row["e_mag_V"]
+    # Without ``given_e`` the voltage and current are what the caller typed, so there is nothing to check.
+    found = {"voltage_v": value(v, v2, "V"), "current_a": value(i, i2, "A")} if given_e is not None else {}
+    return {
+        **found,
+        "inside_v": value(e, e2, "V"),
+        "regulation_pct": value(row["regulation_percent"], 100 * (size - 1), "%"),
+        "angle_deg": value(math.degrees(math.atan2(row["e_im_V"], row["e_re_V"])), math.degrees(delta2), "°"),
+        "power_w": value(3 * v * i * math.cos(phi), power2, "W", why="Without a reactance there is no angle to work the power out from."),
     }

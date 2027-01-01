@@ -1,0 +1,13 @@
+{
+ "about": "Answers of the Python model. tests/unit/test_machines_others.py keeps them true; generator.test.js holds the page to them.",
+ "cases": [
+  {"set": {}, "want": {"voltage_v": 229.99999999973844, "current_a": 9.999999999988628, "inside_v": 288.522096207224, "regulation_pct": 25.444389655457456, "angle_deg": 12.205714632833358, "power_w": 5519.999999987445}},
+  {"set": {"i": 0}, "want": {"voltage_v": 288.522096207224, "current_a": 0.0, "inside_v": 288.522096207224, "regulation_pct": 0.0, "angle_deg": 0.0, "power_w": 0.0}},
+  {"set": {"i": 3, "pf": 1}, "want": {"voltage_v": 285.12448395103655, "current_a": 3.719015008056999, "inside_v": 288.522096207224, "regulation_pct": 1.1916241667870697, "angle_deg": 5.918806896376008, "power_w": 3181.1467049352354}},
+  {"set": {"i": 6, "pf": 0, "pf_type": "lead"}, "want": {"voltage_v": 364.56631174535835, "current_a": 9.510425523791957, "inside_v": 288.5220962072241, "regulation_pct": -20.858815828065183, "angle_deg": 0.9443504035796344, "power_w": 6.369107722971491e-13}},
+  {"set": {"i": 5.5, "pf": 0.6}, "want": {"voltage_v": 247.66300503531173, "current_a": 5.922376207366151, "inside_v": 288.522096207224, "regulation_pct": 16.497858114128356, "angle_deg": 5.181845151391886, "power_w": 2640.1562792386803}},
+  {"set": {"i": 20, "pf": 0.3, "xs": 3, "ra": 0}, "want": {"voltage_v": 230.57723910074512, "current_a": 20.05019470441262, "inside_v": 288.522096207224, "regulation_pct": 25.1303456197432, "angle_deg": 3.58581765913169, "power_w": 4160.806684538256}},
+  {"set": {"v": 6350, "e": 8000, "i": 1000, "pf": 0.9, "xs": 4, "ra": 0.1}, "want": {"voltage_v": 5693.196229808518, "current_a": 896.5663354029163, "inside_v": 7999.999999999999, "regulation_pct": 40.51860636936217, "angle_deg": 23.488800068511196, "power_w": 13781685.817320628}},
+  {"set": {"i": 12, "pf": 0.95, "pf_type": "lead", "e": 200}, "want": {"voltage_v": 203.7212961608245, "current_a": 10.628937190999538, "inside_v": 200.0, "regulation_pct": -1.8266603594976034, "angle_deg": 24.342910798845267, "power_w": 6171.221454882893}}
+ ]
+}

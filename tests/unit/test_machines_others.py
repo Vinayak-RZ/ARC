@@ -1,4 +1,4 @@
-"""The DC motor page: every number twice, and the page's own model held to the same answers."""
+"""The DC motor and generator pages: every number twice, and the page's own model held to the same answers."""
 
 from __future__ import annotations
 
@@ -63,3 +63,46 @@ def test_a_wrong_dc_answer_is_not_verified(monkeypatch) -> None:
     at = others.dc_values(220, 0.5, 1.2, 20)
     assert at["current_a"]["status"] == at["speed_rpm"]["status"] == at["heat_w"]["status"] == "unchecked"
     assert math.isclose(at["current_a"]["value"], 20 / 1.2)
+
+
+# --- the synchronous generator ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("case", _reference("generator"), ids=lambda c: json.dumps(c["set"]))
+def test_the_generator_page_is_compared_with_these_answers(case: dict) -> None:
+    got = _values("synchronous", **{"e": math.hypot(282, 61), **case["set"]})
+    assert {v["status"] for v in got.values()} == {"verified"}
+    assert {k: v["value"] for k, v in got.items()} == pytest.approx(case["want"], rel=1e-9, abs=1e-9)
+
+
+@pytest.mark.parametrize(("pf_type", "inside", "regulation"), [("lag", 288.5, 25.4), ("lead", 197.7, -14.0)])
+def test_generator_reference_cases_from_the_plan(pf_type: str, inside: float, regulation: float) -> None:
+    at = _values("synchronous", v=230, i=10, pf=0.8, pf_type=pf_type, xs=8, ra=0.5)
+    assert at["inside_v"]["value"] == pytest.approx(inside, abs=0.05)
+    assert at["regulation_pct"]["value"] == pytest.approx(regulation, abs=0.05)
+    assert {v["status"] for v in at.values()} == {"verified"}
+    assert "voltage_v" not in at  # the caller typed it, so there is nothing to check
+
+
+def test_fifty_random_generators_agree_both_ways() -> None:
+    rng = random.Random(2027)
+    for _ in range(50):
+        params = {
+            "v": rng.uniform(100, 7000), "i": rng.uniform(0.1, 400), "pf": rng.uniform(0, 1), "pf_type": rng.choice(["lag", "lead"]),
+            "xs": rng.uniform(0.2, 20), "ra": rng.uniform(0, 2), "e": rng.uniform(100, 9000),
+        }
+        bad = {k: x for k, x in _values("synchronous", **params).items() if x["status"] != "verified"}
+        assert not bad, (params, bad)
+
+
+def test_the_voltage_found_from_inside_gives_the_same_inside_again() -> None:
+    at = _values("synchronous", v=230, i=7, pf=0.6, xs=8, ra=0.5, e=250)
+    again = _values("synchronous", v=at["voltage_v"]["value"], i=at["current_a"]["value"], pf=0.6, xs=8, ra=0.5)
+    assert again["inside_v"]["value"] == pytest.approx(250)
+    assert simulators.run("machine", {"kind": "synchronous", "e": 0})["ok"] is False
+
+
+def test_a_wrong_generator_answer_is_not_verified() -> None:
+    row = {"e_mag_V": 290.0, "e_re_V": 283.0, "e_im_V": 63.0, "regulation_percent": 26.0}
+    at = others.synchronous_values(230, 10, 0.8, "lag", 8, 0.5, row)
+    assert at["inside_v"]["status"] == at["regulation_pct"]["status"] == at["angle_deg"]["status"] == "unchecked"

@@ -39,6 +39,7 @@ PARAMS: dict[str, dict[str, Any]] = {
     "i": {"type": "number"},
     "pf_type": {"type": "string", "enum": ["lag", "lead", "unity"]},
     "xs": {"type": "number"},
+    "e": {"type": "number", "description": "synchronous: voltage made inside. Then v, i and pf are the load's rating, and the terminal voltage is worked out"},
 }
 
 
@@ -149,26 +150,30 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
             ],
         }
     if kind == "synchronous":
-        row = synchronous_regulation(
-            float(body.get("v", 230)),
-            float(body.get("i", 10)),
-            float(body.get("pf", 0.8)),
-            str(body.get("pf_type", "lag")),
-            float(body.get("xs", 8)),
-            float(body.get("ra", 0.5)),
-        )
+        v, i = float(body.get("v", 230)), float(body.get("i", 10))
+        pf, pf_type = float(body.get("pf", 0.8)), str(body.get("pf_type", "lag"))
+        xs, ra = float(body.get("xs", 8)), float(body.get("ra", 0.5))
+        row = synchronous_regulation(v, i, pf, pf_type, xs, ra)
+        if "e" in body:
+            # Everything is in proportion: the same load at another voltage is the same triangle at another size.
+            e = float(body["e"])
+            if e <= 0:
+                raise ValueError("e must be positive")
+            v, i = v * e / row["e_mag_V"], i * e / row["e_mag_V"]
+            row = synchronous_regulation(v, i, pf, pf_type, xs, ra)
         return {
             "ok": True,
             "tool": "machine-model",
             "regulation_percent": float(row["regulation_percent"]),
             "e_mag_v": float(row["e_mag_V"]),
+            "values": others.synchronous_values(v, i, pf, pf_type, xs, ra, row, given_e=body.get("e")),
             "figures": [
                 {
                     "title": "Phasor",
                     "vectors": [
-                        {"name": "V", "re": float(body.get("v", 230)), "im": 0},
+                        {"name": "V", "re": v, "im": 0},
                         {"name": "E", "re": float(row["e_re_V"]), "im": float(row["e_im_V"])},
-                        {"name": "I (Ra + jXs)", "re": float(row["e_re_V"]) - float(body.get("v", 230)), "im": float(row["e_im_V"])},
+                        {"name": "I (Ra + jXs)", "re": float(row["e_re_V"]) - v, "im": float(row["e_im_V"])},
                     ],
                 }
             ],
