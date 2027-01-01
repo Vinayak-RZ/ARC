@@ -12,5 +12,7 @@
 .ms-drawings .bn-picture { flex: 1 1 380px; max-width: 620px; min-width: 0; }
 .ms-phasor { flex: 0 1 200px; margin: 0; }
 .ms-phasor figcaption { font-size: 13px; line-height: 18px; color: var(--ee-color-muted); text-align: center; }
-@media (max-width: 900px) { .ms { display: block; } .ms-read { gap: 6px 20px; } .ms-drawings .bn-picture { flex-basis: 100%; } .ms .bn-side { order: 0; } }
+@media (max-width: 900px) { .ms { display: block; } .ms-read { gap: 6px 20px; } .ms-drawings .bn-picture { flex-basis: 100%; } }
 @media (max-width: 560px) { .ms .st-stage .bn-kinds { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding: 5px; margin: -5px; } .ms .st-stage .bn-kinds .chip { flex: none; } }
+/* On a phone the bridge sits right under the reading, so you see it move. */
+@media (max-width: 560px) { .ms .ms-drawings { order: -1; } }
