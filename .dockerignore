@@ -1,0 +1,9 @@
+.git
+.venv
+**/node_modules
+**/__pycache__
+ui/dist
+ui/test-results
+runs
+.electrical-engineer
+desktop

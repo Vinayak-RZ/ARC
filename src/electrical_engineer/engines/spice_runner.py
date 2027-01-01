@@ -13,6 +13,8 @@ from electrical_engineer.engines.ltspice_runner import ltspice_executable, run_l
 from electrical_engineer.engines.spice_input import SpiceInputError, check_probe, clean_deck
 from electrical_engineer.programs import find_program
 
+TIMEOUT_S = 30  # one ngspice run; the hosted server shortens it
+
 
 def _pyspice_installed() -> bool:
     try:
@@ -480,7 +482,7 @@ def _run_ngspice(deck: str) -> tuple[str, str | None]:
                 capture_output=True,
                 text=True,
                 errors="replace",
-                timeout=30,
+                timeout=TIMEOUT_S,
                 check=False,
                 cwd=tmp,
             )

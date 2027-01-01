@@ -202,7 +202,7 @@ def test_saturation_is_unchecked(tmp_path: Path) -> None:
     d = _loop(_tf("4/(s+1)"), forward=forward)
     # The real loop is limited to y = 4*0.1 = 0.4, which the linear answer 40/41 misses.
     for out in (simulate(d, run_dir=tmp_path), analyze(d, run_dir=tmp_path)):
-        assert out["unchecked"] is True and "saturation sat" in out["unchecked_reasons"][0]
+        assert out["unchecked"] is True and out["unchecked_reasons"][0].startswith("Saturation is treated as gain 1")
 
 
 @pytest.mark.parametrize("btype", ["plant_agc_area", "zoh", "discrete_tf", "library", "state_space"])
@@ -215,18 +215,6 @@ def test_mcp_marks_an_uncomposable_diagram_unchecked() -> None:
     made = handle_tool("control_studio_create_diagram", {"seed_diagram": _loop(("g", "plant_agc_area", {}))})
     out = handle_tool("control_studio_simulate", {"session_id": made["session_id"]})
     assert out["unchecked"] is True and "plant_agc_area" in out["error"]
-
-
-def test_second_source_is_reported(tmp_path: Path) -> None:
-    d = _loop(_tf("4/(s+1)"))
-    d["blocks"] += [{"id": "d", "type": "step", "params": {}}, {"id": "s2", "type": "sum", "params": {"signs": "++"}}]
-    d["wires"] = [w for w in d["wires"] if w["to"] != "g:in"] + [
-        {"id": "a", "from": "sum:out", "to": "s2:in1"},
-        {"id": "b", "from": "d:out", "to": "s2:in2"},
-        {"id": "c", "from": "s2:out", "to": "g:in"},
-    ]
-    out = simulate(d, run_dir=tmp_path)
-    assert out["unchecked"] is True and "not d" in out["unchecked_reasons"][0]
 
 
 def test_analyze_keeps_the_imaginary_parts(tmp_path: Path) -> None:

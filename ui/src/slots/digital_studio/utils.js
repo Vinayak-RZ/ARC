@@ -171,6 +171,21 @@ export function flowToDiagram(diagram, nodes, edges) {
   };
 }
 
+/** The diagram without these states and their arrows. If the start state went, the first one left starts. */
+export function withoutStates(diagram, ids) {
+  const left = (diagram.fsm?.states || []).filter((s) => !ids.has(s.id));
+  const started = left.some((s) => s.initial);
+  return {
+    ...diagram,
+    fsm: {
+      // Copies: the page merges against `diagram`, so it must stay as it was.
+      states: left.map((s, i) => (started || i ? s : { ...s, initial: true })),
+      transitions: (diagram.fsm?.transitions || []).filter((t) => !ids.has(t.from) && !ids.has(t.to)),
+    },
+    meta: { ...diagram.meta, sync: "from_fsm" },
+  };
+}
+
 /** Gray code for K-map column/row headers */
 export function grayCodes(n) {
   if (n <= 0) return [""];
@@ -277,11 +292,14 @@ export function stateCodes(stateIds, kind = "binary") {
   return out;
 }
 
-/** New node objects keep the size React Flow already measured, so repainting never blanks them for a frame. */
+/** New node objects keep the size React Flow already measured, so repainting never blanks them for a frame,
+ *  and a node being dragged stays under the pointer. */
 export function mergeMeasured(prev, next) {
   const by = new Map((prev || []).map((n) => [n.id, n]));
   return next.map((n) => {
     const p = by.get(n.id);
-    return p && p.measured ? { ...n, measured: p.measured, width: p.width, height: p.height } : n;
+    if (!p?.measured) return n;
+    const held = p.dragging ? { position: p.position, dragging: true } : null;
+    return { ...n, measured: p.measured, width: p.width, height: p.height, ...held };
   });
 }

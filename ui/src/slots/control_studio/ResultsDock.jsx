@@ -217,6 +217,11 @@ export function ResultsDock({ results, stepData, margins, stale, status, session
               </p>
             ) : null}
             <div className="studio-results-dim">
+              {results.reasons?.map((reason) => (
+                <p key={reason} className="cs-margins-hint cs-unchecked-reason" style={{ color: "var(--ee-semantic-warn-text)" }}>
+                  Unchecked: {reason}.
+                </p>
+              ))}
               <MarginsStrip margins={margins} stale={stale} />
               <div className="studio-results-stage is-step">
                 {stepData ? (

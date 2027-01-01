@@ -136,7 +136,7 @@ const SURFACES: Surface[] = [
       { name: `Digital ${section} results`, url, ready, sep: "Resize results panel", panel: ".ds-dock", axis: "h", dx: 0, dy: -80, grows: true },
     ];
   }),
-  { name: "Signals parameters", url: async () => `${BASE}/?view=studio&tab=signals`, ready: ".ss-side",
+  { name: "Signals parameters", url: async () => `${BASE}/?view=studio&tab=signals&sv=convolution`, ready: ".ss-side",
     sep: "Resize parameters panel", panel: ".ss-side", axis: "w", dx: -80, dy: 0, grows: true },
   { name: "Revision outline", url: async () => `${BASE}/?view=learn&tab=revision`, ready: "[role=group][aria-label=View]",
     prep: async (p) => { await p.getByRole("button", { name: "Outline" }).click(); await p.getByTestId("rm-outline").waitFor(); },

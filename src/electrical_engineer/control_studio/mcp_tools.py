@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from electrical_engineer.control_studio import analyze as analyze_mod
 from electrical_engineer.control_studio import session as session_mod
 from electrical_engineer.control_studio import simulate as simulate_mod
 from electrical_engineer.control_studio.library import PALETTE
-from electrical_engineer.control_studio.schema import StudioError, empty_diagram, parse_diagram
+from electrical_engineer.control_studio.schema import StudioError, empty_diagram
 from electrical_engineer.control_studio.validate import validate
 from electrical_engineer.runner.runs import project_root, safe_join
 from electrical_engineer.studio_kernel.registry import StudioSpec
@@ -132,17 +133,21 @@ def _load_diagram(session_id: str) -> tuple[str, dict[str, Any]]:
     return session_id, payload["diagram"]
 
 
-def _save(
+def _edit(
     session_id: str,
-    diagram: dict[str, Any],
+    change: Callable[[dict[str, Any]], dict[str, Any]],
     op: str,
     *,
     target: str | None = None,
     detail: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    return session_mod.apply_diagram(
-        session_id, diagram, author="agent", op=op, target=target, detail=detail
-    )
+    """Save what ``change`` makes of the diagram, letting nobody else save in between."""
+    with session_mod.STORE.lock():
+        _, diagram = _load_diagram(session_id)
+        out = session_mod.apply_diagram(
+            session_id, change(diagram), author="agent", op=op, target=target, detail=detail
+        )
+    return {**out, "waits": False}
 
 
 def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -168,8 +173,6 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 "waits": False,
             }
         if name == "control_studio_add_block":
-            sid = str(args["session_id"])
-            _, diagram = _load_diagram(sid)
             block = {
                 "id": str(args["block_id"]),
                 "type": str(args["type"]),
@@ -177,54 +180,46 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 "x": float(args.get("x") or 120),
                 "y": float(args.get("y") or 120),
             }
-            diagram = session_mod.add_block(diagram, block)
-            out = _save(sid, diagram, "add_block", target=str(args["block_id"]))
-            return {**out, "waits": False}
-        if name == "control_studio_connect":
-            sid = str(args["session_id"])
-            _, diagram = _load_diagram(sid)
-            wire = {
-                "id": str(args.get("wire_id") or f"w-{len(diagram.get('wires') or [])+1}"),
-                "from": str(args["from"]),
-                "to": str(args["to"]),
-            }
-            diagram = session_mod.connect(diagram, wire)
-            out = _save(sid, diagram, "connect")
-            return {**out, "waits": False}
-        if name == "control_studio_set_param":
-            sid = str(args["session_id"])
-            _, diagram = _load_diagram(sid)
-            diagram = session_mod.set_param(diagram, str(args["block_id"]), dict(args.get("params") or {}))
-            out = _save(
-                sid,
-                diagram,
-                "set_param",
-                target=str(args["block_id"]),
-                detail=dict(args.get("params") or {}),
+            return _edit(
+                str(args["session_id"]), lambda d: session_mod.add_block(d, block), "add_block", target=block["id"]
             )
-            return {**out, "waits": False}
+        if name == "control_studio_connect":
+
+            def wired(diagram: dict[str, Any]) -> dict[str, Any]:
+                wire = {
+                    "id": str(args.get("wire_id") or f"w-{len(diagram.get('wires') or [])+1}"),
+                    "from": str(args["from"]),
+                    "to": str(args["to"]),
+                }
+                return session_mod.connect(diagram, wire)
+
+            return _edit(str(args["session_id"]), wired, "connect")
+        if name == "control_studio_set_param":
+            bid, params = str(args["block_id"]), dict(args.get("params") or {})
+            return _edit(
+                str(args["session_id"]),
+                lambda d: session_mod.set_param(d, bid, params),
+                "set_param",
+                target=bid,
+                detail=params,
+            )
         if name == "control_studio_remove":
-            sid = str(args["session_id"])
-            payload = session_mod.load_session(sid)
-            diagram = payload["diagram"]
-            if args.get("block_id"):
-                bid = str(args["block_id"])
-                diagram["blocks"] = [b for b in diagram["blocks"] if b["id"] != bid]
-                diagram["wires"] = [
-                    w for w in diagram["wires"] if not w["from"].startswith(f"{bid}:") and not w["to"].startswith(f"{bid}:")
-                ]
-            if args.get("wire_id"):
-                wid = str(args["wire_id"])
-                diagram["wires"] = [w for w in diagram["wires"] if w["id"] != wid]
-            diagram = parse_diagram(diagram)
-            out = _save(sid, diagram, "remove")
-            return {**out, "waits": False}
+
+            def without(diagram: dict[str, Any]) -> dict[str, Any]:
+                if args.get("block_id"):
+                    bid = str(args["block_id"])
+                    diagram["blocks"] = [b for b in diagram["blocks"] if b["id"] != bid]
+                    diagram["wires"] = [
+                        w for w in diagram["wires"] if not w["from"].startswith(f"{bid}:") and not w["to"].startswith(f"{bid}:")
+                    ]
+                if args.get("wire_id"):
+                    wid = str(args["wire_id"])
+                    diagram["wires"] = [w for w in diagram["wires"] if w["id"] != wid]
+                return diagram
+
+            return _edit(str(args["session_id"]), without, "remove")
         if name == "control_studio_auto_layout":
-            sid = str(args["session_id"])
-            _, diagram = _load_diagram(sid)
-            diagram = session_mod.auto_layout(diagram)
-            out = _save(sid, diagram, "auto_layout")
-            return {**out, "waits": False}
+            return _edit(str(args["session_id"]), session_mod.auto_layout, "auto_layout")
         if name == "control_studio_validate":
             sid = str(args["session_id"])
             _, diagram = _load_diagram(sid)

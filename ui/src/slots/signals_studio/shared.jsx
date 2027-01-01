@@ -223,7 +223,7 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
         adopt(st);
         if (Object.keys(pending.current).length) timer.current = setTimeout(save, SAVE_MS);
         const fromUrl = new URLSearchParams(window.location.search).get("sv");
-        if (!fromUrl && st.view) setView(st.view, { quiet: true });
+        if ((!fromUrl || fromUrl === "music") && st.view) setView(st.view, { quiet: true });
         else put({ view, show: true });
       })
       .catch(() => {});
@@ -246,7 +246,7 @@ export function useSharedStudio({ view, setView, running, setRunning, viewLabel 
         adopt(st);
         if (st.last_author !== "agent") return;
         const mine = (st.log || []).filter((e) => e.revision > since && e.author === "agent");
-        if (mine.some((e) => e.opened || e.op?.startsWith("example:"))) setView(st.view, { quiet: true });
+        if (mine.some((e) => e.opened || e.op?.startsWith("example:"))) setView(st.view, { quiet: true, show: true });
         if (mine.some((e) => typeof e.running === "boolean" || e.op === "reset")) setRunning(Boolean(st.running), { quiet: true });
         if (mine.length) setNotice(describe(mine, viewLabel));
       })

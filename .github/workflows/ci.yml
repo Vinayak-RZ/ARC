@@ -31,3 +31,7 @@ jobs:
 
       - name: UI unit smoke
         run: cd ui && npm run test:unit
+
+      # The web version links folders, which Windows refuses, so nobody on Windows can run these.
+      - name: Web version
+        run: uv run pytest -q tests/test_hosted.py tests/test_shared_store.py

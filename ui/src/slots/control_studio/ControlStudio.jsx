@@ -29,7 +29,7 @@ import {
   semanticSignature,
 } from "./utils.js";
 import { StudioToolbar } from "./StudioToolbar.jsx";
-import { PRESETS, runVerified } from "./presets.js";
+import { PRESETS, runVerified, uncheckedReasons } from "./presets.js";
 import { MascotState } from "../../components/MascotState.jsx";
 import { LabProvenanceBar } from "../../components/LabProvenanceBar.jsx";
 import { LabVerifyPanel } from "../../components/LabVerifyPanel.jsx";
@@ -125,6 +125,7 @@ function applySimAndAnalyze(sid, sim, setResults, setMargins, setStepData, setMs
     rlocus: `/api/control-studio/sessions/${sid}/plot/root_locus`,
     nyquist: `/api/control-studio/sessions/${sid}/plot/nyquist`,
     verified: runVerified(sim),
+    reasons: uncheckedReasons(sim),
   });
   setMargins({ ...(an && typeof an === "object" ? an : {}), routh: sim.routh, error_constants: sim.error_constants });
   if (sim.step_series) setStepData?.(sim.step_series);
@@ -963,7 +964,7 @@ function ControlStudioInner({ sessionId, onSession, autoBoot = false }) {
             const an = sim.analyze?.ok ? sim.analyze : sim.analyze || sim;
             setMargins(an);
             if (sim.step_series) setStepData(sim.step_series);
-            setResults((prev) => ({ ...prev, ts: Date.now(), verified: runVerified(sim) }));
+            setResults((prev) => ({ ...prev, ts: Date.now(), verified: runVerified(sim), reasons: uncheckedReasons(sim) }));
             setMsg("");
           }}
         />

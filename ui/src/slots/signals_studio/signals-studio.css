@@ -991,3 +991,7 @@
   gap: 10px 20px;
 }
 .ss-readout dd.ss-check { display: contents; font: inherit; }
+
+/* Build or Explore: on the bench the toolbar is only the Start button, so it shares the title's row. */
+.st-stage .ss-mode { display: flex; gap: 8px; }
+.st-stage .ss-toolbar.is-build { flex: 1 1 200px; justify-content: flex-end; }

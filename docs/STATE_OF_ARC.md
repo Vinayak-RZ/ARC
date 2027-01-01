@@ -21,12 +21,13 @@ Arc is a local workspace for undergraduate electrical engineering. It has a page
 | Circuit Studio | Place and wire, then simulate with ngspice, or with LTspice when ngspice is not installed. Imports `.asc`, `.cir`, `.net` and `.sp` |
 | Control Studio | Block diagrams, step, Bode, root locus, Nyquist, Routh. Answers in about 0.1 s. A Live switch with sliders for the gains |
 | Digital Studio | State machines, K-maps, hazards, counters, setup and hold |
-| Signals Studio | Eight views, typed signals, workspaces with undo, readouts checked by a second solver |
-| Small studios | DC to DC, rectifiers, inverters, machines, power line, Smith chart, bridges, circuit studies, meters |
+| Signals Studio | Eight views, typed signals, workspaces with undo, readouts checked by a second solver; Build (blocks) and Music (an original tune through filters and a sampler) views |
+| Machines Studio | An induction motor that lifts things on a rope: load it, stall it, swap its rotor, change its supply. Settled numbers are checked by a second method, and undo and agents work on the same motor. The transformer, generator and DC motor are small studies |
+| Small studios | DC to DC, rectifiers, inverters, power line, Smith chart, bridges, circuit studies, meters |
 | Search | Ctrl K finds pages, lessons, formulas, topics and kinds of problem |
 | Library | Reference tables with units, notes and sources, and your own books |
 | Recipes | 81 YAML workflows, run by `electrical-engineer run <id>` |
-| MCP | 62 tools: 14 core and 48 from the studio registry |
+| MCP | 85 tools: 14 core and 71 from the studio registry |
 | Shared work with an assistant | The student and the assistant edit the same circuit or diagram. A derived number is compared with the simulated one, and goes out of date after an edit |
 | Known-answer tests | 60 tasks in `eval/gold/`, 31 of them circuits |
 
@@ -37,7 +38,7 @@ Arc is a local workspace for undergraduate electrical engineering. It has a page
 | "Verified" on a saved problem | It means Arc ran the same solver again. That catches a changed file, not a wrong formula |
 | LTspice | Import works on files. Running circuits on LTspice has not been tried with a real copy |
 | MATLAB and Simulink | Optional, called by Arc itself. Tested with a stand-in, not with a licensed MATLAB. The Engines page does not detect it |
-| Control Studio | A diagram with two sources simulates only the first, and the result is marked unchecked. Saturation runs as a gain of 1. Other nonlinear or sampled blocks give an error |
+| Control Studio | With two or more sources, the step result is the sum of the response to each; if one cannot be added, only the first is shown and the page says why. Saturation runs as a gain of 1. Other nonlinear or sampled blocks give an error |
 | Small studios | Numbers come from the usual formulas and are not checked a second way. The page says so |
 | Lessons | They use simple models. Each says what it left out under "Show the maths" |
 | Photo to netlist | A stub. You confirm the circuit, and nothing is simulated |

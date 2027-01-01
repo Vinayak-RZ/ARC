@@ -34,7 +34,7 @@ def load_curriculum(root: Path | None = None) -> dict[str, Any]:
 
 
 def _coverage_path(cwd: Path | None = None) -> Path:
-    return project_root(cwd) / "knowledge" / "COVERAGE.yaml"
+    return (project_root(cwd) / "knowledge" / "COVERAGE.yaml").resolve()
 
 
 @lru_cache(maxsize=2)

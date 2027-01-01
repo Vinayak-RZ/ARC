@@ -185,15 +185,17 @@ export function SettingsPage({ onRunsChange, onNavigate, initialTab = "appearanc
             <div className="st-health-card">
               <div className="st-health-num">{engines === null ? "..." : `${ready}/${total}`}</div>
               <div className="st-health-copy">
-                <strong>{health?.ok ? "Local server healthy" : engines === null ? "Checking engines..." : "Server unreachable"}</strong>
+                <strong>{health?.ok ? (health.hosted ? "Arc is online" : "Local server healthy") : engines === null ? "Checking engines..." : "Server unreachable"}</strong>
                 <span>
                   {health?.ok
-                    ? `Bound on ${health.bind || "127.0.0.1"}. Optional engines never block core checks.`
+                    ? health.hosted
+                      ? "Your work is saved for this browser only."
+                      : `Bound on ${health.bind || "127.0.0.1"}. Optional engines never block core checks.`
                     : "Run Arc locally for live Python and SPICE verification."}
                 </span>
               </div>
               <div className="st-health-foot">
-                <span>{version ? `electrical-engineer ${version}` : "Local workspace"}</span>
+                <span>{version ? `electrical-engineer ${version}` : health?.hosted ? "Online" : "Local workspace"}</span>
                 <span>{checkedAt ? `Checked ${checkedAt}` : "Not checked yet"}</span>
               </div>
             </div>
@@ -225,7 +227,9 @@ export function SettingsPage({ onRunsChange, onNavigate, initialTab = "appearanc
           <div className="st-sec-head">
             <div>
               <h2 className="st-h2">{current.label}</h2>
-              <p className="st-sec-desc">{current.desc}</p>
+              <p className="st-sec-desc">
+            {health?.hosted && current.id === "data" ? "Your work is saved on this website, for this browser only." : current.desc}
+          </p>
             </div>
           </div>
 
@@ -354,10 +358,10 @@ export function SettingsPage({ onRunsChange, onNavigate, initialTab = "appearanc
               <div className="st-panel" style={{ marginTop: 20 }}>
                 <div className="st-row">
                   <div className="st-row-copy">
-                    <h3>Local server diagnostics</h3>
+                    <h3>{health?.hosted ? "Server diagnostics" : "Local server diagnostics"}</h3>
                     <p>
                       {health?.ok
-                        ? `API reachable at ${health.bind || "127.0.0.1"}. Version ${version || "unknown"}.`
+                        ? `API reachable${health.hosted ? "" : ` at ${health.bind || "127.0.0.1"}`}. Version ${version || "unknown"}.`
                         : "Server check did not respond with ok."}
                     </p>
                   </div>
@@ -397,42 +401,46 @@ export function SettingsPage({ onRunsChange, onNavigate, initialTab = "appearanc
 
           {current.id === "data" ? (
             <div className="st-panel">
-              <div className="st-row">
-                <div className="st-row-copy">
-                  <h3>Where your work lives</h3>
-                  <p>Every problem is saved as a folder you can open, copy or back up.</p>
-                </div>
-                <Command text="./runs" />
-              </div>
-              <div className="st-row">
-                <div className="st-row-copy">
-                  <h3>Sample problems</h3>
-                  <p>Worked examples that populate an empty workspace. Your own runs stay untouched.</p>
-                  {dataMsg ? <p className="st-data-msg" role="status">{dataMsg}</p> : null}
-                </div>
-                <div className="st-actions-inline">
-                  <button type="button" className="st-pill is-outline" onClick={reseedSamples}>
-                    Add samples
-                  </button>
-                  {confirmClear ? (
-                    <>
-                      <button type="button" className="st-pill is-danger" onClick={clearSamples}>
-                        Remove samples
+              {health?.hosted ? null : (
+                <>
+                  <div className="st-row">
+                    <div className="st-row-copy">
+                      <h3>Where your work lives</h3>
+                      <p>Every problem is saved as a folder you can open, copy or back up.</p>
+                    </div>
+                    <Command text="./runs" />
+                  </div>
+                  <div className="st-row">
+                    <div className="st-row-copy">
+                      <h3>Sample problems</h3>
+                      <p>Worked examples that populate an empty workspace. Your own runs stay untouched.</p>
+                      {dataMsg ? <p className="st-data-msg" role="status">{dataMsg}</p> : null}
+                    </div>
+                    <div className="st-actions-inline">
+                      <button type="button" className="st-pill is-outline" onClick={reseedSamples}>
+                        Add samples
                       </button>
-                      <button type="button" className="st-pill is-outline" onClick={() => setConfirmClear(false)}>
-                        Cancel
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className="st-pill is-outline" onClick={() => setConfirmClear(true)}>
-                      Clear samples
-                    </button>
-                  )}
-                </div>
-              </div>
+                      {confirmClear ? (
+                        <>
+                          <button type="button" className="st-pill is-danger" onClick={clearSamples}>
+                            Remove samples
+                          </button>
+                          <button type="button" className="st-pill is-outline" onClick={() => setConfirmClear(false)}>
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button type="button" className="st-pill is-outline" onClick={() => setConfirmClear(true)}>
+                          Clear samples
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
               <div className="st-row">
                 <div className="st-row-copy">
-                  <h3>Local display preferences</h3>
+                  <h3>{health?.hosted ? "Display preferences" : "Local display preferences"}</h3>
                   <p>Clear appearance and sidebar choices saved in this browser.</p>
                 </div>
                 <button type="button" className="st-pill is-outline" onClick={resetLook}>

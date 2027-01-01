@@ -55,7 +55,7 @@ class BodyTooLarge(HTTPException):
 
 
 class LocalOnly:
-    """Answer this computer only.
+    """Answer this computer only, or only the site's own names when ``hosts`` is given (hosted).
 
     Host must be loopback, and so must Origin on a request that can change state. Clients that send
     no Origin (curl, httpx) pass. Plain ASGI, so SSE responses are not buffered.
@@ -64,18 +64,30 @@ class LocalOnly:
     answer a policy that runs no script. A route that sets its own policy (course notes) keeps it.
     """
 
-    def __init__(self, app) -> None:
+    def __init__(self, app, hosts: frozenset[str] | None = None) -> None:
         self.app = app
+        self.hosts = hosts
+
+    def _allowed_host(self, host: str) -> bool:
+        if self.hosts is None:
+            return bool(_LOOPBACK_HOST.fullmatch(host))
+        return host.lower() in self.hosts
+
+    def _allowed_origin(self, origin: str) -> bool:
+        if self.hosts is None:
+            return bool(_LOOPBACK_ORIGIN.fullmatch(origin))
+        scheme, _, host = origin.lower().partition("://")
+        return scheme in ("http", "https") and host in self.hosts
 
     async def __call__(self, scope, receive, send) -> None:
         if scope["type"] in ("http", "websocket"):
             headers = Headers(scope=scope)
             hosts, origins = headers.getlist("host"), headers.getlist("origin")
             error = None
-            if len(hosts) != 1 or not _LOOPBACK_HOST.fullmatch(hosts[0]):
+            if len(hosts) != 1 or not self._allowed_host(hosts[0]):
                 error = JSONResponse({"error": "host not allowed"}, status_code=400)
             elif scope.get("method") not in ("GET", "HEAD", "OPTIONS") and not all(
-                _LOOPBACK_ORIGIN.fullmatch(o) for o in origins
+                self._allowed_origin(o) for o in origins
             ):
                 error = JSONResponse({"error": "origin not allowed"}, status_code=403)
             limit = _UPLOAD_MAX if scope["path"] == _UPLOAD_PATH else _BODY_MAX
@@ -763,7 +775,8 @@ def _rag_tags(
     }
 
 
-def create_app(root: Path | None = None) -> FastAPI:
+def create_app(root: Path | None = None, *, hosts: frozenset[str] | None = None) -> FastAPI:
+    """The app for one folder. ``hosts`` is given only by the hosted server (ui_server/hosted.py)."""
     from electrical_engineer.runner.runs import project_root
 
     root = root or project_root()  # where execute() writes, also when started from a subfolder
@@ -772,7 +785,7 @@ def create_app(root: Path | None = None) -> FastAPI:
     # Seeding renders figures on a background thread while requests render plots.
     install_matplotlib_lock()
     app = FastAPI()
-    app.add_middleware(LocalOnly)
+    app.add_middleware(LocalOnly, hosts=hosts)
     app.add_exception_handler(BodyTooLarge, _body_too_large)
 
     @app.exception_handler(UnsafePathError)
@@ -829,7 +842,7 @@ def create_app(root: Path | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict:
-        return {"bind": BIND_HOST, "ok": True}
+        return {"bind": BIND_HOST, "ok": True, "hosted": hosts is not None}
 
     @app.get("/api/engines")
     def engines_status() -> dict:
@@ -1438,6 +1451,10 @@ def create_app(root: Path | None = None) -> FastAPI:
     ui_dist = ui_dist_dir()
     index = ui_dist / "index.html"
     if index.is_file():
+        # Windows takes file types from its registry, which can call a script plain text. The browser
+        # then refuses the PDF worker (.mjs), and no PDF opens.
+        for suffix in (".js", ".mjs"):
+            mimetypes.add_type("text/javascript", suffix)
         app.mount("/assets", StaticFiles(directory=ui_dist / "assets"), name="assets")
         studio_previews = ui_dist / "studio-previews"
         if studio_previews.is_dir():
@@ -1450,6 +1467,14 @@ def create_app(root: Path | None = None) -> FastAPI:
         @app.get("/")
         def spa() -> FileResponse:
             return FileResponse(index)
+
+        motor = ui_dist / "motor.html"
+        if motor.is_file():
+            # The QR poster challenge.
+            @app.get("/motor")
+            @app.get("/motor.html")
+            def motor_page() -> FileResponse:
+                return FileResponse(motor)
 
         @app.get("/gallery")
         def gallery_spa() -> FileResponse:

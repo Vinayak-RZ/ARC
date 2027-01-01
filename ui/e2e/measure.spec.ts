@@ -17,6 +17,31 @@ test("a Wheatstone bridge hides the part until the knobs balance it", async ({ p
   await expect(read).not.toContainText("?");
 });
 
+test("finding the hidden part is counted, and the detector can be heard", async ({ page }) => {
+  await page.goto(`${BASE}/?view=studio&tab=bridge`);
+  const goal = page.locator(".ms-goal");
+  await expect(goal).toContainText("Parts found: 0");
+  await page.getByLabel("R3", { exact: true }).fill("100");
+  await page.getByLabel("R3", { exact: true }).fill("235");
+  await expect(goal).toContainText("Found it in");
+  await expect(goal).toContainText("Parts found: 1");
+  await expect(page.getByRole("img", { name: "Needle at zero" })).toBeVisible();
+  await expect(page.locator(".ms-flow")).toHaveCount(0);
+  // A part already looked at does not count again.
+  await page.getByRole("button", { name: "New mystery part" }).click();
+  await page.getByRole("button", { name: "Show the answer" }).click();
+  const answer = (await page.locator(".ms-read div", { hasText: "Unknown resistor" }).locator("dd").innerText()).replace(/[^0-9.]/g, "");
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await page.getByLabel("R3", { exact: true }).fill(answer);
+  await expect(page.locator(".ms-read")).toContainText("Balanced");
+  await expect(goal).toContainText("Parts found: 1");
+  // Only the AC bridges have something to hear.
+  await expect(page.getByRole("button", { name: /Listen/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Maxwell", exact: true }).click();
+  await page.getByRole("button", { name: /Listen/ }).click();
+  await expect(page.getByRole("button", { name: /Listening/ })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("the meter link opens on the ammeter, and its range is checked", async ({ page }) => {
   await page.goto(`${BASE}/?view=studio&tab=meter`);
   await expect(page.getByRole("button", { name: "Ammeter", exact: true })).toHaveAttribute("aria-pressed", "true");
