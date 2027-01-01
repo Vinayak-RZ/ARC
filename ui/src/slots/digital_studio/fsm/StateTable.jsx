@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DraftInput } from "../DraftInput.jsx";
 import { buildStateTable } from "./stateTable.js";
 
 /**
@@ -89,11 +90,11 @@ export function StateTable({
                     <td>{row.state}</td>
                     <td>{row.input}</td>
                     <td>
-                      <input
+                      <DraftInput
                         className="ds-table-input"
                         aria-label={`Next state for ${row.state} / ${row.input}`}
                         value={row.next || ""}
-                        onChange={(e) => onEditCell(i, "next", e.target.value)}
+                        onText={(next) => onEditCell(i, "next", next)}
                       />
                     </td>
                     <td>{row.output ?? "\u2014"}</td>

@@ -20,6 +20,6 @@ def test_extensive_paths_exist() -> None:
     assert readme.count("docs/EXTENSIVE.md") >= 1
     assert "unchecked" in readme
     assert "assets/brand/arc-mascot-readme.png" in readme
-    assert "uvx electrical-engineer" in readme
+    assert 'pip install -e ".[dev]"' in readme  # from a clone: there is no PyPI release of this version yet
     assert "PyPI" in text  # consumer install / publish track
     assert "uvx" in text or "build_release_wheel" in text

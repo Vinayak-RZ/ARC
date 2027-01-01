@@ -19,3 +19,8 @@ export function runVerified(sim) {
   const an = sim.analyze;
   return Boolean(an && an.ok === true && an.unchecked === false);
 }
+
+/** Why a run is unchecked: every reason from simulate and analyze, each once. */
+export function uncheckedReasons(sim) {
+  return [...new Set([...(sim?.unchecked_reasons || []), ...(sim?.analyze?.unchecked_reasons || [])])];
+}
