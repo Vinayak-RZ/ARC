@@ -19,18 +19,39 @@ export const LIMITS = { v: [1, 100000], e: [1, 200000], xs: [0.001, 10000], ra: 
 
 export const total = (g) => LOADS.filter((l) => g.on.includes(l.id)).reduce((a, l) => ({ p: a.p + l.p, q: a.q + l.q }), g.own);
 
-/** Everything at the terminals. Arrows are [re, im] with the terminal voltage along the first axis. */
+/**
+ * The generator with this load as a whole. What is switched on stays on as far as it fits, and the rest is the student's own.
+ * Things that take more power than is wanted go off, so the student's part never has to give power back.
+ */
+export function withLoad(g, { p, q }) {
+  const on = Math.hypot(p, q) < 1e-9 ? [] : [...g.on], items = () => total({ on, own: { p: 0, q: 0 } });
+  while (items().p > p + 1e-9) on.pop();
+  const sum = items();
+  return { ...g, on, own: on.length || p || q ? { p: Math.max(0, p - sum.p), q: q - sum.q } : { p: 0, q: 0 } };
+}
+
+/** Below this share the load cancels the coils: resonance. The voltage would be over 5 times the magnet's, and no fixed reactance describes that. The same as in others.py. */
+export const NEAR = 0.2;
+
+/** Everything at the terminals. Arrows are [re, im] with the terminal voltage along the first axis. When `wild` the numbers only keep the drawing in bounds. */
 export function solve(g, load = total(g)) {
   const a = [load.p / g.v, -load.q / g.v]; // amps per volt
   const drop = [g.ra * a[0] - g.xs * a[1], g.ra * a[1] + g.xs * a[0]];
-  const v = g.e / Math.hypot(1 + drop[0], drop[1]);
+  const size = Math.hypot(1 + drop[0], drop[1]), wild = size < NEAR, v = g.e / Math.max(NEAR, size);
   const i = a.map((x) => x * v), amps = Math.hypot(...i), rated = Math.hypot(load.p, load.q);
   const resist = i.map((x) => x * g.ra), react = [-i[1] * g.xs, i[0] * g.xs], e = [v + resist[0] + react[0], resist[1] + react[1]];
   return {
-    v, i, amps, e, resist, pf: rated ? load.p / rated : 1, type: load.q > 1e-9 ? "lag" : load.q < -1e-9 ? "lead" : "unity",
+    v, i, amps, e, resist, wild, pf: rated ? load.p / rated : 1, type: load.q > 1e-9 ? "lag" : load.q < -1e-9 ? "lead" : "unity",
+    late: amps ? Math.atan2(e[1], e[0]) - Math.atan2(i[1], i[0]) : 0, // radians from the voltage inside back to the current
     angle: (Math.atan2(e[1], e[0]) * 180) / Math.PI, power: 3 * v * i[0], regulation: (100 * (g.e - v)) / v,
   };
 }
+
+/**
+ * How much current a piece of copper at `place` round the ring carries now, 0 to 1. The magnet makes the most voltage in the copper
+ * its poles are passing. The current peaks `late` after that, when the poles have moved on by as much.
+ */
+export const glow = (place, magnet, late) => Math.abs(Math.cos(place - magnet + late));
 
 /** The load that makes this current arrow, or null when the magnet cannot drive it. */
 export function loadFor(g, [re, im]) {

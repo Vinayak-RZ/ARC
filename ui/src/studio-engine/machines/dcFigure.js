@@ -1,11 +1,11 @@
 /** The DC motor, cut open: two steady magnets, the armature that turns between them, and the brushes on its commutator. */
+import { HALF, outward } from "./dc.js";
 import { createFigure, drum } from "./figure.js";
 import { B, C, COPPER, LEVELS, PAINT, STEEL, TAU, at, bed, box, disc, f, feet, lead, polar, pt, range, ring, shape, sides, stroke } from "./toolkit.js";
 
 const R = 226, HOLE = 196, RIM = -34; // the steel ring that carries the field round
 const COILS = 16, ARM = 120, IN = 99; // the armature, and where its wires lie
 const FACE = -22, BAR = 45, NEAR = -80, FAR = -42; // the commutator sticks out of its front face
-const HALF = (57 / 180) * Math.PI; // half the width of a magnet
 const INK = "var(--bc-ink)";
 
 const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
@@ -76,14 +76,14 @@ export function createDcFigure(svg) {
     ...fig, supply() {}, rotor() {}, // nothing to hide or swap here
     /** angle of the armature, amps: -1 to 1, push: -1 to 1, follow: one wire is marked. */
     turn({ angle, amps, push, follow }) {
-      const deg = `rotate(${((angle * 180) / Math.PI).toFixed(2)})`, level = Math.round(Math.min(1, Math.abs(amps)) * LEVELS), flows = Math.abs(amps) > 0.002;
+      const deg = `rotate(${((angle * 180) / Math.PI).toFixed(2)})`, level = Math.round(Math.min(1, Math.abs(amps)) * LEVELS), flows = Math.abs(amps) > 1e-9;
       for (const p of ["armature", "bars"]) set(p, { transform: deg });
       wind(angle);
       let risers = "", gaps = "";
       for (let i = 0; i < COILS; i += 1) {
         const a = angle + (i * TAU) / COILS, mine = follow && i === 0;
         // Under the N magnet the current comes out of the page, under S it goes in. The brushes swap it on the way past.
-        const out = Math.cos(a) * amps < 0, now = `${level}${flows}${out}${mine}`;
+        const out = outward(a, amps), now = `${level}${flows}${out}${mine}`;
         if (was[i] !== now) {
           was[i] = now;
           wires[i].style.fill = mine ? "var(--m0)" : COPPER[level];

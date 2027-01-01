@@ -1,6 +1,6 @@
 /** The generator, cut open, driven by a water wheel, with its loads on the bench in front of it. */
 import { SLOTS, body, stator } from "./figure.js";
-import { LOADS } from "./generator.js";
+import { LOADS, glow } from "./generator.js";
 import { B, C, COPPER, FLOOR, LEVELS, STEEL, TAU, at, bed, box, disc, f, lead, polar, pt, range, ring, setSocket, sides, socket, stroke, WIRE } from "./toolkit.js";
 
 const SHOE = 118, FAR = -322, NEAR = -372, WHEEL = 62, CUPS = 12; // the magnet, and the wheel on its shaft
@@ -12,7 +12,7 @@ const arc = (r, a, b) => `M${pt(polar(r, a))}A${r} ${r} 0 0 ${b > a ? 1 : 0} ${p
 const pole = (s) => `<g transform="rotate(${s > 0 ? 0 : 180})"><path class="m2" d="M20 -30H76V30H20Z"/><path class="${s > 0 ? "north" : "south"}" d="${arc(SHOE, -0.86, 0.86)}L66 66Q78 0 66 -66Z"/>`
   + `${[-1, 1].map((y) => `<g transform="scale(1 ${y})"><rect x="26" y="30" width="38" height="32" rx="5" fill="var(--copper-dark)"/>${range(4, (i) => `<path class="gen-field" d="M${31 + i * 9.3} 34V58" stroke-width="6" stroke-linecap="round"/>`)}</g>`).join("")}`
   + `<text class="pole" transform="translate(95 0) rotate(90)" text-anchor="middle" dy=".36em">${s > 0 ? "N" : "S"}</text></g>`;
-const rotor = () => `<g transform="translate(${pt(at(0, 0, -9))})"><path data-p="ahead" fill="none" stroke="var(--hi)" stroke-width="9"/><g data-p="rotor">${pole(1)}${pole(-1)}<circle class="m1" r="34"/><circle class="m6" r="26"/></g><path data-p="coils" class="m0" d="M116 0L133 -9V9Z"/></g>`;
+const rotor = () => `<g transform="translate(${pt(at(0, 0, -9))})"><path data-p="ahead" fill="none" stroke="var(--hi)" stroke-width="9"/><g data-p="rotor">${pole(1)}${pole(-1)}<circle class="m1" r="34"/><circle class="m6" r="26"/></g><path data-p="whole" class="m0" d="M116 0L133 -9V9Z"/></g>`;
 
 const [WX, WY] = at(0, 0, NEAR), JET = WY - WHEEL - 6;
 function wheel() {
@@ -40,7 +40,8 @@ const BULB = (v) => (v < 0.05 ? "var(--m3)" : v < 1 ? `color-mix(in srgb, var(--
 export function createGenerator(svg) {
   svg.innerHTML = bed() + body(`h30c70 0 120 30 150 90s36 250 30 ${f(WIRE - 90 - at(58, -226, 126)[1])}`) + stator("") + rotor() + wheel() + loads() + '<g data-p="tags"></g>';
   const parts = Object.fromEntries([...svg.querySelectorAll("[data-p]")].map((n) => [n.dataset.p, n]));
-  const cu = [...svg.querySelectorAll(".cu")].map((n) => ({ n, a: ((Math.floor(n.dataset.k / 2) * 2 + 0.5) / SLOTS) * TAU, key: n.classList.contains("is-line") ? "stroke" : "fill" }));
+  // Where each piece of copper lies: in its slot, or half way along the bend from one slot to the fifth one on.
+  const cu = [...svg.querySelectorAll(".cu")].map((n) => ({ n, line: n.classList.contains("is-line") })).map(({ n, line }) => ({ n, a: ((Math.floor(n.dataset.k / 2) * 2 + 0.5 + (line ? 2.5 : 0)) / SLOTS) * TAU, key: line ? "stroke" : "fill" }));
   const items = Object.fromEntries([...svg.querySelectorAll(".load")].map((n) => [n.dataset.id, n])), field = [...svg.querySelectorAll(".gen-field")];
   const paint = (part, v) => { const l = Math.round(Math.min(1, v) * LEVELS); if (part.l !== l) { part.l = l; part.n.style[part.key] = COPPER[l]; } };
   const deg = (a) => `rotate(${((a * 180) / Math.PI).toFixed(2)})`, narrow = () => svg.getBoundingClientRect().width < 620;
@@ -73,12 +74,12 @@ export function createGenerator(svg) {
       }
       for (const n of field) n.style.stroke = COPPER[Math.round(Math.min(1, magnet * 0.5) * LEVELS)];
     },
-    /** angle of the magnet, ahead: how far it is in front of the field of the coils, amps and water: 0 to 1, dt: for the fans. */
-    turn({ angle, ahead, amps, water, volts, dt = 0 }) {
+    /** angle of the magnet, ahead: how far it is in front of the field that it and the coils make together, late: see glow(), amps and water: 0 to 1, dt: for the fans. */
+    turn({ angle, ahead, late, amps, water, volts, dt = 0 }) {
       parts.rotor.setAttribute("transform", deg(angle)); parts.wheel.setAttribute("transform", deg(angle));
-      parts.coils.setAttribute("transform", deg(angle - ahead));
+      parts.whole.setAttribute("transform", deg(angle - ahead));
       parts.ahead.setAttribute("d", ahead > 0.01 ? arc(125, angle - ahead, angle) : "");
-      for (const c of cu) paint(c, (amps > 0.004 ? 0.2 + 0.8 * amps : 0) * Math.abs(Math.sin(c.a - angle + ahead)));
+      for (const c of cu) paint(c, (amps > 0.004 ? 0.2 + 0.8 * amps : 0) * glow(c.a, angle, late));
       spin += Math.min(1.3, volts) * 5 * dt;
       for (const id of ["fan1", "fan2"]) if (items[id].classList.contains("is-on")) items[id].querySelector(".blades").setAttribute("transform", deg(spin));
       const w = 3 + 22 * Math.min(1, water), y = JET;

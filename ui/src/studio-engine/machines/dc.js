@@ -25,14 +25,28 @@ export const most = (m) => m.kt * rush(m);
 export const settle = (m, load) => Math.max(0, ((m.v - (load / m.kt) * m.ra) / m.kt) * RPM);
 export const holds = (m, load) => load < most(m);
 
-/** kg·m²: armature and drum, plus the hanging weight on a drum of 10 cm radius. */
-export const inertia = (load) => 1 + (load / 0.981) * 0.01;
+/**
+ * kg·m². Nobody types how heavy the motor is to turn, so it is chosen: 1 for the armature and the drum of the motor the page opens with, plus
+ * the weight on a drum of 10 cm radius. For a much smaller or larger motor that would take minutes or no time at all, so it is kept
+ * where the speed comes two thirds of the way in 0.3 to 1.25 seconds. That time is J Ra / kt².
+ */
+export const inertia = ({ ra, kt }, load) => Math.min(1.25, Math.max(0.3, ((1 + (load / 0.981) * 0.01) * ra) / (kt * kt))) * ((kt * kt) / ra);
 
 /** The speed `dt` seconds later. J dω/dt = kt·I − load is a straight line in ω, so this step is exact. The load cannot drag it backwards. */
 export function advance(m, rpm, load, dt) {
-  const goal = ((m.v - (load / m.kt) * m.ra) / m.kt) * RPM, tau = (inertia(load) * m.ra) / (m.kt * m.kt);
+  const goal = ((m.v - (load / m.kt) * m.ra) / m.kt) * RPM, tau = (inertia(m, load) * m.ra) / (m.kt * m.kt);
   const n = Math.max(0, goal + (rpm - goal) * Math.exp(-dt / tau)), rest = settle(m, load);
   return Math.abs(n - rest) < Math.max(0.5, 0.003 * rest) ? rest : n; // the last 0.3% would take for ever
+}
+
+/** Half the width of a magnet, in radians. N is on the left, S on the right, a brush above and below. */
+export const HALF = (57 / 180) * Math.PI;
+/** Does a wire at this angle carry its current towards you? The brushes turn it round between the magnets. */
+export const outward = (angle, amps) => Math.cos(angle) * amps < 0;
+/** What a wire at `degrees` is under, "N", "S" or "" between the two, and which way its current goes. */
+export function under(degrees, amps) {
+  const angle = (degrees / 180) * Math.PI, c = Math.cos(angle);
+  return { side: Math.abs(c) < Math.cos(HALF) ? "" : c < 0 ? "N" : "S", out: outward(angle, amps) };
 }
 
 /** Values another page sent. What it leaves out is what Arc's model assumes, and that is a load of 20 N·m. */

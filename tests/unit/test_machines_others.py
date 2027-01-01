@@ -102,6 +102,27 @@ def test_the_voltage_found_from_inside_gives_the_same_inside_again() -> None:
     assert simulators.run("machine", {"kind": "synchronous", "e": 0})["ok"] is False
 
 
+@pytest.mark.parametrize(("i", "ra"), [(28.75, 0), (28.75, 0.5), (24, 0.5), (34, 0.5)])
+def test_near_resonance_nothing_is_verified_and_the_reason_is_given(i: float, ra: float) -> None:
+    """A capacitor that cancels the coils: 230 V / 8 Ω = 28.75 A. On paper the voltage has no end."""
+    out = simulators.run("machine", {"kind": "synchronous", "v": 230, "i": i, "pf": 0, "pf_type": "lead", "xs": 8, "ra": ra, "e": 288.5, "skip_svg": True})
+    assert out["ok"] and math.isfinite(out["regulation_percent"])
+    assert {v["status"] for v in out["values"].values()} == {"unchecked"}
+    assert all("Resonance" in v["reason"] for v in out["values"].values())
+    assert out["values"]["voltage_v"]["value"] is None and out["values"]["inside_v"]["value"] == pytest.approx(288.5)
+    typed = _values("synchronous", v=230, i=i, pf=0, pf_type="lead", xs=8, ra=ra)  # the voltage outside is given: the inside is a number, still unchecked
+    assert typed["inside_v"]["status"] == "unchecked" and typed["inside_v"]["value"] < others.RESONANCE * 230
+
+
+def test_well_away_from_resonance_it_is_verified_again() -> None:
+    for i in (20, 40):
+        assert {v["status"] for v in _values("synchronous", v=230, i=i, pf=0, pf_type="lead", xs=8, ra=0.5, e=288.5).values()} == {"verified"}
+
+
+def test_the_page_has_the_same_limit_for_resonance() -> None:
+    assert f"export const NEAR = {others.RESONANCE};" in (PAGE / "generator.js").read_text(encoding="utf-8")
+
+
 def test_a_wrong_generator_answer_is_not_verified() -> None:
     row = {"e_mag_V": 290.0, "e_re_V": 283.0, "e_im_V": 63.0, "regulation_percent": 26.0}
     at = others.synchronous_values(230, 10, 0.8, "lag", 8, 0.5, row)

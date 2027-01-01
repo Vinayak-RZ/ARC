@@ -39,6 +39,13 @@ async function fits(page: Page) {
     expect(scan.violations.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 300)}`)).toEqual([]);
   }
 }
+/** How many things on the page change in a second. */
+const changes = (page: Page) => page.evaluate(() => new Promise<number>((done) => {
+  let n = 0;
+  const watch = new MutationObserver((all) => { n += all.length; });
+  watch.observe(document.querySelector(".mx")!, { subtree: true, childList: true, attributes: true, characterData: true });
+  setTimeout(() => { watch.disconnect(); done(n); }, 1000);
+}));
 /** A swipe over the drawing scrolls the page on a phone. */
 async function swipes(page: Page, selector: string) {
   const cdp = await page.context().newCDPSession(page);
@@ -85,10 +92,28 @@ test("DC motor: load it, move its line, tame the start and turn one wire by hand
 
   await page.getByRole("button", { name: "Stop the picture" }).click();
   const hand = page.getByRole("slider", { name: "Turn the armature by hand" });
-  await hand.fill("120");
+  await hand.fill("150");
   await expect(page.getByText("Now it comes towards you, under N.")).toBeVisible();
-  await hand.fill("300");
+  await hand.fill("330");
   await expect(page.getByText("Now it comes away from you, under S.")).toBeVisible();
+  await hand.fill("90");
+  await expect(page.getByText("Now it is between the magnets.")).toBeVisible();
+
+  // Switched off and still, nothing on the page is redrawn, and the circuit loses no volts.
+  await side(page).getByRole("button", { name: "Stop" }).click();
+  await expect(big(page)).toHaveText("0");
+  await expect(page.locator(".mx-circuit")).toContainText("0 V lost here");
+  await expect(page.getByText("No current flows now. Press Start.")).toBeVisible();
+  await page.waitForTimeout(6500); // the recorder shows the last 6 seconds
+  expect(await changes(page)).toBe(0);
+  // Reset starts it again, so the most it took is that of this start.
+  await page.getByRole("button", { name: "Reset" }).click();
+  await page.getByRole("button", { name: "Long resistor" }).click();
+  await expect(page.getByText("The most since the last start was 88 A.")).toBeVisible();
+  await side(page).getByRole("button", { name: "Stop" }).click();
+  await expect(big(page)).toHaveText("0");
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByText("The most since the last start was 4")).toBeVisible(); // 440 A, or just under it after the first picture
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "DC motor");
@@ -125,12 +150,44 @@ test("synchronous generator: switch loads, hold the voltage, drag the current an
   const knob = page.getByRole("slider", { name: /^Tip of the current arrow/ });
   await drag(page, await middle(page, /^Tip of the current arrow/), 0, -90);
   await expect(knob).toHaveAttribute("aria-valuetext", /leading$/);
-  await expect(page.locator(".mx-say.is-curve")).toContainText("A capacitor helps the magnet.");
+  await expect(page.locator(".mx-say.is-curve")).toContainText("The early current helps the magnet.");
   expect(Number(await big(page).textContent())).toBeGreaterThan(270);
   await knob.press("Home");
   await expect(knob).toHaveAttribute("aria-valuetext", "no current");
+  await expect(page.getByRole("button", { name: "First lamp, off" })).toBeVisible(); // nothing flows, so nothing is on
+  await expect(side(page)).toContainText("Nothing is switched on");
   await knob.press("ArrowRight");
   await expect(knob).toHaveAttribute("aria-valuetext", /power factor 1$/);
+
+  // A small load set by hand leaves only what fits, and switching that off never makes the load give power back.
+  await page.getByRole("button", { name: "Reset" }).click();
+  const current = page.getByLabel("Current of the load at 230 volts, A", { exact: true });
+  await current.fill("2");
+  await current.press("Enter");
+  await expect(page.getByRole("button", { name: "First fan, off" })).toBeVisible();
+  await page.getByRole("button", { name: "First lamp, on" }).click();
+  await expect(side(page)).toContainText("Verified");
+  await expect(meter(page, "Power")).not.toContainText("−");
+
+  // The far end of a slider stays where a typed value put it while the thumb is pulled.
+  await current.fill("100");
+  await current.press("Enter");
+  const slider = page.getByRole("slider", { name: "Current of the load, slider" });
+  await slider.scrollIntoViewIfNeeded();
+  const s = (await slider.boundingBox())!;
+  await drag(page, { x: s.x + s.width - 23, y: s.y + s.height / 2 }, -40, 0);
+  expect(Number(await slider.inputValue())).toBeGreaterThan(85);
+
+  // Resonance is told in words.
+  const factor = page.getByLabel("Power factor", { exact: true });
+  await page.getByRole("button", { name: "Early" }).click();
+  await factor.fill("0");
+  await factor.press("Enter");
+  await current.fill("28.75");
+  await current.press("Enter");
+  await expect(side(page)).toContainText("Resonance.");
+  await expect(big(page)).toHaveText("–");
+  await expect(page.locator(".mx")).not.toContainText(/Verified(?! means)|NaN|Infinity/);
 
   await page.getByRole("button", { name: "Reset" }).click();
   await side(page).getByRole("button", { name: "All off" }).click();
@@ -157,7 +214,7 @@ test("transformer: feed the street, balance the scales, ride the curve and leave
   await expect(big(page)).toHaveText("92.3");
   await page.getByRole("button", { name: "Car charger, 5 kVA, on" }).press("Enter");
   await page.getByRole("button", { name: "First house, 2 kVA, on" }).click();
-  await expect(side(page)).toContainText("Balanced. Copper and iron each lose about 213 W");
+  await expect(side(page)).toContainText("Nearly balanced. 227 W in the copper, 200 W in the iron.");
   await side(page).getByRole("button", { name: "All off" }).click();
   await expect(big(page)).toHaveText("0.0");
   await expect(side(page)).toContainText("still 200 W turn into heat in the iron");
@@ -181,12 +238,19 @@ test("transformer: feed the street, balance the scales, ride the curve and leave
   const iron = page.getByLabel("Loss in the iron, W", { exact: true });
   await iron.fill("100");
   await iron.press("Enter");
-  await expect(page.locator(".mx")).toContainText("The top moves to 53% load.");
+  await expect(page.locator(".mx")).toContainText("The top moves from 75% to 53% load.");
   await expect(page.locator(".tf-year")).toHaveText("876 kWh");
   await expect(meter(page, "Best load")).toContainText("Verified");
   await iron.fill("500");
   await expect(page.getByRole("alert")).toHaveText("Use a number from 0.1 to 460.");
   await iron.press("Escape");
+
+  // The address knows the machine, so Back opens it again. Another page does not carry it along.
+  await expect(page).toHaveURL(/machine=transformer/);
+  await page.locator(".product-sidebar").getByRole("button", { name: "Learn", exact: true }).click();
+  await expect(page).not.toHaveURL(/machine=/);
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Transformer", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "Transformer");

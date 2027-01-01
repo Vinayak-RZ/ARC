@@ -64,6 +64,11 @@ def dc_values(v: float, ra: float, kt: float, t_load: float) -> Values:
     }
 
 
+RESONANCE = 0.2
+"""Inside voltage per volt at the terminals. Below this the load cancels the coils. The answer then hangs on the last
+digits of what was typed, and a fixed reactance no longer describes a machine whose iron is full. The page has the same limit."""
+
+
 def synchronous_values(
     v: float, i: float, pf: float, pf_type: str, xs: float, ra: float, row: dict[str, Any], given_e: Any = None
 ) -> Values:
@@ -75,6 +80,13 @@ def synchronous_values(
     phi = {"lag": 1, "lead": -1, "unity": 0}[pf_type] * math.acos(pf)
     along, across = math.cos(phi) + i / v * ra, math.sin(phi) + i / v * xs  # per volt at the terminals
     size = math.hypot(along, across)
+    if size < RESONANCE:
+        why = "Resonance: the load cancels the coils and the voltage runs away. No fixed reactance describes that."
+        return {
+            **{key: value(None, None, unit, why=why) for key, unit in [("voltage_v", "V"), ("current_a", "A")] if given_e is not None},
+            "inside_v": value(row["e_mag_V"] if given_e is None else float(given_e), None, "V", why=why),
+            **{key: value(None, None, unit, why=why) for key, unit in [("regulation_pct", "%"), ("angle_deg", "°"), ("power_w", "W")]},
+        }
     v2 = float(given_e) / size if given_e is not None else v
     e2, i2 = v2 * size, v2 * i / v
     delta2 = math.atan2(across, along) - phi

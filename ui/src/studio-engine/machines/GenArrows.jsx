@@ -37,20 +37,19 @@ export function GenArrows({ g, now, onLoad }) {
   };
   const text = (q, words, cls = "halo", anchor = "start") => <text x={q[0]} y={q[1]} className={cls} textAnchor={anchor}>{words}</text>;
   const o = at([0, 0]), v = at([now.v, 0]), e = at(now.e), mid = at([now.v + now.resist[0], now.resist[1]]), i = at(now.i, ki), r = g.e * k, up = Math.asin(Math.min(0.9, (y0 - 6) / r)), down = Math.asin(Math.min(0.9, (h - 34 - y0) / r));
-  const words = now.amps < 1e-6 ? "no current" : `${trim(now.amps)} amps, power factor ${trim(now.pf, 2)}${now.type === "unity" ? "" : now.type === "lag" ? " lagging" : " leading"}`;
+  const words = now.amps < 1e-6 ? "no current" : `${now.wild ? "so much early current that the voltage runs away" : `${trim(now.amps)} amps`}, power factor ${trim(now.pf, 2)}${now.type === "unity" ? "" : now.type === "lag" ? " lagging" : " leading"}`;
   return (
     <div className="mx-curve gen-arrows">
       <svg ref={box} role="group" aria-label="Voltage and current arrows of one phase">
         {w ? (
           <>
-            <path className="ghost" d={`M${p([x0 + r * Math.cos(up), y0 - r * Math.sin(up)])}A${r} ${r} 0 0 1 ${p([x0 + r * Math.cos(down), y0 + r * Math.sin(down)])}`} />
-            <path className="lost" d={`M${p(v)}L${p(mid)}L${p(e)}`} />
-            <path className="main" d={arrow(o, v, 24)} /><path className="load" d={arrow(o, e, 20)} />
+            {now.wild ? null : <path className="ghost" d={`M${p([x0 + r * Math.cos(up), y0 - r * Math.sin(up)])}A${r} ${r} 0 0 1 ${p([x0 + r * Math.cos(down), y0 + r * Math.sin(down)])}`} />}
+            {now.wild ? null : <><path className="lost" d={`M${p(v)}L${p(mid)}L${p(e)}`} /><path className="main" d={arrow(o, v, 24)} /><path className="load" d={arrow(o, e, 20)} /></>}
             <path className="amps" d={`M${p(o)}L${p(i)}`} />
-            {text([v[0], v[1] + 30], `${trim(now.v)} V comes out`, "halo", "end")}
-            {text([e[0] - 12, Math.max(14, e[1] - 20)], `The magnet makes ${trim(g.e)} V`, "halo hi", "end")}
-            {text([0, h - 6], now.type === "lag" ? "The current is behind: it pulls the voltage down" : now.type === "lead" ? "The current is ahead: it pushes the voltage up" : "The current is in step")}
-            {text([i[0] + 32, i[1] + (now.type === "lag" ? 24 : -12)], `${trim(now.amps)} A`)}
+            {now.wild ? null : text([v[0], v[1] + 30], `${trim(now.v)} V comes out`, "halo", "end")}
+            {now.wild ? text([0, 14], "The voltage runs away", "halo hi") : text([e[0] > 200 ? e[0] - 12 : 0, Math.max(14, e[1] - 20)], `The magnet makes ${trim(g.e)} V`, "halo hi", e[0] > 200 ? "end" : "start")}
+            {text([0, h - 6], now.type === "lag" ? "The current is behind: it pulls the voltage down" : now.type === "lead" ? `The current is ahead${now.v > g.e ? ": it pushes the voltage up" : ""}` : "The current is in step")}
+            {text([i[0] + 32, i[1] + (now.type === "lag" ? 24 : -12)], now.wild ? "" : `${trim(now.amps)} A`)}
           </>
         ) : null}
         <g ref={grip} className="mx-grip" role="slider" tabIndex={0} aria-label="Tip of the current arrow. Left and right change its size in step with the voltage, up and down move it ahead or behind" aria-valuemin={0} aria-valuemax={Math.ceil(Math.max(reach * 1.5, now.amps))} aria-valuenow={Number(now.amps.toFixed(1))} aria-valuetext={words}

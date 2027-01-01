@@ -11,12 +11,20 @@ const MACHINES = [
   ["dc", "DC motor", lazy(() => import("./DcPlay.jsx"))],
 ];
 
+/** The machine the address asks for, so that Back and a link open the one that was there. Without one it is the induction motor. */
+const asked = () => new URLSearchParams(window.location.search).get("machine");
+
 /** Machines: four of them to load, drag and spoil. */
 export default function MachinesPage({ onNavigate }) {
   const [sent, setSent] = useState(() => { const s = useLayout.getState().studioPrefill; return s?.kind === "machine" ? s.values || {} : null; });
-  const [kind, setKind] = useState(() => (sent && MACHINES.some(([id]) => id === sent.kind) ? sent.kind : "induction"));
+  const [kind, setKind] = useState(() => { const want = sent ? sent.kind : asked(); return MACHINES.some(([id]) => id === want) ? want : "induction"; });
   const Play = MACHINES.find(([id]) => id === kind)[2];
   useEffect(() => useLayout.getState().setStudioPrefill(null), []); // used once
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (kind === "induction") url.searchParams.delete("machine"); else url.searchParams.set("machine", kind);
+    window.history.replaceState(window.history.state, "", url);
+  }, [kind]);
   const choices = useRef(null), pressed = useRef(false);
   const kept = useRef({}).current; // what each machine was set to, while the student looks at another
   // On a phone the switch scrolls sideways. Keep the chosen machine in sight.

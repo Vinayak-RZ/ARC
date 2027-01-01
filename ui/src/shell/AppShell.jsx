@@ -72,6 +72,7 @@ export function AppShell() {
   const applyRoute = useCallback(
     ({ view: nextView, runId, subject, tab, lab, focus, run }, { push = true } = {}) => {
       const url = new URL(window.location.href);
+      url.searchParams.delete("machine"); // the Machines page writes its own
       if (runId) {
         setRun(runId);
         setLearnSubject(null);

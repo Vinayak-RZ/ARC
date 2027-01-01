@@ -8,9 +8,10 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** Speed for every load, a straight line. The knob at its left end is the voltage, the point on it is the load. */
 export function DcLine({ m, load, rpm, max, onLoad, onVolts }) {
-  const box = useRef(null);
+  const box = useRef(null), held = useRef(null);
   const [w, height] = useSize(box);
-  const h = height - 28, top = Math.max(1.5 * free(START), 1.06 * free(m)), wide = Math.max(1, w - GUTTER - 26);
+  // While a knob is held the scale stays as it was.
+  const h = height - 28, top = held.current ?? Math.max(1.5 * free(START), 1.06 * free(m)), wide = Math.max(1, w - GUTTER - 26);
   const gx = (t) => GUTTER + (t / max) * wide, gy = (n) => h - (n / top) * (h - 6);
   const line = (q) => { const end = Math.min(max, most(q)); return `M${gx(0)} ${gy(free(q)).toFixed(1)}L${gx(end).toFixed(1)} ${gy(settle(q, end)).toFixed(1)}${end < max ? `H${gx(max)}` : ""}`; };
   const same = ["v", "ra", "kt"].every((k) => m[k] === START[k]);
@@ -27,8 +28,8 @@ export function DcLine({ m, load, rpm, max, onLoad, onVolts }) {
   const pull = (t) => onLoad(clamp(Math.round(t), 0, max));
   const grip = (x, y, drag, key, aria) => (
     <g className="mx-grip" role="slider" tabIndex={0} {...aria} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}
-      onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.currentTarget.focus({ preventScroll: true }); e.currentTarget.setPointerCapture(e.pointerId); }}
-      onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(at(e)); }}
+      onPointerDown={(e) => { if (e.button) return; e.preventDefault(); held.current = top; e.currentTarget.focus({ preventScroll: true }); e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(at(e)); }} onLostPointerCapture={() => { held.current = null; }}
       onKeyDown={(e) => { const to = key(e.key); if (to) { e.preventDefault(); to(); } }}>
       <circle className="hit" r="34" /><circle className="focus" r="30" /><circle className="knob" r="23" />
       {aria["aria-orientation"] === "vertical" ? <path className="dc-updown" d="M-6 -5L0 -11L6 -5M-6 5L0 11L6 5" /> : null}

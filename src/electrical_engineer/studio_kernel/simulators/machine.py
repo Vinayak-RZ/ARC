@@ -160,7 +160,8 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
             e = float(body["e"])
             if e <= 0:
                 raise ValueError("e must be positive")
-            v, i = v * e / row["e_mag_V"], i * e / row["e_mag_V"]
+            inside = max(row["e_mag_V"], others.RESONANCE * v)  # at resonance nothing is left of it
+            v, i = v * e / inside, i * e / inside
             row = synchronous_regulation(v, i, pf, pf_type, xs, ra)
         return {
             "ok": True,

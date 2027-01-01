@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Compare } from "./Compare.jsx";
 import { EffCurve } from "./EffCurve.jsx";
-import { Mark, Typed, useCalm, useSize } from "./kit.jsx";
+import { Mark, Range, Typed, useCalm, useReach, useSize } from "./kit.jsx";
 import { fix, trim } from "./numbers.js";
 import { coil, onPress, zig } from "./toolkit.js";
 import { createTransformer } from "./transFigure.js";
@@ -13,7 +13,7 @@ import "./transformer.css";
 const WAVE = 2 * Math.PI * 50, SLOW = 100; // the mains at 50 Hz, and how much slower it is drawn
 
 /** The transformer and its street. Tap a load to switch it, pull the copper down to load it by hand. */
-function Figure({ figure, t, a, words, onSwitch, onLoad }) {
+function Figure({ figure, t, a, most, words, onSwitch, onLoad }) {
   const ref = useRef(null), now = useRef({});
   now.current = { x: a.x, onSwitch, onLoad };
   const go = (x) => now.current.onLoad(Math.min(MOST, Math.max(0, Math.round(x * 100) / 100)));
@@ -35,7 +35,7 @@ function Figure({ figure, t, a, words, onSwitch, onLoad }) {
     return () => { resize.disconnect(); figure.current = null; ref.current?.replaceChildren(); };
   }, [figure]);
   const show = useRef(() => {});
-  show.current = () => figure.current?.show({ on: t.on, volts: `${trim(t.v_hv)} V in`, ratio: t.v_hv / t.v_lv, iron: a.iron, copper: a.copper, load: a.x, most: Math.max(MOST, a.x), words });
+  show.current = () => figure.current?.show({ on: t.on, volts: `${trim(t.v_hv)} V in`, ratio: t.v_hv / t.v_lv, iron: a.iron, copper: a.copper, load: a.x, most, words });
   useLayoutEffect(() => show.current());
   return <svg ref={ref} className="mx-fig" role="group" preserveAspectRatio="xMidYMin meet" aria-label="Transformer with its tank and coils cut open. A yellow flux runs round the iron core and turns back and forth. Scales beside it weigh the loss in the iron against the loss in the copper. Three houses, a workshop and a car charger can be connected." />;
 }
@@ -77,8 +77,9 @@ export default function TransformerPlay({ stage, sent, kept, onNavigate }) {
   const [t, setT] = useState(() => kept.t || (sent ? sentTransformer(sent) : START));
   kept.t = t;
   const [was, setWas] = useState(null); // what was connected before everything was switched off
+  const [home, setHome] = useState(0); // counts Reset, which also brings the sliders' ends back
   const sim = useRef({ wave: 1, seen: true }).current, live = useRef({});
-  const a = at(t), x = a.x, words = sentence(t, a), idle = x < 1e-9, m = top(t);
+  const a = at(t), x = a.x, words = sentence(t, a), idle = x < 1e-9, m = top(t), most = useReach(MOST, x, home); // the far end of the slider and of the curve, as a share of the rating
   live.current = { x };
 
   const server = useServer(question(t)), read = reader(server, true);
@@ -128,14 +129,14 @@ export default function TransformerPlay({ stage, sent, kept, onNavigate }) {
     <div className="mx">
       {stage(server.online ? "" : "Arc is not answering. The transformer still works, but nothing is checked.")}
       <section className="mx-floor" ref={floor} aria-label="Transformer">
-        <div className="mx-machine"><Figure figure={figure} t={t} a={a} words={`${fix(a.copper)} watts in the copper, ${fix(x * 100)} percent load`} onSwitch={press} onLoad={setShare} /></div>
+        <div className="mx-machine"><Figure figure={figure} t={t} a={a} most={most} words={`${fix(a.copper)} watts in the copper, ${fix(x * 100)} percent load`} onSwitch={press} onLoad={setShare} /></div>
         <div className="mx-side">
           <section className="mx-part is-first" aria-label="Feed the street">
             <p className="mx-speed"><b data-testid="mx-speed">{fix(shown.eff.value, 1)}</b><span>% of the power gets through <Mark status={shown.eff.status} /></span></p>
             <p className="mx-say" aria-live="polite">{words}</p>
             <div className="mx-ctl is-load">
-              <div className="mx-ctl-top"><span>Connected</span><Typed label="Connected load" value={load} unit="kVA" min={0} max={Math.max(MOST * t.kva, load)} digits={2} onSet={(v) => setShare(v / t.kva)} /></div>
-              <input className="mx-slider" type="range" aria-label="Connected load, slider" min="0" max={Math.max(MOST * t.kva, load)} step={t.kva / 100} value={load} aria-valuetext={`${trim(load)} kilovolt-amperes`} onChange={(e) => setShare(Number(e.target.value) / t.kva)} />
+              <div className="mx-ctl-top"><span>Connected</span><Typed label="Connected load" value={load} unit="kVA" min={0} max={Math.max(most * t.kva, load)} digits={2} onSet={(v) => setShare(v / t.kva)} /></div>
+              <Range label="Connected load" low={0} high={most * t.kva} step={t.kva / 100} value={load} text={`${trim(load)} kilovolt-amperes`} fresh={home} onSet={(v) => setShare(v / t.kva)} />
             </div>
             <div className="mx-go">
               {all("All off", "Back on")}
@@ -148,23 +149,23 @@ export default function TransformerPlay({ stage, sent, kept, onNavigate }) {
             <h2 id="tf-h-curve" ref={curveTitle} tabIndex={-1}>Ride the curve</h2>
             <p className="mx-lead">This is how much gets through at each load. Drag the point to the top and look at the scales.</p>
             <div>
-              <EffCurve t={t} onLoad={setShare} />
+              <EffCurve t={t} wide={most} onLoad={setShare} />
               <p className="mx-say is-curve" aria-live="polite">{curveSentence(t, a)}</p>
               <h3>Build it better</h3>
               {sliders.map(([name, key, lo, hi]) => (
                 <div key={key} className="mx-ctl">
                   <div className="mx-ctl-top"><span>{name}</span><Typed label={name} value={t[key]} unit="W" min={LIMITS[key][0]} max={m[key]} digits={1} onSet={(v) => change({ [key]: v })} /></div>
-                  <input className="mx-slider" type="range" aria-label={`${name}, slider`} min={Math.min(lo, t[key])} max={Math.max(hi, t[key])} step="5" value={t[key]} aria-valuetext={`${trim(t[key])} watts`} onChange={(e) => change({ [key]: Number(e.target.value) })} />
+                  <Range label={name} low={lo} high={hi} step={5} value={t[key]} text={`${trim(t[key])} watts`} fresh={home} onSet={(v) => change({ [key]: v })} />
                 </div>
               ))}
-              <p className="mx-hint">{t.oc_p === START.oc_p && t.sc_p === START.sc_p ? "Better steel loses less in the iron. Thicker wire loses less in the copper." : partSentence(t, a, START)}</p>
+              <p className="mx-hint">{t.oc_p === START.oc_p && t.sc_p === START.sc_p ? "Better steel loses less in the iron. Thicker wire loses less in the copper." : partSentence(t, a)}</p>
               <div className="mx-ctl">
                 <div className="mx-ctl-top"><span>Power factor of the street</span><Typed label="Power factor of the street" value={t.pf} min={0} max={1} digits={3} onSet={(pf) => change({ pf })} /></div>
                 <input className="mx-slider" type="range" aria-label="Power factor of the street, slider" min="0.5" max="1" step="0.01" value={t.pf} aria-valuetext={trim(t.pf, 2)} onChange={(e) => change({ pf: Number(e.target.value) })} />
                 <p className="mx-hint">A low power factor needs the same current for less power, so the losses count for more.</p>
               </div>
             </div>
-            <div className="mx-acts"><button type="button" className="mx-btn is-line" onClick={() => { setWas(null); setT(START); }}>Reset</button></div>
+            <div className="mx-acts"><button type="button" className="mx-btn is-line" onClick={() => { setWas(null); setT(START); setHome(home + 1); }}>Reset</button></div>
           </section>
 
           <section className="mx-part" aria-labelledby="tf-h-night">

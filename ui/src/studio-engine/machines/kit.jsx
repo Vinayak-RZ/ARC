@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { parseValue } from "../../units/paramFields.js";
 import { trim } from "./numbers.js";
 
@@ -30,6 +30,18 @@ export function useSize(ref) {
     return () => watch.disconnect();
   }, [ref]);
   return size;
+}
+
+/** An end for a scale: `usual`, or further out when a value was typed beyond it. It then stays there until `fresh` changes: an end that followed the thumb back would run away under the finger. */
+export function useReach(usual, value, fresh) {
+  const kept = useRef({}), key = `${usual} ${fresh}`;
+  if (kept.current.key !== key) kept.current = { key, end: usual };
+  kept.current.end = Math.max(kept.current.end, value);
+  return kept.current.end;
+}
+export function Range({ label, low, high, value, step, text, onSet, fresh }) {
+  const min = -useReach(-low, -value, fresh), max = useReach(high, value, fresh);
+  return <input className="mx-slider" type="range" aria-label={`${label}, slider`} min={min} max={max} step={step} value={value} aria-valuetext={text} onChange={(e) => onSet(Number(e.target.value))} />;
 }
 
 /** A value you can type. It is used when you press Enter or leave the box; a wrong one says what is allowed and changes nothing. */

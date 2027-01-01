@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef } from "react";
-import { MOST, START, at, share } from "./transformer.js";
+import { START, at, share } from "./transformer.js";
 import { useSize } from "./kit.jsx";
 import { fix, trim } from "./numbers.js";
 
-/** How much of what goes in comes out, at every load. Drag the point to change the load. */
-export function EffCurve({ t, onLoad }) {
+/** How much of what goes in comes out, at every load up to `wide`. Drag the point to change the load. */
+export function EffCurve({ t, wide, onLoad }) {
   const box = useRef(null), grip = useRef(null);
   const [w, height] = useSize(box);
-  const h = height - 28, x = share(t), wide = Math.max(MOST, x), here = at(t);
+  const h = height - 28, x = share(t), here = at(t);
   const peak = Math.min(wide, here.best), best = at(t, peak), low = Math.max(0, Math.floor((100 - 4 * (100 - Math.max(best.efficiency, at(START, at(START).best).efficiency))) / 5) * 5);
   const gx = (q) => (q / wide) * w, gy = (n) => h - ((Math.max(low, n) - low) / (100 - low)) * (h - 20);
   const same = ["kva", "v_hv", "oc_p", "sc_p", "sc_i", "pf"].every((k) => t[k] === START[k]);
