@@ -10,7 +10,8 @@ import { learnTabOf, sidebarShut, useLayout } from "../store.js";
 import { applyTheme, getStoredTheme } from "./theme.js";
 import { lazyPage, warmWhenIdle } from "./warm.js";
 import { warmLearnData } from "../hooks/useLearn.js";
-const CommandPalette = lazyPage(() => import("./CommandPalette.jsx"), "CommandPalette");
+// When its file does not arrive the search box shuts again, so the next Ctrl+K asks for it again.
+const CommandPalette = lazyPage(() => import("./CommandPalette.jsx"), "CommandPalette", () => useLayout.getState().setCommandOpen(false));
 const LearnPage = lazyPage(() => import("../pages/LearnPage.jsx"), "LearnPage");
 const SubjectPage = lazyPage(() => import("../pages/SubjectPage.jsx"), "SubjectPage");
 const HomePage = lazyPage(() => import("../pages/HomePage.jsx"), "HomePage");
@@ -77,7 +78,7 @@ export function AppShell() {
   const onServerBack = useCallback(() => {
     reload();
     // Load the page afresh, except an open studio, which may hold a drawing that is not saved.
-    if (useLayout.getState().view !== "studio" || document.querySelector(".studio-booting")) setVisit((n) => n + 1);
+    if (useLayout.getState().view !== "studio" || document.querySelector(".studio-booting, .page-not-loaded")) setVisit((n) => n + 1);
   }, [reload]);
   const [settingsTab, setSettingsTab] = useState(() => {
     const q = new URLSearchParams(window.location.search);
@@ -165,7 +166,10 @@ export function AppShell() {
     [clearRun, setLearnSubject, setLearnTab, setRun, setStudio, setStudioRunId, setView],
   );
 
-  const navigate = useCallback((opts) => applyRoute(opts, { push: true }), [applyRoute]);
+  const navigate = useCallback((opts) => {
+    applyRoute(opts, { push: true });
+    if (document.querySelector(".page-not-loaded")) setVisit((n) => n + 1); // the same menu entry again is another try
+  }, [applyRoute]);
 
   useEffect(() => {
     const mode = getStoredTheme();
