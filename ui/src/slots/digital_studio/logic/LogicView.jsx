@@ -338,6 +338,7 @@ export function LogicView({ logic, commit, timing, onMessage, message, fitApi, k
         </ReactFlow>
         </div>
       </div>
+          <LogicInspector selected={selected} onChange={updateSelected} onDelete={deleteSelected} />
           <CanvasHint storageKey="arc.digital.logicHintDismissed">Drag from a pin onto another pin to wire</CanvasHint>
         </>
       }
@@ -436,7 +437,6 @@ export function LogicView({ logic, commit, timing, onMessage, message, fitApi, k
               {message}
             </p>
           ) : null}
-          <LogicInspector selected={selected} onChange={updateSelected} onDelete={deleteSelected} />
         </div>
           </TextbookPart>
         </>

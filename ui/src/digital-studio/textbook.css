@@ -36,7 +36,12 @@
 .ds-app .studio-palette-rows { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .ds-app .studio-palette-row { display: inline-flex; align-items: center; gap: 8px; width: auto; min-height: 38px; padding: 0 14px; border: 1px solid var(--ee-color-muted); border-radius: 999px; background: var(--ee-color-surface-card); color: var(--ee-color-ink); font-size: 16px; font-weight: 600; cursor: pointer; }
 .ds-app .studio-palette-row:hover { border-color: var(--ee-color-primary); }
-.ds-app .ds-inspector { margin-top: 0; padding: 12px; border: 1px solid var(--ee-color-primary); }
+/* what is picked in the drawing: one row under it */
+.ds-app .ds-inspector { display: flex; flex-flow: row wrap; align-items: end; gap: 10px 14px; margin: 0; padding: 12px 14px; border: 1px solid var(--ee-color-hairline); border-top: 3px solid var(--ee-color-primary); }
+.ds-app .ds-inspector > h4 { flex: 1 1 100%; margin: 0; color: var(--ee-color-ink); }
+.ds-app .ds-inspector > label { flex: 0 1 170px; }
+.ds-app .ds-inspector > .ds-inspector-check { align-self: end; min-height: 40px; }
+.ds-app .ds-inspector > p { align-self: center; margin: 0; }
 .ds-gate-palette { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .ds-gate-btn { font-size: 15px; border-radius: 10px; }
 .ds-seg button { height: 34px; padding: 0 14px; }

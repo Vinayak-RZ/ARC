@@ -206,6 +206,15 @@ test("the wheel scrolls the page even over the drawing", async ({ page, request 
   await expect.poll(() => page.locator(".tb-page").evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
 });
 
+test("picking a state or a gate opens its settings in sight, on a phone too", async ({ page, request }) => {
+  for (const [golden, node, panel] of [["sequence_detector_101", ".ds-state-node", "State inspector"], ["hazard_static1", '.react-flow__node:has-text("n1")', ""]]) {
+    await openGoldenSession(page, request, golden, 390);
+    await page.locator(node).first().click();
+    const box = panel ? page.getByRole("region", { name: panel }) : page.getByTestId("logic-inspector");
+    await expect(box).toBeInViewport({ timeout: 10_000 });
+  }
+});
+
 test("what you change is listed in Notes", async ({ page, request }) => {
   await openGoldenSession(page, request, "sequence_detector_101");
   await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 60_000 });

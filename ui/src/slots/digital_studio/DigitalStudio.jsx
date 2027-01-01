@@ -21,7 +21,7 @@ import { studioEdgeTypes } from "./edges.jsx";
 import { studioNodeTypes } from "./nodes.jsx";
 import { allTokens, diagramToFlow, examplesFor, fitFsm, flowToDiagram, mergeMeasured, stateCodes, templateSection, withoutStates } from "./utils.js";
 import { DesignSteps, EncodingField, designStatus } from "./fsm/DesignPanel.jsx";
-import { FsmPalette } from "./fsm/FsmPalette.jsx";
+import { FsmInspector, FsmPalette } from "./fsm/FsmPalette.jsx";
 import { SimDiagram, SimInput, SimPlayer, SimTrace } from "./fsm/SimPanel.jsx";
 import { StateTable } from "./fsm/StateTable.jsx";
 import { useDesign } from "./fsm/useDesign.js";
@@ -1115,6 +1115,16 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
                     </ReactFlow>
                   </div>
                 </div>
+                <FsmInspector
+                  selState={selState}
+                  selEdge={selEdge}
+                  machineType={machineType}
+                  outputNames={outputNames}
+                  onUpdateState={updateSelectedState}
+                  onDeleteState={deleteSelectedState}
+                  onCycleEdge={() => cycleEdgeInput(selectedEdgeId)}
+                  onDeleteEdge={deleteSelectedEdge}
+                />
                 <CanvasHint storageKey="arc.digital.fsmHintDismissed" reopenKey={hintReopen}>
                   Drag a state's dot onto another state to connect
                 </CanvasHint>
@@ -1169,14 +1179,6 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
                     capMessage={capMessage}
                     onAddState={addState}
                     onHintReopen={() => setHintReopen((n) => n + 1)}
-                    selState={selState}
-                    selEdge={selEdge}
-                    machineType={machineType}
-                    outputNames={outputNames}
-                    onUpdateState={updateSelectedState}
-                    onDeleteState={deleteSelectedState}
-                    onCycleEdge={() => cycleEdgeInput(selectedEdgeId)}
-                    onDeleteEdge={deleteSelectedEdge}
                   />
                 </TextbookPart>
                 <TextbookPart title="State codes" tools={<HelpButton topic={HELP["fsm.design"]} label="How the design is derived" />}>

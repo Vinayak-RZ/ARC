@@ -5,14 +5,6 @@ export function FsmPalette({
   capMessage,
   onAddState,
   onHintReopen,
-  selState,
-  selEdge,
-  machineType,
-  outputNames,
-  onUpdateState,
-  onDeleteState,
-  onCycleEdge,
-  onDeleteEdge,
 }) {
   return (
     <div className="studio-palette-sections ds-fade">
@@ -49,7 +41,14 @@ export function FsmPalette({
           {capMessage}
         </p>
       ) : null}
+    </div>
+  );
+}
 
+/** What is picked in the drawing. It sits right under the drawing, so it is in sight when it opens. */
+export function FsmInspector({ selState, selEdge, machineType, outputNames, onUpdateState, onDeleteState, onCycleEdge, onDeleteEdge }) {
+  return (
+    <>
       {selState ? (
         <section className="studio-palette-section ds-inspector" aria-label="State inspector">
           <h4 className="studio-palette-section-label">State {selState.id}</h4>
@@ -88,6 +87,6 @@ export function FsmPalette({
           </button>
         </section>
       ) : null}
-    </div>
+    </>
   );
 }
