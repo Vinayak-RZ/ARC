@@ -1,6 +1,6 @@
 /* Inside a studio, Big colour: a short coloured stage, then a calm white working area (design-system/PATTERNS.md). */
-.st-stage { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 24px; padding: 10px clamp(16px, 2.4vw, 32px) 16px; background: var(--bg); color: var(--on); }
-.st-stage h1 { margin: 0; font-family: var(--bc-font); font-size: clamp(26px, 3vw, 40px); font-weight: 700; line-height: 1; letter-spacing: -0.045em; color: var(--on); }
+.st-stage { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 24px; padding: 6px clamp(16px, 2.4vw, 32px) 10px; background: var(--bg); color: var(--on); }
+.st-stage h1 { margin: 0; font-family: var(--bc-font); font-size: clamp(24px, 2.4vw, 32px); font-weight: 700; line-height: 1; letter-spacing: -0.045em; color: var(--on); }
 .st-stage :focus-visible { outline: 3px solid var(--on); outline-offset: 3px; }
 .st-note { margin: 0; font-size: 15px; font-weight: 550; }
 .st-stage .chip { min-height: 38px; padding: 0 16px; border: 2px solid color-mix(in srgb, var(--on) 46%, transparent); background: transparent; color: var(--on); font-weight: 650; cursor: pointer; }
