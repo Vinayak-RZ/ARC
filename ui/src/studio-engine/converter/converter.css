@@ -1,49 +1,75 @@
+/* Big colour: you do things on the subject's colour and read things on white. Flat, with no glows or gradients. */
 .cp { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
-.cp-work { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: 20px; padding: 18px 24px 24px; }
-.cp-side, .cp-main { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 18px 20px; border: 1px solid var(--ee-color-hairline); border-radius: 12px; background: var(--ee-color-surface-card); }
-.cp-side .bn-value > label { grid-column: 1 / -1; }
-.cp-side .bn-number { grid-column: 1 / -1; justify-self: end; width: 128px; }
-.cp-reset { justify-self: start; }
-.cp-main.is-stale { opacity: 0.4; }
+.cp > * { flex: none; }
 .cp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.cp-read { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 36px; margin: 0; }
-.cp-read dt { font-size: 14px; line-height: 19px; font-weight: 550; }
-.cp-read dd { margin: 0; font-size: clamp(20px, 2.2vw, 28px); line-height: 1.15; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.cp-read .cp-big dd { font-size: clamp(30px, 3.4vw, 46px); min-width: 4.6em; }
-.cp-bar { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ee-color-muted); font-variant-numeric: tabular-nums; }
-.cp-bar .chip { min-width: 76px; cursor: pointer; }
-.cp-bar input { flex: 1; min-width: 0; accent-color: var(--ee-color-primary); }
-.cp-bar span { min-width: 6em; text-align: right; }
-.cp-say { margin: 0; min-height: 48px; font-size: 16px; line-height: 24px; font-weight: 600; }
-.cp-circuit { display: block; width: 100%; max-width: 540px; justify-self: center; height: auto; }
-.cp-wire { fill: none; stroke: var(--ee-color-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.cp-wire.is-live { stroke: var(--ee-color-primary); stroke-width: 3.4; }
-.cp-gap, .cp-box, .cp-source { fill: var(--ee-color-surface-card); }
-.cp-box, .cp-source { stroke: var(--ee-color-ink); stroke-width: 2.4; }
-.cp-gap-v { stroke: var(--ee-color-surface-card); stroke-width: 6; }
-.cp-dot { fill: var(--ee-color-ink); }
-.cp-diode { fill: var(--ee-color-surface-card); stroke: var(--ee-color-ink); stroke-width: 2.4; }
-.cp-diode.is-live { fill: var(--ee-color-primary); stroke: var(--ee-color-primary); }
-.cp-flow { fill: none; stroke: var(--ee-color-primary); stroke-linecap: round; stroke-dasharray: 0.1 22; animation: cp-run linear infinite; pointer-events: none; }
-@keyframes cp-run { to { stroke-dashoffset: -22.1; } }
-@media (prefers-reduced-motion: reduce) { .cp-flow { animation: none; } }
-.cp-name { font-size: 14px; font-weight: 700; fill: var(--ee-color-ink); }
-.cp-value { font-size: 13px; fill: var(--ee-color-muted); }
-.cp-sign { font-size: 17px; font-weight: 700; fill: var(--ee-color-ink); }
-.cp-wave { margin: 0; }
-.cp-wave figcaption { display: flex; justify-content: space-between; font-size: 13px; color: var(--ee-color-muted); }
-.cp-wave figcaption b { color: var(--ee-color-ink); font-variant-numeric: tabular-nums; }
-.cp-wave svg { display: block; width: 100%; height: 56px; cursor: ew-resize; touch-action: pan-y; }
-.cp-wave path { fill: none; vector-effect: non-scaling-stroke; }
-.cp-zero { stroke: var(--ee-color-hairline-strong); stroke-width: 1; }
-.cp-trace { stroke: var(--ee-color-primary); stroke-width: 2.4; }
-.cp-cursor { stroke: var(--ee-color-ink); stroke-width: 1.5; }
-.cp-foot { margin: 0; font-size: 12.5px; color: var(--ee-color-muted); }
+.cp-bench { display: grid; gap: 12px; padding: 12px clamp(16px, 2.4vw, 32px) 20px; background: var(--bg); color: var(--on); font-family: var(--bc-font); }
+.cp-sheet { display: grid; gap: 14px; padding: 18px clamp(16px, 2.4vw, 32px) 26px; color: var(--ee-color-ink); }
+.cp-bench button { font: 650 15px/1 var(--bc-font); min-height: 38px; padding: 0 16px; border: 2px solid color-mix(in srgb, var(--on) 46%, var(--bg)); border-radius: 999px; background: var(--bg); color: var(--on); cursor: pointer; }
+.cp-bench button:hover { border-color: var(--on); }
+.cp-bench button.is-on { background: var(--on); border-color: var(--on); color: var(--bg); }
+.cp-bench button:disabled { opacity: 0.45; cursor: default; }
+.cp-bench :focus-visible { outline: 3px solid var(--on); outline-offset: 3px; }
+.cp-games, .cp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cp-games span { font-size: 16px; font-weight: 550; margin-right: 4px; }
+.cp-mission { margin: 0; padding: 12px 16px; background: var(--block); font-size: 17px; font-weight: 600; }
+.cp-mission.is-won { background: #ffffff; color: var(--bc-ink); animation: cp-won 0.6s var(--bc-ease); }
+@keyframes cp-won { 40% { transform: scale(1.02); } }
+.cp-top { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: center; }
+.cp-left { display: grid; gap: 10px; min-width: 0; }
+.cp-circuit { display: block; width: 100%; max-height: 300px; }
+.cp-knob { margin: 0; padding: 0; border: 0; min-width: 0; }
+.cp-knob:disabled { opacity: 0.55; }
+.cp-bench .cp-knob .bn-value > label { color: var(--on); font-size: 16px; font-weight: 650; }
+.cp-bench .cp-knob .bn-number { background: #ffffff; border-color: #ffffff; border-radius: 12px; }
+.cp-bench .cp-knob .bn-number input { color: var(--bc-ink); }
+.cp-bench .cp-knob .bn-number i { color: var(--bc-body); }
+.cp-bench .cp-knob input[type="range"] { accent-color: var(--hi); }
+.cp-wire { fill: none; stroke: var(--on); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.cp-wire.is-live { stroke: var(--hi); stroke-width: 5.5; }
+.cp-field { fill: none; stroke: var(--tint); stroke-width: 2.5; }
+.cp-ray { stroke: var(--hi); stroke-width: 4.5; stroke-linecap: round; }
+.cp-dot { fill: var(--on); }
+.cp-source, .cp-tank { fill: var(--bg); stroke: var(--on); stroke-width: 3; }
+.cp-charge { fill: var(--tint); }
+.cp-lamp { stroke: var(--on); stroke-width: 3; }
+.cp-filament { fill: none; stroke: var(--bc-ink); stroke-width: 2.4; stroke-linejoin: round; }
+.cp-diode { fill: var(--bg); stroke: var(--on); stroke-width: 3; }
+.cp-diode.is-live { fill: var(--hi); stroke: var(--hi); }
+.cp-flow { fill: none; stroke: var(--hi); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 0.1 21; pointer-events: none; }
+.cp-name { font-size: 17px; font-weight: 700; fill: var(--on); }
+.cp-value, .cp-tick { font-size: 16px; fill: var(--on); }
+.cp-sign { font-size: 18px; font-weight: 700; fill: var(--on); }
+.cp-meter { display: grid; justify-items: center; gap: 6px; }
+.cp-gauge { width: 100%; max-width: 230px; }
+.cp-scale, .cp-level, .cp-target { fill: none; stroke-width: 12; stroke-linecap: round; }
+.cp-scale { stroke: var(--shade); }
+.cp-level { stroke: var(--on); }
+.cp-target { stroke: var(--hi); stroke-width: 22; stroke-linecap: butt; }
+.cp-needle { stroke: var(--on); stroke-width: 4; stroke-linecap: round; }
+.cp-read { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; width: 100%; margin: 0; text-align: center; }
+.cp-read dt { font-size: 14px; font-weight: 550; }
+.cp-read dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cp-read .cp-big { grid-column: 1 / -1; }
+.cp-read .cp-big dd { font-size: clamp(48px, 5vw, 72px); line-height: 1; letter-spacing: -0.045em; }
+.cp-check { margin: 4px 0 0; font-size: 14px; line-height: 19px; text-align: center; }
+.cp-check .rv-link, .cp-bench .cp-check button { min-height: 0; padding: 0; border: 0; background: none; color: var(--on); text-decoration: underline; }
+.cp-scope { margin: 0; }
+.cp-scope figcaption { display: flex; justify-content: space-between; font-size: 15px; font-weight: 650; }
+.cp-scope figcaption b { font-variant-numeric: tabular-nums; }
+.cp-scope svg { display: block; width: 100%; height: 84px; background: var(--ee-color-surface-soft); }
+.cp-scope path { vector-effect: non-scaling-stroke; }
+.cp-grid { fill: none; stroke: var(--ee-color-hairline); stroke-width: 1; }
+.cp-want { fill: none; stroke: var(--ee-color-ink); stroke-width: 2; stroke-dasharray: 6 5; }
+.cp-trace { stroke-width: 3; stroke-linejoin: round; stroke: var(--ee-color-primary-ink); fill: var(--ee-color-primary-tint); }
+.cp-trace.is-i { stroke: var(--ee-color-copper); fill: var(--ee-color-surface-strong); }
+.cp-time, .cp-foot { margin: 0; font-size: 14px; color: var(--ee-color-muted); }
+.cp-foot .rv-link { min-height: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--ee-color-ink); text-decoration: underline; cursor: pointer; }
+.cp-knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 28px; }
 @media (max-width: 900px) {
   .cp { display: block; }
-  .cp-work { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 12px; }
-  .cp-side { order: 1; }
-  .cp-side, .cp-main { padding: 14px; }
+  .cp-bench { padding: 12px 12px 18px; }
+  .cp-sheet { padding: 16px 12px 22px; }
+  .cp-top { grid-template-columns: minmax(0, 1fr); }
+  .cp-knobs { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 560px) { .cp-name { font-size: 21px; } .cp-value, .cp-sign { font-size: 20px; } }
-.cp-rough { margin: 0; padding: 10px 14px; border: 1px solid var(--ee-semantic-down); border-radius: 10px; color: var(--ee-semantic-down); font-weight: 600; }
+@media (max-width: 560px) { .cp-name { font-size: 22px; } .cp-value, .cp-sign { font-size: 20px; } .cp-games span { flex: 1 1 100%; } }

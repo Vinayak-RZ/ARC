@@ -6,8 +6,14 @@ import math
 from pathlib import Path
 from typing import Any
 
-from electrical_engineer.control_studio.compose import compose_closed_loop
+from electrical_engineer.control_studio.compose import (
+    compose_closed_loop,
+    only_first_source,
+    other_source_responses,
+    reduce_diagram,
+)
 from electrical_engineer.control_studio.library import num_param
+from electrical_engineer.control_studio.schema import StudioError
 from electrical_engineer.engines.control_runner import control_available
 from electrical_engineer.runner.runs import safe_join
 
@@ -33,6 +39,45 @@ def _source_filter(source: dict[str, Any] | None):
         w = 2.0 * math.pi * num_param(p, "frequency_hz", default=1.0)
         return control.tf([a * w, 0.0], [1.0, 0.0, w * w]), lambda t: a * np.sin(w * t)
     return control.tf([a], [1.0]), lambda t: np.full_like(t, a)
+
+
+def _proper(sys) -> bool:
+    import numpy as np
+
+    return len(np.trim_zeros(sys.num[0][0], "f")) <= len(np.trim_zeros(sys.den[0][0], "f"))
+
+
+def _other_sources(diagram: dict[str, Any], mode: str) -> tuple[list[tuple[Any, ...]], list[str], bool]:
+    """[(source block, T, T*shape, r(t))] for the sources after the first, unchecked reasons, and
+    whether the first source is the setpoint the error is measured from.
+
+    All or nothing: if one cannot be added, none is, and the reason says so.
+    """
+    if not mode.startswith("wired"):  # a model from meta: compose_closed_loop has said what is left out
+        return [], [], True
+    wired = reduce_diagram(diagram)
+
+    def first_only(why: Any):  # what is shown is the first source alone, so its own level stands
+        return [], [only_first_source(diagram, wired["sources"], why)], True
+
+    try:
+        responses, reasons = other_source_responses(diagram)
+    except StudioError as exc:
+        return first_only(getattr(exc, "plain", exc))
+    parts = []
+    for block, name, tf in responses:
+        try:
+            shape, reference = _source_filter(block)
+        except (ValueError, TypeError):
+            return first_only(f"{name} has a value Arc cannot read")
+        driven = tf * shape
+        if not _proper(driven):
+            return first_only(f"the response to {name} jumps without limit (a derivative with nothing to smooth it)")
+        parts.append((block, tf, driven, reference))
+    if parts and not wired["has_setpoint"]:
+        reasons.append("Arc cannot tell which source is the setpoint, so no setpoint error is shown")
+        return parts, reasons, False
+    return parts, reasons, True
 
 
 def _error_constants(num, den, kind: str, size: float) -> dict[str, Any]:
@@ -111,7 +156,7 @@ def _interpolate_settle_time(t, y, settle_idx: int, y_ss: float, band: float) ->
     return ti + frac * (tj - ti)
 
 
-def _step_metrics(t, y, setpoint: float, window_s: float, *, stable: bool = True) -> dict[str, Any]:
+def _step_metrics(t, y, setpoint: float | None, window_s: float, *, stable: bool = True) -> dict[str, Any]:
     import numpy as np
 
     t = np.asarray(t, dtype=float)
@@ -133,8 +178,8 @@ def _step_metrics(t, y, setpoint: float, window_s: float, *, stable: bool = True
     # Textbook definitions (Ogata, Nise, Franklin and Powell): settling time and percent
     # overshoot are measured against the FINAL value, not the setpoint. The setpoint only
     # enters through the steady-state error e_ss = (setpoint - y_ss) / setpoint.
-    sse_pct = abs(setpoint - y_ss) / sp * 100.0
-    on_target = sse_pct <= 2.0
+    sse_pct = None if setpoint is None else abs(setpoint - y_ss) / sp * 100.0
+    on_target = sse_pct is None or sse_pct <= 2.0
     if not flat:
         status = "not_settled"
     elif on_target:
@@ -148,8 +193,8 @@ def _step_metrics(t, y, setpoint: float, window_s: float, *, stable: bool = True
         "final_value": y_ss if flat else float(y[-1]),
         "value_at_end": float(y[-1]),
         "setpoint": setpoint,
-        "steady_state_error_pct": round(sse_pct, 1) if flat else None,
-        "on_target": on_target if flat else None,
+        "steady_state_error_pct": round(sse_pct, 1) if flat and sse_pct is not None else None,
+        "on_target": on_target if flat and sse_pct is not None else None,
         "t_settle_s": None,
         "overshoot_pct": None,
         "band_pct": 2.0 if flat else None,
@@ -173,7 +218,7 @@ def _step_metrics(t, y, setpoint: float, window_s: float, *, stable: bool = True
         metrics["tail_slope"] = slope
         metrics["aria_summary"] = (
             f"Closed-loop step response, not settled within {window_s:.0f} s, "
-            f"at {y[-1]:.3g} toward setpoint {setpoint:g}"
+            f"at {y[-1]:.3g}" + ("" if setpoint is None else f" toward setpoint {setpoint:g}")
         )
     elif status == "settled_off_target":
         direction = "below" if y_ss < setpoint else "above"
@@ -239,22 +284,36 @@ def simulate(
     kind = source["type"] if source else "step"
     shape, reference = _source_filter(source)
     driven = sys * shape
+    others, more, has_setpoint = _other_sources(diagram, meta["mode"])
+    reasons = list(dict.fromkeys([*meta["unchecked_reasons"], *more]))
+    # Routh describes the loop seen from the first source; the summed response also needs the other paths stable.
+    stable = stable and all(routh_hurwitz(tf.den[0][0].tolist())["stable"] for _, tf, _, _ in others)
+
+    def respond(times):
+        """The response to all sources together."""
+        tt, yy = control.step_response(driven, T=times)
+        for _, _, part, _ in others:
+            yy = yy + control.step_response(part, T=times)[1]
+        return tt, yy
+
     run_dir = run_dir or safe_join(Path("runs"), "_control_studio_scratch")
     if t_final == "auto" or t_final is None:
         t_probe = np.linspace(0, 10.0, 500)
-        t_p, y_p = control.step_response(driven, T=t_probe)
-        probe = _step_metrics(t_p, y_p, float(reference(t_p)[-1]), 10.0, stable=stable)
+        t_p, y_p = respond(t_probe)
+        level = float(reference(t_p)[-1]) if has_setpoint else None
+        probe = _step_metrics(t_p, y_p, level, 10.0, stable=stable)
         t_final = _auto_t_final(margins, t_settle=probe.get("t_settle_s"))
     t_final = float(t_final)
     run_dir.mkdir(parents=True, exist_ok=True)
     step_png = run_dir / "studio_step.png"
     impulse_png = run_dir / "studio_impulse.png"
     t = np.linspace(0, t_final, max(500, int(t_final * 50)))
-    t_step, y_step = control.step_response(driven, T=t)
+    t_step, y_step = respond(t)
     t_imp, y_imp = control.impulse_response(sys, T=t)
 
     r_step = reference(t_step)
-    setpoint = float(np.max(np.abs(r_step))) if kind == "sine" else float(r_step[-1])
+    size_in = float(np.max(np.abs(r_step))) if kind == "sine" else float(r_step[-1])  # of the first source
+    setpoint = size_in if has_setpoint else None
     unit = _output_unit(diagram)
     metrics = _step_metrics(t_step, y_step, setpoint, t_final, stable=stable)
     if kind != "step":
@@ -274,13 +333,26 @@ def simulate(
         _draw_curves(curves, unit)
 
     # The final value exists only for a stable loop driven by a step, and is T(0)*amplitude whatever the window.
-    y_ss = float(num[-1] / den[-1]) * setpoint if stable and kind == "step" else None
+    steps = kind == "step" and all(block["type"] == "step" for block, *_ in others)
+    y_ss = float(num[-1] / den[-1]) * size_in if stable and steps else None
+    if y_ss is not None:
+        y_ss += sum(float(tf.num[0][0][-1] / tf.den[0][0][-1]) * float(r(t_step)[-1]) for _, tf, _, r in others)
     size = float(shape.num[0][0][0])
     error_constants = _error_constants(num, den, kind, size) if stable else None
+    if others and error_constants:
+        # The error the other sources leave: r - y of the sum, which exists only when every source is a step.
+        error_constants["ess_step"] = None
+        if not has_setpoint:
+            error_constants["Kp"] = None
+        elif steps:
+            ess = setpoint - y_ss
+            error_constants["ess_step"] = 0.0 if abs(ess) <= 1e-6 else ess
+        if "ess_ramp" in error_constants:
+            error_constants["ess_ramp"] = None
     return {
         "ok": True,
-        "unchecked": bool(meta["unchecked_reasons"]),
-        "unchecked_reasons": meta["unchecked_reasons"],
+        "unchecked": bool(reasons),
+        "unchecked_reasons": reasons,
         "tool": "python-control",
         "step_png": str(step_png),
         "impulse_png": str(impulse_png),

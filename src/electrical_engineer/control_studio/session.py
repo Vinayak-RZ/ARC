@@ -46,18 +46,19 @@ def ensure_run_session(
     plant_k: float,
     plant_tau: float,
 ) -> dict[str, Any]:
-    if STORE.path(session_id, root).is_file():
-        return STORE.load(session_id, root)
-    return STORE.create(
-        _unity_plant_diagram(k=plant_k, tau=plant_tau, title=title),
-        author="agent",
-        target="problem_plant",
-        detail={"k": plant_k, "tau": plant_tau},
-        session_id=session_id,
-        extra={"run_binding": {"plant_k": plant_k, "plant_tau": plant_tau}},
-        presence_author="agent",
-        root=root,
-    )
+    with STORE.lock(root):
+        if STORE.path(session_id, root).is_file():
+            return STORE.load(session_id, root)
+        return STORE.create(
+            _unity_plant_diagram(k=plant_k, tau=plant_tau, title=title),
+            author="agent",
+            target="problem_plant",
+            detail={"k": plant_k, "tau": plant_tau},
+            session_id=session_id,
+            extra={"run_binding": {"plant_k": plant_k, "plant_tau": plant_tau}},
+            presence_author="agent",
+            root=root,
+        )
 
 
 def session_path(session_id: str, root: Path | None = None) -> Path:
@@ -122,17 +123,17 @@ def add_note(
     author: str = "human",
     root: Path | None = None,
 ) -> dict[str, Any]:
-    payload = load_session(session_id, root)
-    diagram = payload["diagram"]
-    note = {
-        "id": f"note-{len(diagram.get('notes') or []) + 1}",
-        "block_id": block_id,
-        "text": text,
-        "author": author if author in ("human", "agent") else "human",
-        "ts_ms": int(time.time() * 1000),
-    }
-    diagram.setdefault("notes", []).append(note)
-    return apply_diagram(session_id, diagram, author=author, op="add_note", root=root)
+    with STORE.lock(root):
+        diagram = load_session(session_id, root)["diagram"]
+        note = {
+            "id": f"note-{len(diagram.get('notes') or []) + 1}",
+            "block_id": block_id,
+            "text": text,
+            "author": author if author in ("human", "agent") else "human",
+            "ts_ms": int(time.time() * 1000),
+        }
+        diagram.setdefault("notes", []).append(note)
+        return apply_diagram(session_id, diagram, author=author, op="add_note", root=root)
 
 
 def undo(session_id: str, *, author: str = "human", root: Path | None = None) -> dict[str, Any]:

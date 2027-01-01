@@ -34,19 +34,28 @@ def upsert_node(graph: dict, node_id: str, kind: str, **meta: object) -> None:
     nodes[node_id] = prev
 
 
+def edge_keys(graph: dict) -> set[tuple[object, object, object]]:
+    """The (type, src, dst) of every stored edge. Build once, pass to add_edge as keys."""
+    return {(e.get("type"), e.get("src"), e.get("dst")) for e in graph.get("edges") or []}
+
+
 def add_edge(
     graph: dict,
     *,
     edge_type: str,
     src: str,
     dst: str,
+    keys: set[tuple[object, object, object]] | None = None,
 ) -> None:
     if not valid_edge(edge_type):
         raise ValueError(f"unknown edge type: {edge_type}")
     edges = graph.setdefault("edges", [])
-    rec = {"type": edge_type, "src": src, "dst": dst}
-    if rec not in edges:
-        edges.append(rec)
+    if keys is None:
+        keys = edge_keys(graph)
+    key = (edge_type, src, dst)
+    if key not in keys:
+        keys.add(key)
+        edges.append({"type": edge_type, "src": src, "dst": dst})
 
 
 def neighbors(

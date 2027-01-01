@@ -16,8 +16,28 @@ from electrical_engineer.control_studio.library import (
 from electrical_engineer.control_studio.schema import SOURCE_TYPES, StudioError, parse_diagram
 from electrical_engineer.engines.block_diagram import _parse_tf, compose_plant, plant_problem_dict
 
+_KIND_NAMES = {
+    "transfer_function": "G(s)",
+    "plant_first_order": "Plant",
+    "plant_dc_motor": "DC motor",
+    "plant_agc_area": "AGC area",
+    "pid": "PID",
+    "lead_lag": "Lead-lag",
+}
 
-def _block_tf(block: dict[str, Any]):
+
+def _names(diagram: dict[str, Any]) -> dict[str, str]:
+    """{block id: the name drawn on the block} (blockTitle in the page), with the id added when two share one."""
+    names = {}
+    for b in diagram["blocks"]:
+        label, kind = str(b.get("label") or "").strip(), b["type"]
+        own = label and label != kind and "_" not in label
+        names[b["id"]] = label if own else _KIND_NAMES.get(kind, kind.replace("_", " ").capitalize())
+    drawn = list(names.values())
+    return {bid: f"{n} ({bid})" if drawn.count(n) > 1 else n for bid, n in names.items()}
+
+
+def _block_tf(block: dict[str, Any], name: str = ""):
     import control
 
     btype = block["type"]
@@ -62,10 +82,12 @@ def _block_tf(block: dict[str, Any]):
         return control.tf(num, den)
     if btype == "state_space" and "A" in p and "B" in p and "C" in p and "D" in p:
         return control.tf(control.ss(p["A"], p["B"], p["C"], p["D"]))
-    raise StudioError(f"block {block['id']} ({btype}) has no linear model, so this diagram cannot be reduced")
+    error = StudioError(f"block {name or block['id']} ({btype}) has no linear model, so this diagram cannot be reduced")
+    error.plain = f"Arc has no linear model for {name or block['id']}"  # what the page says: no type names
+    raise error
 
 
-def _input_sign(block: dict[str, Any], port: str) -> float:
+def _input_sign(block: dict[str, Any], port: str, name: str) -> float:
     """Sign a block gives the signal at ``port``: position n of ``signs`` belongs to input n of a sum."""
     if block["type"] != "sum":
         return 1.0
@@ -74,7 +96,7 @@ def _input_sign(block: dict[str, Any], port: str) -> float:
     names = {"in": 0, "ref": 0, "pos": 0, "feedback": 1, "fb": 1, "neg": 1}
     idx = int(port[2:]) - 1 if port[:2] == "in" and port[2:].isdigit() else names.get(port, -1)
     if not 0 <= idx < len(signs):
-        raise StudioError(f"sum {block['id']} has no sign for input '{port}': use in1, in2 (or feedback)")
+        raise StudioError(f"sum {name} has no sign for input '{port}': use in1, in2 (or feedback)")
     return -1.0 if signs[idx] == "-" else 1.0
 
 
@@ -88,6 +110,30 @@ def _reach(starts: list[str], edges: dict[str, list[str]]) -> dict[str, str | No
                 parent[nxt] = cur
                 queue.append(nxt)
     return parent
+
+
+def _setpoint_sources(
+    sources: list[str],
+    by_id: dict[str, dict[str, Any]],
+    succ: dict[str, list[str]],
+    inputs: dict[str, list[tuple[str, str]]],
+) -> list[str]:
+    """The sources that enter the loop at a sum where a signal from the loop is subtracted.
+
+    A disturbance is added further round the loop, so it does not; block order plays no part.
+    """
+    looped = {b for b in by_id if b in _reach(succ.get(b, []), succ)}
+    outside = {b: after for b, after in succ.items() if b not in looped}  # stop where the loop starts
+
+    def closes(bid: str) -> bool:
+        try:
+            return by_id[bid]["type"] == "sum" and any(
+                src in looped and _input_sign(by_id[bid], port, bid) < 0 for port, src in inputs.get(bid, [])
+            )
+        except StudioError:  # a wire on a port with no sign: the reduction reports it
+            return False
+
+    return [s for s in sources if any(b in looped and closes(b) for b in _reach([s], outside))]
 
 
 def _det(rows: list[dict[int, Any]]):
@@ -128,12 +174,15 @@ def _det(rows: list[dict[int, Any]]):
     return minor(0, frozenset())
 
 
-def reduce_diagram(diagram: dict[str, Any]) -> dict[str, Any]:
+def reduce_diagram(diagram: dict[str, Any], source: str | None = None) -> dict[str, Any]:
     """Solve the wired block graph.
 
     Every block obeys den*y = num*(signed sum of its inputs), a linear system in polynomials of s.
     Its determinant is the characteristic polynomial of the whole diagram (every inner loop, no
     cancellation), and Cramer's rule gives the output. The answer does not depend on wire order.
+
+    The answer is for one source with every other source at zero: ``source``, or else the setpoint
+    (the first drawn if the wiring does not single one out).
     """
     diagram = parse_diagram(diagram)
     by_id = {b["id"]: b for b in diagram["blocks"]}
@@ -155,7 +204,12 @@ def reduce_diagram(diagram: dict[str, Any]) -> dict[str, Any]:
     output = shown[0]
     upstream = _reach([output], pred)
     sources = [b["id"] for b in diagram["blocks"] if b["type"] in SOURCE_TYPES and b["id"] in upstream]
-    entry = sources[:1]
+    setpoints = sources
+    if len(sources) > 1:
+        setpoints = _setpoint_sources(sources, by_id, succ, inputs)
+        sources = setpoints + [s for s in sources if s not in setpoints]
+    entry = [source] if source else sources[:1]
+    names = _names(diagram)
     if not any(b["type"] in SOURCE_TYPES for b in diagram["blocks"]):
         # No source drawn at all: the reference is a unit step into the first sum.
         entry = [b["id"] for b in diagram["blocks"] if b["type"] == "sum" and b["id"] in upstream][:1]
@@ -164,21 +218,28 @@ def reduce_diagram(diagram: dict[str, Any]) -> dict[str, Any]:
     keep = [bid for bid in _reach(entry, succ) if bid in upstream and bid not in sources]
     col = {bid: i for i, bid in enumerate(keep)}
 
-    reasons = [f"only the response to {entry[0]} is shown, not {s}" for s in sources[1:]]
+    reasons = []
     rows, drive = [], []
     for bid in keep:
         block = by_id[bid]
         if block["type"] == "saturation":
-            reasons.append(f"saturation {bid} is treated as gain 1: valid only while its input stays inside the limits")
-        sys = _block_tf(block)
+            reasons.append(f"{names[bid]} is treated as gain 1: valid only while its input stays inside the limits")
+        try:
+            sys = _block_tf(block, names[bid])
+        except StudioError:
+            raise
+        except (ValueError, TypeError) as exc:
+            if source is None:
+                raise
+            raise StudioError(f"{names[bid]} has a value Arc cannot read") from exc
         num, den = sys.num[0][0], sys.den[0][0]
         row = {col[bid]: den}
         ref = np.array([0.0]) if sources else num * float(bid == entry[0])
         wired = inputs.get(bid, [])
         if len({port for port, _ in wired} if block["type"] == "sum" else wired[:1]) < len(wired):
-            raise StudioError(f"block {bid} has two wires on one input: join them with a sum block")
+            raise StudioError(f"block {names[bid]} has two wires on one input: join them with a sum block")
         for port, src in wired:
-            signed = num * _input_sign(block, port)
+            signed = num * _input_sign(block, port, names[bid])
             if src == entry[0] and sources:
                 ref = np.polyadd(ref, signed)
             elif src in col:
@@ -219,7 +280,9 @@ def reduce_diagram(diagram: dict[str, Any]) -> dict[str, Any]:
         "loop": loop,
         "forward_chain": chain,
         "feedback": feedback,
-        "source": by_id[sources[0]] if sources else None,
+        "source": by_id[entry[0]] if sources else None,
+        "sources": sources,
+        "has_setpoint": len(setpoints) == 1,
         "output": output,
         "unchecked_reasons": reasons,
     }
@@ -237,9 +300,14 @@ def compose_closed_loop(diagram: dict[str, Any]):
         return control.tf(r["num"], r["den"]), {"mode": mode, **{k: r[k] for k in keys}}
     except StudioError as exc:
         # A model stated in meta still answers, but nothing ties it to the blocks on the canvas.
-        reasons = [f"{exc}; the model in meta is used instead of the blocks"] if diagram["blocks"] else []
+        why = getattr(exc, "plain", exc)
+        saved = f"{why}, so the numbers come from the model saved with this diagram, not from the blocks"
+        reasons = [saved] if diagram["blocks"] else []
         meta = diagram["meta"]
         source = next((b for b in diagram["blocks"] if b["type"] in SOURCE_TYPES), None)
+        drawn = [b["id"] for b in diagram["blocks"] if b["type"] in SOURCE_TYPES]
+        if len(drawn) > 1:
+            reasons.append(only_first_source(diagram, drawn, "the model saved with this diagram has one input"))
         if isinstance(meta.get("unity_feedback"), dict):
             legacy = meta["unity_feedback"]
             sys, meta_c = compose_plant(legacy)
@@ -259,6 +327,30 @@ def compose_closed_loop(diagram: dict[str, Any]):
                 "unchecked_reasons": reasons,
             }
         raise StudioError(f"cannot compose diagram: {exc}") from exc
+
+
+def other_source_responses(diagram: dict[str, Any]) -> tuple[list[tuple[dict[str, Any], str, Any]], list[str]]:
+    """[(source block, its name, T(s) from it to the output)] for each source after the first.
+
+    The system is linear, so the response to all sources together is the sum of the response to each.
+    """
+    import control
+
+    diagram = parse_diagram(diagram)
+    names = _names(diagram)
+    responses, reasons = [], []
+    for sid in reduce_diagram(diagram)["sources"][1:]:
+        r = reduce_diagram(diagram, sid)
+        responses.append((r["source"], names[sid], control.tf(r["num"], r["den"])))
+        reasons += r["unchecked_reasons"]
+    return responses, reasons
+
+
+def only_first_source(diagram: dict[str, Any], sources: list[str], why: str) -> str:
+    """The reason shown when the response to the other sources cannot be added to the first one's."""
+    names = _names(parse_diagram(diagram))
+    first, *rest = [names[s] for s in sources]
+    return f"only the response to {first} is shown, not {', '.join(rest)}: {why}"
 
 
 def open_loop_with_controller(diagram: dict[str, Any]):

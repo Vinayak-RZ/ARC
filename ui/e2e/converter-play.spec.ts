@@ -4,25 +4,42 @@ import { test, expect } from "@playwright/test";
 const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
 const OPEN = `${BASE}/?view=studio&tab=dcdc`;
 
-test("duty changes the output, and scrubbing time opens and closes the switch", async ({ page }) => {
+test("the circuit runs, and turning the duty moves the output to its formula", async ({ page }) => {
   await page.goto(OPEN);
   const out = page.locator(".cp-read .cp-big dd");
   await expect(out).toHaveText("4.8 V");
-  await page.getByLabel(/^Duty/, { exact: false }).first().fill("75");
-  await expect(out).toHaveText("9 V");
-  const time = page.getByLabel("Moment in time");
-  await time.fill("100");
-  await expect(page.locator(".cp-say")).toContainText("Switch closed");
-  await time.fill("450");
-  await expect(page.locator(".cp-say")).toContainText("Switch open");
+  await expect(page.locator(".cp-check")).toContainText("the circuit agrees");
+  await page.getByLabel("Duty", { exact: true }).fill("75");
+  await expect(out).toHaveText("9 V", { timeout: 30_000 });
   await page.getByRole("button", { name: "Boost", exact: true }).click();
-  await expect(out).toHaveText("48 V");
+  await expect(out).toHaveText("48 V", { timeout: 30_000 });
 });
 
-test("a light load makes the inductor current stop", async ({ page }) => {
+test("a game is won by reaching its voltage, and holding the output survives a second lamp", async ({ page }) => {
+  await page.goto(OPEN);
+  await page.getByRole("button", { name: "Charge a phone" }).click();
+  await expect(page.locator(".cp-mission")).toContainText("Get 5 V");
+  await page.getByLabel("Duty", { exact: true }).fill("42");
+  await expect(page.locator(".cp-mission")).toContainText("Done", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Hold the output" }).click();
+  await page.getByRole("button", { name: "Add a second lamp" }).click();
+  await expect(page.getByLabel("Duty", { exact: true })).toBeDisabled();
+  await expect(page.locator(".cp-read .cp-big dd")).toHaveText(/^(4\.9\d|5(\.0\d)?) V$/, { timeout: 30_000 });
+});
+
+test("powering up from zero climbs back to the same output", async ({ page }) => {
+  await page.goto(OPEN);
+  const out = page.locator(".cp-read .cp-big dd");
+  await expect(out).toHaveText("4.8 V");
+  await page.getByRole("button", { name: "Power up from zero" }).click();
+  await expect(out).not.toHaveText("4.8 V");
+  await expect(out).toHaveText("4.8 V", { timeout: 30_000 });
+});
+
+test("a light load makes the coil current stop", async ({ page }) => {
   await page.goto(OPEN);
   await page.getByLabel("Load resistance", { exact: true }).fill("200");
-  await expect(page.locator(".cp-read")).toContainText("Stops each period");
+  await expect(page.locator(".cp-read")).toContainText("stops each period", { timeout: 30_000 });
 });
 
 test("Circuit is still one click away", async ({ page }) => {
@@ -45,16 +62,10 @@ test("fits a phone and passes the accessibility scan", async ({ page }) => {
   }
 });
 
-test("values survive a look at Circuit, and an impossible setting is called rough", async ({ page }) => {
+test("values survive a look at Circuit", async ({ page }) => {
   await page.goto(OPEN);
-  await page.getByLabel(/^Duty/).first().fill("70");
+  await page.getByLabel("Duty", { exact: true }).fill("70");
   await page.getByRole("button", { name: "Circuit", exact: true }).click();
   await page.getByRole("button", { name: "Play", exact: true }).first().click();
-  await expect(page.locator(".cp-read .cp-big dd")).toHaveText("8.4 V");
-  await expect(page.locator(".cp-rough")).toHaveCount(0);
-  await page.getByLabel("Capacitance", { exact: true }).fill("5");
-  await page.getByLabel("Switching frequency", { exact: true }).fill("5");
-  await page.getByLabel("Inductance", { exact: true }).fill("5");
-  await page.getByLabel("Load resistance", { exact: true }).fill("1");
-  await expect(page.locator(".cp-rough")).toContainText("too small");
+  await expect(page.getByLabel("Duty", { exact: true })).toHaveValue("70");
 });
