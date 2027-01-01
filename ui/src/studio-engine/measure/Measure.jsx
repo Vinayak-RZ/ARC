@@ -55,8 +55,12 @@ export function Measure({ tab, onNavigate }) {
   const [began, setBegan] = useState(null);
   const [took, setTook] = useState(null);
   const [found, setFound] = useState(0);
+  // A part whose value has been seen, by asking or by finding it, is not counted again.
+  const seen = useRef(new Set());
+  const part = `${kindId} ${JSON.stringify(truth)}`;
   useEffect(() => {
-    if (!balanced || shown || began === null || took !== null) return;
+    if (!balanced || shown || began === null || took !== null || seen.current.has(part)) return;
+    seen.current.add(part);
     setTook(Math.max(1, Math.round((Date.now() - began) / 1000)));
     setFound((n) => n + 1);
   }, [balanced]);
@@ -70,7 +74,8 @@ export function Measure({ tab, onNavigate }) {
   const fields = asks(kind).map((f) => (bridge ? { ...f, steps: 1000 } : f));
   const control = (f, set = change) => <Value key={`${kindId}-${f.key}`} f={f} value={values[f.key]} onChange={(v) => set({ [f.key]: v })} />;
 
-  const size = bridge && now ? deflection(now.out.detector.fraction) : 0;
+  // Within the 1% that counts as balanced, the needle, the dots and the hum are all at rest.
+  const size = bridge && now && !balanced ? deflection(now.out.detector.fraction) : 0;
   const amps = kindId === "ammeter_shunt";
   const full = !bridge && now ? now.p[amps ? "i_range" : "v_range"] : 0;
   const unit = amps ? "A" : "V";
@@ -92,7 +97,7 @@ export function Measure({ tab, onNavigate }) {
         {now ? (
           <div className="ms-top">
             <div className="ms-drawings">
-              <div className="bn-picture">{bridge ? <BridgePicture kindId={kindId} out={now.out} p={now.p} known={known} balanced={balanced} /> : <Picture studio={studio} kindId={kindId} out={now.out} p={now.p} onMove={change} />}</div>
+              <div className="bn-picture">{bridge ? <BridgePicture kindId={kindId} out={balanced ? { ...now.out, detector: { ...now.out.detector, fraction: 0 } } : now.out} p={now.p} known={known} balanced={balanced} /> : <Picture studio={studio} kindId={kindId} out={now.out} p={now.p} onMove={change} />}</div>
               {bridge && AC.has(kindId) ? <Phasor detector={now.out.detector} balanced={balanced} /> : null}
             </div>
             <div className="ms-meter">
@@ -123,8 +128,8 @@ export function Measure({ tab, onNavigate }) {
         {bridge ? (
           <div className="ms-actions">
             <button type="button" className="chip" onClick={() => { fresh(); setTruths((t) => ({ ...t, [kindId]: mystery(kindId) })); }}>New mystery part</button>
-            <button type="button" className="chip" aria-pressed={shown} onClick={() => setShown((v) => !v)}>{shown ? "Hide the answer" : "Show the answer"}</button>
-            <Listen loud={balanced ? 0 : size} />
+            <button type="button" className="chip" aria-pressed={shown} onClick={() => { seen.current.add(part); setShown((v) => !v); }}>{shown ? "Hide the answer" : "Show the answer"}</button>
+            {AC.has(kindId) ? <Listen loud={size} /> : null}
           </div>
         ) : null}
       </div>

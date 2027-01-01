@@ -25,6 +25,19 @@ test("finding the hidden part is counted, and the detector can be heard", async 
   await page.getByLabel("R3", { exact: true }).fill("235");
   await expect(goal).toContainText("Found it in");
   await expect(goal).toContainText("Parts found: 1");
+  await expect(page.getByRole("img", { name: "Needle at zero" })).toBeVisible();
+  await expect(page.locator(".ms-flow")).toHaveCount(0);
+  // A part already looked at does not count again.
+  await page.getByRole("button", { name: "New mystery part" }).click();
+  await page.getByRole("button", { name: "Show the answer" }).click();
+  const answer = (await page.locator(".ms-read div", { hasText: "Unknown resistor" }).locator("dd").innerText()).replace(/[^0-9.]/g, "");
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await page.getByLabel("R3", { exact: true }).fill(answer);
+  await expect(page.locator(".ms-read")).toContainText("Balanced");
+  await expect(goal).toContainText("Parts found: 1");
+  // Only the AC bridges have something to hear.
+  await expect(page.getByRole("button", { name: /Listen/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Maxwell", exact: true }).click();
   await page.getByRole("button", { name: /Listen/ }).click();
   await expect(page.getByRole("button", { name: /Listening/ })).toHaveAttribute("aria-pressed", "true");
 });
