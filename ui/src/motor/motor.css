@@ -73,3 +73,14 @@
   .mo-links svg { height: 64px; }
   .mo-box input[type="range"] { height: 32px; }
 }
+
+/* The Bhawan board, on the white part below the win. */
+#board:not([hidden]) { display: grid; gap: 10px; }
+.mo select { min-height: 48px; max-width: 100%; padding: 0 14px; border: 2px solid var(--bc-ink); border-radius: 12px; background: #fff; color: var(--bc-ink); font: inherit; }
+.mo-board { width: 100%; max-width: 560px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mo-board caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+.mo-board th, .mo-board td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--bc-rule); }
+.mo-board .is-mine { font-weight: 700; }
+.mo-btn:disabled { opacity: .5; cursor: default; }
+/* Once it is fixed there is nothing left to tap above, so the motor stops following and leaves the result clear. */
+@media (max-width: 899px) { .mo-stage:has(#win:not([hidden])) .mo-hoist { position: static; } }

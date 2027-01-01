@@ -67,6 +67,18 @@
     <section class="mo-win" id="win" hidden aria-labelledby="winTitle">
       <h2 id="winTitle" tabindex="-1">You fixed it in <b id="winTime"></b> seconds.</h2>
       <p>A dead line gives no turning field. Star puts 231 V on a winding built for 400 V, which is a third of the torque. Resistance in the rotor raises the starting torque, if there is not too much of it.</p>
+      <div id="board" hidden>
+        <form id="boardForm" class="mo-actions" novalidate>
+          <select id="bhawan" aria-label="Your Bhawan"></select>
+          <button type="submit" class="mo-btn" id="count">Count it for my Bhawan</button>
+        </form>
+        <p id="boardNote" role="status"></p>
+        <table class="mo-board" id="boardTable">
+          <caption>Most fixes by Bhawan</caption>
+          <thead><tr><th scope="col">Place</th><th scope="col">Bhawan</th><th scope="col">Fixes</th><th scope="col">Fastest</th></tr></thead>
+          <tbody id="boardRows"></tbody>
+        </table>
+      </div>
       <div class="mo-actions">
         <button type="button" class="mo-btn" id="share">Send this to a friend</button>
         <button type="button" class="mo-btn is-plain" id="again">Break it again</button>
