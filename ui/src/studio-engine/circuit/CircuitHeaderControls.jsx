@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, FileText, MoreHorizontal, Play } from "lucide-react";
+import { Check, ChevronDown, FileText, MoreHorizontal, Play, Share2 } from "lucide-react";
 
 const PRESET_TITLES = {
   rlc: "Series RLC Transient Response",
@@ -20,6 +20,7 @@ export function CircuitHeaderControls({
   saveState = "saved",
   simBusy,
   onRun,
+  onShare,
   onImport,
   onCopyNetlist,
   onDownloadCir,
@@ -145,6 +146,10 @@ export function CircuitHeaderControls({
   const right = rightHost
     ? createPortal(
         <div className="cs-topbar-actions">
+          <button type="button" className="cs-share-btn" onClick={onShare} title="Send this circuit as a link">
+            <Share2 size={14} strokeWidth={1.75} aria-hidden />
+            <span>Share</span>
+          </button>
           <div className="cs-overflow-wrap">
             <button
               type="button"
@@ -160,6 +165,16 @@ export function CircuitHeaderControls({
             </button>
             {overflow ? (
               <div className="cs-menu cs-menu-right" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOverflow(false);
+                    onShare?.();
+                  }}
+                >
+                  Share as a link
+                </button>
                 <button
                   type="button"
                   role="menuitem"
