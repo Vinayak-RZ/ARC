@@ -70,7 +70,7 @@ test("converter studios: a value typed in a box changes the part and the answer"
   await expect(box).toBeFocused();
   await expect(out).toHaveText("9.60");
   await expect(page.locator(".part-value", { hasText: "24 V" })).toBeVisible();
-  await page.goto(`${BASE}/?view=studio&tab=rectifier`);
+  await page.goto(`${BASE}/?view=studio&tab=rectifier&pm=circuit`);
   await page.getByLabel("Supply, rms (V)", { exact: true }).fill("115");
   await expect(page.locator(".pe-readout-strip dd").first()).toHaveText("96.60");
   // A three-phase supply is three sources, and they stay equal.

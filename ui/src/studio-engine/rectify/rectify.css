@@ -1,0 +1,6 @@
+.rc .cp-actions > span { font-size: 15px; font-weight: 650; margin-left: 8px; }
+.rc .cp-actions .chip.is-pressed { background: var(--on); border-color: var(--on); color: var(--bg); }
+.rc-wave.cp-scope svg { height: 200px; }
+.rc-supply { fill: none; stroke: var(--ee-color-muted); stroke-width: 1.5; }
+.rc-lamp { fill: none; stroke: var(--ee-color-ink); stroke-width: 3; }
+.rc-now { stroke: var(--ee-color-ink); stroke-width: 2.5; }
