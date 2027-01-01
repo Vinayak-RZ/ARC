@@ -7,7 +7,13 @@ import json
 import os
 from pathlib import Path
 
-from electrical_engineer.rag.graph_store import add_edge, load_graph, save_graph, upsert_node
+from electrical_engineer.rag.graph_store import (
+    add_edge,
+    edge_keys,
+    load_graph,
+    save_graph,
+    upsert_node,
+)
 from electrical_engineer.rag.ingest import (
     chunk_text,
     light_entities,
@@ -87,6 +93,8 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
             raise FileNotFoundError(f"no such file: {path}; nothing was added")
     parsed = parse_document(src)
     text = parsed.text
+    # Adding the same document again replaces its old rows instead of doubling them.
+    items = [rec for rec in items if rec.get("source") != path]
     chunks = chunk_text(text)
     root = rag_root(cwd)
     chunk_dir = root / "chunks"
@@ -106,13 +114,14 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
         "parse_provider": parsed.provider,
     }
     graph = load_graph(root)
+    keys = edge_keys(graph)
     book_node = f"book:{book_id}"
     upsert_node(graph, book_node, "book", title=book_id)
     chapter_node = None
     if chapter_id:
         chapter_node = f"chapter:{book_id}:{chapter_id}"
         upsert_node(graph, chapter_node, "chapter", book_id=book_id, chapter_id=chapter_id)
-        add_edge(graph, edge_type="belongs_to", src=chapter_node, dst=book_node)
+        add_edge(graph, keys=keys, edge_type="belongs_to", src=chapter_node, dst=book_node)
 
     # The same file name in two books must not share chunk files. The inventory stores full paths, so
     # chunks written before this name was used are still found.
@@ -151,14 +160,14 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
             text_preview=body[:240],
         )
         if chapter_node:
-            add_edge(graph, edge_type="belongs_to", src=node_id, dst=chapter_node)
+            add_edge(graph, keys=keys, edge_type="belongs_to", src=node_id, dst=chapter_node)
         else:
-            add_edge(graph, edge_type="belongs_to", src=node_id, dst=book_node)
+            add_edge(graph, keys=keys, edge_type="belongs_to", src=node_id, dst=book_node)
         chunk_ids.append(node_id)
         if q and sol:
             ex_id = f"example:{_stable_id(path, i)}"
             upsert_node(graph, ex_id, "worked_example", book_id=book_id, chapter_id=chapter_id)
-            add_edge(graph, edge_type="part_of_example", src=node_id, dst=ex_id)
+            add_edge(graph, keys=keys, edge_type="part_of_example", src=node_id, dst=ex_id)
             sol_cid = _stable_id(path, i, "sol")
             sol_node = f"chunk:{sol_cid}"
             sol_dest = chunk_dir / f"{chunk_stem}-{i}-sol.txt"
@@ -171,7 +180,7 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
                 book_id=book_id,
                 chapter_id=chapter_id,
             )
-            add_edge(graph, edge_type="part_of_example", src=sol_node, dst=ex_id)
+            add_edge(graph, keys=keys, edge_type="part_of_example", src=sol_node, dst=ex_id)
             items.append(
                 {
                     **base,
@@ -188,11 +197,11 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
         for ent in light_entities(body):
             eid = f"entity:{_stable_id(ent.lower())}"
             upsert_node(graph, eid, "entity", name=ent)
-            add_edge(graph, edge_type="mentions", src=node_id, dst=eid)
+            add_edge(graph, keys=keys, edge_type="mentions", src=node_id, dst=eid)
             prop = f"prop:{_stable_id(ent.lower(), body[:40])}"
             upsert_node(graph, prop, "proposition", text=ent, source_chunk=node_id)
-            add_edge(graph, edge_type="states", src=prop, dst=node_id)
-            add_edge(graph, edge_type="mentions", src=prop, dst=eid)
+            add_edge(graph, keys=keys, edge_type="states", src=prop, dst=node_id)
+            add_edge(graph, keys=keys, edge_type="mentions", src=prop, dst=eid)
         last = rec
 
     for fi, fig in enumerate(parsed.figures):
@@ -209,15 +218,15 @@ def add_doc(path: str, *, tags: dict | None = None, cwd: Path | None = None) -> 
         )
         group = f"figure_group:{_stable_id(path, 'figs')}"
         upsert_node(graph, group, "figure_group", book_id=book_id)
-        add_edge(graph, edge_type="belongs_to", src=fid, dst=group)
+        add_edge(graph, keys=keys, edge_type="belongs_to", src=fid, dst=group)
         if chunk_ids:
-            add_edge(graph, edge_type="illustrates", src=fid, dst=chunk_ids[0])
+            add_edge(graph, keys=keys, edge_type="illustrates", src=fid, dst=chunk_ids[0])
         if fig.caption:
             cap_id = f"chunk:{_stable_id(path, 'cap', fi)}"
             cap_dest = chunk_dir / f"{chunk_stem}-cap-{fi}.txt"
             cap_dest.write_text(fig.caption, encoding="utf-8")
             upsert_node(graph, cap_id, "caption", path=str(cap_dest), figure_id=fid)
-            add_edge(graph, edge_type="caption_of", src=cap_id, dst=fid)
+            add_edge(graph, keys=keys, edge_type="caption_of", src=cap_id, dst=fid)
             items.append(
                 {
                     **base,
