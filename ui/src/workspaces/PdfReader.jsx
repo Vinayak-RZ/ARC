@@ -69,7 +69,7 @@ export function PdfReader({ load, page, onPage, onSelect }) {
       .catch((exc) => {
         if (cancelled) return;
         setDoc(null);
-        setError(exc?.name === "PasswordException" ? "This PDF needs a password. Arc cannot open it." : "Arc could not open this PDF.");
+        setError(exc?.name === "PasswordException" ? "This PDF needs a password. Arc cannot open it." : `Arc could not open this PDF. [${exc?.name}: ${exc?.message}]`);
       });
     return () => {
       cancelled = true;

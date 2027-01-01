@@ -7,6 +7,7 @@
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -69,6 +70,12 @@ def main() -> None:
             print(f"ok   started in {time.monotonic() - started:.1f} s")
             assert "<title>Arc</title>" in call("/") and "UI not built" not in call("/")
             assert call("/api/learn/curriculum"), "no curriculum"
+            page = call("/")
+            script = re.search(r'src="(/assets/[^"]+\.js)"', page).group(1)
+            assets = args.server.resolve().parent.rglob("pdf.worker*.mjs")
+            for path in [script, f"/assets/{next(assets).name}"]:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=30) as res:
+                    print(f"     {path}: {res.headers['Content-Type']}")
             forms = call("/api/solvers")["forms"]
             for form in forms:
                 if form["practice"]:
