@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { lessonForTopic, topicPaths } from "./topicArt.js";
 import { FormulaList } from "./Formulas.jsx";
 import { useConfidence } from "./useRevision.js";
+import { useForms } from "../solve/useForms.js";
 import { useStageTopBar } from "../bcSubject.js";
 import "./roadmap-bc.css";
 
@@ -30,8 +31,12 @@ const sayText = (t = "") =>
     .replace(/\broot 3\b/g, "√3")
     .replace(/\b(ω|φ) (?=[ω=LC])/g, "$1");
 
+/** The app scrolls its workspace, not the window. */
+const scrollPage = (el, dy) => (el?.closest(".product-workspace") || window).scrollBy(0, dy);
+
 export function Roadmap({ index, onNavigate, focus }) {
   const { map: conf = {}, set: setLevel } = useConfidence();
+  const { forms } = useForms();
   const pageRef = useRef(null);
   const lanesRef = useRef(null);
   const wireRef = useRef(null);
@@ -366,7 +371,7 @@ export function Roadmap({ index, onNavigate, focus }) {
         if (!page) return;
         const want = window.innerHeight * 0.42;
         const d = y + page.getBoundingClientRect().top - want;
-        if (Math.abs(d) > 40) window.scrollBy(0, d * k);
+        if (Math.abs(d) > 40) scrollPage(pageRef.current, d * k);
       };
       if (calm || !ws.full) {
         putArc(b, true);
@@ -391,6 +396,23 @@ export function Roadmap({ index, onNavigate, focus }) {
     },
     [model, putArc, updateHot],
   );
+
+  // The chosen topic stays in the address, so a reload or a shared link comes back to it.
+  const hadGoal = useRef(false);
+  useEffect(() => {
+    if (!goal && !hadGoal.current) return;
+    hadGoal.current = Boolean(goal);
+    const url = new URL(window.location.href);
+    if (goal) url.searchParams.set("focus", goal);
+    else url.searchParams.delete("focus");
+    window.history.replaceState(window.history.state, "", url);
+  }, [goal]);
+
+  // "Builds on" on a course page links to a whole lane.
+  useEffect(() => {
+    if (!focus?.startsWith("lane:")) return;
+    lanesRef.current?.querySelector(`[data-subject="${CSS.escape(focus.slice(5))}"]`)?.scrollIntoView();
+  }, [focus]);
 
   // Respect incoming focus prop (e.g. from SubjectPage topic link)
   useEffect(() => {
@@ -430,8 +452,8 @@ export function Roadmap({ index, onNavigate, focus }) {
         }
       }
       putArc(s);
-      if (e.clientY > window.innerHeight * 0.7) window.scrollBy(0, 10);
-      else if (e.clientY < 110) window.scrollBy(0, -10);
+      if (e.clientY > window.innerHeight * 0.7) scrollPage(pageRef.current, 10);
+      else if (e.clientY < 110) scrollPage(pageRef.current, -10);
     };
     const onUp = () => {
       const ws = wireStateRef.current;
@@ -457,7 +479,7 @@ export function Roadmap({ index, onNavigate, focus }) {
       if (ws.spot[idx]) {
         putArc(ws.spot[idx].s, true);
         const d = ws.spot[idx].y + page.getBoundingClientRect().top - window.innerHeight * 0.42;
-        if (Math.abs(d) > 40) window.scrollBy(0, d);
+        if (Math.abs(d) > 40) scrollPage(pageRef.current, d);
       }
     };
     arc.addEventListener("pointerdown", onDown);
@@ -487,6 +509,7 @@ export function Roadmap({ index, onNavigate, focus }) {
   const activeId = goal || model.study[at] || model.study[0];
   const active = activeId ? index.byId.get(activeId) : null;
   const activeLesson = activeId ? lessonForTopic(activeId) : null;
+  const solver = (forms || []).find((f) => f.topic === activeId);
   const firstCount = activeId ? model.reach(activeId, model.needsOf).size : 0;
   const qNorm = query.trim().toLowerCase();
 
@@ -646,6 +669,15 @@ export function Roadmap({ index, onNavigate, focus }) {
                   onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: activeLesson.id })}
                 >
                   Open lesson, {activeLesson.minutes} min
+                </button>
+              ) : null}
+              {solver ? (
+                <button
+                  type="button"
+                  className="cw-map-link"
+                  onClick={() => onNavigate?.({ view: "solve", focus: solver.practice ? `practice-${solver.id}` : solver.id })}
+                >
+                  {solver.practice ? "Practise" : "Solve"}: {solver.title}
                 </button>
               ) : null}
             </div>
