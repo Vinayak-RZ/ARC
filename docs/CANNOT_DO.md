@@ -28,7 +28,7 @@ Honest holes. Prefer a row here over fake gold. Expanded by B_NODES and later pa
 | CD-LCAPY | Symbolic circuit via lcapy | Later graph | sympy check-numeric |
 | CD-WIN-CI | Windows/macOS CI | CI runs on Ubuntu only | Tests are run by hand on Windows |
 | CD-PYPI | Install from PyPI | Not published yet | uv/pip from a clone |
-| CD-DESKTOP | A desktop app, or an installer to download | Not built yet | Install from a clone, then `electrical-engineer ui` |
+| CD-DESKTOP | An installer to download | Installers are built by the `desktop` workflow ([`desktop/README.md`](../desktop/README.md)); none is published or signed yet | Install from a clone, then `electrical-engineer ui` |
 | CD-OWN-SPICE | A circuit simulator written by Arc | Circuit Studio is a screen in front of a real SPICE program | Install ngspice, or use the LTspice you have |
 | CD-RAG-ANYTHING | RAG-Anything as locked **product** engine | Unmaintained risk | Optional multimodal adapter behind facade; default hybrid-graph path |
 | CD-RAG-ENGINE | LightRAG/Docling not installed in CI | Missing deps; no licensed chapter in git | Hybrid BM25+dense+hops facade; BYO ingest |
