@@ -1,6 +1,6 @@
 //! Arc's desktop shell: one window around the local Arc server.
 //!
-//! The shell starts `arc-server ui` (the bundled `electrical-engineer`) on a free loopback port with a random token, and gives
+//! The shell starts `arc-server ui` (the bundled `electrical-engineer`) on a loopback port with a random token, and gives
 //! the same token to its own window. The server serves Workspaces only to requests with that token.
 //! The page can ask for one native thing, the folder picker. Files are read and written by the
 //! server, which stays inside the folder the student picked.
@@ -35,8 +35,13 @@ async fn pick_folder(window: WebviewWindow) -> Option<PathBuf> {
     picked.and_then(|p| p.into_path().ok())
 }
 
+/// The page keeps lesson progress in the web view's storage, which belongs to one address, port
+/// included. So the same port is used each time; another one only if it is taken (a second Arc).
+const PORT: u16 = 18765;
+
 fn free_port() -> std::io::Result<u16> {
-    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
+    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, PORT))
+        .or_else(|_| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)))?
         .local_addr()?
         .port())
 }

@@ -1,18 +1,38 @@
 name: desktop
-# Builds the installers students download. Nothing is published: they are kept as files on the run.
+# Builds the installers students download, kept as files on the run. A push publishes nothing.
+# Only a run started by hand with a version makes a release, and that release is a draft.
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Make a draft release of this version, e.g. 0.1.0. Empty: build only."
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
       - "desktop/**"
       - ".github/workflows/desktop.yml"
       - "pyproject.toml"
+      - "src/**"
+      - "ui/**"
+      - "workflows/**"
+      - "hosts/**"
+  # Narrower on purpose: four installers take a long time, and ci.yml already checks src and ui on
+  # every pull request. What ships is rebuilt once the change is on main.
   pull_request:
     paths:
       - "desktop/**"
       - ".github/workflows/desktop.yml"
       - "pyproject.toml"
+
+# A newer push cancels the older build of the same branch. A run started by hand is never cancelled.
+concurrency:
+  group: desktop-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   installer:
@@ -28,6 +48,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # Before the long build, not after it.
+      - name: The version asked for is the installers' version
+        if: inputs.version != ''
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          have=$(jq -r .version desktop/src-tauri/tauri.conf.json | tr -d '\r')
+          [ "$VERSION" = "$have" ] || { echo "::error::asked for $VERSION, tauri.conf.json says $have"; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -80,6 +109,10 @@ jobs:
           cd desktop/src-tauri
           cargo tauri build --config tauri.bundle.conf.json --bundles ${{ matrix.bundle }}
 
+      - name: The package asks for ngspice
+        if: runner.os == 'Linux'
+        run: dpkg-deb -f desktop/src-tauri/target/release/bundle/deb/*.deb Depends | grep -w ngspice
+
       - uses: actions/upload-artifact@v4
         with:
           name: arc-${{ matrix.name }}
@@ -99,10 +132,30 @@ jobs:
           $setup = (Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe)[0].FullName
           Start-Process $setup -ArgumentList '/S' -Wait
           $arc = "$env:LOCALAPPDATA\Arc"
+          # Install over it, with the server running: nothing of the first install may stay behind.
+          $stale = "$arc\server\_internal\stale-marker"
+          New-Item -ItemType File $stale | Out-Null
+          $env:EE_NO_BROWSER = '1'
+          $running = Start-Process "$arc\server\arc-server.exe" -ArgumentList 'ui' -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          Start-Sleep -Seconds 10
+          if ($running.HasExited) { Write-Error "the server did not stay up"; exit 1 }
+          $again = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($again.ExitCode) { Write-Error "installing again failed ($($again.ExitCode))"; exit 1 }
+          if (Test-Path $stale) { Write-Error "a file of the older install is still there"; exit 1 }
+          if (-not $running.HasExited) { Write-Error "the installer left the old server running"; exit 1 }
           python desktop/server/smoke.py "$arc\server\arc-server.exe" --ngspice "$arc\ngspice\bin"
           if ($LASTEXITCODE) { exit 1 }
           python desktop/server/test_pdf.py "$env:RUNNER_TEMP\EEN-201"
           powershell -File desktop/e2e.ps1 -Folder "$env:RUNNER_TEMP\EEN-201" -Exe "$arc\arc-desktop.exe" -Shot "$env:RUNNER_TEMP\arc.png"
+          if ($LASTEXITCODE) { exit 1 }
+          # Uninstalling removes the program and keeps the student's work.
+          $work = "$env:LOCALAPPDATA\dev.arc.desktop\runs\kept-marker"
+          New-Item -ItemType File -Force $work | Out-Null
+          Start-Process "$arc\uninstall.exe" -ArgumentList '/S' -Wait
+          # The uninstaller hands over to a copy of itself, so give it a moment.
+          foreach ($i in 1..30) { if (-not (Test-Path $arc)) { break }; Start-Sleep -Seconds 2 }
+          if (Test-Path $arc) { Get-ChildItem -Recurse $arc | Select-Object -First 20 FullName; Write-Error "uninstalling left files behind"; exit 1 }
+          if (-not (Test-Path $work)) { Write-Error "uninstalling deleted the student's work"; exit 1 }
 
       # The same picture as text, for anyone who can read the log but not download files.
       - name: Screenshot in the log
@@ -124,3 +177,33 @@ jobs:
           name: windows-screenshot
           path: ${{ runner.temp }}/arc.png
           if-no-files-found: ignore
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # Not v*: those tags name the Python package.
+      TAG: desktop-v${{ inputs.version }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: arc-*
+          path: release
+          merge-multiple: true
+      - name: Draft release
+        run: |
+          test "$(ls release/Arc_* | wc -l)" -eq 4
+          (cd release && sha256sum Arc_* > SHA256SUMS.txt)
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::$TAG already has a release. Delete that draft, or raise the version."
+            exit 1
+          fi
+          gh release create "$TAG" release/* --draft --target "$GITHUB_SHA" \
+            --title "Arc $VERSION (desktop)" --notes-file desktop/RELEASE_NOTES.md

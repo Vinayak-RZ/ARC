@@ -6,13 +6,15 @@ A Tauri window around the same local server as `electrical-engineer ui`. It adds
 
 Steps for students, including the Windows warning, are in [INSTALL.md](INSTALL.md).
 
-The `desktop` workflow (`.github/workflows/desktop.yml`) builds one for Windows, macOS (Apple silicon and Intel) and Linux, and keeps them as files on the run. Nothing is published from there. A student needs no Python, Node or Rust: the installer carries the server, frozen with PyInstaller.
+The `desktop` workflow (`.github/workflows/desktop.yml`) builds one for Windows, macOS (Apple silicon and Intel) and Linux, and keeps them as files on the run. A push publishes nothing. To release, run the workflow by hand with a version (the one in `src-tauri/tauri.conf.json`): it makes a **draft** GitHub release with the installers, `SHA256SUMS.txt` and [RELEASE_NOTES.md](RELEASE_NOTES.md), for a person to publish.
+
+`server/build.py` writes `THIRD_PARTY_LICENSES.txt` for the Python, JavaScript and Rust code that is shipped. A student needs no Python, Node or Rust: the installer carries the server, frozen with PyInstaller.
 
 | System | File | ngspice |
 |---|---|---|
 | Windows 10 and 11 | `Arc_<version>_x64-setup.exe`, installs for one user without an administrator | Included |
 | macOS | `.dmg` | Uses an installed one (`brew install ngspice`) |
-| Ubuntu 22.04 or newer | `.deb` | Uses an installed one (`apt install ngspice`) |
+| Ubuntu 22.04 or newer | `.deb` | Installed by the package manager, as a dependency |
 
 The installers are not signed with a paid certificate. Windows shows "Windows protected your PC" (choose **More info**, then **Run anyway**). macOS refuses the first start until it is allowed under **System Settings > Privacy & Security**.
 
@@ -21,7 +23,7 @@ To build one yourself, on the system it is for:
 ```bash
 cd ui && npm ci && npm run build && cd ..
 python -m venv .venv-desktop && . .venv-desktop/bin/activate   # a fresh one
-python desktop/server/build.py                                  # the server
+python desktop/server/build.py                                  # the server (needs Rust, for the licences)
 python desktop/server/smoke.py desktop/server-dist/arc-server/arc-server
 mkdir -p desktop/ngspice-dist && touch desktop/ngspice-dist/README.txt
 cargo install tauri-cli --version "^2" --locked
