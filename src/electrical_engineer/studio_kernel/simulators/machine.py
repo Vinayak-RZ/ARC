@@ -48,6 +48,7 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
         synchronous_regulation,
         transformer_oc_sc,
     )
+    from electrical_engineer.machines_studio import others
 
     kind = str(body.get("kind", "transformer"))
     if kind == "transformer":
@@ -189,6 +190,7 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
             "tool": "machine-model",
             "ia_a": ia,
             "omega_rad_s": omega,
+            "values": others.dc_values(v, ra, kt, t_load),
             "figures": [
                 _wave(
                     ts,

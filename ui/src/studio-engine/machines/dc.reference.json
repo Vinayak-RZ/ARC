@@ -1,0 +1,14 @@
+{
+ "about": "Answers of the Python model. tests/unit/test_machines_others.py keeps them true; dc.test.js holds the page to them.",
+ "cases": [
+  {"set": {}, "want": {"speed_rpm": 1584.917974956791, "current_a": 41.66666666666667, "torque_nm": 50.0, "back_emf_v": 199.16666666666666, "p_in_w": 9166.666666666668, "heat_w": 868.0555555555558, "efficiency_pct": 90.53030303030302}},
+  {"set": {"t_load": 0}, "want": {"speed_rpm": 1750.7043740108488, "current_a": 0.0, "torque_nm": 0.0, "back_emf_v": 220.0, "p_in_w": 0.0, "heat_w": 0.0, "efficiency_pct": null}},
+  {"set": {"t_load": 20}, "want": {"speed_rpm": 1684.3898143892259, "current_a": 16.666666666666668, "torque_nm": 20.0, "back_emf_v": 211.66666666666666, "p_in_w": 3666.666666666667, "heat_w": 138.8888888888889, "efficiency_pct": 96.2121212121212}},
+  {"set": {"t_load": 200}, "want": {"speed_rpm": 1087.5587777946182, "current_a": 166.66666666666669, "torque_nm": 200.0, "back_emf_v": 136.66666666666666, "p_in_w": 36666.66666666667, "heat_w": 13888.888888888892, "efficiency_pct": 62.1212121212121}},
+  {"set": {"v": 110, "t_load": 110}, "want": {"speed_rpm": 510.6221090864975, "current_a": 91.66666666666667, "torque_nm": 110.0, "back_emf_v": 64.16666666666666, "p_in_w": 10083.333333333334, "heat_w": 4201.38888888889, "efficiency_pct": 58.33333333333332}},
+  {"set": {"ra": 2.5}, "want": {"speed_rpm": 921.7723787405604, "current_a": 41.66666666666667, "torque_nm": 50.0, "back_emf_v": 115.83333333333331, "p_in_w": 9166.666666666668, "heat_w": 4340.277777777779, "efficiency_pct": 52.65151515151514}},
+  {"set": {"kt": 0.6, "t_load": 20}, "want": {"speed_rpm": 3236.150509535206, "current_a": 33.333333333333336, "torque_nm": 20.0, "back_emf_v": 203.33333333333334, "p_in_w": 7333.333333333334, "heat_w": 555.5555555555557, "efficiency_pct": 92.42424242424242}},
+  {"set": {"kt": 2.4, "t_load": 250}, "want": {"speed_rpm": 668.1191881878523, "current_a": 104.16666666666667, "torque_nm": 250.0, "back_emf_v": 167.91666666666666, "p_in_w": 22916.666666666668, "heat_w": 5425.347222222223, "efficiency_pct": 76.32575757575756}},
+  {"set": {"v": 24, "ra": 0.1, "kt": 0.05, "t_load": 2}, "want": {"speed_rpm": 3819.7186342054883, "current_a": 40.0, "torque_nm": 2.0, "back_emf_v": 20.0, "p_in_w": 960.0, "heat_w": 160.0, "efficiency_pct": 83.33333333333333}}
+ ]
+}
