@@ -974,6 +974,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       setShareNote("Your own circuit could not be read back.");
       return;
     }
+    stopViewing();
     const { nodes: n, edges: e } = toFlow(readStoredGraph(storageKey) || initialGraph || SERIES_RLC);
     const meta = readStoredMeta(storageKey);
     past.current = [];
@@ -993,7 +994,22 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     setFitKey((k) => k + 1);
   }
 
-  /** The circuit on screen is theirs now; the copy is no longer wanted. */
+  function stopViewing() {
+    if (!viewingShared.current) return;
+    viewingShared.current = false;
+    dropShareHash();
+  }
+
+  /** The circuit on screen is theirs now, including a second link they have only looked at. */
+  function keepThisOne() {
+    if (viewingShared.current) {
+      stopViewing();
+      writeStoredMeta(storageKey, { docTitle, displayMeta });
+      localStorage.setItem(storageKey, JSON.stringify(fromFlow(nodesRef.current, edgesRef.current)));
+    }
+    forgetOwnCopy();
+  }
+
   function forgetOwnCopy() {
     localStorage.removeItem(ownKey);
     setHasOwnCopy(false);
@@ -1006,7 +1022,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       {hasOwnCopy ? (
         <>
           <button type="button" className="chip" onClick={backToOwn}>Back to my own circuit</button>
-          <button type="button" className="chip" onClick={forgetOwnCopy}>Keep this one</button>
+          <button type="button" className="chip" onClick={keepThisOne}>Keep this one</button>
         </>
       ) : (
         <button type="button" className="cs-share-close" aria-label="Dismiss" onClick={() => setShareNote("")}>×</button>

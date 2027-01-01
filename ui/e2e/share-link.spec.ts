@@ -81,6 +81,32 @@ test("the reader's own circuit survives changing a shared one and reloading", as
   await expect(page.getByRole("button", { name: "Back to my own circuit" })).toHaveCount(0);
 });
 
+test("the buttons act on the circuit on screen, even one only looked at", async ({ page }) => {
+  const parts = page.locator(".react-flow__node");
+  const openSecond = async () => {
+    await page.goto("about:blank");
+    await page.goto(linkTo("Friend one", 10));
+    await page.getByTitle("Rename circuit").click();
+    await page.getByLabel("Document title").fill("Edited");
+    await page.keyboard.press("Enter");
+    await page.goto("about:blank");
+    await page.goto(linkTo("Friend two", 20));
+    await expect(page.getByTitle("Rename circuit")).toHaveText("Friend two");
+  };
+  await openSecond();
+  await page.getByRole("button", { name: "Keep this one" }).click();
+  expect(page.url()).not.toContain("#c=");
+  await page.reload();
+  await expect(page.getByTitle("Rename circuit")).toHaveText("Friend two");
+  await expect(parts).toHaveCount(2);
+
+  await openSecond();
+  await page.getByRole("button", { name: "Back to my own circuit" }).click();
+  expect(page.url()).not.toContain("#c=");
+  await page.reload();
+  await expect(page.getByTitle("Rename circuit")).toHaveText("Friend two");
+});
+
 test("a broken link says so and shows the reader's circuit", async ({ page }) => {
   await page.goto(`${STUDIO}#c=bm90LWEtY2lyY3VpdA`);
   await expect(page.locator(".react-flow__node").first()).toBeVisible();
