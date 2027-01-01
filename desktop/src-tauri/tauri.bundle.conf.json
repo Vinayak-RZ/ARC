@@ -8,7 +8,7 @@
     "license": "Apache-2.0",
     "resources": { "../server-dist/arc-server": "server", "../ngspice-dist": "ngspice" },
     "windows": {
-      "nsis": { "installMode": "currentUser" }
+      "nsis": { "installMode": "currentUser", "installerHooks": "windows-hooks.nsh" }
     },
     "linux": { "deb": { "depends": ["ngspice"] } },
     "macOS": { "signingIdentity": "-" }
