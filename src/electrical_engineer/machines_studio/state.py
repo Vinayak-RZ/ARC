@@ -173,11 +173,12 @@ def _commit(
     session_id: Any, change: Callable[[dict[str, Any]], dict[str, Any]], *, author: str, op: str, target: str | None, root: Path | None
 ) -> dict[str, Any]:
     sid = session_key(session_id)
-    stored = _ensure(sid, root, write=False)
-    diagram = change(stored["diagram"])  # may refuse: then nothing is written
-    _ensure(sid, root)
-    STORE.commit(sid, diagram, author=author, op=op, target=target, agent_hold_ms=4000, root=root)
-    return load_state(sid, root)
+    with STORE.lock(root):  # from reading to saving, so an edit made meanwhile is not lost
+        stored = _ensure(sid, root, write=False)
+        diagram = change(stored["diagram"])  # may refuse: then nothing is written
+        _ensure(sid, root)
+        STORE.commit(sid, diagram, author=author, op=op, target=target, agent_hold_ms=4000, root=root)
+        return load_state(sid, root)
 
 
 def set_values(values: dict[str, Any], *, author: str, session_id: Any = None, root: Path | None = None) -> dict[str, Any]:
@@ -196,13 +197,15 @@ def reset(*, author: str, session_id: Any = None, root: Path | None = None) -> d
 
 def undo(*, author: str, session_id: Any = None, root: Path | None = None) -> dict[str, Any]:
     sid = session_key(session_id)
-    _ensure(sid, root)
-    STORE.undo(sid, author=author, root=root)
-    return load_state(sid, root)
+    with STORE.lock(root):
+        _ensure(sid, root)
+        STORE.undo(sid, author=author, root=root)
+        return load_state(sid, root)
 
 
 def redo(*, author: str, session_id: Any = None, root: Path | None = None) -> dict[str, Any]:
     sid = session_key(session_id)
-    _ensure(sid, root)
-    STORE.redo(sid, author=author, root=root)
-    return load_state(sid, root)
+    with STORE.lock(root):
+        _ensure(sid, root)
+        STORE.redo(sid, author=author, root=root)
+        return load_state(sid, root)

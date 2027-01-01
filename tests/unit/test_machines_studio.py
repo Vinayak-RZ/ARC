@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import random
+import threading
 
 import pytest
 
@@ -182,7 +183,7 @@ def test_bad_input_says_what_to_change(values: dict, message: str, tmp_path, mon
     monkeypatch.chdir(tmp_path)
     out = registry.call_tool("machines_studio_set", values)
     assert out["ok"] is False and message in out["error"]
-    assert not (tmp_path / ".electrical-engineer").exists()
+    assert not list(tmp_path.rglob("ms-*.json"))
 
 
 def test_agent_tools(tmp_path, monkeypatch) -> None:
@@ -222,3 +223,20 @@ def test_routes(tmp_path) -> None:
     assert client.post(f"{base}/reset").json()["motor"]["v_line_v"] == 400
     assert client.get(f"{base}/examples").json()["fields"]["load_nm"]["unit"] == "N·m"
     assert client.get(f"{base}/state?session=a/b").status_code == 400
+
+
+def test_an_edit_made_while_another_is_saved_is_kept(tmp_path, monkeypatch) -> None:
+    agent = threading.Thread(target=lambda: state.set_values({"xm_ohm": 55}, author="agent", root=tmp_path))
+    apply = state.apply_values
+
+    def meanwhile(diagram, values):
+        if agent.ident is None:  # the student's edit has been read but not saved yet
+            agent.start()
+            agent.join(0.5)
+        return apply(diagram, values)
+
+    monkeypatch.setattr(state, "apply_values", meanwhile)
+    state.set_values({"r1_ohm": 2}, author="human", root=tmp_path)
+    agent.join(20)
+    motor = state.load_state(root=tmp_path)["motor"]
+    assert (motor["r1_ohm"], motor["xm_ohm"]) == (2, 55)
