@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { getProfile } from "./onboarding/profile.js";
 import { isDesktop } from "./workspaces/desktop.js";
 
 const SIDEBAR_KEY = "arc-sidebar-collapsed";
@@ -56,8 +57,12 @@ export function normalizeView(view) {
   return VIEWS.includes(v) ? v : "home";
 }
 
-/** Learn's sections; anything else in the address opens the 44-lesson shelf. */
-export const learnTabOf = (view, tab) => (view === "learn" && ["semesters", "revision", "explore", "formulas", "paper"].includes(tab) ? tab : "explore");
+/** Learn's sections. Plain Learn opens the student's own semester when Arc knows it; anything else opens the 44-lesson shelf. */
+export function learnTabOf(view, tab) {
+  if (view !== "learn") return "explore";
+  if (["semesters", "revision", "explore", "formulas", "paper"].includes(tab)) return tab;
+  return !tab && getProfile().semester ? "semesters" : "explore";
+}
 
 function bootRouteFromUrl() {
   if (typeof window === "undefined") return {};

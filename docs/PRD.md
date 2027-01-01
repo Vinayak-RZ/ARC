@@ -60,7 +60,7 @@ Home is the entry point. It is not a metrics dashboard and not a list of generic
 | Pinned workspaces | **Not built** |
 | Learn, Solve, Build, and Agents entry points | **Built** |
 | Lessons on Home | **Built** — four a day, each from a different area |
-| First-run setup guide | **Built** |
+| First-start steps | **Built** — at most three: name and semester, favourite subjects, and a check of the computer with a lesson to start on. Every step can be skipped. They fit Home, Learn and Studios to the student, and Settings can change the answers or open the steps again. They replace the setup guide, which no page opened any more. |
 | Featured engineering visualization | **Partial** — four studio stills, not a live view |
 | Explore by engineering domain | **Built** — opens a Studio or Learn |
 

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, Bot, Check, Cpu, Database, Info, Keyboard, Palette, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Bot, Check, Cpu, Database, Info, Keyboard, Palette, RefreshCw, User } from "lucide-react";
 import { Command } from "../components/Command.jsx";
 import { EngineInstall, SystemPicker } from "../components/EngineInstall.jsx";
 import { detectSystem, engineSummary, helpFor } from "../lib/engineHelp.js";
+import { YouSettings } from "../onboarding/YouSettings.jsx";
 import { useLayout } from "../store.js";
 import { applyTheme } from "../shell/theme.js";
 import { applyAppearance, DEFAULTS, FONTS, getAppearance, MOTION, TEXT_SIZES } from "../shell/appearance.js";
@@ -10,6 +11,7 @@ import "./settings-bc.css";
 
 const TABS = [
   { id: "appearance", label: "Appearance", Icon: Palette, desc: "Theme, font, text size and motion saved on this device." },
+  { id: "you", label: "You", Icon: User, desc: "What you told Arc when it first opened. It stays on this device." },
   { id: "engines", label: "Engines & Solvers", Icon: Cpu, desc: "A result that needs a missing engine stays marked Unchecked instead of guessed." },
   { id: "shortcuts", label: "Shortcuts", Icon: Keyboard, desc: "Move around Arc and scrub controls without the mouse." },
   { id: "data", label: "Data & Storage", Icon: Database, desc: "Everything runs locally. Nothing leaves this machine unless you copy it." },
@@ -323,6 +325,8 @@ export function SettingsPage({ onRunsChange, onNavigate, initialTab = "appearanc
               </div>
             </div>
           ) : null}
+
+          {current.id === "you" ? <YouSettings /> : null}
 
           {current.id === "engines" ? (
             <>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LESSONS } from "./registry.js";
 import { isFinished, useDone } from "./progress.js";
+import { suggestLesson } from "../onboarding/profile.js";
 import "./learn-shelf.css";
 
 /* Faithful React port of design-system/references/pages/learn/c.html.
@@ -62,7 +63,7 @@ export function LearnShelf({ onOpenLesson, onNavigate, navActive = "explore" }) 
   );
 
   const initialIdx = useMemo(() => {
-    const i = ordered.findIndex((l) => l.id === "sampling");
+    const i = ordered.findIndex((l) => l.id === (suggestLesson(ordered, done)?.id || "sampling"));
     return i >= 0 ? i : 0;
   }, [ordered]);
 

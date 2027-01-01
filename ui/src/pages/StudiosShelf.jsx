@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isYours, yoursFirst } from "../onboarding/profile.js";
 import "./studios-shelf.css";
 
 /* Faithful React port of design-system/references/pages/studios/c.html.
@@ -98,6 +99,21 @@ const COL = {
   meter: "#465568",
 };
 const DARK_ON = { signals: 1, power: 1 };
+/** The subject each studio belongs to, so favourites can come first. */
+const SUBJECT_OF = {
+  circuit: "circuits",
+  control: "control",
+  digital: "electronics",
+  signals: "signals",
+  dcdc: "pe",
+  rectifier: "pe",
+  inverter: "pe",
+  machine: "machines",
+  power: "power",
+  smith: "comms",
+  bridge: "measure",
+  meter: "measure",
+};
 
 const STUDIOS = [
   {
@@ -419,7 +435,8 @@ const pullTo = (s, x, y, a, curV) => {
 
 export function StudiosShelf({ onOpen }) {
   const shelfRef = useRef(null);
-  const [activeId, setActiveId] = useState("machine");
+  const [studios] = useState(() => yoursFirst(STUDIOS, (s) => SUBJECT_OF[s.id]));
+  const [activeId, setActiveId] = useState(() => (isYours(SUBJECT_OF[studios[0].id]) ? studios[0].id : "machine"));
   const [vals, setVals] = useState(() => Object.fromEntries(STUDIOS.map((s) => [s.id, s.knob[5]])));
   const [size, setSize] = useState({ w: 1200, h: 420 });
   const touchedRef = useRef(false);
@@ -530,13 +547,13 @@ export function StudiosShelf({ onOpen }) {
         const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
         if (d && e.target.classList?.contains("bc-st-spine")) {
           e.preventDefault();
-          const i = STUDIOS.findIndex((s) => s.id === activeId);
-          const next = STUDIOS[(i + d + STUDIOS.length) % STUDIOS.length];
+          const i = studios.findIndex((s) => s.id === activeId);
+          const next = studios[(i + d + studios.length) % studios.length];
           openUp(next.id);
         }
       }}
     >
-      {STUDIOS.map((s) => {
+      {studios.map((s) => {
         const isOn = s.id === activeId;
         const v = vals[s.id];
         const pad = size.isSmall ? 22 : 34;

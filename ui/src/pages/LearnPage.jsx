@@ -6,6 +6,7 @@ import { packLabel } from "../lib/packLabels.js";
 import { bcSubject } from "../bcSubject.js";
 import { useCurriculum } from "../hooks/useLearn.js";
 import { useLayout } from "../store.js";
+import { getProfile } from "../onboarding/profile.js";
 import { ExplorePage } from "../explore/ExplorePage.jsx";
 
 const PracticePaper = lazy(() => import("../revision/PracticePaper.jsx").then((m) => ({ default: m.PracticePaper })));
@@ -155,8 +156,9 @@ export function LearnPage({ onOpenSubject, onOpenAchievements, onNavigate }) {
       /* private mode: not remembered */
     }
   }
-  const current = data?.current_semester ?? 5;
-  const [sem, setSem] = useState(null);
+  const own = getProfile().semester;
+  const current = own ?? data?.current_semester ?? 5;
+  const [sem, setSem] = useState(own);
   useEffect(() => {
     if (data && sem == null) setSem(data.current_semester);
   }, [data, sem]);

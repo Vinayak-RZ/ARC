@@ -59,7 +59,7 @@ function Invoke-Element($what, $root, [string]$like) {
     $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
-function Start-Arc {
+function Start-Arc([switch]$First) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo $Exe
     $psi.UseShellExecute = $false
     $psi.EnvironmentVariables['USERPROFILE'] = "$Base\home"
@@ -70,6 +70,8 @@ function Start-Arc {
     $script:App = [System.Diagnostics.Process]::Start($psi)
     [void](Wait-For 'the Arc window' { $script:App.Refresh(); $script:App.MainWindowHandle -ne 0 })
     $script:Window = $AE::FromHandle($script:App.MainWindowHandle)
+    # Only a first start asks who the student is. Later starts get a new port, and must still not ask again.
+    if ($First) { Invoke-Element 'Skip all' $script:Window 'Skip all' }
     [void](Wait-For 'Arc to load' { Find-Element $script:Window $Type::Button 'Workspaces' })
 }
 
@@ -97,7 +99,7 @@ function Save-Shot($path) {
 try {
     if (Test-Path "$Pdf.arc.json") { throw "FAILED: $Pdf.arc.json is already there; use a fresh folder" }
     $before = (Get-FileHash $Pdf).Hash
-    Start-Arc
+    Start-Arc -First
     $port = Get-Port
     try { Invoke-WebRequest "http://127.0.0.1:$port/api/workspaces" -UseBasicParsing | Out-Null; $code = 200 } catch { $code = [int]$_.Exception.Response.StatusCode }
     Assert-That ($code -eq 403) 'another program cannot read workspaces'

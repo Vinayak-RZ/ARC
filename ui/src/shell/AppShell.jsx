@@ -229,6 +229,11 @@ export function AppShell() {
     return () => window.removeEventListener("popstate", onPop);
   }, [clearRun, setLearnSubject, setLearnTab, setRun, setStudio, setStudioRunId, setView]);
 
+  // A new page starts at its top, not where the last one was scrolled to.
+  useEffect(() => {
+    document.getElementById("workspace")?.scrollTo(0, 0);
+  }, [view]);
+
   const openProblem = (runId) => navigate({ view: "problems", runId });
   const runMeta = id ? runs.find((r) => r.id === id) || { id, title: data?.title, modified_at: data?.modified_at } : null;
   let workspace = null;

@@ -1,4 +1,4 @@
-/** What each engine unlocks and how to install it. Used by Settings and the first-run guide. */
+/** What each engine unlocks and how to install it. Used by Settings, Circuit Studio and the first-start steps. */
 
 export const SYSTEMS = [
   { id: "windows", label: "Windows" },

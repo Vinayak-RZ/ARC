@@ -3,6 +3,7 @@ import { LESSONS } from "../explore/registry.js";
 import { useDone } from "../explore/progress.js";
 import { useForms } from "../solve/useForms.js";
 import { useStageTopBar } from "../bcSubject.js";
+import { getProfile, suggestLesson, yoursFirst } from "../onboarding/profile.js";
 import "./home-bc.css";
 
 /* Faithful React port of design-system/colour-and-wire/home.html (arc-home.html).
@@ -320,7 +321,7 @@ export function HomePage({ onNavigate }) {
 
   const practiceCount = useMemo(() => (forms || []).filter((f) => f.practice).length || 71, [forms]);
   const continueLesson = useMemo(() => {
-    return LESSONS.find((l) => l.id === "charging-ringing") || LESSONS.find((l) => !(done || {})[l.id]) || LESSONS[0];
+    return suggestLesson(LESSONS, done) || LESSONS.find((l) => l.id === "charging-ringing") || LESSONS.find((l) => !(done || {})[l.id]) || LESSONS[0];
   }, [done]);
 
   const subjectCounts = useMemo(() => {
@@ -1003,7 +1004,7 @@ export function HomePage({ onNavigate }) {
       <section className="cw-hero" data-subject="circuits">
         <div className="cw-pic" ref={picRef} />
         <div className="cw-tell cw-in">
-          <h1 className="cw-hero-title">Electrical engineering you can touch.</h1>
+          <h1 className="cw-hero-title">{getProfile().name ? `Hi, ${getProfile().name}.` : "Electrical engineering you can touch."}</h1>
           <p className="cw-say" ref={sayRef} aria-live="polite">
             At 40 Ω it swings up to 7.6 V before it settles at 5. Drag the resistor, the coil or the capacitor.
           </p>
@@ -1013,7 +1014,7 @@ export function HomePage({ onNavigate }) {
               className="cw-btn white"
               onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: continueLesson?.id })}
             >
-              Continue: {continueLesson?.title || "Charging and ringing"}
+              {getProfile().semester || getProfile().favourites.length ? "Start" : "Continue"}: {continueLesson?.title || "Charging and ringing"}
             </button>
             <button
               type="button"
@@ -1067,7 +1068,7 @@ export function HomePage({ onNavigate }) {
         <h2>Pick a subject.</h2>
       </section>
       <nav className="cw-subs" ref={subsRef} aria-label="Subjects">
-        {SUBJECT_NAMES.map(([key, name]) => {
+        {yoursFirst(SUBJECT_NAMES, ([key]) => key).map(([key, name]) => {
           const c = subjectCounts[name] || 0;
           return (
             <button

@@ -1,0 +1,13 @@
+/* Install steps for one engine, the computer picker above them, and the longer kinds of Command. Tokens only, so light and dark both work. */
+.su-install { margin-top: 8px; width: 100%; text-align: left; }
+.su-install p { margin: 0 0 4px; font-size: 13px; line-height: 20px; color: var(--ee-color-muted); }
+.su-install .rv-command.rv-command code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
+.su-hosts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.su-hosts .chip[aria-pressed="true"] { background: var(--ee-color-primary-tint); border-color: var(--ee-color-primary); color: var(--ee-color-primary-ink); }
+.su-note { font-size: 13px; line-height: 20px; color: var(--ee-color-muted); }
+.rv-command.is-block { align-items: flex-start; }
+.rv-command.is-block code { white-space: pre; padding: 6px 0; line-height: 20px; }
+.rv-command.is-wrap { flex-direction: column; align-items: stretch; padding: 8px 12px 12px; }
+.rv-command.is-wrap code { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow-y: auto; font-family: inherit; }
+.rv-command.is-wrap button { align-self: flex-start; }
+@media (max-width: 720px) { .su-hosts .chip { min-height: 44px; } }

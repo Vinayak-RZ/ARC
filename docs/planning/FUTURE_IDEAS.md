@@ -16,7 +16,7 @@ Ideas worth keeping that nobody has scheduled. An idea moves to an issue or an A
 
 1. Done on 25 December 2026: the client connects on Windows. It was tested with a stand-in server.
 2. The Engines page always shows MATLAB as not installed, because `/api/engines` never looks for it.
-3. The setup guide has no MATLAB step.
+3. Nothing in the app tells a student how to connect MATLAB.
 4. Nobody has tried it against a licensed MATLAB. Tests use a fake server.
 
 **Open question:** should an assistant be able to ask for MATLAB directly, for example through one Arc tool? ADR-0016 says no new tool, to keep the tool list short and to stop unchecked MATLAB numbers from looking checked. Changing that needs a new ADR.
