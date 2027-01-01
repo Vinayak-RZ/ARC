@@ -5,22 +5,21 @@ const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
 const TABS = ["power", "smith", "circuit"]; // bridge and meter: measure.spec.ts, machine: machines.spec.ts
 
 test("typing keeps the cursor, the slider follows, and a wrong number says what is allowed", async ({ page }) => {
-  await page.goto(`${BASE}/?view=studio&tab=machine`);
-  await page.getByRole("button", { name: "DC motor" }).click();
-  const speed = page.locator(".bn-tell > div", { hasText: "Speed" }).locator("dd");
-  await expect(speed).toHaveText("1684 rpm");
-  const load = page.getByLabel("Load torque", { exact: true });
+  await page.goto(`${BASE}/?view=studio&tab=power`);
+  const volts = page.locator(".bn-tell > div", { hasText: "Voltage in town" }).locator("dd");
+  await expect(volts).toHaveText("10.08 kV");
+  const load = page.getByLabel("Power the town takes", { exact: true });
   await load.click();
   await load.press("Control+a");
-  await load.pressSequentially("30", { delay: 250 }); // longer than one reply takes
+  await load.pressSequentially("12", { delay: 250 }); // longer than one reply takes
   await expect(load).toBeFocused();
-  await expect(speed).toHaveText("1651 rpm");
-  await expect(page.getByLabel("Load torque, slider")).toHaveValue("30");
+  await expect(volts).toHaveText("8.928 kV");
+  await expect(page.getByLabel("Power the town takes, slider")).toHaveValue("12");
   await load.fill("200");
-  await expect(page.getByText("Between 0 and 100 N·m")).toBeVisible();
-  await expect(speed).toHaveText("1651 rpm");
+  await expect(page.getByText("Between 0 and 30 MW")).toBeVisible();
+  await expect(volts).toHaveText("8.928 kV");
   await page.getByRole("button", { name: "Back to the starting values" }).click();
-  await expect(speed).toHaveText("1684 rpm");
+  await expect(volts).toHaveText("10.08 kV");
 });
 
 test("a line that cannot carry the load says so", async ({ page }) => {

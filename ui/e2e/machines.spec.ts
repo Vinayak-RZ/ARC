@@ -161,15 +161,15 @@ test("a lab number is compared with the maths, and the other machines are one pr
   await expect(page.getByRole("alert")).toHaveText("Poles come in pairs: 2, 4, 6 and so on.");
 
   await page.getByRole("button", { name: "DC motor" }).click();
-  await expect(page.locator(".bn-tell")).toContainText("1684 rpm");
+  await expect(speed(page)).toHaveText("1585"); // machines-others.spec.ts plays with it
   await page.getByRole("button", { name: "Induction motor" }).click();
   await expect(speed(page)).toHaveText("1762");
 });
 
-test("the other three machines show results, fit a phone and pass the accessibility scan", async ({ page }) => {
+test("the machines without a page of their own yet show results, fit a phone and pass the accessibility scan", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  for (const name of ["Transformer", "Synchronous generator", "DC motor"]) {
+  for (const name of ["Transformer", "Synchronous generator"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 0.9 }); // the switch scrolls to it
     await expect(page.locator(".bn-picture svg")).toBeVisible();
