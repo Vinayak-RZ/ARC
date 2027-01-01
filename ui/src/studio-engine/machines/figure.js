@@ -3,61 +3,14 @@
  * Plain SVG, because 70 parts change colour in every frame. Nothing here knows about torque; it is told what to show.
  * z grows away from you. Parts that change later carry data-p.
  */
-const TAU = Math.PI * 2;
-const C = [412, 336]; // the middle of the shaft
-const B = [0.84, -0.27]; // one unit of depth on the page
-const FLOOR = 754, BED = 262;
-
-const at = (x, y, z) => [C[0] + x + B[0] * z, C[1] + y + B[1] * z];
-const f = (n) => n.toFixed(1);
-const pt = (p) => `${f(p[0])} ${f(p[1])}`;
-const polar = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
-const range = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join("");
-const shape = (pts, cls) => `<path class="${cls}" d="M${pts.map(pt).join("L")}Z"/>`;
-const stroke = (d, colour, w) => `<path d="${d}" fill="none" stroke="var(--${colour})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const ring = (r, n = 96) => Array.from({ length: n }, (_, i) => polar(r, (i / n) * TAU));
-const disc = (z, r, cls) => { const p = at(0, 0, z); return `<circle class="${cls}" cx="${f(p[0])}" cy="${f(p[1])}" r="${f(r)}"/>`; };
-
-/** Pull a flat outline back from z0 to z1 and paint the sides you can see, far ones first. Light comes from the upper left. */
-function sides(poly, z0, z1, tones, x = 0, y = 0) {
-  return poly
-    .map((p, i) => {
-      const n = poly[(i + 1) % poly.length], dx = n[0] - p[0], dy = n[1] - p[1], l = Math.hypot(dx, dy) || 1;
-      return { p, n, nx: dy / l, ny: -dx / l, k: ((p[0] + n[0]) * B[0] + (p[1] + n[1]) * B[1]) / 2 };
-    })
-    .filter((e) => e.nx * B[0] + e.ny * B[1] > 0.0001)
-    .sort((a, b) => a.k - b.k)
-    .map(({ p, n, nx, ny }) => {
-      const lit = -0.42 * nx - 0.9 * ny;
-      const tone = tones[Math.min(tones.length - 1, Math.max(0, Math.floor(((1 - lit) / 1.75) * tones.length)))];
-      return shape([at(x + p[0], y + p[1], z0), at(x + n[0], y + n[1], z0), at(x + n[0], y + n[1], z1), at(x + p[0], y + p[1], z1)], `${tone} sk`);
-    })
-    .join("");
-}
-const box = (x0, y0, x1, y1, z0, z1, [front, top, right]) =>
-  shape([at(x0, y0, z0), at(x1, y0, z0), at(x1, y0, z1), at(x0, y0, z1)], top)
-  + shape([at(x1, y0, z0), at(x1, y1, z0), at(x1, y1, z1), at(x1, y0, z1)], right)
-  + shape([at(x0, y0, z0), at(x1, y0, z0), at(x1, y1, z0), at(x0, y1, z0)], front);
-
-const PAINT = ["m0", "m1", "m2", "m3", "m3", "m4"], STEEL = ["m0", "m2", "m3", "m4", "m6"];
+import { B, C, COPPER, FLOOR, LEVELS, PAINT, STEEL, TAU, at, bed, box, disc, f, feet, polar, pt, range, ring, shape, sides, stroke } from "./toolkit.js";
 
 /* ---- what stands still ---- */
 const R = 226, RIM = -34, SLOTS = 24, BORE = 134, AIR = 98, BARS = 20;
 
-function bed() {
-  const l = at(-196, BED, -44), b = at(-196, BED, 330);
-  return `<path class="m5" d="M-34 ${FLOOR}H3000V3000H-34Z"/><path class="m4" d="M-34 ${FLOOR}H3000V${FLOOR - 7}H-28Z"/>`
-    + `<path class="m3" d="M${pt(l)}L${pt(b)}H3000V${f(l[1])}Z"/><path class="m6" d="M${pt(l)}H3000V${FLOOR - 7}H${f(l[0])}Z"/><path class="m4" d="M${pt(l)}H3000v9H${f(l[0])}Z"/>`;
-}
-
 function body() {
   const gear = Array.from({ length: 46 }, (_, i) => [[0, 208], [0.5, 208], [0.5, R], [1, R]].map(([u, r]) => polar(r, ((i + u) / 46) * TAU))).flat();
-  let out = "";
-  for (const z of [190, 6]) for (const s of [-1, 1]) {
-    const left = s < 0, p = at(s * 186, 236, z + 28);
-    out += box(left ? -206 : 92, 236, left ? -92 : 206, BED, z, z + 56, ["m2", "m1", "m4"]) + box(left ? -168 : 108, 150, left ? -108 : 168, 238, z + 8, z + 46, ["m3", "m2", "m4"])
-      + `<ellipse class="m6" cx="${f(p[0])}" cy="${f(p[1])}" rx="13" ry="5"/>`;
-  }
+  let out = feet();
   // fan cowl at the back, then the ribbed body
   out += sides(ring(204, 120), 246, 312, PAINT) + sides(ring(206, 120), 226, 250, ["m6"]);
   out += range(7, (i) => { const q = polar(204, -1.5 + i * 0.27); return stroke(`M${pt(at(q[0], q[1], 260))}L${pt(at(q[0], q[1], 300))}`, "m6", 6); });
@@ -106,9 +59,10 @@ function inside() {
 /* ---- shaft, drum, rope ---- */
 const DRUM = 50, FLANGE = 70, NEAR = -392, FAR = -322;
 const ropeX = at(0, 0, (NEAR + FAR) / 2)[0] - DRUM, ropeTop = at(0, 0, (NEAR + FAR) / 2)[1];
-function drum() {
+/** Shaft, drum and rope. `from`: where the shaft leaves the machine. */
+export function drum(from = -9) {
   const coil = range(7, (i) => { const p = at(0, 0, FAR + ((NEAR - FAR) * (i + 0.5)) / 7), c = (colour, w) => `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${DRUM - 5}" fill="none" stroke="var(--${colour})" stroke-width="${w}"/>`; return c("rope-dark", 13) + c("rope", 9); });
-  const shaft = sides(ring(25, 48), FAR, -9, STEEL) + sides(ring(FLANGE, 90), FAR, FAR + 12, STEEL) + disc(FAR, FLANGE, "m2") + sides(ring(DRUM - 7, 60), NEAR, FAR, ["m4", "m6"]) + coil;
+  const shaft = sides(ring(25, 48), FAR, from, STEEL) + sides(ring(FLANGE, 90), FAR, FAR + 12, STEEL) + disc(FAR, FLANGE, "m2") + sides(ring(DRUM - 7, 60), NEAR, FAR, ["m4", "m6"]) + coil;
   const rope = [["ropeEdge", "rope-dark", 15], ["ropeFill", "rope", 11], ["ropeMarks", "rope-dark", 11]].map(([p, c, w]) => `<path data-p="${p}" stroke="var(--${c})" stroke-width="${w}" fill="none"/>`).join("");
   const wheel = sides(ring(FLANGE, 90), NEAR - 12, NEAR, STEEL)
     + `<g transform="translate(${pt(at(0, 0, NEAR - 12))})"><circle class="m0" r="${FLANGE}"/><circle class="m2" r="${FLANGE - 10}"/><g data-p="drum">${range(5, (i) => `<circle class="m6" r="10" cx="41" cy="0" transform="rotate(${i * 72 + 36})"/>`)}<rect class="m0" x="20" y="-4.5" width="49" height="9"/></g><circle class="m0" r="24"/></g>`
@@ -134,17 +88,15 @@ const shelf = () => `<g>${THINGS.map((t) => `<text data-p="w-${t.id}" x="${t.x +
   + '<g class="hanging" data-p="hanging" tabindex="0" role="slider" aria-orientation="vertical" aria-label="Load on the rope. Arrow keys pull it, Enter cuts it loose" aria-valuemin="0"><g data-p="hook"></g><text data-p="number" text-anchor="middle"></text><rect data-p="grab" fill="transparent"/><rect class="focus" data-p="grabFocus" rx="8"/></g><text data-p="pull" text-anchor="middle"></text>';
 
 /* ---- colours of copper that carries current: 0 none, 1 most ---- */
-const LEVELS = 8;
-const COPPER = Array.from({ length: LEVELS + 1 }, (_, i) => (i < 4 ? `color-mix(in srgb, var(--alt) ${56 + i * 11}%, var(--bc-ink))` : `color-mix(in srgb, var(--alt) ${100 - (i - 4) * 13}%, #fff)`));
 const BAR = Array.from({ length: LEVELS + 1 }, (_, i) => `color-mix(in srgb, var(--alt) ${Math.round((i / LEVELS) * 100)}%, var(--m6))`);
 
 const TOP = 662, LOW = 742; // the foot of the load, from nothing to the heaviest
 export const GROUND = FLOOR - 6, TRAVEL = LOW - TOP;
 export const hookAt = (share) => [ropeX, TOP + TRAVEL * share];
 
-/** Draws the motor into `svg` and returns what can change. */
-export function createFigure(svg) {
-  svg.innerHTML = bed() + body() + inside() + drum() + shelf() + '<g data-p="tags"></g>';
+/** Draws the motor into `svg` and returns what can change. Another motor brings its own `art`, and `names({ u, phone })` for its labels. */
+export function createFigure(svg, { art = () => bed() + body() + inside() + drum(), names } = {}) {
+  svg.innerHTML = art() + shelf() + '<g data-p="tags"></g>';
   const parts = Object.fromEntries([...svg.querySelectorAll("[data-p]")].map((n) => [n.dataset.p, n]));
   const cu = [...svg.querySelectorAll(".cu")].map((n) => ({ n, a: ((Math.floor(n.dataset.k / 2) * 2 + 0.5) / SLOTS) * TAU, key: n.classList.contains("is-line") ? "stroke" : "fill" }));
   const bars = [...svg.querySelectorAll(".rotor-bar")].map((n) => ({ n, key: "fill" }));
@@ -159,6 +111,7 @@ export function createFigure(svg) {
 
   /** Names with a line to the part, kept readable at any size. */
   function tags() {
+    if (names) { parts.tags.innerHTML = names({ u: unit, phone: narrow() }); return; }
     const phone = narrow(), u = unit, x = phone ? -36 : -6, y1 = phone ? 50 : 92, y2 = phone ? 176 : 214;
     const p1 = at(...polar(117, (222 / 180) * Math.PI), 0), p2 = at(...polar(83, (196 / 180) * Math.PI), -9);
     const lead = (d) => `<path class="lead-under" d="${d}"/><path class="lead-line" d="${d}"/>`, dot = (p) => `<circle class="lead-dot" cx="${f(p[0])}" cy="${f(p[1])}" r="${f(6 * u)}"/>`;
@@ -166,8 +119,11 @@ export function createFigure(svg) {
       + `<text x="${x}" y="${y2}">Rotor</text>${lead(`M${x + 2} ${y2 + 11 * u}h${f(44 * u)}L${pt(p2)}`)}${dot(p2)}`;
   }
 
+  /** The drum at this angle, and the rope with it. */
+  const wind = (angle) => { set("drum", { transform: deg(angle) }); set("ropeMarks", { "stroke-dashoffset": f((((angle * DRUM) % pitch) + pitch) % pitch) }); };
+
   return {
-    parts,
+    parts, set, wind,
     things: THINGS.map((t) => ({ ...t, node: parts[`t-${t.id}`] })),
     unit: () => unit,
     /** After a change of size. */
@@ -192,12 +148,11 @@ export function createFigure(svg) {
     /** field: angle of the field. lost: how far the rotor is behind it. stator, bars: currents 0 to 1. lag: of the rotor current. */
     turn({ field, lost, stator, bars: amps, lag }) {
       const angle = field - lost, w = ((lost % TAU) + TAU) % TAU;
-      set("field", { transform: deg(field) }); set("rotor", { transform: deg(angle) }); set("drum", { transform: deg(angle) });
+      set("field", { transform: deg(field) }); set("rotor", { transform: deg(angle) }); wind(angle);
       // Two slots side by side belong to one phase. The coils take turns, a quarter wave ahead of the field they make.
       for (const c of cu) paint(c, COPPER, (0.25 + 0.75 * stator) * Math.abs(Math.sin(2 * (c.a - field))) * (powered ? 1 : 0));
       bars.forEach((b, k) => paint(b, BAR, amps * Math.abs(Math.cos(2 * ((k * TAU) / BARS - lost) + lag))));
       set("wedge", { d: w < 0.01 ? "" : `M0 0L${pt(polar(64, angle))}A64 64 0 ${w > Math.PI ? 1 : 0} 1 ${pt(polar(64, angle + w))}Z` });
-      set("ropeMarks", { "stroke-dashoffset": f((((angle * DRUM) % pitch) + pitch) % pitch) });
       parts.ropeMarks.style.display = lamp ? "none" : "";
     },
     /** share: load as part of the largest. sunk: 0 hanging, 1 on the floor. thing: on the hook. air: one on its way, { id, x, y }. */

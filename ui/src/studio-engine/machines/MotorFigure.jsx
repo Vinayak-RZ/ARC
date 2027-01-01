@@ -1,20 +1,22 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { GROUND, THINGS, TRAVEL, createFigure, hookAt } from "./figure.js";
 
+const LABEL = "Induction motor with its front cover off. A yellow and pale field turns, the rotor follows a little slower, and a drum on its shaft winds a rope with a load on it. Five things to hang stand beside it.";
 const TAP = 6; // pixels: less than this is a tap, more is a drag
 
 /**
  * The motor and what you do to it with your hands: tap or drag a thing to the hook, pull what hangs there down, tap it to cut it loose.
+ * Another motor that lifts the same things brings its own `create` and `label`.
  * `view` is what figure.load() shows, plus { on, lamp, metal, out, max, load, words }. `figure` gets the drawing, for the clock to turn.
  */
-export function MotorFigure({ figure, view, calm, onHang, onPull, onPulled, onCut }) {
+export function MotorFigure({ figure, view, calm, onHang, onPull, onPulled, onCut, create = createFigure, label = LABEL }) {
   const ref = useRef(null);
   const now = useRef({});
   now.current = { view, calm, onHang, onPull, onPulled, onCut };
   const draw = useRef(() => {});
 
   useLayoutEffect(() => {
-    const svg = ref.current, fig = createFigure(svg), drop = new AbortController();
+    const svg = ref.current, fig = create(svg), drop = new AbortController();
     const on = (n, type, fn, more) => n.addEventListener(type, fn, { signal: drop.signal, ...more });
     let air = null, taking = false, flight = 0, cutOnce = false, touched = false;
     figure.current = fig;
@@ -101,7 +103,7 @@ export function MotorFigure({ figure, view, calm, onHang, onPull, onPulled, onCu
       if (["Enter", " ", "Delete"].includes(e.key)) { e.preventDefault(); cut(); }
     });
     return () => { drop.abort(); resize.disconnect(); flight += 1; figure.current = null; svg.replaceChildren(); };
-  }, [figure]);
+  }, [figure, create]);
 
   // Runs after every render, which is once a picture while the speed changes.
   useLayoutEffect(() => {
@@ -110,5 +112,5 @@ export function MotorFigure({ figure, view, calm, onHang, onPull, onPulled, onCu
   });
   useEffect(() => { figure.current.rotor(view.metal, 0); }, [figure, view.metal, view.swapping]);
 
-  return <svg ref={ref} className="mx-fig" role="group" preserveAspectRatio="xMidYMin meet" aria-label="Induction motor with its front cover off. A yellow and pale field turns, the rotor follows a little slower, and a drum on its shaft winds a rope with a load on it. Five things to hang stand beside it." />;
+  return <svg ref={ref} className="mx-fig" role="group" preserveAspectRatio="xMidYMin meet" aria-label={label} />;
 }

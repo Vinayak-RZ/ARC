@@ -1,20 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useSize } from "./kit.jsx";
 import { at, syncRpm, trim } from "./motor.js";
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-/** Width and height of an element, kept up to date. */
-export function useSize(ref) {
-  const [size, setSize] = useState([0, 0]);
-  useLayoutEffect(() => {
-    const read = () => { const r = ref.current.getBoundingClientRect(); setSize([r.width, r.height]); };
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(ref.current);
-    return () => watch.disconnect();
-  }, [ref]);
-  return size;
-}
 
 /** How hard it pulls at every speed, with the point where it runs now. Drag the point to hold the shaft at a speed. */
 export function Curve({ d, load, rpm, torque, onHold, onLetGo }) {

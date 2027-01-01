@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Curve } from "./Curve.jsx";
 import { MotorFigure } from "./MotorFigure.jsx";
-import { Circuit, LabNumber, Typed } from "./Parts.jsx";
+import { Circuit, LabNumber } from "./Parts.jsx";
 import { fitting } from "./figure.js";
-import { EXAMPLES, METALS, START, advance, at, derive, fix, inertia, rest, settle, trim } from "./motor.js";
+import { Mark, Typed, useCalm } from "./kit.jsx";
+import { EXAMPLES, METALS, START, advance, at, derive, fix, inertia, rest, sentMotor, settle, trim } from "./motor.js";
 import { useChecked, useSession } from "./useSession.js";
 import { curveSentence, rotorSentence, sentence, supplySentence } from "./words.js";
 
@@ -12,22 +13,6 @@ const SLOW = 50; // turning is drawn this many times slower
 const SWAP_MS = 1500, TRACE_S = 12;
 const STANDING = { torque: 0, current: 0, rotorCurrent: 0, efficiency: 0 };
 const ease = (x) => x * x * (3 - 2 * x);
-
-function useCalm() {
-  const query = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)"), []);
-  const [calm, setCalm] = useState(query.matches);
-  useEffect(() => { const read = () => setCalm(query.matches); query.addEventListener("change", read); return () => query.removeEventListener("change", read); }, [query]);
-  return calm;
-}
-
-const SAYS = { verified: "Verified", unchecked: "Unchecked", checking: "Checking", changing: "Changing", off: "Switched off" };
-function Mark({ status }) {
-  return (
-    <span className="mx-mark" data-status={status}>
-      {status === "verified" ? <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9.5l4 4 8-9" /></svg> : null}{SAYS[status]}
-    </span>
-  );
-}
 
 function Rotor({ metal, r2, pressed, disabled, onClick }) {
   return (
@@ -39,7 +24,7 @@ function Rotor({ metal, r2, pressed, disabled, onClick }) {
 }
 
 /** The induction motor lifts things on a rope. `stage` draws the coloured bar above it, with a note in it. `sent` holds values another page asked for. */
-export function MachinesPlay({ stage, sent, onSent, onNavigate }) {
+export default function MachinesPlay({ stage, sent, onSent, onNavigate }) {
   const calm = useCalm();
   const figure = useRef(null), trace = useRef(null), floor = useRef(null), swapTitle = useRef(null);
   const [still] = useState(() => settle(derive(START).c, START.load_nm).rpm); // shown until the shared motor arrives
@@ -56,7 +41,7 @@ export function MachinesPlay({ stage, sent, onSent, onNavigate }) {
   const jump = (doc) => { const x = derive(doc); go(x.chosen ?? settle(x.c, doc.load_nm)?.rpm ?? 0); };
   const session = useSession((doc, first) => { setSlid(null); if (first) { jump(doc); sim.pen = [[-TRACE_S, sim.rpm]]; } });
   const { doc, server, online, notice, edit, act } = session;
-  useEffect(() => { if (sent) { edit(sent); onSent(); } }, []); // once, not again after a look at another machine
+  useEffect(() => { const values = sent && sentMotor(sent); if (values) edit(values); if (sent) onSent(); }, []); // once, not again after a look at another machine
 
   const d = useMemo(() => derive(doc), [doc]);
   const runs = on && !swap;
