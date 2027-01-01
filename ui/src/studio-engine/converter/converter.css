@@ -46,3 +46,4 @@
   .cp-side, .cp-main { padding: 14px; }
 }
 @media (max-width: 560px) { .cp-name { font-size: 21px; } .cp-value, .cp-sign { font-size: 20px; } }
+.cp-rough { margin: 0; padding: 10px 14px; border: 1px solid var(--ee-semantic-down); border-radius: 10px; color: var(--ee-semantic-down); font-weight: 600; }

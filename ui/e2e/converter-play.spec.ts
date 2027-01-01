@@ -44,3 +44,17 @@ test("fits a phone and passes the accessibility scan", async ({ page }) => {
     expect(scan.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
   }
 });
+
+test("values survive a look at Circuit, and an impossible setting is called rough", async ({ page }) => {
+  await page.goto(OPEN);
+  await page.getByLabel(/^Duty/).first().fill("70");
+  await page.getByRole("button", { name: "Circuit", exact: true }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).first().click();
+  await expect(page.locator(".cp-read .cp-big dd")).toHaveText("8.4 V");
+  await expect(page.locator(".cp-rough")).toHaveCount(0);
+  await page.getByLabel("Capacitance", { exact: true }).fill("5");
+  await page.getByLabel("Switching frequency", { exact: true }).fill("5");
+  await page.getByLabel("Inductance", { exact: true }).fill("5");
+  await page.getByLabel("Load resistance", { exact: true }).fill("1");
+  await expect(page.locator(".cp-rough")).toContainText("too small");
+});

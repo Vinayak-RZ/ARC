@@ -11,6 +11,9 @@ export const SAYS = {
   "buck-boost": { on: "Switch closed. The supply charges the inductor, and the capacitor feeds the load.", off: "Switch open. The inductor empties into the output, which comes out negative.", idle: "Both off. The capacitor alone feeds the load." },
 };
 
+/** The formulas take the output as steady within a period. Past 20% ripple that is no longer near enough. */
+export const roughFor = (out) => out.delta_vo_v > 0.2 * Math.abs(out.vo_v);
+
 /** The figures of a reply as plain arrays. */
 export function traces(out) {
   const [devices, vl, il] = out.figures;

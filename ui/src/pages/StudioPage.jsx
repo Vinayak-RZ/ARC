@@ -7,7 +7,7 @@ import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
 import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
 import { Bench } from "../studio-engine/bench/Bench.jsx";
 import { Measure } from "../studio-engine/measure/Measure.jsx";
-import { ConverterPlay } from "../studio-engine/converter/ConverterPlay.jsx";
+import { ConverterPlay, START as CONVERTER_START } from "../studio-engine/converter/ConverterPlay.jsx";
 import { BENCH } from "../studio-engine/bench/fields.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
@@ -166,6 +166,7 @@ function LabPane({ labId }) {
 function DcdcStudio({ title }) {
   const [mode, setMode] = useState(() => (new URLSearchParams(window.location.search).get("pm") === "circuit" ? "circuit" : "play"));
   const [topology, setTopology] = useState("buck");
+  const [values, setValues] = useState(CONVERTER_START);
   const pick = (next) => {
     setMode(next);
     const url = new URL(window.location.href);
@@ -180,7 +181,7 @@ function DcdcStudio({ title }) {
   );
   return (
     <div className="studio-workspace-pane studio-circuits st-column">
-      {mode === "play" ? <ConverterPlay topology={topology} onTopology={setTopology} modes={modes} /> : (
+      {mode === "play" ? <ConverterPlay topology={topology} onTopology={setTopology} values={values} setValues={setValues} modes={modes} /> : (
         <CircuitSandbox initialGraph={BUCK} presets={DCDC_PRESETS} storageKey="arc-dcdc-graph-v4" studyKind="dcdc" title={title} stageExtra={modes} />
       )}
     </div>

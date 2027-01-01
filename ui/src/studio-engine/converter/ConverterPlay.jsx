@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { StudioStage } from "../../components/StudioStage.jsx";
 import { Value, useAnswer } from "../bench/Bench.jsx";
 import { brief } from "../bench/fields.js";
-import { SAYS, TOPOLOGIES, indexAt, stateOf, traces } from "./model.js";
+import { SAYS, TOPOLOGIES, indexAt, roughFor, stateOf, traces } from "./model.js";
 import "../../explore/kit/explore.css";
 import "./converter.css";
 
@@ -15,13 +15,14 @@ const FIELDS = [
   field("c_f", "Capacitance", "µF", 5, 1000, "log", 100, 1e-6),
   field("fs_hz", "Switching frequency", "kHz", 5, 200, "log", 50, 1000),
 ];
-const START = Object.fromEntries(FIELDS.map((f) => [f.key, f.start]));
+export const START = Object.fromEntries(FIELDS.map((f) => [f.key, f.start]));
 
 /* Where everything sits: the top rail at y 60, the return at y 230. */
 const LOOPS = {
   buck: { on: "M60 60H500V230H60Z", off: "M230 60H500V230H230Z", idle: "M420 60H500V230H420Z" },
   boost: { on: "M60 60H230V230H60Z M420 60H500V230H420Z", off: "M60 60H500V230H60Z", idle: "M420 60H500V230H420Z" },
-  "buck-boost": { on: "M60 60H230V230H60Z M420 60H500V230H420Z", off: "M230 60V230H500V60Z", idle: "M420 60H500V230H420Z" },
+  // The buck-boost output is negative, so its load current runs upwards in every state.
+  "buck-boost": { on: "M60 60H230V230H60Z M420 60V230H500V60Z", off: "M230 60V230H500V60Z", idle: "M420 60V230H500V60Z" },
 };
 
 /** A part drawn along a wire: centred on (x, y), lying flat or standing. */
@@ -106,8 +107,8 @@ function Wave({ name, unit, y, at, onAt, steps }) {
   );
 }
 
-export function ConverterPlay({ topology, onTopology, modes }) {
-  const [values, setValues] = useState(START);
+/** The values live in the parent, so they are still there after a look at Circuit. */
+export function ConverterPlay({ topology, onTopology, values, setValues, modes }) {
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const body = useMemo(() => JSON.stringify({ topology, ...Object.fromEntries(FIELDS.map((f) => [f.key, Number((values[f.key] * f.factor).toPrecision(12))])), skip_svg: true }), [topology, values]);
@@ -157,6 +158,7 @@ export function ConverterPlay({ topology, onTopology, modes }) {
           {problem ? <p className="bn-problem" role="alert">{problem}</p> : null}
           {traced ? (
             <>
+              {roughFor(now.out) ? <p className="cp-rough" role="status">The capacitor is too small for these formulas, so the output and ripple shown are only rough.</p> : null}
               <div className="cp-bar">
                 <button type="button" className="chip" aria-pressed={playing} onClick={() => setPlaying((v) => !v)}>{playing ? "Pause" : "Play"}</button>
                 <input type="range" aria-label="Moment in time" min="0" max="1000" value={Math.round(at * 1000)} onChange={(e) => scrub(Number(e.target.value) / 1000)} />
