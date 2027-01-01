@@ -53,6 +53,13 @@ def test_the_page_is_compared_with_these_answers() -> None:
         assert got == pytest.approx(want, rel=1e-6), case
 
 
+@pytest.mark.parametrize("values", [{"load_nm": 0}, {"speed_rpm": 1500}, {"slip": 0}])
+def test_no_power_in_is_an_answer(values: dict) -> None:
+    r = compute.answer(_diagram("400v_50hz", r1_ohm=0, **values))
+    eff = r["point"]["values"]["efficiency_pct"]
+    assert eff["value"] is None and eff["status"] == "unchecked" and "No power goes in" in eff["reason"]
+
+
 def test_fifty_random_motors_agree_both_ways() -> None:
     rng = random.Random(2027)
     for n in range(50):
@@ -230,10 +237,18 @@ def test_routes(tmp_path) -> None:
     client = TestClient(app)
     base = "/api/machines-studio"
     first = client.get(f"{base}/state").json()
-    assert first["revision"] == 1 and first["results"]["curve"]["points"]
+    assert first["revision"] == 1 and "curve" not in first["results"]
+    assert client.get(f"{base}/state?curve=true").json()["results"]["curve"]["points"]
     assert client.get(f"{base}/state?since=1").json() == {"revision": 1, "unchanged": True}
+    assert client.get(f"{base}/state?since=9").json()["load_nm"] == 50  # the file was removed: the page hears of it
     assert client.post(f"{base}/undo").status_code == 409
     assert client.put(f"{base}/state", json={"load_nm": 80}).json()["load_nm"] == 80
+    state.set_values({"xm_ohm": 41}, author="agent", root=tmp_path)
+    assert client.put(f"{base}/state", json={"r1_ohm": 0}).json()["author_before"] == "agent"
+    assert client.put(f"{base}/state", json={"load_nm": 0}).json()["author_before"] == "human"
+    assert client.get(f"{base}/state").status_code == 200  # no stator resistance, no load: no power in
+    for _ in range(3):
+        client.post(f"{base}/undo")
     assert client.put(f"{base}/state", json={"poles": 5}).status_code == 400
     assert client.put(f"{base}/state", content=b"[1]").status_code == 400
     assert client.post(f"{base}/compute", json={"load_nm": 999}).json()["results"]["load"]["stalls"]
