@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 
 const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
-const TABS = ["machine", "power", "smith", "bridge", "circuit", "meter"];
+const TABS = ["machine", "power", "smith", "circuit"]; // bridge and meter: measure.spec.ts
 
 test("typing keeps the cursor, the slider follows, and a wrong number says what is allowed", async ({ page }) => {
   await page.goto(`${BASE}/?view=studio&tab=machine`);
