@@ -37,7 +37,7 @@ def main() -> None:
         req = urllib.request.Request(
             f"http://127.0.0.1:{port}{path}",
             data=data,
-            headers={"Content-Type": kind, "X-Arc-Token": TOKEN},
+            headers={"Content-Type": kind, "X-Arc-Desktop": TOKEN},
         )
         try:
             with urllib.request.urlopen(req, timeout=120) as res:
@@ -78,6 +78,18 @@ def main() -> None:
             for kind in kinds:
                 call(f"/api/syllabus/{kind}", {})
             print(f"ok   {len(kinds)} syllabus studios")
+            call("/api/workspaces")
+            examples = call("/api/examples")
+            examples = examples["examples"] if isinstance(examples, dict) else examples
+            for example in examples:
+                out = call(f"/api/examples/{example['id']}/run", {})
+                print(f"     example {example['id']}: {json.dumps(out)[:160]}")
+            print(f"ok   {len(examples)} examples ran")
+            for studio in ("control-studio", "digital-studio"):
+                call(f"/api/{studio}/palette")
+                call(f"/api/{studio}/sessions", {})
+            call("/api/signals/state")
+            print("ok   workspaces and live studios")
             if args.ngspice:
                 deck = "divider\nV1 in 0 10\nR1 in out 1k\nR2 out 0 1k\n.op\n.end\n"
                 out = call("/api/circuit-sandbox/import?name=divider.cir&run=true", deck.encode())

@@ -65,6 +65,9 @@ jobs:
             7z x -y ngspice.7z > /dev/null
             cp -r Spice64/bin Spice64/lib Spice64/share Spice64/docs desktop/ngspice-dist/
             rm -f desktop/ngspice-dist/docs/*.pdf
+            # The table models are GPL, and Arc refuses code models anyway.
+            rm desktop/ngspice-dist/lib/ngspice/table.cm
+            sed -i '/table\.cm/d' desktop/ngspice-dist/share/ngspice/scripts/spinit
           else
             echo "Arc uses the ngspice installed on this computer." > desktop/ngspice-dist/README.txt
           fi
