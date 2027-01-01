@@ -174,8 +174,8 @@ export default function GeneratorPlay({ stage, sent, onNavigate }) {
             <h2 id="gen-h-jump">Let it all go</h2>
             <p className="mx-lead">Switch everything off at once and the coils lose nothing any more. All the magnet makes stands at the terminals.</p>
             <dl className="gen-jump">
-              <div><dt>With the load</dt><dd><i style={{ width: `${(100 * loaded.v) / ends}%` }} /><b>{fix(loaded.v)} V</b></dd></div>
-              <div className="is-hi"><dt>Switched off</dt><dd><i style={{ width: `${(100 * g.e) / ends}%` }} /><b>{fix(g.e)} V</b></dd></div>
+              <div><dt>With the load <b>{fix(loaded.v)} V</b></dt><dd><i style={{ width: `${(100 * loaded.v) / ends}%` }} /></dd></div>
+              <div className="is-hi"><dt>Switched off <b>{fix(g.e)} V</b></dt><dd><i style={{ width: `${(100 * g.e) / ends}%` }} /></dd></div>
             </dl>
             <p className="mx-hint">{loaded.amps < 1e-6 ? "Switch something on first." : `${loaded.regulation < 0 ? `It falls by ${fix(loaded.v - g.e)} V` : `It jumps up by ${fix(g.e - loaded.v)} V`}, which is ${trim(loaded.regulation)}% of ${fix(loaded.v)} V. Engineers call that the voltage regulation.`}</p>
             <div className="mx-acts">{all("Switch everything off", "Switch it back on")}</div>
