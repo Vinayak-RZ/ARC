@@ -15,7 +15,7 @@ const NAMES = { resistor: "resistance", capacitor: "capacitance", inductor: "ind
 function PartNow({ id, kind }) {
   const text = useLive((s) => {
     const p = s.answer?.parts[id];
-    if (!p || s.broken) return "";
+    if (!p || s.broken || s.held) return "";
     const v = nowOf(s, p.v), i = nowOf(s, p.i);
     return [v !== null && `${show(Math.abs(v), "V")}`, i !== null && `${show(Math.abs(i), "A")}`, kind === "resistor" && v !== null && i !== null && `${show(v * i, "W")}`].filter(Boolean).join(", ");
   });

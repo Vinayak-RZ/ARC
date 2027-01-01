@@ -1175,7 +1175,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
       if (!silent) setSimError(failure);
       setSim(null);
     } finally {
-      if (!silent && token === simToken.current) setSimBusy(false);
+      if (!silent) setSimBusy(false); // even when a newer silent run has overtaken it
     }
   }
 

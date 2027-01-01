@@ -104,8 +104,10 @@ test("games are won by changing parts, and the reader's own circuit comes back",
   await open(page, "lamps");
   const goal = page.getByTestId("game-goal");
 
+  await page.getByTestId("run-simulation").click(); // a run still on its way must not leave the toolbar locked
   await page.getByRole("button", { name: "Light the lamp" }).click();
   await expect(goal).toContainText("Too little", SLOW);
+  await expect(page.getByRole("button", { name: "Add component" })).toBeEnabled(SLOW);
   await expect(goal).not.toContainText("Done");
   await turn(page, "R1, resistance", "10 Ω", "ArrowLeft");
   await expect(goal).toContainText("The lamp broke", SLOW);

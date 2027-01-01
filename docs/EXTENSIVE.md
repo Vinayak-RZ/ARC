@@ -129,7 +129,7 @@ Vendored Cursor config (`.cursor/`) is not a product package; see `.cursor/VENDO
 | `ui/src/solve/` | Solve and Practise | forms, live answer, questions to try again |
 | `ui/src/studio-engine/bench/` | Small studios | `fields.js` has names, units and ranges in one table |
 | `ui/src/studio-engine/geometry/`, `drawings.json` | Drawings of solved problems | symbols with their terminals, and a wire router |
-| `ui/src/studio-engine/circuit/`, `CircuitSandbox.jsx` | Circuit Studio | toolbar, inspector, waveform dock, import |
+| `ui/src/studio-engine/circuit/`, `CircuitSandbox.jsx` | Circuit Studio | toolbar, inspector, waveform dock, import; the live drawing (`live.js` reads currents from the simulate reply) and the games (`games.js`) |
 | `ui/src/slots/` | Control, Digital and Signals studios, library, gallery, parts of a run | `registry.js` has `register` / `renderSlot` |
 | `ui/src/store.js` | Layout | zustand |
 | `ui/vite.config.js` | Dev server | loopback |
