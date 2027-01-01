@@ -152,9 +152,6 @@ def retrieve(
             for idx, _score in fused
             if bm[idx] > 0 or dens[idx] > 0.05
         ][:12]
-        if not seed_indices:
-            # fall back to top fused even if weak — empty handled later
-            seed_indices = [idx for idx, _ in fused[:3]]
     else:
         seed_indices = list(range(min(3, len(records))))
 
