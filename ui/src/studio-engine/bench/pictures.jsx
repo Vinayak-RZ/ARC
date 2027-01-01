@@ -83,7 +83,7 @@ function Smith({ p, onMove }) {
 }
 
 /** One arm: a box on a slanted wire, with its name beside it. */
-function Arm({ from, to, name, unknown }) {
+export function Arm({ from, to, name, unknown }) {
   const [mx, my] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
   const turn = (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI;
   const left = mx < 260;
@@ -95,25 +95,6 @@ function Arm({ from, to, name, unknown }) {
     </g>
   );
 }
-function Bridge({ kindId, out, p }) {
-  const [top, right, bottom, leftPt] = [[260, 34], [390, 165], [260, 296], [130, 165]];
-  const c = brief(p.c3 ?? 0, "F");
-  const ohm = (v) => brief(v, "Ω");
-  const unit = { Rx: "Ω", Lx: "H", Cx: "F" }[out.unknown_name];
-  const arm4 = { maxwell: [`R4 ${ohm(p.r4)}`, `beside C ${c}`], hay: [`R4 ${ohm(p.r4)}`, `then C ${c}`] }[kindId] || [`R4 ${ohm(p.r4)}`];
-  return (
-    <svg className="cx-chart" viewBox="0 0 520 330" role="img" aria-label={`Bridge in balance. The unknown is ${brief(out.unknown, unit)}`}>
-      <Arm from={leftPt} to={top} name={[`${out.unknown_name} ${brief(out.unknown, unit)}`]} unknown />
-      <Arm from={top} to={right} name={[`R2 ${ohm(p.r2)}`]} />
-      <Arm from={leftPt} to={bottom} name={[kindId === "schering" ? `C ${c}` : `R3 ${ohm(p.r3)}`]} />
-      <Arm from={bottom} to={right} name={arm4} />
-      <line className="bn-ink" x1="260" y1="34" x2="260" y2="296" /><circle className="bn-meter" cx="260" cy="165" r="24" /><text className="bn-big" x="260" y="172" textAnchor="middle">0</text>
-      <circle className="bn-node" cx="130" cy="165" r="5" /><circle className="bn-node" cx="390" cy="165" r="5" />
-      <path className="bn-ink" d="M130 165H84M390 165H436" /><text className="cx-note" x="78" y="169" textAnchor="end">supply</text><text className="cx-note" x="442" y="169">supply</text>
-    </svg>
-  );
-}
-
 function Meter({ kindId, out, p }) {
   const amps = kindId === "ammeter_shunt";
   const r = brief(out.r_ohm, "Ω");
@@ -140,7 +121,6 @@ export function Picture({ studio, kindId, out, p, onMove }) {
   const fig = out.figures?.[0];
   if (studio === "power") return <OneLine out={out} p={p} />;
   if (studio === "smith") return <Smith p={p} onMove={onMove} />;
-  if (studio === "bridge") return <Bridge kindId={kindId} out={out} p={p} />;
   if (studio === "meter") return <Meter kindId={kindId} out={out} p={p} />;
   if (kindId === "induction") {
     const pts = line(fig, 100);

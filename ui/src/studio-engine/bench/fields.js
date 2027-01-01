@@ -84,12 +84,13 @@ export const BENCH = {
   },
   bridge: {
     title: "Bridges",
+    // `ask` lists the knobs you turn first, then the parts that usually stay put. `knobs` says how many are knobs.
     kinds: {
-      wheatstone: { name: "Wheatstone", lesson: "bridge-balance", practise: "bridge_balance", ask: [R2, R3, R4], tell: [["Unknown resistor", (o) => o.unknown, "Ω"]], say: () => "For ordinary resistors. When the meter reads zero, the unknown follows from the other three." },
-      kelvin: { name: "Kelvin", lesson: "bridge-balance", practise: "bridge_balance", ask: [["r2", "Standard resistor", "Ω", 0.001, 1, "log", 0.01], ["r3", "Ratio arm R3", "Ω", 1, 10000, "log", 1000], ["r4", "Ratio arm R4", "Ω", 1, 10000, "log", 1000]], tell: [["Unknown resistor", (o) => o.unknown, "Ω"]], say: () => "For very small resistors. A second pair of ratio arms cancels the resistance of the connecting wires." },
-      maxwell: { name: "Maxwell", lesson: "bridge-balance", practise: "bridge_balance", ask: [["r2", "R2", "Ω", 1, 10000, "log", 100], ["r3", "R3", "Ω", 1, 10000, "log", 1000], ["r4", "R4", "Ω", 1, 10000, "log", 1000], C3], tell: [["Unknown inductance", (o) => o.unknown, "H"], ["and its resistance", (o) => o.rx_ohm, "Ω"]], say: () => "For ordinary coils. The balance does not depend on the frequency." },
-      hay: { name: "Hay", lesson: "bridge-balance", practise: "bridge_balance", ask: [["r2", "R2", "Ω", 1, 10000, "log", 100], ["r3", "R3", "Ω", 1, 10000, "log", 1000], ["r4", "R4", "Ω", 1, 10000, "log", 100], C3, ["f_hz", "Frequency", "Hz", 50, 10000, "log", 1000]], tell: [["Unknown inductance", (o) => o.unknown, "H"], ["and its resistance", (o) => o.rx_ohm, "Ω"]], say: () => "For coils with very little resistance. Here the frequency does matter." },
-      schering: { name: "Schering", lesson: "bridge-balance", practise: "bridge_balance", ask: [["r2", "R2", "Ω", 1, 10000, "log", 1000], ["r4", "R4", "Ω", 1, 10000, "log", 100], ["c3", "Standard capacitor", "µF", 0.0001, 1, "log", 0.1, micro]], tell: [["Unknown capacitor", (o) => o.unknown, "F"]], say: () => "For capacitors and insulation, often at high voltage." },
+      wheatstone: { name: "Wheatstone", lesson: "bridge-balance", practise: "bridge_balance", knobs: 1, ask: [["r3", "R3", "Ω", 1, 10000, "log", 500], R2, R4], unknown: [["r_x", "Unknown resistor", "Ω"]], say: "For ordinary resistors. At balance the unknown follows from the other three." },
+      kelvin: { name: "Kelvin", lesson: "bridge-balance", practise: "bridge_balance", knobs: 2, ask: [["r3", "Ratio arm P", "Ω", 10, 10000, "log", 100], ["r2", "Standard resistor", "Ω", 0.001, 1, "log", 0.01], ["r4", "Ratio arm Q", "Ω", 10, 10000, "log", 100]], unknown: [["r_x", "Unknown resistor", "Ω"]], say: "For very small resistors. A second pair of ratio arms cancels the resistance of the connecting link." },
+      maxwell: { name: "Maxwell", lesson: "bridge-balance", practise: "bridge_balance", knobs: 2, ask: [["r4", "R4", "Ω", 1, 10000, "log", 1000], C3, ["r2", "R2", "Ω", 1, 10000, "log", 100], ["r3", "R3", "Ω", 1, 10000, "log", 1000]], unknown: [["l_x", "Unknown inductance", "H"], ["r_x", "and its resistance", "Ω"]], say: "For ordinary coils. Turn R4 for the resistance and C for the inductance: the two hardly disturb each other." },
+      hay: { name: "Hay", lesson: "bridge-balance", practise: "bridge_balance", knobs: 2, ask: [["r4", "R4", "Ω", 0.01, 10000, "log", 10], C3, ["r2", "R2", "Ω", 1, 10000, "log", 100], ["r3", "R3", "Ω", 1, 10000, "log", 1000], ["f_hz", "Frequency", "Hz", 50, 10000, "log", 1000]], unknown: [["l_x", "Unknown inductance", "H"], ["r_x", "and its resistance", "Ω"]], say: "For coils with very little resistance. Here the frequency is part of the answer." },
+      schering: { name: "Schering", lesson: "bridge-balance", practise: "bridge_balance", knobs: 2, ask: [["r4", "R4", "Ω", 1, 10000, "log", 50], ["c4", "C4, across R4", "µF", 0.0001, 10, "log", 0.001, micro], ["r2", "R2", "Ω", 1, 10000, "log", 1000], ["c3", "Standard capacitor", "µF", 0.0001, 1, "log", 0.1, micro]], unknown: [["c_x", "Unknown capacitor", "F"], ["r_x", "and its loss resistance", "Ω"]], say: "For capacitors and insulation. R4 finds the capacitance and C4 finds the loss." },
     },
   },
   circuit: {
@@ -160,13 +161,14 @@ export function opening(studio, sent) {
 /** Shown values to the model's own units. */
 export const inputs = (kind, values) => Object.fromEntries(asks(kind).map((f) => [f.key, f.options ? values[f.key] : Number((values[f.key] * f.factor).toPrecision(12))]));
 
-/** Slider position and back. Log sliders have 200 steps, and land on round numbers (three figures). */
-export const toSlider = (f, v) => (f.step === "log" ? Math.round((200 * Math.log(Math.min(f.max, Math.max(f.min, v)) / f.min)) / Math.log(f.max / f.min)) : v);
+/** Slider position and back. Log sliders have 200 steps unless the field says otherwise, and land on round numbers (three figures). */
+export const toSlider = (f, v) => (f.step === "log" ? Math.round(((f.steps || 200) * Math.log(Math.min(f.max, Math.max(f.min, v)) / f.min)) / Math.log(f.max / f.min)) : v);
 /** Round numbers where they fit. A third digit where two would land on the same number, or an arrow key would get stuck. */
 export function fromSlider(f, s) {
   if (f.step !== "log") return s;
-  const v = f.min * (f.max / f.min) ** (s / 200);
-  if (s === 0 || s === 200) return Number(v.toPrecision(6));
+  const steps = f.steps || 200;
+  const v = f.min * (f.max / f.min) ** (s / steps);
+  if (s === 0 || s === steps) return Number(v.toPrecision(6));
   const round = [2, 3, 4].map((digits) => Number(v.toPrecision(digits)));
   return round.find((r) => toSlider(f, r) === s) ?? v;
 }

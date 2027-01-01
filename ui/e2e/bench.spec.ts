@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 
 const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
-const TABS = ["machine", "power", "smith", "bridge", "circuit", "meter"];
+const TABS = ["machine", "power", "smith", "circuit"]; // bridge and meter: measure.spec.ts
 
 test("typing keeps the cursor, the slider follows, and a wrong number says what is allowed", async ({ page }) => {
   await page.goto(`${BASE}/?view=studio&tab=machine`);
@@ -60,7 +60,7 @@ for (const tab of TABS) {
 }
 
 test("converter studios: a value typed in a box changes the part and the answer", async ({ page }) => {
-  await page.goto(`${BASE}/?view=studio&tab=dcdc`);
+  await page.goto(`${BASE}/?view=studio&tab=dcdc&pm=circuit`);
   const out = page.locator(".pe-readout-strip > div", { hasText: "Output (V)" }).locator("dd");
   await expect(out).toHaveText("4.80");
   const box = page.getByLabel("Input voltage (V)", { exact: true });
