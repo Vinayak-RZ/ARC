@@ -46,7 +46,7 @@ A few tall blocks that touch, each one subject with one moving picture and a pla
 
 [Reference](references/pages/studios/c.html) · [screenshot](references/shots/studios.jpg)
 
-One studio is open with a working preview. The others are narrow strips you open by clicking, or by resting the mouse on one for 350 ms. The opened studio stays open when the mouse leaves, and stacked narrow screens open on click only. Two known weak points: the names on the strips read sideways, and three neighbouring strips are almost the same brown. When building this page, put neighbours with similar colours apart and make sure every name can be read without tilting your head, for example with a plain list under the picture.
+One studio is open with a working preview. The others are narrow strips you open by clicking, or at once by putting the mouse on one. The opened studio stays open when the mouse leaves, and stacked narrow screens open on click only. Two known weak points: the names on the strips read sideways, and three neighbouring strips are almost the same brown. When building this page, put neighbours with similar colours apart and make sure every name can be read without tilting your head, for example with a plain list under the picture.
 
 ## Inside a studio
 

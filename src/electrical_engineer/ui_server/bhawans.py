@@ -25,6 +25,19 @@ MIN_SECONDS = 5
 MAX_SECONDS = 3600
 
 
+def check(bhawan: object, seconds: object) -> None:
+    if not isinstance(bhawan, str) or bhawan not in BHAWANS:
+        raise ValueError("Choose a Bhawan from the list.")
+    if type(seconds) is not int or not MIN_SECONDS <= seconds <= MAX_SECONDS:
+        raise ValueError(f"The time must be a whole number of seconds from {MIN_SECONDS} to {MAX_SECONDS}.")
+
+
+def ranked(saved: dict[str, dict]) -> dict:
+    rows = [{"bhawan": name, **saved.get(name, {"fixes": 0, "best_s": None})} for name in BHAWANS]
+    rows.sort(key=lambda r: (-r["fixes"], r["best_s"] or MAX_SECONDS + 1, r["bhawan"]))
+    return {"bhawans": rows}
+
+
 class Board:
     """Kept in one small file. The hosted server is one process, and ``add`` never waits."""
 
@@ -44,10 +57,7 @@ class Board:
 
     def add(self, bhawan: object, seconds: object) -> None:
         """Count one fix. Raises ValueError for an unknown Bhawan or an impossible time."""
-        if not isinstance(bhawan, str) or bhawan not in self._rows:
-            raise ValueError("Choose a Bhawan from the list.")
-        if type(seconds) is not int or not MIN_SECONDS <= seconds <= MAX_SECONDS:
-            raise ValueError(f"The time must be a whole number of seconds from {MIN_SECONDS} to {MAX_SECONDS}.")
+        check(bhawan, seconds)
         row = self._rows[bhawan]
         row["fixes"] += 1
         row["best_s"] = seconds if row["best_s"] is None else min(seconds, row["best_s"])
@@ -56,6 +66,4 @@ class Board:
         os.replace(part, self.path)
 
     def table(self) -> dict:
-        rows = [{"bhawan": name, **row} for name, row in self._rows.items()]
-        rows.sort(key=lambda r: (-r["fixes"], r["best_s"] or MAX_SECONDS + 1, r["bhawan"]))
-        return {"bhawans": rows}
+        return ranked(self._rows)
