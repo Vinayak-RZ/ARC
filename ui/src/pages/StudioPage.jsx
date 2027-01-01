@@ -5,10 +5,12 @@ import { PageHeader } from "../components/PageHeader.jsx";
 import { renderSlot } from "../slots/registry.js";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
 import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
+import { LinesStudio } from "../studio-engine/lines/LinesStudio.jsx";
 import { Bench } from "../studio-engine/bench/Bench.jsx";
 import { Measure } from "../studio-engine/measure/Measure.jsx";
 import { ConverterPlay, START as CONVERTER_START } from "../studio-engine/converter/ConverterPlay.jsx";
 import { RectifyPlay, START as RECTIFY_START } from "../studio-engine/rectify/RectifyPlay.jsx";
+import { InvertPlay, START as INVERT_START } from "../studio-engine/invert/InvertPlay.jsx";
 import { BENCH } from "../studio-engine/bench/fields.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
@@ -208,6 +210,18 @@ function RectifierStudio({ title }) {
   );
 }
 
+function InverterStudio({ title }) {
+  const [mode, modes] = usePlayOrCircuit();
+  const [values, setValues] = useState(INVERT_START);
+  return (
+    <div className="studio-workspace-pane studio-circuits st-column">
+      {mode === "play" ? <InvertPlay values={values} setValues={setValues} modes={modes} /> : (
+        <CircuitSandbox initialGraph={INVERTER_H} presets={INV_PRESETS} storageKey="arc-inv-graph-v4" studyKind="inverter" title={title} stageExtra={modes} />
+      )}
+    </div>
+  );
+}
+
 export function StudioPage({ onNavigate }) {
   const tab = useLayout((s) => s.studioTab) || "home";
   const lab = useLayout((s) => s.studioLab);
@@ -269,17 +283,7 @@ export function StudioPage({ onNavigate }) {
 
       {tab === "rectifier" ? <RectifierStudio title={STUDIO_WORKSPACES.find((w) => w.tab === "rectifier")?.title} /> : null}
 
-      {tab === "inverter" ? (
-        <div className="studio-workspace-pane studio-circuits">
-          <CircuitSandbox
-            initialGraph={INVERTER_H}
-            presets={INV_PRESETS}
-            storageKey="arc-inv-graph-v4"
-            studyKind="inverter"
-            title={STUDIO_WORKSPACES.find((w) => w.tab === "inverter")?.title}
-          />
-        </div>
-      ) : null}
+      {tab === "inverter" ? <InverterStudio title={STUDIO_WORKSPACES.find((w) => w.tab === "inverter")?.title} /> : null}
 
       {tab === "signals" ? (
         <div className="studio-workspace-pane studio-circuits">{renderSlot("signals.studio")}</div>
@@ -301,7 +305,9 @@ export function StudioPage({ onNavigate }) {
 
       {tab === "machine" ? <Suspense fallback={<StudioStage subject="machines" title="Machines" />}><MachinesPage onNavigate={onNavigate} /></Suspense> : null}
 
-      {["power", "smith", "circuit"].includes(tab) ? (
+      {tab === "smith" ? <LinesStudio onNavigate={onNavigate} /> : null}
+
+      {["power", "circuit"].includes(tab) ? (
         <Bench key={tab} studio={tab} onNavigate={onNavigate} />
       ) : null}
     </div>
