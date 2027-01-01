@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import mimetypes
 import os
 import re
 import shutil
@@ -1446,6 +1447,10 @@ def create_app(root: Path | None = None, *, hosts: frozenset[str] | None = None)
     ui_dist = ui_dist_dir()
     index = ui_dist / "index.html"
     if index.is_file():
+        # Windows takes file types from its registry, which can call a script plain text. The browser
+        # then refuses the PDF worker (.mjs), and no PDF opens.
+        for suffix in (".js", ".mjs"):
+            mimetypes.add_type("text/javascript", suffix)
         app.mount("/assets", StaticFiles(directory=ui_dist / "assets"), name="assets")
         studio_previews = ui_dist / "studio-previews"
         if studio_previews.is_dir():
