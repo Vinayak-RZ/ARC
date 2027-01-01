@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import math
 import random
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -31,6 +33,24 @@ def test_reference_case() -> None:
     assert all(v["status"] == "verified" for v in _results(r))
     assert r["curve"]["status"] == "verified"
     assert r["load"]["status"] == "verified" and not r["load"]["stalls"]
+
+
+def test_the_page_is_compared_with_these_answers() -> None:
+    """``motor.test.js`` holds the page's own model to this file, so the file must say what the solver says."""
+    page = Path(__file__).parents[2] / "ui/src/studio-engine/machines/reference.json"
+    ref = json.loads(page.read_text(encoding="utf-8"))
+    assert ref["examples"] == {k: {"motor": e["motor"], "load_nm": e["load_nm"]} for k, e in state.EXAMPLES.items()}
+    assert ref["limits"] == {k: list(v[2:]) for k, v in state.MOTOR_FIELDS.items()}
+    for case in ref["cases"]:
+        r, want = compute.answer(_diagram(case["example"], **case["set"]), curve=False), case["want"]
+        at = {k: v["value"] for k, v in r["point"]["values"].items()}
+        got = {
+            **{k: at[k] for k in ("slip", "speed_rpm", "torque_nm", "current_a", "efficiency_pct")},
+            "peak_nm": r["peak"]["torque_nm"]["value"], "peak_slip": r["peak"]["slip"]["value"],
+            "start_nm": r["starting"]["torque_nm"]["value"],
+            "rest": r["point"]["source"], "stalls": r["load"]["stalls"], "starts": r["load"]["starts_from_rest"],
+        }
+        assert got == pytest.approx(want, rel=1e-6), case
 
 
 def test_fifty_random_motors_agree_both_ways() -> None:
