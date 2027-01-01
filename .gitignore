@@ -28,3 +28,9 @@ build/readme-clips/
 
 # Institute documents downloaded for the revision graph intake. Referenced by URL in docs/planning/REVISION_GRAPH_INTAKE.md.
 docs/curriculum/intake/
+
+# Built by desktop/server/build.py and .github/workflows/desktop.yml
+desktop/server-dist/
+desktop/server-build/
+desktop/ngspice-dist/
+desktop/src-tauri/target/

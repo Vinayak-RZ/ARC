@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
-_INDEX = Path(__file__).resolve().parents[3] / "artifacts/frontier/trap_suite_index.json"
+from electrical_engineer.paths import install_root
+
+_INDEX = "artifacts/frontier/trap_suite_index.json"
 
 
 @lru_cache(maxsize=1)
 def load_trap_index() -> dict[str, Any]:
-    return json.loads(_INDEX.read_text(encoding="utf-8"))
+    return json.loads((install_root() / _INDEX).read_text(encoding="utf-8"))
 
 
 def automated_trap_ids() -> list[str]:
