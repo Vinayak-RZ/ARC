@@ -3,7 +3,7 @@ import { LESSONS } from "../explore/registry.js";
 import { useDone } from "../explore/progress.js";
 import { useForms } from "../solve/useForms.js";
 import { useStageTopBar } from "../bcSubject.js";
-import { getProfile, suggestLesson, yoursFirst } from "../onboarding/profile.js";
+import { getProfile, homeLesson, yoursFirst } from "../onboarding/profile.js";
 import "./home-bc.css";
 
 /* Faithful React port of design-system/colour-and-wire/home.html (arc-home.html).
@@ -321,7 +321,7 @@ export function HomePage({ onNavigate }) {
 
   const practiceCount = useMemo(() => (forms || []).filter((f) => f.practice).length || 71, [forms]);
   const continueLesson = useMemo(() => {
-    return suggestLesson(LESSONS, done) || LESSONS.find((l) => l.id === "charging-ringing") || LESSONS.find((l) => !(done || {})[l.id]) || LESSONS[0];
+    return LESSONS.find((l) => l.id === "charging-ringing") || LESSONS.find((l) => !(done || {})[l.id]) || LESSONS[0];
   }, [done]);
 
   const subjectCounts = useMemo(() => {
@@ -331,6 +331,7 @@ export function HomePage({ onNavigate }) {
     }
     return out;
   }, []);
+  const lesson = homeLesson(LESSONS, done, continueLesson);
 
   // Sync React ring state into the imperative SVG curve drawer
   useEffect(() => {
@@ -1012,9 +1013,9 @@ export function HomePage({ onNavigate }) {
             <button
               type="button"
               className="cw-btn white"
-              onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: continueLesson?.id })}
+              onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: lesson.id })}
             >
-              {getProfile().semester || getProfile().favourites.length ? "Start" : "Continue"}: {continueLesson?.title || "Charging and ringing"}
+              {lesson === continueLesson ? "Continue" : "Start"}: {lesson.title}
             </button>
             <button
               type="button"

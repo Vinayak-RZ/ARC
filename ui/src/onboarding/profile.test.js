@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { bcSubject } from "../bcSubject.js";
-import { cleanProfile, EMPTY, isYours, SEMESTER_SUBJECTS, SUBJECTS, suggestLesson, yoursFirst } from "./profile.js";
+import { cleanProfile, EMPTY, homeLesson, isYours, SEMESTER_SUBJECTS, SUBJECTS, suggestLesson, yoursFirst } from "./profile.js";
 
 const repo = new URL("../../../", import.meta.url);
 const text = (path) => readFileSync(new URL(path, repo), "utf8");
@@ -43,6 +43,15 @@ test("the suggested lesson fits the answers and has not been finished", () => {
   assert.equal(suggestLesson(two, done, me({ favourites: ["power"] })).id, "c");
   assert.equal(suggestLesson(two, done, me({ favourites: ["ml"] })), null);
   for (const [key] of SUBJECTS) assert.ok(suggestLesson(lessons, {}, me({ favourites: [key] })), `${key} has a lesson`);
+});
+
+test("Home keeps a lesson that is half done, and otherwise offers one that fits", () => {
+  const two = [{ id: "a", area: "Circuits" }, { id: "b", area: "Power systems" }];
+  const fan = me({ favourites: ["power"] });
+  assert.equal(homeLesson(two, {}, two[0], EMPTY).id, "a");
+  assert.equal(homeLesson(two, {}, two[0], fan).id, "b");
+  assert.equal(homeLesson(two, { a: { steps: [0], total: 3 } }, two[0], fan).id, "a");
+  assert.equal(homeLesson(two, { a: { steps: [0], total: 1 } }, two[0], fan).id, "b");
 });
 
 test("each semester's subjects have a lesson for one of its courses", () => {

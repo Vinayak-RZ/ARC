@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { bcSubject } from "../bcSubject.js";
-import { isFinished } from "../explore/progress.js";
+import { isFinished, startedLessons } from "../explore/progress.js";
 
 /** The student's answers to the first-start steps. Every page that fits itself to the student reads them from here. */
 export const KEY = "arc-profile";
@@ -107,4 +107,9 @@ export const isYours = (subject, profile = getProfile()) => rank(subject, profil
 export function suggestLesson(lessons, done, profile = getProfile()) {
   const open = lessons.filter((l) => isYours(bcSubject(l.area), profile) && !isFinished(done, l.id));
   return yoursFirst(open, (l) => bcSubject(l.area), profile)[0] || null;
+}
+
+/** The lesson on Home's first button: the usual one while it is half done, otherwise one that fits the student. */
+export function homeLesson(lessons, done, usual, profile = getProfile()) {
+  return startedLessons(done).includes(usual.id) ? usual : suggestLesson(lessons, done, profile) || usual;
 }
