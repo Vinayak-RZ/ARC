@@ -13,20 +13,23 @@ test.beforeEach(async ({ page }) => {
   await expect(block(page, "Machines")).toHaveClass(/\bon\b/);
 });
 
-test("resting the mouse on a studio opens it, and it stays open", async ({ page }) => {
+test("putting the mouse on a studio opens it at once, and it stays open", async ({ page }) => {
   await over(page, "Control");
-  await expect(block(page, "Control")).toHaveClass(/\bon\b/);
+  // No wait: the studio must be open on the first look.
+  expect(await block(page, "Control").getAttribute("class")).toMatch(/\bon\b/);
   await page.mouse.move(640, 10); // off the shelf
   await page.waitForTimeout(600);
   await expect(block(page, "Control")).toHaveClass(/\bon\b/);
 });
 
-test("passing over a studio opens nothing", async ({ page }) => {
-  await over(page, "Control");
-  await page.waitForTimeout(100);
-  await page.mouse.move(640, 10);
-  await page.waitForTimeout(600);
-  await expect(block(page, "Machines")).toHaveClass(/\bon\b/);
+test("sweeping across the shelf ends on the studio under the mouse", async ({ page }) => {
+  const y = (await block(page, "Circuit").boundingBox())!.y + 300;
+  for (const x of [8, 1272]) {
+    await page.mouse.move(x, y, { steps: 60 });
+    await page.waitForTimeout(600);
+    const under = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest(".bc-st-blk")?.getAttribute("aria-label"), [x, y]);
+    await expect(page.locator(".bc-st-blk.on")).toHaveAttribute("aria-label", under!);
+  }
 });
 
 test("blocks sliding under a still mouse do not chain open", async ({ page }) => {
@@ -37,7 +40,7 @@ test("blocks sliding under a still mouse do not chain open", async ({ page }) =>
   }
 });
 
-test("a click that lands just after hover opened the studio does nothing", async ({ page }) => {
+test("a click from the same spot just after hover opened the studio does nothing", async ({ page }) => {
   await over(page, "Control");
   await expect(block(page, "Control")).toHaveClass(/\bon\b/);
   await page.mouse.down();

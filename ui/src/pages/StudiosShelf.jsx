@@ -388,12 +388,11 @@ const STUDIOS = [
   },
 ];
 
-/* Resting the mouse on a spine opens it. 350 ms sits inside the 0.3 to 0.5 s usually advised
-   for hover intent: a pointer crossing the shelf opens nothing, a pause does. */
-const HOVER_OPEN_MS = 350;
-/* A click aimed at the spine can land just after hover has opened it. Ignore it, so it
-   cannot move a slider or enter the studio by accident. */
+/* Putting the mouse on a spine opens it at once. A click aimed at the spine can then land on
+   the opened studio; ignore one that arrives soon after, from the same spot, so it cannot move
+   a slider or enter the studio by accident. */
 const LATE_CLICK_MS = 400;
+const LATE_CLICK_PX = 24;
 
 const showVal = (s, v) => `${num(v, s.knob[4] < 1 ? 1 : 0)}${s.knob[1] ? (s.knob[1] === "%" || s.knob[1] === "°" ? "" : " ") + s.knob[1] : ""}`;
 
@@ -425,7 +424,7 @@ export function StudiosShelf({ onOpen }) {
   const [size, setSize] = useState({ w: 1200, h: 420 });
   const touchedRef = useRef(false);
   const swayRef = useRef(0);
-  const hoverRef = useRef({ id: null, timer: 0, openedAt: -Infinity });
+  const hoverRef = useRef({ at: -Infinity, x: 0, y: 0 });
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
 
@@ -495,36 +494,27 @@ export function StudiosShelf({ onOpen }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const cancelHover = useCallback(() => {
-    clearTimeout(hoverRef.current.timer);
-    hoverRef.current.id = null;
-  }, []);
-  useEffect(() => cancelHover, [cancelHover]);
-
   const openUp = useCallback((id) => {
-    cancelHover();
     touchedRef.current = false;
     swayRef.current = 0;
     setActiveId(id);
     const s = STUDIOS.find((x) => x.id === id);
     if (s) setVals((prev) => ({ ...prev, [id]: s.knob[5] }));
-  }, [cancelHover]);
+  }, []);
 
-  // Armed by pointermove, not pointerenter: when a block expands, other spines slide under
-  // a still mouse, and that must not set off a chain of openings.
+  // On pointermove, not pointerenter: when a block expands, other spines slide under a still
+  // mouse, and that must not set off a chain of openings.
   const hoverOpen = (id, e) => {
-    if (e.pointerType !== "mouse" || e.buttons || hoverRef.current.id === id) return;
+    if (e.pointerType !== "mouse" || e.buttons || id === activeIdRef.current) return;
     if (window.matchMedia("(max-width: 899px)").matches) return; // stacked: blocks would jump away
-    cancelHover();
-    hoverRef.current.id = id;
-    hoverRef.current.timer = setTimeout(() => {
-      openUp(id);
-      hoverRef.current.openedAt = performance.now();
-    }, HOVER_OPEN_MS);
+    activeIdRef.current = id;
+    openUp(id);
+    hoverRef.current = { at: performance.now(), x: e.clientX, y: e.clientY };
   };
 
   const dropLateClick = (e) => {
-    if (performance.now() - hoverRef.current.openedAt < LATE_CLICK_MS) {
+    const h = hoverRef.current;
+    if (performance.now() - h.at < LATE_CLICK_MS && Math.hypot(e.clientX - h.x, e.clientY - h.y) < LATE_CLICK_PX) {
       e.preventDefault();
       e.stopPropagation();
     }
@@ -575,7 +565,6 @@ export function StudiosShelf({ onOpen }) {
           >
             <button type="button" className="bc-st-spine" onClick={() => openUp(s.id)}
               onPointerMove={(e) => hoverOpen(s.id, e)}
-              onPointerLeave={cancelHover}
             >
               <span>{s.name}</span>
             </button>
