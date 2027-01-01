@@ -5,10 +5,13 @@ Run it on the system you are building for, in a fresh virtual environment, after
 in ui/. PyInstaller does not cross-compile.
 """
 
+import json
+import platform
 import re
 import shutil
 import subprocess
 import sys
+import sysconfig
 from importlib import metadata
 from pathlib import Path
 
@@ -37,20 +40,121 @@ def install() -> list[str]:
     return re.findall(r"^([A-Za-z0-9_.-]+)==", pins.read_text(encoding="utf-8"), re.MULTILINE)
 
 
-def write_notices(names: list[str], target: Path) -> None:
-    """The licence of every Python package in the server, as each package words it."""
+LICENCE_FILE = re.compile(r"(UN)?LICEN[CS]E|COPYING|COPYRIGHT|NOTICE", re.IGNORECASE)
+
+
+def entry(name: str, version: str, licence: str, texts: list[Path], note: str = "") -> str:
+    head = f"\n{'=' * 72}\n{name} {version}\nLicence: {licence}\n{note}"
+    return "\n".join([head, *(t.read_text(encoding="utf-8", errors="replace") for t in texts)])
+
+
+def licence_files(folder: Path) -> list[Path]:
+    """Every licence file in a package, but not those of packages installed inside it."""
+    return sorted(
+        f
+        for f in folder.rglob("*")
+        if f.is_file()
+        and LICENCE_FILE.match(f.name)
+        and "node_modules" not in f.relative_to(folder).parts
+    )
+
+
+def python_notices(names: list[str]) -> list[str]:
     parts = ["Python packages shipped inside Arc, each under its own licence.\n"]
-    for name in sorted(names, key=str.lower):
+    # PyInstaller is a build tool, but its bootloader is the program that gets shipped.
+    for name in sorted([*names, "pyinstaller"], key=str.lower):
         try:
             dist = metadata.distribution(name)
         except metadata.PackageNotFoundError:
             continue  # only needed on another system
         info = dist.metadata
         licence = info.get("License-Expression") or info.get("License") or "see below"
-        parts.append(f"\n{'=' * 72}\n{info['Name']} {dist.version}\nLicence: {licence}\n")
-        for file in dist.files or []:
-            if re.match(r"(LICEN[CS]E|COPYING|NOTICE)", file.name, re.IGNORECASE):
-                parts.append(file.locate().read_text(encoding="utf-8", errors="replace"))
+        texts = [f.locate() for f in dist.files or [] if LICENCE_FILE.match(f.name)]
+        parts.append(entry(info["Name"], dist.version, licence, texts))
+    places = (Path(sys.base_prefix), Path(sysconfig.get_path("stdlib")))
+    own = [p / "LICENSE.txt" for p in places if (p / "LICENSE.txt").is_file()]
+    parts.append(entry("Python", platform.python_version(), "PSF-2.0", own[:1]))
+    return parts
+
+
+def javascript_notices(ui: Path) -> list[str]:
+    """The packages Vite puts into ui/dist: what package.json needs at run time, and what those need.
+
+    Left out: optional packages (pdf.js's Node canvas) and @types (no code).
+    """
+    lock = json.loads((ui / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+    parts = ["\n\nJavaScript packages and fonts shipped inside Arc's pages.\n"]
+    for path, info in sorted(lock.items()):
+        name = path.rpartition("node_modules/")[2]
+        if not path or info.get("dev") or info.get("optional") or name.startswith("@types/"):
+            continue
+        if not (ui / path).is_dir():
+            sys.exit(f"{path} is not installed: run `npm ci` in ui/ first")
+        licence = info.get("license", "NOT STATED")
+        parts.append(entry(name, info["version"], licence, licence_files(ui / path)))
+    # Vite is a build tool, but it writes a few lines of its own (preloading) into the pages.
+    vite = ui / "node_modules" / "vite" / "LICENSE.md"
+    if vite.is_file():
+        own = vite.read_text(encoding="utf-8").split("# Licenses of bundled dependencies")[0]
+        parts.append(entry("vite", "(helper code)", "MIT", [], own))
+    return parts
+
+
+def rust_notices(meta: dict) -> list[str]:
+    """The crates linked into the desktop program, from `cargo metadata` for this system.
+
+    Build-only dependencies and procedural macros run in the compiler and are not linked.
+    """
+    packages = {p["id"]: p for p in meta["packages"]}
+    nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
+    seen: set[str] = set()
+    todo = [meta["resolve"]["root"]]
+    while todo:
+        key = todo.pop()
+        if key in seen or any("proc-macro" in t["kind"] for t in packages[key]["targets"]):
+            continue
+        seen.add(key)
+        todo += [
+            d["pkg"]
+            for d in nodes[key]["deps"]
+            if any(k["kind"] is None for k in d["dep_kinds"])  # None is a normal dependency
+        ]
+    seen.discard(meta["resolve"]["root"])
+    parts = ["\n\nRust crates linked into the Arc desktop program.\n"]
+    for p in sorted((packages[k] for k in seen), key=lambda p: (p["name"], p["version"])):
+        texts = licence_files(Path(p["manifest_path"]).parent)
+        note = f"Source: https://crates.io/crates/{p['name']}/{p['version']}\n"
+        if not texts:
+            note += "The crate ships no licence file.\n"
+        licence = p.get("license") or ("see below" if p.get("license_file") else "NOT STATED")
+        parts.append(entry(p["name"], p["version"], licence, texts, note))
+    return parts
+
+
+def cargo_metadata() -> dict:
+    def out(*args: str) -> str:
+        return subprocess.run(args, check=True, capture_output=True, encoding="utf-8").stdout
+
+    host = re.search(r"^host: (.+)$", out("rustc", "-vV"), re.MULTILINE).group(1)
+    manifest = str(ROOT / "desktop" / "src-tauri" / "Cargo.toml")
+    return json.loads(
+        out(
+            "cargo",
+            "metadata",
+            "--format-version=1",
+            f"--filter-platform={host}",
+            f"--manifest-path={manifest}",
+        )
+    )
+
+
+def write_notices(names: list[str], target: Path) -> None:
+    """The licence of everything Arc ships: Python, JavaScript and Rust, as each package words it."""
+    parts = [
+        *python_notices(names),
+        *javascript_notices(ROOT / "ui"),
+        *rust_notices(cargo_metadata()),
+    ]
     target.write_text("\n".join(parts), encoding="utf-8")
 
 
@@ -75,6 +179,10 @@ def main() -> None:
         "--collect-data=control",
         "--collect-submodules=uvicorn",
         "--exclude-module=PySpice",
+        # On Linux and macOS these would pack GNU readline and gdbm (both GPL). The server reads
+        # no terminal, and `dbm` has other backends.
+        "--exclude-module=readline",
+        "--exclude-module=_gdbm",
         # Matplotlib picks its renderer by name when a figure is saved.
         "--hidden-import=matplotlib.backends.backend_svg",
         "--hidden-import=matplotlib.backends.backend_agg",
