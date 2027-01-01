@@ -5,6 +5,7 @@ from __future__ import annotations
 import cmath
 import math
 import random
+import threading
 
 import pytest
 
@@ -313,7 +314,7 @@ def test_bad_input_says_what_to_change(verb: str, args: dict, message: str, tmp_
     out = registry.call_tool(f"power_studio_{verb}", args)
     assert out["ok"] is False and message in out["error"], out
     if verb != "undo":
-        assert not (tmp_path / ".electrical-engineer").exists()
+        assert not list(tmp_path.rglob("ps-*.json"))
 
 
 def test_six_buses_at_most(tmp_path) -> None:
@@ -359,3 +360,20 @@ def test_routes(tmp_path) -> None:
     assert len(client.post(f"{base}/reset").json()["buses"]) == 5
     assert client.get(f"{base}/examples").json()["fields"]["mw"]["unit"] == "MW"
     assert client.get(f"{base}/state?session=a/b").status_code == 400
+
+
+def test_an_edit_made_while_another_is_saved_is_kept(tmp_path) -> None:
+    def load(bus: str, mw: float):
+        return lambda d: state.set_load(d, bus, mw=mw)
+
+    agent = threading.Thread(target=lambda: state.edit(None, load("b3", 4), author="agent", op="set_load", root=tmp_path))
+
+    def meanwhile(diagram):  # the student's edit has been read but not saved yet
+        agent.start()
+        agent.join(0.5)
+        load("b2", 3)(diagram)
+
+    state.edit(None, meanwhile, author="human", op="set_load", root=tmp_path)
+    agent.join(20)
+    loads = state.load_state(root=tmp_path)["loads"]
+    assert (loads["b2"]["mw"], loads["b3"]["mw"]) == (3, 4)

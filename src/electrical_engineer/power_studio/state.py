@@ -339,12 +339,13 @@ def edit(
 ) -> dict[str, Any]:
     """Apply ``change`` to the network and save it as one undo step."""
     sid = session_key(session_id)
-    diagram = copy.deepcopy(_ensure(sid, root, write=False)["diagram"])
-    change(diagram)
-    validate(diagram)  # may refuse: then nothing is written
-    _ensure(sid, root)
-    STORE.commit(sid, diagram, author=author, op=op, target=target, agent_hold_ms=4000, root=root)
-    return load_state(sid, root)
+    with STORE.lock(root):  # from reading to saving, so an edit made meanwhile is not lost
+        diagram = copy.deepcopy(_ensure(sid, root, write=False)["diagram"])
+        change(diagram)
+        validate(diagram)  # may refuse: then nothing is written
+        _ensure(sid, root)
+        STORE.commit(sid, diagram, author=author, op=op, target=target, agent_hold_ms=4000, root=root)
+        return load_state(sid, root)
 
 
 def replace_with(name: str, *, author: str, op: str, session_id: Any = None, root: Path | None = None) -> dict[str, Any]:
@@ -354,13 +355,15 @@ def replace_with(name: str, *, author: str, op: str, session_id: Any = None, roo
 
 def undo(*, author: str, session_id: Any = None, root: Path | None = None) -> dict[str, Any]:
     sid = session_key(session_id)
-    _ensure(sid, root)
-    STORE.undo(sid, author=author, root=root)
-    return load_state(sid, root)
+    with STORE.lock(root):
+        _ensure(sid, root)
+        STORE.undo(sid, author=author, root=root)
+        return load_state(sid, root)
 
 
 def redo(*, author: str, session_id: Any = None, root: Path | None = None) -> dict[str, Any]:
     sid = session_key(session_id)
-    _ensure(sid, root)
-    STORE.redo(sid, author=author, root=root)
-    return load_state(sid, root)
+    with STORE.lock(root):
+        _ensure(sid, root)
+        STORE.redo(sid, author=author, root=root)
+        return load_state(sid, root)
