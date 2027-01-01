@@ -23,7 +23,7 @@ def bridge_balance(
 ) -> dict:
     if r1 <= 0 or r2 <= 0 or r3 <= 0:
         raise ValueError("R1, R2, R3 must be positive")
-    if bridge == "wheatstone":
+    if bridge in ("wheatstone", "kelvin"):  # Kelvin with matched inner arms: the link cancels
         unknown = r2 * r3 / r1
         unit = "ohm"
     elif bridge == "maxwell":
@@ -34,6 +34,14 @@ def bridge_balance(
         unknown = lx
         unit = "H"
         return {"unknown": unknown, "unit": unit, "rx_ohm": rx, "lx_H": lx, "bridge": bridge}
+    elif bridge == "hay":  # C1 in series with R1, opposite the unknown
+        if c1 <= 0:
+            raise ValueError("hay bridge needs positive C1")
+        wc = _TWO_PI * f_hz * c1
+        den = 1 + (wc * r1) ** 2
+        lx = r2 * r3 * c1 / den
+        rx = r2 * r3 * r1 * wc**2 / den
+        return {"unknown": lx, "unit": "H", "rx_ohm": rx, "lx_H": lx, "bridge": bridge}
     elif bridge == "schering":
         if c2 <= 0 or r3 <= 0 or r4 <= 0:
             raise ValueError("schering bridge needs C2, R3, R4 positive")
@@ -51,7 +59,7 @@ def bridge_balance(
             "bridge": bridge,
         }
     else:
-        raise ValueError(f"bridge must be wheatstone, maxwell, or schering; got {bridge!r}")
+        raise ValueError(f"bridge must be wheatstone, kelvin, maxwell, hay or schering; got {bridge!r}")
     return {"unknown": unknown, "unit": unit, "bridge": bridge}
 
 
