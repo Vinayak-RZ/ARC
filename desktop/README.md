@@ -4,6 +4,8 @@ A Tauri window around the same local server as `electrical-engineer ui`. It adds
 
 ## Installers
 
+Steps for students, including the Windows warning, are in [INSTALL.md](INSTALL.md).
+
 The `desktop` workflow (`.github/workflows/desktop.yml`) builds one for Windows, macOS (Apple silicon and Intel) and Linux, and keeps them as files on the run. Nothing is published from there. A student needs no Python, Node or Rust: the installer carries the server, frozen with PyInstaller.
 
 | System | File | ngspice |
