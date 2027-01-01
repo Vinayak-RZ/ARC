@@ -101,6 +101,20 @@ jobs:
           python desktop/server/test_pdf.py "$env:RUNNER_TEMP\EEN-201"
           powershell -File desktop/e2e.ps1 -Folder "$env:RUNNER_TEMP\EEN-201" -Exe "$arc\arc-desktop.exe" -Shot "$env:RUNNER_TEMP\arc.png"
 
+      # The same picture as text, for anyone who can read the log but not download files.
+      - name: Screenshot in the log
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $png = "$env:RUNNER_TEMP\arc.png"
+          if (-not (Test-Path $png)) { exit 0 }
+          Add-Type -AssemblyName System.Drawing
+          $full = [System.Drawing.Image]::FromFile($png)
+          Write-Output "window: $($full.Width) x $($full.Height)"
+          $small = New-Object System.Drawing.Bitmap $full, ([int]($full.Width * 0.6)), ([int]($full.Height * 0.6))
+          $jpg = New-Object System.IO.MemoryStream
+          $small.Save($jpg, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+          Write-Output "SCREENSHOT $([Convert]::ToBase64String($jpg.ToArray()))"
       - uses: actions/upload-artifact@v4
         if: always() && runner.os == 'Windows'
         with:

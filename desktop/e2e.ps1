@@ -153,6 +153,14 @@ try {
     Write-Output 'desktop app: pass'
 }
 catch {
+    # What the page held when it failed: the PDF line, and what was selected.
+    try {
+        $line = Find-Element $Window $Type::Text 'A 24 V source*'
+        Write-Output "line element: $(if ($line) { $line.Current.Name } else { 'not found' })"
+        $c = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $Type::Document)
+        $picked = $Window.FindFirst($Down, $c).GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).GetSelection()
+        Write-Output "selected text: $(($picked | ForEach-Object { $_.GetText(-1) }) -join ' | ')"
+    } catch { Write-Output "could not read the page: $_" }
     if ($Shot -and $App -and -not $App.HasExited) { Save-Shot $Shot }
     throw
 }
