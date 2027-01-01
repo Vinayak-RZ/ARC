@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 
-from electrical_engineer.ui_server.hosted import Hosted, allowed_hosts
+from electrical_engineer.ui_server.hosted import Hosted, Turns, allowed_hosts
 
 HOST = "arc.test"
 
@@ -76,3 +78,29 @@ def test_host_names_come_from_the_setting_or_the_platform():
     assert allowed_hosts({"ARC_HOSTS": "a.org, B.org"}) == {"a.org", "b.org"}
     assert allowed_hosts({"FLY_APP_NAME": "arc"}) == {"arc.fly.dev"}
     assert allowed_hosts({}) == frozenset()
+
+
+def test_one_browser_cannot_take_every_turn():
+    async def run():
+        turns = Turns(total=3, each=2, waiting=4, wait_s=0.05)
+        async with (
+            turns.turn("a") as first,
+            turns.turn("a") as second,
+            turns.turn("a") as third,
+            turns.turn("b") as other,
+        ):
+            assert (first, second, third, other) == (True, True, False, True)
+        async with turns.turn("a") as again:
+            assert again
+        assert turns._theirs == {}
+
+    asyncio.run(run())
+
+
+def test_a_crowd_of_requests_from_one_browser_is_refused_at_once():
+    async def run():
+        turns = Turns(total=8, each=1, waiting=1, wait_s=30)
+        async with turns.turn("a"), asyncio.timeout(1), turns.turn("a") as extra:
+            assert extra is False
+
+    asyncio.run(run())

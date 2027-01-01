@@ -45,6 +45,15 @@ The disk must be writable by user `10001`. A new Docker volume already is.
 Each browser may make 300 changes a minute. One network address may start 600 new workspaces an
 hour, which leaves room for a campus that shares an address. Request bodies stop at 2 MB.
 
+One browser solves two things at a time and everyone together 24; the rest wait up to ten seconds and
+are then asked to try again. One simulation may run for 15 seconds.
+
+After the first deployment, look at the `X-Forwarded-For` header the server receives. Its last entry is
+taken as the visitor's address. If the platform adds a proxy of its own there, everyone seems to share
+one address and new visitors stop at 600 an hour.
+
+Allow about 200 MB of memory for the 128 visitors whose apps are kept ready, on top of the solvers.
+
 These are not a defence against a determined flood. For that, put the site behind the platform's or
 a CDN's protection.
 

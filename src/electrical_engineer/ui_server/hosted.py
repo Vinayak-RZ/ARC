@@ -18,11 +18,14 @@ import secrets
 import shutil
 import time
 from collections import OrderedDict, deque
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse, PlainTextResponse
 
+from electrical_engineer.circuit import import_run
+from electrical_engineer.engines import spice_runner
 from electrical_engineer.paths import install_root
 from electrical_engineer.runner.runs import VISITOR_ROOT
 from electrical_engineer.ui_server.app import create_app
@@ -32,7 +35,14 @@ _LOG = logging.getLogger(__name__)
 COOKIE = "arc_visitor"
 _ID = re.compile(r"[0-9a-f]{32}")
 _BODY_MAX = 2 * 1024 * 1024
-_APPS_KEPT = 512
+_APPS_KEPT = 128  # each takes about 1.4 MB
+# Changes are where the solving happens. They share 40 threads with every page that only reads,
+# so they get fewer than that in all, and one browser gets very few.
+_AT_ONCE = 24
+_AT_ONCE_EACH = 2
+_WAITING_EACH = 8
+_WAIT_S = 10.0
+_SIMULATION_S = 15
 _SHARED_FOLDERS = ("knowledge", "eval")  # read by the app, looked for beside the saved work
 _NOT_ONLINE = ("/api/rag/upload", "/api/rag/tag", "/api/runs/samples")
 
@@ -55,6 +65,42 @@ class Window:
             return False
         q.append(now)
         return True
+
+
+class Turns:
+    """Who may solve now. A browser waits its own turn first, so it holds no shared place meanwhile."""
+
+    def __init__(self, total: int, each: int, waiting: int, wait_s: float) -> None:
+        self.each, self.waiting, self.wait_s = each, waiting, wait_s
+        self._all = asyncio.Semaphore(total)
+        self._theirs: dict[str, tuple[asyncio.Semaphore, int]] = {}
+
+    @asynccontextmanager
+    async def turn(self, visitor: str):
+        """Yields False when the wait would be too long."""
+        mine, count = self._theirs.get(visitor) or (asyncio.Semaphore(self.each), 0)
+        if count >= self.waiting:
+            yield False
+            return
+        self._theirs[visitor] = (mine, count + 1)
+        taken: list[asyncio.Semaphore] = []
+        try:
+            try:
+                async with asyncio.timeout(self.wait_s):
+                    for gate in (mine, self._all):
+                        await gate.acquire()
+                        taken.append(gate)
+            except TimeoutError:
+                pass
+            yield len(taken) == 2
+        finally:
+            for gate in taken:
+                gate.release()
+            mine, count = self._theirs[visitor]
+            if count <= 1:
+                del self._theirs[visitor]
+            else:
+                self._theirs[visitor] = (mine, count - 1)
 
 
 def _folder_size(folder: Path) -> int:
@@ -90,6 +136,7 @@ class Hosted:
         # the making of new folders is counted for each address.
         self.writes = Window(writes_per_minute, 60)
         self.arrivals = Window(new_visitors_per_hour, 3600)
+        self.turns = Turns(_AT_ONCE, _AT_ONCE_EACH, _WAITING_EACH, _WAIT_S)
         self._apps: OrderedDict[str, object] = OrderedDict()
         self._sizes: dict[str, tuple[float, int]] = {}
         self._shared = create_app(self._make_folder(data.resolve() / "shared"), hosts=hosts)
@@ -154,10 +201,12 @@ class Hosted:
                 # Every open studio page waits on a thread of this pool; the default is very small.
                 asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=512))
                 task = asyncio.create_task(self._clean_up())
+                warm = asyncio.get_running_loop().run_in_executor(None, _load_solvers)
                 await send({"type": "lifespan.startup.complete"})
             elif message["type"] == "lifespan.shutdown":
                 if task:
                     task.cancel()
+                    await warm
                 await send({"type": "lifespan.shutdown.complete"})
                 return
 
@@ -217,11 +266,34 @@ class Hosted:
         if not known or path == "/":
             send = _with_cookie(send, visitor, self.keep_seconds, https)
 
+        if not writing:
+            await self._serve(visitor, folder, scope, receive, send)
+            return
+        async with self.turns.turn(visitor) as mine:
+            if mine:
+                await self._serve(visitor, folder, scope, receive, send)
+            else:
+                busy = JSONResponse({"error": "Arc is busy. Try again in a moment."}, status_code=503, headers={"Retry-After": "5"})
+                await busy(scope, receive, send)
+
+    async def _serve(self, visitor: str, folder: Path, scope, receive, send) -> None:
         token = VISITOR_ROOT.set(folder)
         try:
             await self._app_for(visitor, folder)(scope, receive, send)
         finally:
             VISITOR_ROOT.reset(token)
+
+
+def _load_solvers() -> None:
+    """The slow libraries, loaded before the first student needs them."""
+    import control  # noqa: F401
+    import matplotlib.pyplot  # noqa: F401
+    import scipy.integrate
+    import scipy.signal  # noqa: F401
+
+
+def shorten_simulations() -> None:
+    import_run.TIMEOUT_S = spice_runner.TIMEOUT_S = _SIMULATION_S
 
 
 def _cookie(headers: Headers) -> str:
@@ -274,6 +346,7 @@ def main() -> None:
     if not hosts:
         raise SystemExit("Set ARC_HOSTS to the web address students will use, for example arc.example.org")
     os.environ["EE_NO_SEED"] = "1"  # no sample runs in every new visitor's folder
+    shorten_simulations()
     app = Hosted(
         Path(os.environ.get("ARC_DATA", "arc-data")),
         hosts,
