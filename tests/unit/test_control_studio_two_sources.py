@@ -102,7 +102,7 @@ def test_blocks_with_the_same_name_are_told_apart(tmp_path: Path) -> None:
     # A load path with no linear model cannot be added; the reference's own answer stands.
     out = simulate(_with_load(_D, ("z", "zoh", {})), run_dir=tmp_path, plots=False)
     assert out["y_ss"] == pytest.approx(1.6) and out["unchecked"] is True
-    assert out["unchecked_reasons"][0].startswith("only the response to Step (r) is shown, not Step (d): block Zoh ")
+    assert out["unchecked_reasons"][0] == "only the response to Step (r) is shown, not Step (d): Arc has no linear model for Zoh"
 
 
 def test_a_model_from_meta_has_one_input(tmp_path: Path) -> None:
@@ -110,4 +110,55 @@ def test_a_model_from_meta_has_one_input(tmp_path: Path) -> None:
     d["blocks"] = [{**b, "type": "zoh"} if b["id"] == "g" else b for b in d["blocks"]]
     d["meta"] = {"num": [1.0], "den": [1.0, 1.0]}
     reasons = simulate(d, run_dir=tmp_path, plots=False)["unchecked_reasons"]
-    assert "only the response to Step (r) is shown, not Step (d): the model in meta has one input" in reasons
+    assert reasons == [
+        "Arc has no linear model for Zoh, so the numbers come from the model saved with this diagram, not from the blocks",
+        "only the response to Step (r) is shown, not Step (d): the model saved with this diagram has one input",
+    ]
+
+
+@pytest.mark.parametrize(
+    "between",
+    [
+        ("h", "transfer_function", {"tf": "garbage"}),
+        ("h", "transfer_function", {"tf": "1/0"}),
+        ("h", "transfer_function", {"tf": "1/(s"}),
+        ("h", "lag", {"tau": "abc"}),
+        None,  # the load's own amplitude
+    ],
+)
+def test_a_bad_value_on_the_load_path_is_named(tmp_path: Path, between) -> None:
+    d = _with_load(_D, between) if between else _with_load(("d", "step", {"amplitude": "abc"}))
+    out = simulate(d, run_dir=tmp_path, plots=False)
+    assert out["ok"] is True and out["y_ss"] == pytest.approx(1.6)
+    (reason,) = out["unchecked_reasons"]
+    assert reason.startswith("only the response to Step (r) is shown, not Step (d): ")
+    assert reason.endswith(" has a value Arc cannot read")
+
+
+def test_the_order_of_the_blocks_does_not_pick_the_setpoint(tmp_path: Path) -> None:
+    d = _with_load()
+    swapped = {**d, "blocks": sorted(d["blocks"], key=lambda b: b["id"] != "d")}  # the load listed first
+    one, two = (simulate(x, run_dir=tmp_path, t_final=10.0, plots=False) for x in (d, swapped))
+    assert two["step_series"]["y"] == one["step_series"]["y"]
+    assert two["step_series"]["setpoint"] == one["step_series"]["setpoint"] == 2.0
+    assert two["error_constants"]["ess_step"] == one["error_constants"]["ess_step"] == pytest.approx(1.0)
+    assert two["unchecked_reasons"] == []
+
+
+def test_two_sources_into_the_same_sum_have_no_single_setpoint(tmp_path: Path) -> None:
+    # Y = 4 (R + D - Y)/(s+1), so Y = 4 (R + D)/(s+5): final value 4 * 5 / 5 = 4.
+    d = _one_source()
+    d["blocks"] = [{**b, "params": {"signs": "+-+"}} if b["id"] == "e" else b for b in d["blocks"]]
+    d["blocks"].append({"id": "d", "type": "step", "params": {"amplitude": 3.0}})
+    d["wires"].append({"id": "a", "from": "d:out", "to": "e:in3"})
+    out = simulate(d, run_dir=tmp_path, plots=False)
+    assert out["y_ss"] == pytest.approx(4.0)
+    assert out["step_series"]["setpoint"] is None and out["error_constants"]["ess_step"] is None
+    assert out["unchecked_reasons"] == ["Arc cannot tell which source is the setpoint, so no setpoint error is shown"]
+
+
+def test_an_unwired_source_is_not_named(tmp_path: Path) -> None:
+    d = _with_load(_D, ("z", "zoh", {}))
+    d["blocks"].insert(0, {"id": "x", "type": "step", "params": {}, "label": "Spare"})
+    (reason,) = simulate(d, run_dir=tmp_path, plots=False)["unchecked_reasons"]
+    assert reason == "only the response to Step (r) is shown, not Step (d): Arc has no linear model for Zoh"

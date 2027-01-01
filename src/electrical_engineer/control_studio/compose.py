@@ -82,7 +82,9 @@ def _block_tf(block: dict[str, Any], name: str = ""):
         return control.tf(num, den)
     if btype == "state_space" and "A" in p and "B" in p and "C" in p and "D" in p:
         return control.tf(control.ss(p["A"], p["B"], p["C"], p["D"]))
-    raise StudioError(f"block {name or block['id']} ({btype}) has no linear model, so this diagram cannot be reduced")
+    error = StudioError(f"block {name or block['id']} ({btype}) has no linear model, so this diagram cannot be reduced")
+    error.plain = f"Arc has no linear model for {name or block['id']}"  # what the page says: no type names
+    raise error
 
 
 def _input_sign(block: dict[str, Any], port: str, name: str) -> float:
@@ -108,6 +110,30 @@ def _reach(starts: list[str], edges: dict[str, list[str]]) -> dict[str, str | No
                 parent[nxt] = cur
                 queue.append(nxt)
     return parent
+
+
+def _setpoint_sources(
+    sources: list[str],
+    by_id: dict[str, dict[str, Any]],
+    succ: dict[str, list[str]],
+    inputs: dict[str, list[tuple[str, str]]],
+) -> list[str]:
+    """The sources that enter the loop at a sum where a signal from the loop is subtracted.
+
+    A disturbance is added further round the loop, so it does not; block order plays no part.
+    """
+    looped = {b for b in by_id if b in _reach(succ.get(b, []), succ)}
+    outside = {b: after for b, after in succ.items() if b not in looped}  # stop where the loop starts
+
+    def closes(bid: str) -> bool:
+        try:
+            return by_id[bid]["type"] == "sum" and any(
+                src in looped and _input_sign(by_id[bid], port, bid) < 0 for port, src in inputs.get(bid, [])
+            )
+        except StudioError:  # a wire on a port with no sign: the reduction reports it
+            return False
+
+    return [s for s in sources if any(b in looped and closes(b) for b in _reach([s], outside))]
 
 
 def _det(rows: list[dict[int, Any]]):
@@ -155,7 +181,8 @@ def reduce_diagram(diagram: dict[str, Any], source: str | None = None) -> dict[s
     Its determinant is the characteristic polynomial of the whole diagram (every inner loop, no
     cancellation), and Cramer's rule gives the output. The answer does not depend on wire order.
 
-    The answer is for one source (``source``, or the first one) with every other source at zero.
+    The answer is for one source with every other source at zero: ``source``, or else the setpoint
+    (the first drawn if the wiring does not single one out).
     """
     diagram = parse_diagram(diagram)
     by_id = {b["id"]: b for b in diagram["blocks"]}
@@ -177,6 +204,10 @@ def reduce_diagram(diagram: dict[str, Any], source: str | None = None) -> dict[s
     output = shown[0]
     upstream = _reach([output], pred)
     sources = [b["id"] for b in diagram["blocks"] if b["type"] in SOURCE_TYPES and b["id"] in upstream]
+    setpoints = sources
+    if len(sources) > 1:
+        setpoints = _setpoint_sources(sources, by_id, succ, inputs)
+        sources = setpoints + [s for s in sources if s not in setpoints]
     entry = [source] if source else sources[:1]
     names = _names(diagram)
     if not any(b["type"] in SOURCE_TYPES for b in diagram["blocks"]):
@@ -193,7 +224,14 @@ def reduce_diagram(diagram: dict[str, Any], source: str | None = None) -> dict[s
         block = by_id[bid]
         if block["type"] == "saturation":
             reasons.append(f"{names[bid]} is treated as gain 1: valid only while its input stays inside the limits")
-        sys = _block_tf(block, names[bid])
+        try:
+            sys = _block_tf(block, names[bid])
+        except StudioError:
+            raise
+        except (ValueError, TypeError) as exc:
+            if source is None:
+                raise
+            raise StudioError(f"{names[bid]} has a value Arc cannot read") from exc
         num, den = sys.num[0][0], sys.den[0][0]
         row = {col[bid]: den}
         ref = np.array([0.0]) if sources else num * float(bid == entry[0])
@@ -244,6 +282,7 @@ def reduce_diagram(diagram: dict[str, Any], source: str | None = None) -> dict[s
         "feedback": feedback,
         "source": by_id[entry[0]] if sources else None,
         "sources": sources,
+        "has_setpoint": len(setpoints) == 1,
         "output": output,
         "unchecked_reasons": reasons,
     }
@@ -261,11 +300,14 @@ def compose_closed_loop(diagram: dict[str, Any]):
         return control.tf(r["num"], r["den"]), {"mode": mode, **{k: r[k] for k in keys}}
     except StudioError as exc:
         # A model stated in meta still answers, but nothing ties it to the blocks on the canvas.
-        reasons = [f"{exc}; the model in meta is used instead of the blocks"] if diagram["blocks"] else []
+        why = getattr(exc, "plain", exc)
+        saved = f"{why}, so the numbers come from the model saved with this diagram, not from the blocks"
+        reasons = [saved] if diagram["blocks"] else []
         meta = diagram["meta"]
         source = next((b for b in diagram["blocks"] if b["type"] in SOURCE_TYPES), None)
-        if sum(b["type"] in SOURCE_TYPES for b in diagram["blocks"]) > 1:
-            reasons.append(only_first_source(diagram, "the model in meta has one input"))
+        drawn = [b["id"] for b in diagram["blocks"] if b["type"] in SOURCE_TYPES]
+        if len(drawn) > 1:
+            reasons.append(only_first_source(diagram, drawn, "the model saved with this diagram has one input"))
         if isinstance(meta.get("unity_feedback"), dict):
             legacy = meta["unity_feedback"]
             sys, meta_c = compose_plant(legacy)
@@ -304,11 +346,10 @@ def other_source_responses(diagram: dict[str, Any]) -> tuple[list[tuple[dict[str
     return responses, reasons
 
 
-def only_first_source(diagram: dict[str, Any], why: str) -> str:
+def only_first_source(diagram: dict[str, Any], sources: list[str], why: str) -> str:
     """The reason shown when the response to the other sources cannot be added to the first one's."""
-    diagram = parse_diagram(diagram)
-    names = _names(diagram)
-    first, *rest = [names[b["id"]] for b in diagram["blocks"] if b["type"] in SOURCE_TYPES]
+    names = _names(parse_diagram(diagram))
+    first, *rest = [names[s] for s in sources]
     return f"only the response to {first} is shown, not {', '.join(rest)}: {why}"
 
 

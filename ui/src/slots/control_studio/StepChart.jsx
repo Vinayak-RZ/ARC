@@ -108,7 +108,7 @@ export function StepChart({ data, margins, onWindowChange, windowS, headActions 
     const t0 = t[0];
     const t1 = t[t.length - 1];
     let ymin = Math.min(0, ...y);
-    let ymax = Math.max(...y, setpoint);
+    let ymax = Math.max(...y, setpoint ?? y[0]);
     if (ymax <= ymin) ymax = ymin + 1;
     // Headroom above the peak; the same relative room below when the response goes negative.
     const top = ymax > 0 ? ymax * 1.15 : ymax + (ymax - ymin) * 0.15;
@@ -151,7 +151,7 @@ export function StepChart({ data, margins, onWindowChange, windowS, headActions 
   // On-plot labels, placed one at a time; each one that would collide with an earlier one is dropped.
   const placed = [];
   const setLabel = { x: w - m.r - 2, y: spY - 6, text: "Setpoint", anchor: "end" };
-  placed.push(labelRect(setLabel.x, setLabel.y, setLabel.text, "end"));
+  if (setpoint != null) placed.push(labelRect(setLabel.x, setLabel.y, setLabel.text, "end"));
   let settleLabel = null;
   if (settleX != null) {
     const right = settleX < w - m.r - 56;
@@ -278,10 +278,14 @@ export function StepChart({ data, margins, onWindowChange, windowS, headActions 
               <title>±2% of the final value</title>
             </rect>
           ) : null}
-          <line x1={m.l} x2={w - m.r} y1={spY} y2={spY} className="studio-step-setpoint" strokeDasharray="4 4" />
-          <text x={setLabel.x} y={setLabel.y} className="studio-step-ref-label" textAnchor="end">
-            {setLabel.text}
-          </text>
+          {setpoint != null ? (
+            <>
+              <line x1={m.l} x2={w - m.r} y1={spY} y2={spY} className="studio-step-setpoint" strokeDasharray="4 4" />
+              <text x={setLabel.x} y={setLabel.y} className="studio-step-ref-label" textAnchor="end">
+                {setLabel.text}
+              </text>
+            </>
+          ) : null}
           {offTarget ? <line x1={m.l} x2={w - m.r} y1={ypx(yss)} y2={ypx(yss)} className="studio-step-final" /> : null}
           {settleX != null ? (
             <>
