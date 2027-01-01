@@ -9,6 +9,8 @@ from starlette.testclient import TestClient
 from electrical_engineer.ui_server.hosted import Hosted
 from electrical_engineer.ui_server.shared_store import Redis, SharedStore
 
+pytestmark = pytest.mark.usefixtures("folder_links")
+
 HOST = "arc.test"
 
 

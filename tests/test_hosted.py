@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 
 from electrical_engineer.ui_server.hosted import Hosted, Turns, allowed_hosts
 
+pytestmark = pytest.mark.usefixtures("folder_links")
+
 HOST = "arc.test"
 
 
