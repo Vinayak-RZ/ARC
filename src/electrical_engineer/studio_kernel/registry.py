@@ -34,6 +34,7 @@ STUDIO_MODULES: tuple[str, ...] = (
     "electrical_engineer.digital_studio.mcp_tools",
     "electrical_engineer.signals_studio.mcp_tools",
     "electrical_engineer.machines_studio.mcp_tools",
+    "electrical_engineer.power_studio.mcp_tools",
     "electrical_engineer.circuit.mcp_tools",
     "electrical_engineer.studio_kernel.mcp_tools",
     "electrical_engineer.collab.mcp_tools",
