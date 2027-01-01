@@ -15,5 +15,7 @@ const pdfjsAssets = {
 
 export default defineConfig({
   plugins: [react(), pdfjsAssets],
+  // motor.html is the poster challenge: its own small page, so a phone gets it at once.
+  build: { rollupOptions: { input: { main: "index.html", motor: "motor.html" } } },
   server: { host: "127.0.0.1", port: 5173 },
 });
