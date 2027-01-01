@@ -52,8 +52,8 @@ def _starts_plot(data: bytes) -> bool:
     return not data.strip(b"\0\r\n \t") or data.startswith((b"Title:", b"T\0i\0t\0l\0e\0:\0"))
 
 
-def read_raw(data: bytes) -> list[RawPlot]:
-    """Every plot in the file, in order."""
+def read_raw(data: bytes, *, partial: bool = False) -> list[RawPlot]:
+    """Every plot in the file, in order. ``partial``: the program was stopped while writing the last one."""
     plots: list[RawPlot] = []
     while data.strip(b"\0\r\n \t"):
         wide = data[1:2] == b"\0"
@@ -76,6 +76,10 @@ def read_raw(data: bytes) -> list[RawPlot]:
         is_complex = "complex" in flags
         newline = data.find("\n".encode(encoding), at + 2)
         body = data[newline + (2 if wide else 1) :] if newline >= 0 else b""
+        if partial and mark == "\nBinary:" and (n_points == 0 or len(body) < n_points * n_vars * (16 if is_complex else 8)):
+            # ngspice writes 64-bit numbers and fills in the count of points only when it is done.
+            n_points = min(len(body) // (n_vars * (16 if is_complex else 8)), MAX_VALUES // n_vars)
+            body = body[: n_points * n_vars * (16 if is_complex else 8)]
         if mark == "\nBinary:":
             table, used = _binary(body, n_vars, n_points, is_complex)
             data = body[used:]

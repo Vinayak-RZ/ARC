@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
@@ -17,6 +17,7 @@ from electrical_engineer.control_studio import simulate as simulate_mod
 from electrical_engineer.control_studio.library import PALETTE, PALETTE_GROUPS
 from electrical_engineer.control_studio.schema import StudioError, parse_diagram
 from electrical_engineer.control_studio.validate import validate
+from electrical_engineer.engines.spice_process import Turns
 from electrical_engineer.runner.runs import UnsafePathError, safe_join
 from electrical_engineer.ui_server.studio_events import sse_stream
 
@@ -281,8 +282,32 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         settled = f" · Settling (2%) {settling:.2f} ms" if settling else ""
         return f"No overshoot · Final value {final:.2f} V{settled}"
 
+    def _for_drawing(sim: dict) -> list | None:
+        """The curve thinned for drawing, in the run itself too. Measure first: this drops samples."""
+        from electrical_engineer.engines.spice_runner import _downsample_series
+
+        trace = sim.get("trace") or {}
+        if trace.get("vc_trace_ms"):
+            trace["vc_trace_ms"] = _downsample_series(trace["vc_trace_ms"], max_points=4000)
+        return trace.get("vc_trace_ms")
+
+    turns = Turns()
+
     @app.post("/api/circuit-sandbox/simulate")
     async def circuit_sandbox_simulate(request: Request) -> dict:
+        """``key`` names the circuit on the page. A newer request with the same key stops the older one."""
+        body = await request.json()
+        key = body.get("key") if isinstance(body, dict) else None
+
+        def work() -> dict:
+            with turns.turn(str(key)[:100] if key else None) as overtaken:
+                if overtaken.is_set():
+                    return JSONResponse({"ok": False, "overtaken": True, "error": "A newer change took over."})
+                return _circuit_sandbox_run(body, overtaken)
+
+        return await run_in_threadpool(work)
+
+    def _circuit_sandbox_run(body: dict, overtaken: Event) -> dict:
         import tempfile
 
         from electrical_engineer.circuit.graph import (
@@ -295,7 +320,6 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         from electrical_engineer.circuit.simulate_graph import simulate_graph, studio_probe
         from electrical_engineer.engines.rlc_transient import solve_from_problem
 
-        body = await request.json()
         graph = body.get("graph") if isinstance(body, dict) else {}
         if not graph:
             return JSONResponse({"ok": False, "error": "Missing circuit graph"}, status_code=400)
@@ -303,6 +327,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             parsed = parse_graph(graph if isinstance(graph, dict) else {})
         except GraphError as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        once = {"one_run": True, "overtaken": overtaken}
         port_errs = graph_port_errors(parsed)
         if port_errs:
             return JSONResponse({"ok": False, "error": "; ".join(port_errs[:3])}, status_code=400)
@@ -332,7 +357,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
             if analysis == "tran":
                 gen_problem["derive_metric"] = "Vc_peak" if probe_label == "V(c)" else "peak"
             with tempfile.TemporaryDirectory() as tmp:
-                sim = simulate_graph(parsed, gen_problem, run_dir=Path(tmp))
+                sim = simulate_graph(parsed, {**gen_problem, **once}, run_dir=Path(tmp))
             if not sim.get("ok") and sim.get("skipped"):
                 return JSONResponse(
                     {"ok": False, "error": sim.get("reason") or "ngspice not available", "skipped": True},
@@ -350,6 +375,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
                 )
             named = extract_sandbox_traces(parsed, sim.get("vectors") or {}, cap_probe=probe)
             measured = _circuit_measurements(sim, probe_label)
+            _for_drawing(sim)
             backend = sim.get("tool") or (sim.get("simulator") or {}).get("backend")
             return {
                 "ok": True,
@@ -389,7 +415,7 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         # Match the Circuit Studio 0–20 ms chart window with real ngspice samples.
         problem["t_stop"] = min(0.1, max(settling_est * 2.5, float(problem["t_s"]) * 5.0, 0.02))
         with tempfile.TemporaryDirectory() as tmp:
-            sim = simulate_graph(parsed, problem, run_dir=Path(tmp))
+            sim = simulate_graph(parsed, {**problem, **once}, run_dir=Path(tmp))
         if not sim.get("ok") and sim.get("skipped"):
             return JSONResponse(
                 {"ok": False, "error": sim.get("reason") or "ngspice not available", "skipped": True},
@@ -409,6 +435,8 @@ def register_studio_routes(app: FastAPI, *, root: Path) -> None:
         if sim_trace.get("vc_trace_ms"):
             trace = {**trace, "vc_trace_ms": sim_trace["vc_trace_ms"]}
         measured = _circuit_measurements(sim, probe_label)
+        if _for_drawing(sim):
+            trace = {**trace, "vc_trace_ms": _for_drawing(sim)}
         peak = float(measured["vc_peak_v"])
         trace = {**trace, "Vc_peak_V": peak}
         backend = sim.get("tool") or (sim.get("simulator") or {}).get("backend")

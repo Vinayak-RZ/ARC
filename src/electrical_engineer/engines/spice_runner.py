@@ -6,9 +6,14 @@ import math
 import re
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
+from electrical_engineer.engines import spice_process
+from electrical_engineer.engines.ltspice_runner import _probe as raw_probe
 from electrical_engineer.engines.ltspice_runner import ltspice_executable, run_ltspice_netlist
 from electrical_engineer.engines.spice_input import SpiceInputError, check_probe, clean_deck
 from electrical_engineer.programs import find_program
@@ -310,16 +315,27 @@ def _downsample_series(
     *,
     max_points: int = 800,
 ) -> list[tuple[float, float]]:
-    """Stride downsample while keeping the peak sample."""
+    """Fewer points for drawing: the lowest and the highest sample of each slice of time.
+
+    Skipping samples instead would draw a fast ringing as a slow one and cut off its peaks.
+    """
     if len(series) <= max_points:
         return series
-    peak_i = max(range(len(series)), key=lambda i: series[i][1])
-    step = max(1, len(series) // max_points)
-    kept = {i for i in range(0, len(series), step)}
-    kept.add(peak_i)
-    kept.add(0)
-    kept.add(len(series) - 1)
-    return [series[i] for i in sorted(kept)]
+    times, values = np.array(series, dtype=float).T
+    return [series[i] for i in min_max_rows(times, values, max_points)]
+
+
+def min_max_rows(x: np.ndarray, y: np.ndarray, max_points: int) -> list[int]:
+    """Rows to keep: both ends, and where ``y`` is lowest and highest in each equal slice of ``x``."""
+    slices = max(1, (max_points - 2) // 2)
+    edges = np.searchsorted(x, np.linspace(x[0], x[-1], slices + 1)[1:-1])
+    starts = np.unique(np.concatenate([[0], edges[edges < len(x)]]))
+    ends = np.append(starts[1:], len(x))
+    keep = {0, len(x) - 1}
+    for a, b in zip(starts.tolist(), ends.tolist(), strict=True):
+        part = y[a:b]
+        keep |= {a + int(np.argmin(part)), a + int(np.argmax(part))}
+    return sorted(keep)
 
 
 def _refine_peak_time(series: list[tuple[float, float]], idx: int) -> float:
@@ -515,7 +531,51 @@ _STEP_HALVINGS = 4
 def _measure_tran(
     output: str, metric: str, t_s: float | None, stop: float
 ) -> tuple[float, list[tuple[float, float]]] | str:
-    series = _parse_tran_all_vectors(output).get("_arc_out") or []
+    return _measure_series(_parse_tran_all_vectors(output).get("_arc_out") or [], metric, t_s, stop)
+
+
+def _one_tran(
+    cir: str, plan: dict[str, Any], probe: str, overtaken: threading.Event | None
+) -> dict[str, list[tuple[float, float]]] | str:
+    """Every vector of a single run with a fine step, the probe as ``_arc_out``, or what went wrong.
+
+    Read from ngspice's binary file: printing tables of numbers takes longer than solving.
+    """
+    dt = plan["step"] / 2.0
+    text = cir.rstrip()
+    if text.lower().endswith(".end"):
+        text = text[:-4].rstrip()
+    text = _without_card(text, "tran")
+    text += f"\n.options reltol=2.5e-5\n.tran {dt:g} {plan['stop']!r} 0 {dt:g}{' uic' if plan['uic'] else ''}\n.end\n"
+    exe = _ngspice_executable()
+    assert exe is not None
+    got = spice_process.run_decks(exe, [text], seconds=TIMEOUT_S, overtaken=overtaken)
+    if got.stopped:
+        reason = {
+            "overtaken": "A newer change to this circuit took over.",
+            "time": f"The simulation was stopped after {TIMEOUT_S} s. Ask for a shorter time.",
+            "size": "The simulation made more points than Arc keeps. Ask for a shorter time.",
+        }
+        return reason[got.stopped]
+    error = got.error or _ngspice_error(got.log, "tran")
+    if error:
+        return error
+    plot = next((p for p in got.plots[0] if p.kinds[0] == "time"), None)
+    column = None if plot is None else raw_probe(plot, probe)
+    if plot is None or column is None:
+        return f"ngspice has no result for {probe}. Check the name of the node."
+    _, first = np.unique(plot.data[:, 0], return_index=True)
+    times = plot.data[first, 0].tolist()
+    names = {n: re.sub(r"^i\((.+)\)$", r"\1#branch", n.lower()) for n in plot.names[1:]}
+    vectors = {
+        names[n]: list(zip(times, plot.data[first, i].tolist(), strict=True)) for i, n in enumerate(plot.names) if i
+    }
+    return {**vectors, "_arc_out": list(zip(times, column[first].tolist(), strict=True))}
+
+
+def _measure_series(
+    series: list[tuple[float, float]], metric: str, t_s: float | None, stop: float
+) -> tuple[float, list[tuple[float, float]]] | str:
     if not series:
         return "missing"
     if series[-1][0] < stop * (1 - 1e-6):
@@ -542,6 +602,9 @@ def run_spice_netlist(
 
     The value is always the requested probe's own. Anything else (no such node, a run that stopped
     early, a time step that changes the answer) comes back as ``ok: False`` with the reason.
+
+    A transient is run again with half the time step until two answers agree. ``one_run`` in the
+    problem skips that for a page that follows every change; the result then says it is unchecked.
     """
 
     def failed(error: str, **more: Any) -> dict[str, Any]:
@@ -609,15 +672,33 @@ def run_spice_netlist(
         return failed(f"ngspice has no result for {probe}. Check the name of the node.", detail=output[-500:])
 
     unit = _probe_unit(probe)
-    output, error = _run_ngspice(body)
-    error = error or _ngspice_error(output, analysis)
-    if error:
-        return failed(error, detail=output[-500:])
+    vectors: dict[str, list[tuple[float, float]]] = {}
+    one_run = plan is not None and bool(problem.get("one_run")) and ".control" not in cir_body.lower()
+    if one_run:
+        assert plan is not None
+        got = _one_tran(cir_body, plan, probe, problem.get("overtaken"))
+        if isinstance(got, str):
+            return failed(got)
+        vectors = got
+        output = ""
+    else:
+        output, error = _run_ngspice(body)
+        error = error or _ngspice_error(output, analysis)
+        if error:
+            return failed(error, detail=output[-500:])
     out: dict[str, Any] = {"ok": True, "tool": "ngspice", "unchecked": False, "value": None, "probe": probe, "unit": unit}
     if plan is None:
         out["value"] = _parse_print_voltage(output, "_arc_out")
         if out["value"] is None:
             return missing(output)
+    elif one_run:
+        measured = _measure_series(vectors["_arc_out"], metric, t_s, plan["stop"])
+        if isinstance(measured, str):
+            return failed(measured)
+        out["value"], series = measured
+        out["time_step_s"] = plan["step"] / 2.0
+        out["unchecked"] = True
+        out["unchecked_reason"] = "One run, so that the page can follow each change. No second run tested the time step."
     else:
         found = _measure_tran(output, metric, t_s, plan["stop"])
         step = plan["step"]
@@ -646,7 +727,9 @@ def run_spice_netlist(
             return failed("The answer keeps changing as the time step gets smaller. Try a shorter time.")
         assert not isinstance(found, str)
         out["value"], series = found
+        vectors = _parse_tran_all_vectors(output)
         out["time_step_s"] = step
+    if plan is not None:
         if metric not in _PEAK_METRICS | _FINAL_METRICS:
             out["at_s"] = plan["stop"] if t_s is None else t_s
         if plan["from_rest"]:
@@ -672,7 +755,7 @@ def run_spice_netlist(
     out["trace"] = trace
     out["vectors"] = {
         name: [[t * 1000.0, v] for t, v in _downsample_series(rows)]
-        for name, rows in _parse_tran_all_vectors(output).items()
+        for name, rows in vectors.items()
         if name != "_arc_out"
     }
     return out

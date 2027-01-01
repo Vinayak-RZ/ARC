@@ -90,3 +90,25 @@ def test_slow_circuit_has_no_final_value_yet(simulate) -> None:
 def test_rc_settling_time(simulate) -> None:
     m = simulate(rc_lowpass_graph(5, 1000, 1e-6))["measurements"]
     assert m["settling_2pct_ms"] == pytest.approx(math.log(50), abs=0.01)
+
+
+def test_one_change_is_one_run(simulate, monkeypatch) -> None:
+    from electrical_engineer.engines import spice_process
+
+    started = []
+    real = spice_process.run_decks
+    monkeypatch.setattr(spice_process, "run_decks", lambda *a, **k: started.append(1) or real(*a, **k))
+    monkeypatch.setattr(sr, "_run_ngspice", lambda deck: pytest.fail("a second run"))
+    body = simulate(rc_lowpass_graph(5, 1000, 1e-6))
+    assert body["ok"] and len(started) == 1
+    assert body["sim"]["unchecked"] and "One run" in body["sim"]["unchecked_reason"]
+
+
+def test_fast_ringing_is_bounded_and_keeps_its_peak(tmp_path) -> None:
+    """10 ohm, 1 mH, 10 nF once took 15 s and answered with 8 MB."""
+    graph = series_rlc_graph(10, 10, 1e-3, 1e-8)
+    r = TestClient(create_app(tmp_path)).post("/api/circuit-sandbox/simulate", json={"graph": graph})
+    m = r.json()["measurements"]
+    zeta = 5 * math.sqrt(1e-8 / 1e-3)
+    assert m["vc_peak_v"] == pytest.approx(10 * (1 + math.exp(-math.pi * zeta / math.sqrt(1 - zeta**2))), rel=5e-3)
+    assert len(r.content) < 1_500_000
