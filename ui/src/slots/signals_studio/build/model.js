@@ -38,8 +38,8 @@ function biquad(x, fc, q, high) {
   const a2 = (1 - alpha) / a0;
   const y = new Float64Array(x.length);
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  // Run the second twice and keep the later one: the filter has settled by then.
-  for (let turn = 0; turn < 2; turn += 1) {
+  // Run the repeating second until the filter has settled, and keep the last run. Low cutoffs settle slowly.
+  for (let turn = 0; turn < 2 + Math.ceil(12 / fc); turn += 1) {
     for (let i = 0; i < x.length; i += 1) {
       const out = b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
       x2 = x1; x1 = x[i]; y2 = y1; y1 = out;
@@ -57,6 +57,18 @@ function filter(x, { fc, order }, high) {
 
 const fill = (fn) => Float64Array.from({ length: RATE }, (_, i) => fn(i / RATE, i));
 
+/** Noise up to 200 Hz, so the scopes can show all of it: one cosine per whole frequency, each at a scattered phase. */
+let unitNoise = null;
+function noise() {
+  if (unitNoise) return unitNoise;
+  let s = 12345;
+  const parts = Array.from({ length: 200 }, (_, k) => { s = (s * 16807) % 2147483647; return [k + 1, (TAU * s) / 2147483647]; });
+  // Scaled to the strength of an even scatter between -1 and 1.
+  const each = Math.sqrt(2 / (3 * parts.length));
+  unitNoise = fill((t) => parts.reduce((sum, [f, ph]) => sum + each * Math.cos(TAU * f * t + ph), 0));
+  return unitNoise;
+}
+
 function output(type, p, ins) {
   const [x, y, z] = ins;
   switch (type) {
@@ -64,7 +76,7 @@ function output(type, p, ins) {
     case "square": return fill((t) => ((t * p.f) % 1 < 0.5 ? p.a : -p.a));
     case "triangle": return fill((t) => p.a * (1 - 4 * Math.abs(((t * p.f + 0.25) % 1) - 0.5)));
     case "pulse": return fill((t) => (t >= p.at && t < p.at + p.w ? p.a : 0));
-    case "noise": { let s = 12345; return fill(() => { s = (s * 16807) % 2147483647; return p.a * ((2 * s) / 2147483647 - 1); }); }
+    case "noise": return noise().map((v) => p.a * v);
     case "add": return fill((_, i) => x[i] + y[i] + z[i]);
     case "multiply": return fill((_, i) => x[i] * y[i]);
     case "gain": return fill((_, i) => p.k * x[i]);
@@ -88,7 +100,7 @@ export function run(blocks, wires) {
   const silent = new Float64Array(RATE);
   const visit = (id, path) => {
     if (out.has(id)) return out.get(id);
-    if (path.has(id)) { for (const p of path) looped.add(p); return silent; }
+    if (path.has(id)) { const chain = [...path]; for (const p of chain.slice(chain.indexOf(id))) looped.add(p); return silent; }
     path.add(id);
     const block = byId.get(id);
     const ins = Array.from({ length: BLOCKS[block.type].inputs }, (_, k) => {
@@ -138,7 +150,7 @@ export const EXPERIMENTS = {
   noisy: {
     name: "Clean a noisy tone", span: 1, probe: "f",
     try: "Drag the cutoff down until the noise is gone. Keep going and the tone goes too.",
-    blocks: [block("s", "sine", 0, 0, { f: 4 }), block("n", "noise", 0, 150, { a: 0.5 }), block("m", "add", 240, 60), block("f", "lowpass", 450, 60, { fc: 60 })],
+    blocks: [block("s", "sine", 0, 0, { f: 4 }), block("n", "noise", 0, 150, { a: 0.6 }), block("m", "add", 240, 60), block("f", "lowpass", 450, 60, { fc: 150 })],
     wires: [wire("s", "m", 0), wire("n", "m", 1), wire("m", "f")],
   },
   square: {
@@ -149,13 +161,13 @@ export const EXPERIMENTS = {
   },
   radio: {
     name: "Send a tone by AM radio", span: 1, probe: "x",
-    try: "The product has two new lines, either side of the carrier. Move the message and watch them.",
-    blocks: [block("s", "sine", 0, 0, { f: 3 }), block("c", "sine", 0, 150, { f: 60 }), block("x", "multiply", 240, 60), block("r", "rectify", 450, 60), block("f", "lowpass", 660, 60, { fc: 8 })],
-    wires: [wire("s", "x", 0), wire("c", "x", 1), wire("x", "r"), wire("r", "f")],
+    try: "Multiplying by the carrier moves the tone up beside 60 Hz. Multiplying again brings it back.",
+    blocks: [block("s", "sine", 0, 0, { f: 3 }), block("c", "sine", 0, 150, { f: 60 }), block("x", "multiply", 240, 60), block("r", "multiply", 450, 60), block("f", "lowpass", 660, 60, { fc: 8 })],
+    wires: [wire("s", "x", 0), wire("c", "x", 1), wire("x", "r", 0), wire("c", "r", 1), wire("r", "f")],
   },
   alias: {
     name: "Sample too slowly", span: 1, probe: "f",
-    try: "13 Hz sampled 16 times a second comes back as 3 Hz. Raise the sampling rate past 26.",
+    try: "13 Hz sampled 16 times a second comes back as 3 Hz. Raise the sampling rate past 26, and the cutoff above 13, to get the real tone back.",
     blocks: [block("s", "sine", 0, 0, { f: 13 }), block("h", "sample", 240, 0, { fs: 16 }), block("f", "lowpass", 450, 0, { fc: 8, order: 8 })],
     wires: [wire("s", "h"), wire("h", "f")],
   },

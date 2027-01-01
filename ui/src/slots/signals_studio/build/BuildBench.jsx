@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { BLOCKS, EXPERIMENTS, RATE, run, spectrum, startsOf } from "./model.js";
@@ -70,7 +70,10 @@ function Scopes({ y, from, span, name }) {
 function stored() {
   try {
     const kept = JSON.parse(window.localStorage.getItem(KEY));
-    if (kept?.blocks?.every((b) => BLOCKS[b.type])) return kept;
+    // A save from an older version, or a damaged one: fill what is missing, and drop it if it cannot be used.
+    if (kept?.blocks?.every((b) => BLOCKS[b.type] && Number.isFinite(b.x) && Number.isFinite(b.y)) && Array.isArray(kept.wires)) {
+      return { ...kept, span: kept.span || 1, blocks: kept.blocks.map((b) => ({ ...b, params: { ...startsOf(b.type), ...b.params } })) };
+    }
   } catch {
     // nothing kept, or it cannot be read
   }
@@ -118,7 +121,38 @@ function Bench({ running }) {
     }
   }, [experiment, blocks, wires, probe, span, nodes]);
 
+  // Undo: the bench as it was before each change. Turns of one slider count as one change.
+  const past = useRef([]);
+  const last = useRef({ key: "", at: 0 });
+  const [undos, setUndos] = useState(0);
+  const remember = (key = "") => {
+    const now = Date.now();
+    const same = key && key === last.current.key && now - last.current.at < 800;
+    last.current = { key, at: now };
+    if (same) return;
+    const at = (b) => nodes.find((n) => n.id === b.id)?.position || b;
+    past.current = [...past.current.slice(-49), { experiment, wires, probe, span, blocks: blocks.map((b) => ({ ...b, x: at(b).x, y: at(b).y })) }];
+    setUndos(past.current.length);
+  };
+  const undo = () => {
+    const was = past.current.pop();
+    if (!was) return;
+    last.current = { key: "", at: 0 };
+    setUndos(past.current.length);
+    setExperiment(was.experiment); setBlocks(was.blocks); setWires(was.wires); setProbe(was.probe); setSpan(was.span); setNodes(toNodes(was.blocks, was.probe));
+  };
+  const keys = useRef(null);
+  keys.current = (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+  };
+  useEffect(() => {
+    const on = (e) => keys.current(e);
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+
   const load = (id) => {
+    remember();
     const e = fresh(id);
     setExperiment(id); setBlocks(e.blocks); setWires(e.wires); setProbe(e.probe); setSpan(e.span); setNodes(toNodes(e.blocks, e.probe));
     requestAnimationFrame(() => flow.fitView({ padding: 0.15, maxZoom: 1.2 }));
@@ -127,6 +161,7 @@ function Bench({ running }) {
   /** A new block lands to the right of the chosen one, wired to it when it has an input. */
   const add = (type) => {
     if (blocks.length >= MAX_BLOCKS) return;
+    remember();
     let id;
     do { count.current += 1; id = `b${count.current}`; } while (blocks.some((b) => b.id === id));
     const near = nodes.find((n) => n.id === probe);
@@ -140,14 +175,18 @@ function Bench({ running }) {
     requestAnimationFrame(() => flow.fitView({ padding: 0.15, maxZoom: 1.2, duration: 200 }));
   };
 
-  const remove = useCallback((ids) => {
+  const remove = (ids) => {
+    remember("remove");
     setBlocks((all) => all.filter((b) => !ids.includes(b.id)));
     setWires((all) => all.filter((w) => !ids.includes(w.source) && !ids.includes(w.target)));
     setNodes((all) => all.filter((n) => !ids.includes(n.id)));
-  }, [setNodes]);
+  };
 
   const chosen = blocks.find((b) => b.id === probe) || blocks[blocks.length - 1];
-  const change = (key, v) => setBlocks((all) => all.map((b) => (b.id === chosen.id ? { ...b, params: { ...b.params, [key]: v } } : b)));
+  const change = (key, v) => {
+    remember(`${chosen.id}.${key}`);
+    setBlocks((all) => all.map((b) => (b.id === chosen.id ? { ...b, params: { ...b.params, [key]: v } } : b)));
+  };
 
   const shown = nodes.map((n) => {
     const b = blocks.find((m) => m.id === n.id);
@@ -173,6 +212,7 @@ function Bench({ running }) {
             </select>
           </label>
           <button type="button" onClick={() => load(experiment)}>Reset</button>
+          <button type="button" disabled={!undos} onClick={undo}>Undo</button>
           <p>{looped.size ? "The wires make a loop, so those blocks have no output. Remove one wire." : EXPERIMENTS[experiment]?.try}</p>
         </div>
         <div className="sb-canvas">
@@ -184,10 +224,14 @@ function Bench({ running }) {
             onNodeClick={(_, n) => setProbe(n.id)}
             onSelectionChange={({ nodes: picked }) => picked.length === 1 && setProbe(picked[0].id)}
             onConnect={(c) => {
+              remember();
               const input = Number(c.targetHandle?.slice(2) || 0);
               setWires((all) => [...all.filter((w) => !(w.target === c.target && w.input === input)), { source: c.source, target: c.target, input }]);
             }}
-            onEdgesDelete={(gone) => setWires((all) => all.filter((w) => !gone.some((e) => e.id === `${w.source}-${w.target}-${w.input}`)))}
+            onEdgesDelete={(gone) => {
+              remember("remove");
+              setWires((all) => all.filter((w) => !gone.some((e) => e.id === `${w.source}-${w.target}-${w.input}`)));
+            }}
             onEdgesChange={() => {}}
             onNodesDelete={(gone) => remove(gone.map((n) => n.id))}
             deleteKeyCode={["Backspace", "Delete"]}

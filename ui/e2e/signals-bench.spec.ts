@@ -47,3 +47,18 @@ test("the bench fits a phone and passes the accessibility scan", async ({ page }
   const scan = await new AxeBuilder({ page }).include(".ss-studio").analyze();
   expect(scan.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
 });
+
+test("Undo brings back what Reset and Remove took away, and a damaged save does not blank the page", async ({ page }) => {
+  await page.goto(OPEN);
+  await page.getByRole("button", { name: "Gain", exact: true }).click();
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(page.locator(".sb-block")).toHaveCount(4);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator(".sb-block")).toHaveCount(5);
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.keyboard.press("Control+z");
+  await expect(page.locator(".sb-block")).toHaveCount(5);
+  await page.evaluate(() => localStorage.setItem("arc.signals.bench", JSON.stringify({ blocks: [{ id: "s", type: "sine", x: 0, y: 0 }], wires: [] })));
+  await page.reload();
+  await expect(page.locator(".sb-block")).toHaveCount(1);
+});

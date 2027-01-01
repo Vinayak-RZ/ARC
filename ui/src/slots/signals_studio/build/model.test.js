@@ -29,6 +29,27 @@ test("a filter passes, and is 3 dB down at its cutoff", () => {
   }
 });
 
+test("a low cutoff has settled", () => {
+  for (const order of [4, 8]) {
+    const y = out([block("s", "sine", { f: 1 }), block("f", "lowpass", { fc: 1, order })], [{ source: "s", target: "f", input: 0 }], "f");
+    near(spectrum(y)[1], Math.SQRT1_2, 0.005);
+  }
+});
+
+test("each experiment does what its hint says", () => {
+  const radio = EXPERIMENTS.radio;
+  assert.deepEqual(lines(out(radio.blocks, radio.wires, "f")), [3]);
+  const alias = EXPERIMENTS.alias;
+  const faster = alias.blocks.map((b) => (b.id === "h" ? { ...b, params: { fs: 60 } } : b.id === "f" ? { ...b, params: { ...b.params, fc: 30 } } : b));
+  assert.deepEqual(lines(out(faster, alias.wires, "f")), [13]);
+});
+
+test("only the blocks in a loop are marked", () => {
+  const blocks = [block("a", "gain"), block("b", "delay"), block("c", "gain")];
+  const wires = [{ source: "b", target: "a", input: 0 }, { source: "a", target: "b", input: 0 }, { source: "a", target: "c", input: 0 }];
+  assert.deepEqual([...run([blocks[2], blocks[0], blocks[1]], wires).looped].sort(), ["a", "b"]);
+});
+
 test("sampling 13 Hz at 16 a second gives 3 Hz back", () => {
   const { blocks, wires } = EXPERIMENTS.alias;
   const y = out(blocks, wires, "f");
