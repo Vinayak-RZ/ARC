@@ -17,18 +17,18 @@ Otherwise it is Unchecked.
 | One sentence on what the numbers mean | Done | - |
 | Links to a lesson and a practice question | Done | - |
 | Phone layout and accessibility | Browser tests written | Repeat for each new view |
-| Dragging the drawing itself | Not yet, sliders only | All four views |
-| Motor torque and generator regulation | Tested in the code; the page says "Not checked a second way" | A live second check and a status |
-| Test readings to circuit | Partly: only the two losses can be set | All open- and short-circuit readings |
-| Saved work, undo, agent tools | Not yet | First slice |
+| Dragging the drawing itself | Done for all four machines | - |
+| A second method | Done: every settled number has a status | - |
+| Test readings to circuit | Partly: the two losses can be set, and impossible ones are refused | The volts and amps of both tests |
+| Saved work, undo, agent tools | Induction motor only | The other three live on the page |
 
 Against "Done when" in the issue:
 
-- Own studio: not yet. It shares a page with the other small studios.
-- A change moves the curve: yes, through sliders.
+- Own studio: yes.
+- A change moves the curve: yes, by dragging or typing.
 - One homework path end to end: partly. Torque and slip work, but the stator
   values and magnetising reactance are fixed and hidden.
-- Solvers own Verified: not yet.
+- Solvers own Verified: yes.
 
 ## 2. The four views
 

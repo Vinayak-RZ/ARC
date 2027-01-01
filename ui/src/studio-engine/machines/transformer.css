@@ -1,0 +1,8 @@
+/* Machines studio, the transformer. Shared parts are in machines.css. */
+.mx-fig .pan:focus-visible .focus { stroke: var(--on); }
+.mx-fig .window { fill: var(--m6); }
+.mx-fig .is-on .window { fill: var(--hi); }
+.mx-fig .pan { cursor: grab; touch-action: none; }
+.mx-fig .turn { stroke: var(--copper-dark); stroke-width: 1; }
+.tf-year { margin: 18px 0 10px !important; font-size: 24px; font-weight: 550; }
+.tf-year b { font-size: clamp(64px, 7.4cqw, 104px); font-weight: 700; line-height: 1; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }

@@ -35,8 +35,6 @@ test("units on the page turn into the model's units", () => {
   const { kinds: m } = BENCH.meter;
   assert.equal(inputs(m.ammeter_shunt, { ...starts(m.ammeter_shunt), im_fs: 5 }).im_fs, 0.005);
   assert.equal(inputs(BENCH.bridge.kinds.maxwell, starts(BENCH.bridge.kinds.maxwell)).c3, 1e-6);
-  assert.equal(inputs(BENCH.machine.kinds.transformer, starts(BENCH.machine.kinds.transformer)).load_frac, 1);
-  assert.equal(inputs(BENCH.machine.kinds.synchronous, starts(BENCH.machine.kinds.synchronous)).pf_type, "lag");
 });
 
 test("the model knows every input, and every lesson exists", () => {

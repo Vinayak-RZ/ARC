@@ -122,20 +122,6 @@ export function Picture({ studio, kindId, out, p, onMove }) {
   if (studio === "power") return <OneLine out={out} p={p} />;
   if (studio === "smith") return <Smith p={p} onMove={onMove} />;
   if (studio === "meter") return <Meter kindId={kindId} out={out} p={p} />;
-  if (kindId === "transformer") {
-    const pts = line(fig, 100);
-    return <LineChart label="Efficiency against load" x={[0, 150]} y={[Math.min(80, Math.floor(Math.min(out.eta_percent, ...pts.map((q) => q[1])) / 10) * 10), 100]} xTicks={[0, 50, 100, 150]} xLabel="load (% of rating)" yLabel="efficiency (%)" lines={[{ points: pts }]} marks={[{ x: out.x_max_efficiency * 100, label: "best" }]} dots={[{ x: p.load_frac * 100, y: out.eta_percent }]} />;
-  }
-  if (kindId === "synchronous") {
-    const [v, e] = fig.vectors.map((q) => [q.re, q.im]);
-    return <Arrows label="Voltages of the generator as arrows" arrows={[{ from: [0, 0], to: v, tone: "ink", label: "terminals" }, { from: v, to: e, tone: "second", label: "lost inside" }, { from: [0, 0], to: e, tone: "main", label: "made inside", side: -1 }]} />;
-  }
-  if (kindId === "dc") {
-    const [t, w] = [fig.x.at(-1), fig.y.at(-1)];
-    const drop = t ? (fig.y[0] - w) / t : 0;
-    const speed = (q) => (Math.max(0, fig.y[0] - drop * q) * 30) / Math.PI;
-    return <LineChart label="Speed against load torque" x={[0, 100]} y={room([speed(0)])} xLabel="load torque (N·m)" yLabel="speed (rpm)" lines={[{ points: Array.from({ length: 101 }, (_, i) => [i, speed(i)]) }]} dots={[{ x: t, y: speed(t) }]} />;
-  }
   if (kindId === "thevenin") {
     const k = out.isc_a >= 1 ? [1, "A"] : out.isc_a >= 1e-3 ? [1e3, "mA"] : [1e6, "µA"];
     return <LineChart label="Voltage at the terminals against the current taken" x={room([out.isc_a * k[0]])} y={room([out.vth_v])} xLabel={`current you take (${k[1]})`} yLabel="voltage left (V)" lines={[{ points: line(fig, k[0]) }]} dots={[{ x: 0, y: out.vth_v, label: "open" }, { x: out.isc_a * k[0], y: 0, tone: "second" }]} />;

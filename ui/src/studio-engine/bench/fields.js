@@ -6,9 +6,7 @@
  * tell  [name, (results, inputs) => value, unit]                  the first one is the main answer
  * say   one sentence about what the numbers mean
  */
-const pct = 0.01;
 const micro = 1e-6;
-const rpm = (rad) => (rad * 30) / Math.PI;
 const n = (v, d = 0) => v.toFixed(d).replace("-", "−");
 
 const PREFIX = [[1e9, "G"], [1e6, "M"], [1e3, "k"], [1, ""], [1e-3, "m"], [1e-6, "µ"], [1e-9, "n"], [1e-12, "p"]];
@@ -31,29 +29,6 @@ const C3 = ["c3", "C", "µF", 0.001, 10, "log", 1, micro];
 const METER = [["rm", "Coil resistance", "Ω", 10, 1000, 10, 100], ["im_fs", "Full-scale current", "mA", 0.05, 10, "log", 1, 1e-3]];
 
 export const BENCH = {
-  machine: {
-    title: "Machines",
-    kinds: {
-      transformer: {
-        name: "Transformer", lesson: "transformer", practise: "transformer_oc_sc",
-        ask: [["load_frac", "Load", "% of rating", 5, 150, 5, 100, pct], ["pf", "Power factor of the load", "", 0.5, 1, 0.01, 0.8], ["kva", "Rating", "kVA", 5, 100, 1, 10], ["oc_p", "Loss with nothing connected", "W", 20, 440, 10, 200], ["sc_p", "Loss with the output shorted, at 4 A", "W", 50, 470, 10, 300], ["v_hv", "High-voltage side", "V", 400, 11000, 100, 2300]],
-        tell: [["Efficiency", (o) => o.eta_percent, "%"], ["Iron loss, always there", (o) => o.p0_w, "W"], ["Copper loss at this load", (o) => o.pcu_w, "W"], ["Best load", (o) => o.x_max_efficiency * 100, "%"]],
-        say: (o) => (Math.abs(o.pcu_w / o.p0_w - 1) < 0.15 ? "The two losses are about equal. This is as good as it gets." : `${o.pcu_w > o.p0_w ? "The copper loses more than the iron" : "The iron loses more than the copper"}. It is best at ${n(o.x_max_efficiency * 100)}% load, where both are equal.`),
-      },
-      synchronous: {
-        name: "Synchronous generator", lesson: "rubber-band", practise: "synchronous_regulation",
-        ask: [["i", "Current", "A", 0, 50, 1, 10], ["pf", "Power factor", "", 0.1, 1, 0.01, 0.8], ["pf_type", "Load", [["lag", "Lagging, like a motor"], ["lead", "Leading, like a capacitor"]], null, null, null, "lag"], ["v", "Terminal voltage, per phase", "V", 100, 7000, 10, 230], ["xs", "Synchronous reactance", "Ω", 0.5, 20, 0.5, 8], ["ra", "Winding resistance", "Ω", 0, 2, 0.05, 0.5]],
-        tell: [["Voltage it makes inside", (o) => o.e_mag_v, "V"], ["Voltage regulation", (o) => o.regulation_percent, "%"]],
-        say: (o) => (o.regulation_percent < 0 ? "The load holds the voltage up. Switch it off, and the voltage falls." : `Switch the load off, and the voltage jumps up by ${n(o.regulation_percent)}%.`),
-      },
-      dc: {
-        name: "DC motor", lesson: "dc-motor", practise: "dc_speed",
-        ask: [["t_load", "Load torque", "N·m", 0, 100, 1, 20], ["v", "Voltage", "V", 24, 500, 2, 220], ["ra", "Armature resistance", "Ω", 0.05, 3, 0.05, 0.5], ["kt", "Motor constant", "V·s/rad", 0.2, 3, 0.05, 1.2]],
-        tell: [["Speed", (o) => rpm(o.omega_rad_s), "rpm"], ["Current", (o) => o.ia_a, "A"]],
-        say: (o, p) => (o.omega_rad_s <= 0 ? "Too heavy. The motor cannot turn this load." : `With no load it would run at ${n(rpm(p.v / p.kt))} rpm. The load slows it by ${n(100 * (1 - (o.omega_rad_s * p.kt) / p.v), 1)}%.`),
-      },
-    },
-  },
   power: {
     title: "One line, one town",
     kinds: {

@@ -17,6 +17,9 @@
 .mx-switch { display: flex; gap: 6px; }
 .mx-switch .chip { white-space: nowrap; }
 
+/* while a machine is on its way */
+.mx-wait { min-height: 100cqh; }
+
 /* the floor: what you do on the left, the motor on the right, which stays while the left side scrolls */
 .mx-floor { display: grid; grid-template-columns: minmax(0, 1fr) 62cqw; background: var(--bg); color: var(--on); overflow: clip; }
 .mx-machine { grid-area: 1 / 2; position: sticky; top: 0; height: 100cqh; min-height: 620px; }
