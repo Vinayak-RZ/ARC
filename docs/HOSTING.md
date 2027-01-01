@@ -1,0 +1,53 @@
+# Hosting Arc on a web address
+
+`electrical-engineer ui` is for one person on their own computer. To let students open Arc from a
+link, run the hosted server (`ui_server/hosted.py`) from the `Dockerfile`.
+
+## What a visitor gets
+
+- No sign-in. Each browser gets a random cookie, and its runs, studio sessions and lesson progress
+  are saved in its own folder on the server. Nobody else sees them.
+- Clearing cookies, or using another device, starts an empty workspace.
+- Adding documents, connecting a coding agent and opening your own folders work only in the local or
+  desktop version, and the pages say so.
+
+## What the server needs
+
+| Need | Why |
+|------|-----|
+| One container that stays running | Studio pages are updated through memory, so do not run two copies |
+| A disk mounted at `/data` | Without it every visitor's work is lost at each restart or update |
+| HTTPS in front | Normal on hosting platforms. The cookie is then marked `Secure` |
+
+A serverless platform does not fit: it has no lasting disk and may run many copies.
+
+```bash
+docker build -t arc .
+docker run -p 8080:8080 -v arc-data:/data -e ARC_HOSTS=arc.example.org arc
+```
+
+The disk must be writable by user `10001`. A new Docker volume already is.
+
+## Settings
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `ARC_HOSTS` | the platform's own name on Render, Railway and Fly.io | The addresses students use, comma separated. Others are refused |
+| `ARC_DATA` | `/data` | Where visitors' folders are kept |
+| `ARC_KEEP_DAYS` | 60 | A folder nobody has used for this long is deleted |
+| `ARC_QUOTA_MB` | 25 | Most one visitor can store |
+| `PORT` | 8080 | Port to listen on |
+
+`GET /healthz` answers `ok` for the platform's health check.
+
+## Limits built in
+
+Each browser may make 300 changes a minute. One network address may start 600 new workspaces an
+hour, which leaves room for a campus that shares an address. Request bodies stop at 2 MB.
+
+These are not a defence against a determined flood. For that, put the site behind the platform's or
+a CDN's protection.
+
+## Not yet tried
+
+A real public deployment, and many students at once.
