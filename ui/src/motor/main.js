@@ -32,11 +32,9 @@ function draw() {
     .join("");
   const amps = lineCurrents(set, 1 - w / SYNC_RAD_S);
   [...$("fuses").children].forEach((el, i) => {
-    const ok = set.fuses[i];
-    // A blown fuse is not marked until its ammeter is read: finding it is the puzzle.
+    // A blown fuse is not marked: finding it from the ammeters is the puzzle.
     el.querySelector("b").textContent = `L${i + 1}`;
     el.querySelector("small").textContent = `${amps[i].toFixed(1)} A`;
-    el.dataset.dead = !ok && amps.some((a) => a > 0) ? "1" : "";
   });
   const links = $("links");
   const at = (i, row) => `cx="${30 + i * 60}" cy="${row ? 74 : 22}"`;

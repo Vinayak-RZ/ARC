@@ -7,7 +7,7 @@ test("the motor starts once all three faults are fixed, on a phone", async ({ br
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ["clipboard-read", "clipboard-write"] })).newPage();
   await page.goto(`${BASE}/motor`);
   const say = page.getByRole("status").first();
-  await expect(say).toContainText("ammeters");
+  await expect(say).toContainText("missing");
   await expect(page.getByRole("button", { name: /^L2 0\.0 A fuse/ })).toBeVisible();
 
   await page.getByRole("button", { name: /^L2 .* fuse/ }).click();
@@ -25,6 +25,6 @@ test("the motor starts once all three faults are fixed, on a phone", async ({ br
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${BASE}/motor.html`);
 
   await page.getByRole("button", { name: "Break it again" }).click();
-  await expect(say).toContainText("ammeters");
+  await expect(say).toContainText("missing");
   await expect(page.getByRole("heading", { name: /You fixed it/ })).toBeHidden();
 });

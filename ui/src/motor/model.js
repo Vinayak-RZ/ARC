@@ -67,12 +67,13 @@ export const rpm = (w) => (w * 60) / (2 * Math.PI);
 export function say(set, w) {
   const turning = w > 1;
   if (alive(set) < 2) return "Nothing at all. Most of the supply never reaches the motor.";
-  if (alive(set) === 2) return "It hums and stays put. Read the three ammeters: one line is dead.";
+  if (alive(set) === 2) return "It hums and stays put. Something is missing.";
   if (turning) {
     if (torque(set, 1 - w / SYNC_RAD_S) < LOAD_NM - 0.5) return "It is slowing down.";
     return set.rExt > 2 ? "It is lifting. Take the resistor out to go faster." : "It is lifting.";
   }
   if (!set.delta) return "All three lines are live, and it still cannot lift. Compare the terminal links with the nameplate.";
+  if (starts(set)) return "It is starting to move.";
   if (set.rExt > 10) return "Too much rotor resistance. The current is too small to lift the crate.";
   return "Nearly. It needs more torque to get the crate moving. Try the starting resistor.";
 }

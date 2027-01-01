@@ -44,7 +44,8 @@ test("the hoist runs up, speeds up with the resistor out, and stalls when the li
 });
 
 test("the sentence changes with the fault in front of you", () => {
-  assert.match(say(BROKEN, 0), /ammeters/);
+  assert.match(say(BROKEN, 0), /missing/);
+  assert.match(say({ ...FIXED, rExt: 23 }, 0), /starting to move/);
   assert.match(say({ ...BROKEN, fuses: [true, true, true] }, 0), /nameplate/);
   assert.match(say({ ...FIXED, rExt: 0 }, 0), /starting resistor/);
   assert.match(say({ ...FIXED, rExt: 35 }, 0), /Too much/);

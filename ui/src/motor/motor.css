@@ -30,7 +30,6 @@
 .mo-fuse { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; background: #fff; color: var(--bc-ink) !important; border-radius: 14px; font-variant-numeric: tabular-nums; }
 .mo-fuse i { width: 18px; height: 40px; border-radius: 5px; background: var(--bc-ink); border-block: 8px solid var(--alt); }
 .mo-fuse small { font-size: 18px; font-weight: 700; }
-.mo-fuse[data-dead="1"] small { background: var(--bc-ink); color: #fff; padding: 0 8px; border-radius: 99px; }
 .mo-links { display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; padding: 10px; background: #fff; color: var(--bc-ink) !important; border-radius: 14px; }
 .mo-links svg { width: 180px; max-width: 60%; fill: var(--bc-ink); }
 .mo-links .mo-bar { fill: var(--alt); }
@@ -59,4 +58,18 @@
   .mo-hoist { grid-column: 2; grid-row: 2 / span 2; }
   .mo-hoist svg { max-height: 66svh; }
   .mo-speed b { font-size: 48px; }
+}
+
+/* A short laptop screen: keep the whole switch board in view. */
+@media (min-width: 900px) and (max-height: 820px) {
+  .mo-stage { gap: 10px; }
+  .mo .bc-goal { font-size: 40px; }
+  .mo-top { min-height: 52px; }
+  .mo-box { padding: 8px 12px 10px; }
+  .mo-box h2 { margin-bottom: 4px; }
+  .mo-fuse { padding-block: 6px; }
+  .mo-fuse i { height: 22px; border-block-width: 5px; }
+  .mo-links { padding-block: 4px; }
+  .mo-links svg { height: 64px; }
+  .mo-box input[type="range"] { height: 32px; }
 }
