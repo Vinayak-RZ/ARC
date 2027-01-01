@@ -388,6 +388,13 @@ const STUDIOS = [
   },
 ];
 
+/* Resting the mouse on a spine opens it. 350 ms sits inside the 0.3 to 0.5 s usually advised
+   for hover intent: a pointer crossing the shelf opens nothing, a pause does. */
+const HOVER_OPEN_MS = 350;
+/* A click aimed at the spine can land just after hover has opened it. Ignore it, so it
+   cannot move a slider or enter the studio by accident. */
+const LATE_CLICK_MS = 400;
+
 const showVal = (s, v) => `${num(v, s.knob[4] < 1 ? 1 : 0)}${s.knob[1] ? (s.knob[1] === "%" || s.knob[1] === "°" ? "" : " ") + s.knob[1] : ""}`;
 
 const pullTo = (s, x, y, a, curV) => {
@@ -418,6 +425,7 @@ export function StudiosShelf({ onOpen }) {
   const [size, setSize] = useState({ w: 1200, h: 420 });
   const touchedRef = useRef(false);
   const swayRef = useRef(0);
+  const hoverRef = useRef({ id: null, timer: 0, openedAt: -Infinity });
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
 
@@ -487,18 +495,47 @@ export function StudiosShelf({ onOpen }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  const cancelHover = useCallback(() => {
+    clearTimeout(hoverRef.current.timer);
+    hoverRef.current.id = null;
+  }, []);
+  useEffect(() => cancelHover, [cancelHover]);
+
   const openUp = useCallback((id) => {
+    cancelHover();
     touchedRef.current = false;
     swayRef.current = 0;
     setActiveId(id);
     const s = STUDIOS.find((x) => x.id === id);
     if (s) setVals((prev) => ({ ...prev, [id]: s.knob[5] }));
-  }, []);
+  }, [cancelHover]);
+
+  // Armed by pointermove, not pointerenter: when a block expands, other spines slide under
+  // a still mouse, and that must not set off a chain of openings.
+  const hoverOpen = (id, e) => {
+    if (e.pointerType !== "mouse" || e.buttons || hoverRef.current.id === id) return;
+    if (window.matchMedia("(max-width: 899px)").matches) return; // stacked: blocks would jump away
+    cancelHover();
+    hoverRef.current.id = id;
+    hoverRef.current.timer = setTimeout(() => {
+      openUp(id);
+      hoverRef.current.openedAt = performance.now();
+    }, HOVER_OPEN_MS);
+  };
+
+  const dropLateClick = (e) => {
+    if (performance.now() - hoverRef.current.openedAt < LATE_CLICK_MS) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
 
   return (
     <div
       className="bc-st-shelf"
       ref={shelfRef}
+      onPointerDownCapture={dropLateClick}
+      onClickCapture={dropLateClick}
       onKeyDown={(e) => {
         const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
         if (d && e.target.classList?.contains("bc-st-spine")) {
@@ -536,7 +573,10 @@ export function StudiosShelf({ onOpen }) {
             aria-label={s.name}
             style={{ "--bg": COL[s.id], "--on": DARK_ON[s.id] ? INK : "#ffffff" }}
           >
-            <button type="button" className="bc-st-spine" onClick={() => openUp(s.id)}>
+            <button type="button" className="bc-st-spine" onClick={() => openUp(s.id)}
+              onPointerMove={(e) => hoverOpen(s.id, e)}
+              onPointerLeave={cancelHover}
+            >
               <span>{s.name}</span>
             </button>
             <div className="bc-st-page">
