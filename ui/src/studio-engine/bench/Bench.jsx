@@ -55,14 +55,15 @@ export function useAnswer(studio, kindId, body) {
   return { answer, problem, setProblem };
 }
 
-/** A small studio: values on the left, what they lead to on the right. `studio` is a key of BENCH. `only` shows one of its studies, under a stage of the caller's own. */
-export function Bench({ studio, only, onNavigate }) {
+/** A small studio: values on the left, what they lead to on the right. `studio` is a key of BENCH. `only` shows one of its studies, under a stage of the caller's own, and `kept` (a ref) holds the values while it is away. */
+export function Bench({ studio, only, kept, onNavigate }) {
   const { title, kinds } = BENCH[studio];
   const ids = Object.keys(kinds);
   const [first] = useState(() => opening(studio, useLayout.getState().studioPrefill));
   const [picked, setKindId] = useState(first.kindId);
   const kindId = only || picked;
-  const [all, setAll] = useState(first.all);
+  const [all, setAll] = useState(kept?.current || first.all);
+  if (kept) kept.current = all;
   // Sent values are used once: opening the studio again later starts from its own values.
   useEffect(() => useLayout.getState().setStudioPrefill(null), []);
   const kind = kinds[kindId];

@@ -16,7 +16,7 @@ export default function MachinesPage({ onNavigate }) {
   const [kind, setKind] = useState(() => (sent && Object.hasOwn(OTHERS, sent.kind) ? sent.kind : "induction"));
   const [motor, setMotor] = useState(() => (sent && kind === "induction" ? sentMotor(sent) : null));
   useEffect(() => { if (kind === "induction") useLayout.getState().setStudioPrefill(null); }, []); // used once; Bench does this for the others
-  const choices = useRef(null);
+  const choices = useRef(null), kept = useRef(null);
   // On a phone the switch scrolls sideways. Keep the chosen machine in sight.
   useEffect(() => { choices.current.querySelector("[aria-pressed=true]").scrollIntoView({ block: "nearest", inline: "nearest" }); }, [kind]);
   const stage = (note) => (
@@ -28,5 +28,5 @@ export default function MachinesPage({ onNavigate }) {
     </StudioStage>
   );
   if (kind === "induction") return <MachinesPlay stage={stage} sent={motor} onSent={() => setMotor(null)} onNavigate={onNavigate} />;
-  return <div className="studio-workspace-pane st-column">{stage("")}<Bench studio="machine" only={kind} onNavigate={onNavigate} /></div>;
+  return <div className="studio-workspace-pane st-column">{stage("")}<Bench studio="machine" only={kind} kept={kept} onNavigate={onNavigate} /></div>;
 }

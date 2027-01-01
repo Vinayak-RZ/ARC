@@ -13,6 +13,15 @@ const SWAP_MS = 1500, TRACE_S = 12;
 const STANDING = { torque: 0, current: 0, rotorCurrent: 0, efficiency: 0 };
 const ease = (x) => x * x * (3 - 2 * x);
 
+/* Whether it is switched off, or stands still under a load it could only carry once running. Arc's state does not say, so this tab remembers. */
+const memoryKey = () => `arc-machines-motor:${new URLSearchParams(window.location.search).get("session") || ""}`;
+function remembered() {
+  try { return JSON.parse(sessionStorage.getItem(memoryKey())) || {}; } catch { return {}; }
+}
+function remember(how) {
+  try { sessionStorage.setItem(memoryKey(), JSON.stringify(how)); } catch { /* no storage: it starts running */ }
+}
+
 function useCalm() {
   const query = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)"), []);
   const [calm, setCalm] = useState(query.matches);
@@ -42,9 +51,9 @@ function Rotor({ metal, r2, pressed, disabled, onClick }) {
 export function MachinesPlay({ stage, sent, onSent, onNavigate }) {
   const calm = useCalm();
   const figure = useRef(null), trace = useRef(null), floor = useRef(null), swapTitle = useRef(null);
-  const [still] = useState(() => settle(derive(START).c, START.load_nm).rpm); // shown until the shared motor arrives
-  const sim = useRef({ rpm: still, lost: 0.9, field: -TAU / 4, pen: [[-TRACE_S, still]], clock: 0, swapAt: 0, seen: true }).current;
-  const [rpm, setRpm] = useState(still);
+  const [running] = useState(() => settle(derive(START).c, START.load_nm).rpm); // shown until the shared motor arrives
+  const sim = useRef({ rpm: running, lost: 0.9, field: -TAU / 4, pen: [[-TRACE_S, running]], clock: 0, swapAt: 0, seen: true }).current;
+  const [rpm, setRpm] = useState(running);
   const [on, setOn] = useState(true);
   const [swap, setSwap] = useState(null); // the rotor going in: { id, name, r2, from }
   const [hand, setHand] = useState(null); // the speed a finger holds it at
@@ -54,7 +63,15 @@ export function MachinesPlay({ stage, sent, onSent, onNavigate }) {
 
   const go = (n) => { sim.rpm = n; setRpm(n); };
   const jump = (doc) => { const x = derive(doc); go(x.chosen ?? settle(x.c, doc.load_nm)?.rpm ?? 0); };
-  const session = useSession((doc, first) => { setSlid(null); if (first) { jump(doc); sim.pen = [[-TRACE_S, sim.rpm]]; } });
+  const [before] = useState(() => (sent ? {} : remembered()));
+  const session = useSession((doc, first) => {
+    setSlid(null);
+    if (!first) return;
+    jump(doc);
+    if (before.off) setOn(false);
+    if (before.off || (before.still && doc.speed_rpm === null && doc.slip === null && !rest(derive(doc).c, 0, doc.load_nm))) go(0);
+    sim.pen = [[-TRACE_S, sim.rpm]];
+  });
   const { doc, server, online, notice, edit, act } = session;
   useEffect(() => { if (sent) { edit(sent); onSent(); } }, []); // once, not again after a look at another machine
 
@@ -67,6 +84,8 @@ export function MachinesPlay({ stage, sent, onSent, onNavigate }) {
   const max = Math.max(d.loadMax, Math.ceil((server?.load_nm || 0) / 10) * 10);
   const goal = runs && held === null ? rest(d.c, speed, load) : null;
   const stalled = runs && held === null && !goal && speed < 0.5;
+  const still = held === null && !goal;
+  useEffect(() => { if (server) remember({ off: !on, still }); }, [Boolean(server), on, still]);
   const settled = held !== null || stalled || (goal !== null && speed === goal.rpm);
   const checked = useChecked(session, settled ? slip : null);
   const status = !runs ? "off" : !settled ? "changing" : online ? "checking" : "unchecked";
@@ -97,6 +116,13 @@ export function MachinesPlay({ stage, sent, onSent, onNavigate }) {
     figure.current?.rotor(u < 0.55 ? s.from : s.id, u < 0.2 ? 0 : u < 0.55 ? ease((u - 0.2) / 0.35) : 1 - ease((u - 0.55) / 0.45));
     if (u >= 1) { sim.rpm = 0; sim.lost = 0; setSwap(null); setOn(true); }
   };
+
+  // Leaving before the new rotor is in: it is fitted all the same. A layout effect, so that it comes before the session sends its last edit.
+  useLayoutEffect(() => {
+    const finish = () => { const { swap: s } = now.current; if (s && !sim.fitted) { sim.fitted = true; edit({ r2_ohm: s.r2 }); } };
+    window.addEventListener("pagehide", finish);
+    return () => { window.removeEventListener("pagehide", finish); finish(); };
+  }, []);
 
   useEffect(() => {
     if (calm) return undefined;
