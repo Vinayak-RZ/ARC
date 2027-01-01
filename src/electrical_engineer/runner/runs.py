@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import stat
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -131,7 +132,27 @@ def new_run_id(*, now: datetime | None = None) -> str:
     return f"{suffix}-{ts}"
 
 
+# The hosted server answers many students from one process. It names the current student's folder
+# here for the length of a request; on one computer it stays unset and the working folder is used.
+VISITOR_ROOT: ContextVar[Path | None] = ContextVar("arc_visitor_root", default=None)
+
+
+class PerVisitorLists(dict):
+    """A ``defaultdict(list)`` whose keys are kept apart for each hosted visitor."""
+
+    def _key(self, key: str) -> tuple[Path | None, str]:
+        return (VISITOR_ROOT.get(), key)
+
+    def __getitem__(self, key: str) -> list:
+        return super().setdefault(self._key(key), [])
+
+    def get(self, key: str, default=None):
+        return super().get(self._key(key), default)
+
+
 def project_root(cwd: Path | None = None) -> Path:
+    if cwd is None and (visitor := VISITOR_ROOT.get()) is not None:
+        return visitor
     p = (cwd or Path.cwd()).resolve()
     for cand in [p, *p.parents]:
         if (cand / "workflows").is_dir() or (cand / ".electrical-engineer").is_dir():
