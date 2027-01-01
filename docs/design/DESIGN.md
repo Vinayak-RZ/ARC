@@ -276,7 +276,7 @@ Circuit and Signals Studio are dense tools, so they use studio density: 32px con
 - **Results first:** Simulate shows the numbers at once and draws a plot when its tab is opened. While it works, the chip says Checking. After an edit, old results are marked out of date.
 - **Live (Control Studio):** a switch in the toolbar, off until chosen and then remembered. It simulates after every change and adds a slider under each gain. A drag is saved once, so one Undo takes it back.
 
-**Small studios** (machines, power, Smith chart, bridges, circuit studies, meters) share one page, `ui/src/studio-engine/bench/`:
+**Small studios** (the transformer, generator and DC motor in Machines, power, Smith chart, bridges, circuit studies, meters) share one page, `ui/src/studio-engine/bench/`:
 
 - Values on the left (340px), the result on the right. Every value has a plain name, its unit, a field and a slider with real limits. Sliders move in equal ratios when a value spans decades.
 - The result starts with one large number, then a few others, then one sentence about what they mean, then the drawing.

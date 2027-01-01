@@ -122,10 +122,6 @@ export function Picture({ studio, kindId, out, p, onMove }) {
   if (studio === "power") return <OneLine out={out} p={p} />;
   if (studio === "smith") return <Smith p={p} onMove={onMove} />;
   if (studio === "meter") return <Meter kindId={kindId} out={out} p={p} />;
-  if (kindId === "induction") {
-    const pts = line(fig, 100);
-    return <LineChart label="Torque against slip" x={[0, 100]} y={room(pts.map((q) => q[1]))} xLabel="slip (%)" yLabel="torque (N·m)" lines={[{ points: [[0, 0], ...pts] }]} marks={[{ y: out.torque_max_nm, label: "most it can pull" }]} dots={[{ x: p.slip * 100, y: out.torque_nm }]} />;
-  }
   if (kindId === "transformer") {
     const pts = line(fig, 100);
     return <LineChart label="Efficiency against load" x={[0, 150]} y={[Math.min(80, Math.floor(Math.min(out.eta_percent, ...pts.map((q) => q[1])) / 10) * 10), 100]} xTicks={[0, 50, 100, 150]} xLabel="load (% of rating)" yLabel="efficiency (%)" lines={[{ points: pts }]} marks={[{ x: out.x_max_efficiency * 100, label: "best" }]} dots={[{ x: p.load_frac * 100, y: out.eta_percent }]} />;

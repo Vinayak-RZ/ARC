@@ -86,7 +86,7 @@ STUDIO = StudioSpec(
     tools=tuple(TOOL_DEFS),
     handle=handle_tool,
     sessions=state.STORE,
-    # No ui_tab yet: the Machines card still opens the syllabus simulator, which does not show this state.
+    ui_tab="machine",
     summary="Induction motor: torque-speed curve, peak, starting torque and where a load settles, each checked a second way.",
     routes="electrical_engineer.ui_server.machines_studio_routes:register_machines_studio_routes",
 )

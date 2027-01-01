@@ -34,12 +34,6 @@ export const BENCH = {
   machine: {
     title: "Machines",
     kinds: {
-      induction: {
-        name: "Induction motor", lesson: "induction-motor", practise: "induction_torque_slip",
-        ask: [["slip", "Slip", "%", 0.5, 100, 0.5, 4, pct], ["r2", "Rotor resistance", "Ω", 0.05, 3, 0.05, 0.4], ["x2", "Rotor leakage reactance", "Ω", 0.2, 5, 0.1, 1.2], ["v", "Line voltage", "V", 100, 690, 10, 400], ["f_hz", "Frequency", "Hz", 10, 60, 1, 50], ["poles", "Poles", "", 2, 8, 2, 4]],
-        tell: [["Torque", (o) => o.torque_nm, "N·m"], ["Speed", (o, p) => rpm(o.sync_rad_s) * (1 - p.slip), "rpm"], ["Most torque", (o) => o.torque_max_nm, "N·m"], ["at a slip of", (o) => o.s_tmax * 100, "%"], ["Starting torque", (o) => o.torque_start_nm, "N·m"]],
-        say: (o, p) => (p.slip > o.s_tmax ? "Past the top of the curve. If the load grows now, the motor stalls." : `It could pull ${n(o.torque_max_nm / o.torque_nm, 1)} times this torque before it stalls.`),
-      },
       transformer: {
         name: "Transformer", lesson: "transformer", practise: "transformer_oc_sc",
         ask: [["load_frac", "Load", "% of rating", 5, 150, 5, 100, pct], ["pf", "Power factor of the load", "", 0.5, 1, 0.01, 0.8], ["kva", "Rating", "kVA", 5, 100, 1, 10], ["oc_p", "Loss with nothing connected", "W", 20, 440, 10, 200], ["sc_p", "Loss with the output shorted, at 4 A", "W", 50, 470, 10, 300], ["v_hv", "High-voltage side", "V", 400, 11000, 100, 2300]],
