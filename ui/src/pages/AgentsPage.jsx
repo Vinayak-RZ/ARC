@@ -5,6 +5,7 @@ import { engineSummary } from "../lib/engineHelp.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 import { isDesktop, workspaces } from "../workspaces/desktop.js";
 import "./agents-bc.css";
+import "../components/SetupGuide.css"; // the long command boxes
 
 const PROMPT = `Connect Arc to yourself on this computer.
 

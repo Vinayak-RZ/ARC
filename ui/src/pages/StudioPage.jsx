@@ -3,14 +3,17 @@ import { ArrowRight, AudioWaveform, Binary, CircuitBoard, SlidersHorizontal } fr
 import { useLayout } from "../store.js";
 import { PageHeader } from "../components/PageHeader.jsx";
 import { renderSlot } from "../slots/registry.js";
-import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
+import { lazyPage, warmWhenIdle } from "../shell/warm.js";
 import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
-import { Bench } from "../studio-engine/bench/Bench.jsx";
 import { BENCH } from "../studio-engine/bench/fields.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY, LAB_TITLES } from "../studio-engine/labs/registry.js";
 import { bcSubject } from "../bcSubject.js";
 import { StudiosShelf } from "./StudiosShelf.jsx";
+
+// The list of studios needs neither of these. Once it is up they are fetched when the browser is idle.
+const CircuitSandbox = lazyPage(() => import("../studio-engine/CircuitSandbox.jsx"), "CircuitSandbox");
+const Bench = lazyPage(() => import("../studio-engine/bench/Bench.jsx"), "Bench");
 
 const LAB_LOADERS = {
   rectifier: () => import("../studio-engine/labs/RectifierLab.jsx"),
@@ -163,6 +166,8 @@ export function StudioPage({ onNavigate }) {
   const lab = useLayout((s) => s.studioLab);
   const studioRunId = useLayout((s) => s.studioRunId) || "";
   const setStudio = useLayout((s) => s.setStudio);
+
+  useEffect(() => warmWhenIdle([CircuitSandbox.warm, Bench.warm]), []);
 
   useEffect(() => {
     // ponytail: old ?tab=diagrams bookmarks land on Studio home; diagrams live on the problem page

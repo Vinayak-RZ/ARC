@@ -1,5 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { CommandPalette } from "./CommandPalette.jsx";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { PageLoading } from "../components/PageLoading.jsx";
 import { MobileNav } from "./MobileNav.jsx";
 import { Sidebar } from "./Sidebar.jsx";
@@ -9,24 +8,41 @@ import { useRunsList } from "../hooks/useRun.js";
 import { useRun } from "../hooks/useRun.js";
 import { learnTabOf, sidebarShut, useLayout } from "../store.js";
 import { applyTheme, getStoredTheme } from "./theme.js";
-import { LearnPage, LearnSkeleton } from "../pages/LearnPage.jsx";
-import { SubjectPage } from "../pages/SubjectPage.jsx";
+import { lazyPage, warmWhenIdle } from "./warm.js";
 import { warmLearnData } from "../hooks/useLearn.js";
-const HomePage = lazy(() => import("../pages/HomePage.jsx").then((m) => ({ default: m.HomePage })));
-const ProblemsPage = lazy(() => import("../pages/ProblemsPage.jsx").then((m) => ({ default: m.ProblemsPage })));
-const ProblemDetailPage = lazy(() => import("../pages/ProblemDetailPage.jsx").then((m) => ({ default: m.ProblemDetailPage })));
-const AgentsPage = lazy(() => import("../pages/AgentsPage.jsx").then((m) => ({ default: m.AgentsPage })));
-const SettingsPage = lazy(() => import("../pages/SettingsPage.jsx").then((m) => ({ default: m.SettingsPage })));
-const StudioPage = lazy(() => import("../pages/StudioPage.jsx").then((m) => ({ default: m.StudioPage })));
-const SolvePage = lazy(() => import("../solve/SolvePage.jsx").then((m) => ({ default: m.SolvePage })));
-const WorkspacesPage = lazy(() => import("../pages/WorkspacesPage.jsx").then((m) => ({ default: m.WorkspacesPage })));
+const CommandPalette = lazyPage(() => import("./CommandPalette.jsx"), "CommandPalette");
+const LearnPage = lazyPage(() => import("../pages/LearnPage.jsx"), "LearnPage");
+const SubjectPage = lazyPage(() => import("../pages/SubjectPage.jsx"), "SubjectPage");
+const HomePage = lazyPage(() => import("../pages/HomePage.jsx"), "HomePage");
+const ProblemsPage = lazyPage(() => import("../pages/ProblemsPage.jsx"), "ProblemsPage");
+const ProblemDetailPage = lazyPage(() => import("../pages/ProblemDetailPage.jsx"), "ProblemDetailPage");
+const AgentsPage = lazyPage(() => import("../pages/AgentsPage.jsx"), "AgentsPage");
+const SettingsPage = lazyPage(() => import("../pages/SettingsPage.jsx"), "SettingsPage");
+const StudioPage = lazyPage(() => import("../pages/StudioPage.jsx"), "StudioPage");
+const SolvePage = lazyPage(() => import("../solve/SolvePage.jsx"), "SolvePage");
+const WorkspacesPage = lazyPage(() => import("../pages/WorkspacesPage.jsx"), "WorkspacesPage");
 import { AchievementsPanel } from "../components/AchievementsPanel.jsx";
 import { UnlockToast } from "../components/UnlockToast.jsx";
 import { renderSlot } from "../slots/registry.js";
 
-function WorkspaceFallback({ view }) {
-  return view === "learn" ? <LearnSkeleton /> : <PageLoading label="Loading page" />;
-}
+/** The pages of the menu by view. The Library is drawn through its slot, so here it is only fetched ahead. */
+const PAGES = {
+  home: HomePage,
+  learn: LearnPage,
+  problems: ProblemsPage,
+  studio: StudioPage,
+  library: lazyPage(() => import("../slots/library.jsx"), "Library"),
+  agents: AgentsPage,
+  settings: SettingsPage,
+};
+// A menu entry fetches its page when it is pointed at or reached with the keyboard.
+const warmPointedAt = (e) => {
+  const name = e.target.closest(".sidebar-nav-item, .mobile-bottom-nav-item")?.textContent.toLowerCase();
+  PAGES[name === "studios" ? "studio" : name]?.warm();
+};
+// The page in the address is wanted for sure, so it is asked for before the first draw, not after it.
+const opened = useLayout.getState();
+(opened.currentRunId ? ProblemDetailPage : opened.learnSubjectId ? SubjectPage : PAGES[opened.view])?.warm();
 
 function readUrlState() {
   const q = new URLSearchParams(window.location.search);
@@ -170,25 +186,28 @@ export function AppShell() {
       if (v === "settings" && tab === "agents") setView("agents");
       else if (v === "settings") setSettingsTab(tab || "appearance");
     }
-    // ponytail: warm Learn before first click so SPA nav does not blank on lazy/network
-    const warm = () => {
-      warmLearnData();
-      import("../pages/HomePage.jsx");
-      import("../pages/ProblemsPage.jsx");
-      import("../pages/StudioPage.jsx");
-    };
-    let idleId;
-    let timeoutId;
-    if (typeof window.requestIdleCallback === "function") {
-      idleId = window.requestIdleCallback(warm);
-    } else {
-      timeoutId = setTimeout(warm, 200);
-    }
-    return () => {
-      if (idleId != null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
-      if (timeoutId != null) clearTimeout(timeoutId);
-    };
+    // So that the first click on the menu shows the page at once.
+    return warmWhenIdle([
+      ...[HomePage, LearnPage, ProblemsPage, StudioPage, CommandPalette, SubjectPage].map((page) => page.warm),
+      warmLearnData,
+    ]);
   }, [setLearnSubject, setLearnTab, setRun, setStudio, setStudioRunId, setThemeMode, setView]);
+
+  // The search box has a file of its own. While it is shut its keys are handled here; while it is open it handles them.
+  const searching = useLayout((s) => s.commandOpen);
+  useEffect(() => {
+    if (searching) return undefined;
+    const onKey = (e) => {
+      const key = e.metaKey || e.ctrlKey ? e.key.toLowerCase() : "";
+      if (key !== "k" && key !== "b") return;
+      e.preventDefault();
+      const { toggleSidebar, setCommandOpen, sidebarLastToggledAt } = useLayout.getState();
+      if (key === "b") toggleSidebar();
+      else setTimeout(() => setCommandOpen(true), Math.max(0, sidebarLastToggledAt + 180 - Date.now())); // after the sidebar has stopped moving
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [searching]);
 
   useEffect(() => {
     const preference = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -328,7 +347,7 @@ export function AppShell() {
     stageClass,
   ].filter(Boolean).join(" ");
   return (
-    <div className={shellClasses}>
+    <div className={shellClasses} onPointerOver={warmPointedAt} onFocus={warmPointedAt}>
       <a className="skip" href="#workspace">
         Skip to workspace
       </a>
@@ -337,11 +356,11 @@ export function AppShell() {
         <AppTopBar onNavigate={navigate} runMeta={runMeta} />
         <ServerStatus onBack={onServerBack} />
         <main id="workspace" className={isAnyBleed ? "workspace product-workspace is-bleed" : "workspace product-workspace"}>
-          <Suspense key={visit} fallback={<WorkspaceFallback view={view} />}>{workspace}</Suspense>
+          <Suspense key={visit} fallback={<PageLoading label="Loading page" />}>{workspace}</Suspense>
         </main>
       </div>
       <MobileNav onNavigate={navigate} />
-      <CommandPalette runs={runs} onNavigate={navigate} />
+      <Suspense fallback={null}>{searching ? <CommandPalette runs={runs} onNavigate={navigate} /> : null}</Suspense>
       <AchievementsPanel open={achievementsOpen} onClose={() => setAchievementsOpen(false)} />
       <UnlockToast />
     </div>
