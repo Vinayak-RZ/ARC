@@ -1,0 +1,126 @@
+name: desktop
+# Builds the installers students download. Nothing is published: they are kept as files on the run.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+      - "pyproject.toml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+      - "pyproject.toml"
+
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest, bundle: nsis }
+          - { name: macos-apple-silicon, os: macos-latest, bundle: dmg }
+          - { name: macos-intel, os: macos-15-intel, bundle: dmg }
+          - { name: linux, os: ubuntu-22.04, bundle: deb }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf ngspice
+
+      - name: UI
+        run: cd ui && npm ci && npm run build
+
+      - name: Server (no Python needed on the student's computer)
+        run: python desktop/server/build.py
+
+      # Windows has no ngspice to speak of, so the installer carries it (modified BSD licence,
+      # shipped in ngspice/docs/COPYING). macOS and Linux use the one already on the computer.
+      - name: ngspice
+        shell: bash
+        run: |
+          mkdir -p desktop/ngspice-dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            curl -fsSL --retry 5 -o ngspice.7z \
+              "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/47/ngspice-47_64.7z/download" \
+              || curl -fsSL --retry 5 -o ngspice.7z \
+              "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/old-releases/47/ngspice-47_64.7z/download"
+            echo "$NGSPICE_SHA256  ngspice.7z" | sha256sum -c
+            7z x -y ngspice.7z > /dev/null
+            cp -r Spice64/bin Spice64/lib Spice64/share Spice64/docs desktop/ngspice-dist/
+            rm -f desktop/ngspice-dist/docs/*.pdf
+            # The table models are GPL, and Arc refuses code models anyway.
+            rm desktop/ngspice-dist/lib/ngspice/table.cm
+            sed -i '/table\.cm/d' desktop/ngspice-dist/share/ngspice/scripts/spinit
+          else
+            echo "Arc uses the ngspice installed on this computer." > desktop/ngspice-dist/README.txt
+          fi
+        env:
+          NGSPICE_SHA256: 59225971bd68cdd1199443649aa4615a9e6d684933f205ab49006a3942518f5a
+
+      - name: Installer
+        run: |
+          cargo install tauri-cli --version "^2" --locked
+          cd desktop/src-tauri
+          cargo tauri build --config tauri.bundle.conf.json --bundles ${{ matrix.bundle }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arc-${{ matrix.name }}
+          path: desktop/src-tauri/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.bundle == 'nsis' && 'exe' || matrix.bundle }}
+          if-no-files-found: error
+
+      - name: Check the frozen server
+        if: runner.os != 'Windows'
+        run: |
+          python desktop/server/smoke.py desktop/server-dist/arc-server/arc-server \
+            ${{ runner.os == 'Linux' && '--ngspice /usr/bin' || '' }}
+
+      - name: Install it and use it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe)[0].FullName
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $arc = "$env:LOCALAPPDATA\Arc"
+          python desktop/server/smoke.py "$arc\server\arc-server.exe" --ngspice "$arc\ngspice\bin"
+          if ($LASTEXITCODE) { exit 1 }
+          python desktop/server/test_pdf.py "$env:RUNNER_TEMP\EEN-201"
+          powershell -File desktop/e2e.ps1 -Folder "$env:RUNNER_TEMP\EEN-201" -Exe "$arc\arc-desktop.exe" -Shot "$env:RUNNER_TEMP\arc.png"
+
+      # The same picture as text, for anyone who can read the log but not download files.
+      - name: Screenshot in the log
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $png = "$env:RUNNER_TEMP\arc.png"
+          if (-not (Test-Path $png)) { exit 0 }
+          Add-Type -AssemblyName System.Drawing
+          $full = [System.Drawing.Image]::FromFile($png)
+          Write-Output "window: $($full.Width) x $($full.Height)"
+          $small = New-Object System.Drawing.Bitmap $full, ([int]($full.Width * 0.6)), ([int]($full.Height * 0.6))
+          $jpg = New-Object System.IO.MemoryStream
+          $small.Save($jpg, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+          Write-Output "SCREENSHOT $([Convert]::ToBase64String($jpg.ToArray()))"
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Windows'
+        with:
+          name: windows-screenshot
+          path: ${{ runner.temp }}/arc.png
+          if-no-files-found: ignore

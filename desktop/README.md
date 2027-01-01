@@ -2,7 +2,33 @@
 
 A Tauri window around the same local server as `electrical-engineer ui`. It adds **Workspaces**: open one of your own folders, read its PDFs, and send a passage or region to a recipe or studio.
 
-## Run it
+## Installers
+
+Steps for students, including the Windows warning, are in [INSTALL.md](INSTALL.md).
+
+The `desktop` workflow (`.github/workflows/desktop.yml`) builds one for Windows, macOS (Apple silicon and Intel) and Linux, and keeps them as files on the run. Nothing is published from there. A student needs no Python, Node or Rust: the installer carries the server, frozen with PyInstaller.
+
+| System | File | ngspice |
+|---|---|---|
+| Windows 10 and 11 | `Arc_<version>_x64-setup.exe`, installs for one user without an administrator | Included |
+| macOS | `.dmg` | Uses an installed one (`brew install ngspice`) |
+| Ubuntu 22.04 or newer | `.deb` | Uses an installed one (`apt install ngspice`) |
+
+The installers are not signed with a paid certificate. Windows shows "Windows protected your PC" (choose **More info**, then **Run anyway**). macOS refuses the first start until it is allowed under **System Settings > Privacy & Security**.
+
+To build one yourself, on the system it is for:
+
+```bash
+cd ui && npm ci && npm run build && cd ..
+python -m venv .venv-desktop && . .venv-desktop/bin/activate   # a fresh one
+python desktop/server/build.py                                  # the server
+python desktop/server/smoke.py desktop/server-dist/arc-server/arc-server
+mkdir -p desktop/ngspice-dist && touch desktop/ngspice-dist/README.txt
+cargo install tauri-cli --version "^2" --locked
+cd desktop/src-tauri && cargo tauri build --config tauri.bundle.conf.json
+```
+
+## Run from a checkout
 
 You need [Rust](https://rustup.rs) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. On Windows that is the C++ Build Tools.
 
@@ -12,7 +38,7 @@ cd ui && npm ci && npm run build && cd ..
 cargo run --manifest-path desktop/src-tauri/Cargo.toml
 ```
 
-There is no installer yet. The app starts the `electrical-engineer` it finds on `PATH`.
+Without a bundled server the app starts the `electrical-engineer` it finds on `PATH`.
 
 | Variable | Use |
 |---|---|
