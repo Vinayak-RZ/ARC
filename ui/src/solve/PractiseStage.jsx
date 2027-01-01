@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForms } from "./useForms.js";
+import { useAgain } from "./again.js";
 import "./practise-bc.css";
 
 /* Faithful React port of design-system/references/pages/practise/c.html.
@@ -551,6 +552,8 @@ function fitCanvas(cv) {
 
 export function PractiseStage({ headerPills = null, onPickKind = null, runsPanel = null }) {
   const { forms } = useForms();
+  const again = useAgain();
+  const missed = again.map((id) => (forms || []).find((f) => f.id === id && f.practice)).filter(Boolean);
   const [activeKey, setActiveKey] = useState(null);
   const [qState, setQState] = useState(null);
   const [inputVal, setInputVal] = useState("");
@@ -851,7 +854,12 @@ export function PractiseStage({ headerPills = null, onPickKind = null, runsPanel
         <div className="bc-pr-head">
           <h1>Practise</h1>
           <p>Pick a picture. New numbers every time.</p>
-          {headerPills ? <div className="bc-pr-pills">{headerPills}</div> : null}
+          <div className="bc-pr-pills">
+            {headerPills}
+            {!runsPanel && onPickKind ? (
+              <button type="button" className="bc-pr-pill" onClick={() => onPickKind("mix")}>Surprise me</button>
+            ) : null}
+          </div>
         </div>
         {runsPanel ? (
           runsPanel
@@ -877,6 +885,16 @@ export function PractiseStage({ headerPills = null, onPickKind = null, runsPanel
           </div>
         )}
       </section>
+
+      {!runsPanel && onPickKind && missed.length ? (
+        <section className="sv-subject is-again" data-subject="control" aria-label="To try again">
+          <h2>To try again</h2>
+          <div>
+            {missed.map((f) => <button key={f.id} type="button" onClick={() => onPickKind(f.id)}>{f.title}</button>)}
+            <p>These went wrong last time. One leaves the list when you get a new question right first time. {missed.length > 1 ? <button type="button" className="rv-link" onClick={() => onPickKind("again")}>Mix them</button> : null}</p>
+          </div>
+        </section>
+      ) : null}
 
       {!runsPanel && practiceAreas.length > 0 ? (
         <EveryQuestion

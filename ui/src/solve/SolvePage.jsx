@@ -155,7 +155,6 @@ export function SolvePage({ onNavigate, onSaved }) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = forms.filter((f) => (practice ? f.practice : !f.basic) && words.every((w) => `${f.title} ${f.subject} ${f.fields.map((x) => x.label).join(" ")}`.toLowerCase().includes(w)));
   const subjects = [...new Set(hits.map((f) => f.subject))];
-  const missed = practice && !words.length ? again.map((id) => forms.find((f) => f.id === id && f.practice)).filter(Boolean) : [];
   return (
     <div className="page-column sv">
       <div className="bc-page-stage" data-subject={practice ? "power" : "circuits"}>
@@ -188,15 +187,6 @@ export function SolvePage({ onNavigate, onSaved }) {
         </div>
       </div>
       <div className="bc-page-body">
-        {missed.length ? (
-          <section className="sv-subject is-again" data-subject="control" aria-label="To try again">
-            <h2>To try again</h2>
-            <div>
-              {missed.map((f) => <button key={f.id} type="button" onClick={() => onNavigate({ view: "solve", focus: `practice-${f.id}` })}>{f.title}</button>)}
-              <p>These went wrong last time. One leaves the list when you get a new question right first time. {missed.length > 1 ? <button type="button" className="rv-link" onClick={() => onNavigate({ view: "solve", focus: "practice-again" })}>Mix them</button> : null}</p>
-            </div>
-          </section>
-        ) : null}
         {subjects.map((s) => (
           <section key={s} className="sv-subject" data-subject={bcSubject(s)} aria-label={s}>
             <h2>{s}</h2>

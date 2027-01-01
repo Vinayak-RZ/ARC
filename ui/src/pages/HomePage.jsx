@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LESSONS } from "../explore/registry.js";
-import { useDone } from "../explore/progress.js";
+import { startedLessons, useDone } from "../explore/progress.js";
 import { useForms } from "../solve/useForms.js";
 import { useStageTopBar } from "../bcSubject.js";
 import "./home-bc.css";
@@ -320,7 +320,8 @@ export function HomePage({ onNavigate }) {
 
   const practiceCount = useMemo(() => (forms || []).filter((f) => f.practice).length || 71, [forms]);
   const continueLesson = useMemo(() => {
-    return LESSONS.find((l) => l.id === "charging-ringing") || LESSONS.find((l) => !(done || {})[l.id]) || LESSONS[0];
+    const started = startedLessons(done || {})[0];
+    return LESSONS.find((l) => l.id === started) || LESSONS.find((l) => l.id === "charging-ringing") || LESSONS.find((l) => !(done || {})[l.id]) || LESSONS[0];
   }, [done]);
 
   const subjectCounts = useMemo(() => {
