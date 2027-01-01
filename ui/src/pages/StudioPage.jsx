@@ -5,6 +5,7 @@ import { PageHeader } from "../components/PageHeader.jsx";
 import { renderSlot } from "../slots/registry.js";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
 import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
+import { LinesStudio } from "../studio-engine/lines/LinesStudio.jsx";
 import { Bench } from "../studio-engine/bench/Bench.jsx";
 import { Measure } from "../studio-engine/measure/Measure.jsx";
 import { ConverterPlay, START as CONVERTER_START } from "../studio-engine/converter/ConverterPlay.jsx";
@@ -289,7 +290,9 @@ export function StudioPage({ onNavigate }) {
         </div>
       ) : null}
 
-      {["machine", "power", "smith", "circuit"].includes(tab) ? (
+      {tab === "smith" ? <LinesStudio onNavigate={onNavigate} /> : null}
+
+      {["machine", "power", "circuit"].includes(tab) ? (
         <Bench key={tab} studio={tab} onNavigate={onNavigate} />
       ) : null}
     </div>

@@ -315,7 +315,7 @@ const STUDIOS = [
   {
     id: "smith",
     routeTab: "smith",
-    name: "Smith chart",
+    name: "Transmission lines",
     knob: ["Load", "Ω", 0, 300, 1, 100],
     shape(R, a) {
       const k = 0.45;
