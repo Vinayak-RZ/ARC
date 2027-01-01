@@ -303,6 +303,8 @@ def test_the_file_name_cannot_add_lines() -> None:
         (b"x", "a.exe", "Arc imports"),
         (b"x", "", "Arc imports"),
     ],
+    # Without short ids pytest names the test after the 1 MB input, which Windows cannot hold in a variable.
+    ids=range(11),
 )
 def test_unusable_files_are_refused_in_plain_words(data: bytes, name: str, words: str) -> None:
     with pytest.raises(CircuitImportError, match=words):
