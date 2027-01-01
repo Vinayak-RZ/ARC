@@ -22,6 +22,22 @@ To reset a Bhawan, stop the server, set its row in `bhawans.json` to
 `{"fixes": 0, "best_s": null}`, and start it again. The board is held in memory, so an edit made
 while it runs is overwritten by the next fix.
 
+## Several short-lived copies (Vercel)
+
+A host like Vercel runs the Dockerfile as several copies that start and stop with traffic, each with
+an empty disk. Saved work then vanishes between requests unless the copies share a store. Give the
+server a Redis with the Upstash REST interface and it keeps each visitor's folder and the Bhawan
+board there. Vercel's Upstash integration sets the first two variables itself.
+
+| Variable | Meaning |
+|---|---|
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | The store. `UPSTASH_REDIS_REST_URL` and `_TOKEN` also work. |
+| `ARC_STORE_PREFIX` | Start of every key, `arc` by default. Give previews their own. |
+| `ARC_STORE_DAYS` | How long unused work stays in the store, 7 by default. |
+
+Live updates between two open pages still need both to reach the same copy. To reset the board in
+the store, delete the Bhawan's field from `arc:board:fixes` and `arc:board:best`.
+
 ## What the server needs
 
 | Need | Why |

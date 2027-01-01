@@ -22,6 +22,7 @@ from collections import OrderedDict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse, PlainTextResponse
 
@@ -30,7 +31,8 @@ from electrical_engineer.engines import spice_runner
 from electrical_engineer.paths import install_root
 from electrical_engineer.runner.runs import VISITOR_ROOT
 from electrical_engineer.ui_server.app import create_app
-from electrical_engineer.ui_server.bhawans import Board
+from electrical_engineer.ui_server.bhawans import Board, check, ranked
+from electrical_engineer.ui_server.shared_store import SharedStore, from_env
 
 _LOG = logging.getLogger(__name__)
 
@@ -129,10 +131,12 @@ class Hosted:
         quota_mb: int = 25,
         writes_per_minute: int = 300,
         new_visitors_per_hour: int = 600,
+        store: SharedStore | None = None,
     ) -> None:
         self.visitors = data.resolve() / "visitors"
         self.visitors.mkdir(parents=True, exist_ok=True)
         self.hosts = hosts
+        self.store = store
         self.keep_seconds = keep_days * 86400
         self.quota = quota_mb * 1024 * 1024
         # A whole campus can share one address, so writes are counted for each browser, and only
@@ -186,6 +190,8 @@ class Hosted:
                 shutil.rmtree(folder, ignore_errors=True)
                 self._apps.pop(folder.name, None)
                 self._sizes.pop(folder.name, None)
+                if self.store:
+                    self.store.forget(folder.name)
                 removed += 1
         return removed
 
@@ -265,6 +271,9 @@ class Hosted:
             visitor = visitor or secrets.token_hex(16)
         folder = self._make_folder(self.visitors / visitor)
         os.utime(folder)
+        if self.store:
+            await self.store.pull(visitor, folder)
+            send = _with_push(send, self.store, visitor, folder)
         if writing and not self.writes.allow(visitor):
             await JSONResponse({"error": "Slow down a little, then try again."}, status_code=429)(scope, receive, send)
             return
@@ -301,15 +310,28 @@ class Hosted:
             else:
                 try:
                     body = json.loads(await _read(receive, 1024))
-                    self.board.add(body.get("bhawan"), body.get("seconds"))
+                    if self.store:
+                        check(body.get("bhawan"), body.get("seconds"))
+                        await self.store.count_fix(body["bhawan"], body["seconds"])
+                    else:
+                        self.board.add(body.get("bhawan"), body.get("seconds"))
                 except (ValueError, AttributeError) as exc:
                     refusal = (400, str(exc))
+                except httpx.HTTPError:
+                    _LOG.warning("could not count a fix", exc_info=True)
+                    refusal = (503, "The board is not answering. Try again soon.")
         elif method != "GET":
             refusal = (405, "method not allowed")
         if refusal:
             await JSONResponse({"error": refusal[1]}, status_code=refusal[0])(scope, receive, send)
             return
-        await JSONResponse(self.board.table(), headers={"Cache-Control": "no-store"})(scope, receive, send)
+        try:
+            table = ranked(await self.store.board_rows()) if self.store else self.board.table()
+        except httpx.HTTPError:
+            _LOG.warning("could not read the board", exc_info=True)
+            await JSONResponse({"error": "The board is not answering."}, status_code=503)(scope, receive, send)
+            return
+        await JSONResponse(table, headers={"Cache-Control": "no-store"})(scope, receive, send)
 
     async def _serve(self, visitor: str, folder: Path, scope, receive, send) -> None:
         token = VISITOR_ROOT.set(folder)
@@ -369,6 +391,17 @@ def _with_cookie(send, visitor: str, max_age: int, https: bool):
     return wrapped
 
 
+def _with_push(send, store: SharedStore, visitor: str, folder: Path):
+    """Save to the store before the answer ends, so the next request finds it on any copy."""
+
+    async def wrapped(message) -> None:
+        if message["type"] == "http.response.body" and not message.get("more_body"):
+            await store.push(visitor, folder)
+        await send(message)
+
+    return wrapped
+
+
 def _secure(send, https: bool):
     async def wrapped(message) -> None:
         if message["type"] == "http.response.start":
@@ -404,6 +437,7 @@ def main() -> None:
         hosts,
         keep_days=int(os.environ.get("ARC_KEEP_DAYS", "60")),
         quota_mb=int(os.environ.get("ARC_QUOTA_MB", "25")),
+        store=from_env(dict(os.environ)),
     )
     # One process: studio pages are told about changes through memory.
     # This computer only, unless the deployment says otherwise (the Dockerfile does).
