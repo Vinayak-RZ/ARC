@@ -13,6 +13,9 @@ Open `index.html` in a browser to compare the four versions. No build and no int
 
 (A, B and C are the looks for the app itself, in `design-versions/`.)
 
+## Asking people to pick one
+With `vote.on` set in `launch.js`, each version shows a small bar asking for a vote. Set `vote.url` to a form, or leave it empty to ask for a vote wherever the link was shared. Share `index.html`: it shows all four in a mixed order. Turn `vote.on` off once a version is chosen.
+
 ## When the app is ready
 1. Fill in `launch.js`: version, date, file names, sizes, links and system requirements. All pages read it. "0.0.0" and "00 MB" are placeholders.
 2. Set `ready: true`, connect the buttons to the links, and remove the "Preview" note at the bottom left.

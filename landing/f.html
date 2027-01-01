@@ -471,5 +471,6 @@ function start() { build(); size(); nameBase(); u = target(); pose(); wake(); }
 start(); narrow.addEventListener("change", start); still.addEventListener("change", wake);
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { size(); nameBase(); pose(); wake(); }, 80); });
 </script>
+<script src="kit/vote.js"></script>
 </body>
 </html>

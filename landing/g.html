@@ -751,5 +751,6 @@ cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); G = null; }
 measure(); if (G) { draw({ ...poseAt(3), cut: .5 }); draw(poseAt(0)); } addEventListener("load", measure); document.fonts?.ready.then(measure); new ResizeObserver(measure).observe($("show")); wake();
 window.__g = { snap(size) { const p = currentPose(), k = cv.width / view.W, h = p.s * (p.ex > .5 ? 4.6 : 2.55) * k, x = cv.width * (1 + p.cx) / 2, y = cv.height * (1 - p.cy) / 2, c = document.createElement("canvas"); c.width = c.height = size; draw(p); c.getContext("2d").drawImage(cv, x - h, y - h, 2 * h, 2 * h, 0, 0, size, size); return c.toDataURL("image/webp", .82); }, quality,  time(n = 60) { const p = currentPose(), b = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); const t = performance.now(); for (let i = 0; i < n; i++) draw(p); const c = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return [(c - t) / n, (performance.now() - t) / n].map((v) => +v.toFixed(2)); }, S, view, anim, cam, hand, frames: () => frames, POSE };
 </script>
+<script src="kit/vote.js"></script>
 </body>
 </html>
