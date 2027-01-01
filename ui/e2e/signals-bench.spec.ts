@@ -70,9 +70,8 @@ test("Undo brings back what Reset and Remove took away, and a damaged save does 
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await page.keyboard.press("Control+z");
   await expect(page.locator(".sb-block")).toHaveCount(5);
-  // Written from a page without the app, which would otherwise save over it before the reload.
-  await page.goto(`${BASE}/api/none`);
-  await page.evaluate(() => localStorage.setItem("arc.signals.bench", JSON.stringify({ blocks: [{ id: "s", type: "sine", x: 0, y: 0 }], wires: [] })));
-  await page.goto(OPEN);
+  // Written as the next load starts, before the app runs: written any sooner, the open page can save over it.
+  await page.addInitScript(() => localStorage.setItem("arc.signals.bench", JSON.stringify({ blocks: [{ id: "s", type: "sine", x: 0, y: 0 }], wires: [] })));
+  await page.reload();
   await expect(page.locator(".sb-block")).toHaveCount(1);
 });
