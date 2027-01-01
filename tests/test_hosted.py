@@ -120,7 +120,7 @@ def test_the_bhawan_board_counts_fixes_and_keeps_the_fastest(site, tmp_path):
 
 @pytest.mark.parametrize(
     "body",
-    [{"bhawan": "Nowhere", "seconds": 5}, {"bhawan": "Rajiv Bhawan", "seconds": 0},
+    [{"bhawan": "Nowhere", "seconds": 5}, {"bhawan": "Rajiv Bhawan", "seconds": 4},
      {"bhawan": "Rajiv Bhawan", "seconds": 3601}, {"bhawan": "Rajiv Bhawan", "seconds": 2.5},
      {"bhawan": "Rajiv Bhawan", "seconds": True}, ["Rajiv Bhawan"]],
 )  # fmt: skip
