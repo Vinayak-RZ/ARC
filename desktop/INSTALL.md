@@ -21,5 +21,7 @@ For circuit simulation, also install ngspice: `brew install ngspice`.
 ## Ubuntu 22.04 or newer
 
 ```bash
-sudo apt install ./Arc_<version>_amd64.deb ngspice
+sudo apt install ./Arc_<version>_amd64.deb
 ```
+
+This also installs ngspice, which Arc uses for circuit simulation. Keep the `./` in front of the file name.
