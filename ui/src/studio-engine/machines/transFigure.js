@@ -107,8 +107,12 @@ export function createTransformer(svg) {
       const pan = (s, tones) => stroke(`M0 0L-34 ${drop}M0 0L34 ${drop}`, "rope", 3.5) + box(-s / 2 - C[0], drop - s - C[1], s / 2 - C[0], drop - C[1], 0, s * 0.45, tones) + `<path class="m0" d="M-42 ${drop}H42L32 ${drop + 11}H-32Z"/>`;
       parts.iron.innerHTML = pan(size(iron), ["m2", "m1", "m4"]); parts.copperArt.innerHTML = pan(size(copper), ["o2", "o1", "o3"]);
       parts.iron.setAttribute("transform", `translate(${f(x - dx)} ${f(y - dy)})`); parts.copper.setAttribute("transform", `translate(${f(x + dx)} ${f(y + dy)})`);
-      const say = (p, name, w, px, py) => { parts[p].textContent = unit > 1.4 ? `${Math.round(w)} W` : `${name} ${Math.round(w)} W`; parts[p].setAttribute("x", f(px)); parts[p].setAttribute("y", f(py + drop + 11 + 20 * unit)); };
-      say("wIron", "Iron", iron, x - dx - 10, y - dy); say("wCopper", "Copper", copper, x + dx + 5, y + dy);
+      // The name over the watts: side by side they would run into the tank. A phone has room for the watts only.
+      const say = (p, name, w, px, py) => {
+        const line = (text, n) => `<tspan x="${f(px)}" y="${f(py + drop + 11 + 20 * n * unit)}">${text}</tspan>`, watts = `${Math.round(w)} W`;
+        parts[p].innerHTML = unit > 1.4 ? line(watts, 1) : line(name, 1) + line(watts, 2);
+      };
+      say("wIron", "Iron", iron, x - dx - 4, y - dy); say("wCopper", "Copper", copper, x + dx + 4, y + dy);
       for (const [k, t] of Object.entries({ valuemax: Math.round(most * 100), valuenow: Math.round(load * 100), valuetext: words })) parts.copper.setAttribute(`aria-${k}`, t);
     },
     /** wave: where the mains is in its swing, in radians. load: share of the rating. */
