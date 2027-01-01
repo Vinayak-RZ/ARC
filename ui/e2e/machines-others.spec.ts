@@ -145,3 +145,52 @@ test("synchronous generator: switch loads, hold the voltage, drag the current an
   await fits(page);
   await swipes(page, '[data-id="fan1"]');
 });
+
+test("transformer: feed the street, balance the scales, ride the curve and leave it on all year", async ({ page }) => {
+  await open(page, "Transformer");
+  await expect(big(page)).toHaveText("93.5");
+  for (const name of ["Iron loss", "Copper loss", "Gives", "Best load"]) await expect(meter(page, name)).toContainText("Verified");
+  await expect(meter(page, "Copper loss")).toContainText("354 W");
+
+  await page.getByRole("button", { name: "Car charger, 5 kVA, off" }).click();
+  await expect(side(page)).toContainText("That is 150% of what it is built for");
+  await expect(big(page)).toHaveText("92.3");
+  await page.getByRole("button", { name: "Car charger, 5 kVA, on" }).press("Enter");
+  await page.getByRole("button", { name: "First house, 2 kVA, on" }).click();
+  await expect(side(page)).toContainText("Balanced. Copper and iron each lose about 213 W");
+  await side(page).getByRole("button", { name: "All off" }).click();
+  await expect(big(page)).toHaveText("0.0");
+  await expect(side(page)).toContainText("still 200 W turn into heat in the iron");
+  await expect(side(page)).toContainText("Verified");
+  await side(page).getByRole("button", { name: "Back on" }).click();
+  await expect(big(page)).toHaveText("93.7");
+
+  // The copper on the scales and the point on the curve are the same load.
+  const pan = page.getByRole("slider", { name: /^Copper loss on the scales/ }), point = page.getByRole("slider", { name: "Point on the efficiency curve: load" });
+  await drag(page, await middle(page, /^Copper loss on the scales/), 0, 55);
+  expect(Number(await pan.getAttribute("aria-valuenow"))).toBeGreaterThan(110);
+  await drag(page, await middle(page, "Point on the efficiency curve: load"), -80, 0);
+  expect(Number(await point.getAttribute("aria-valuenow"))).toBeLessThan(110);
+  await point.press("End");
+  await expect(pan).toHaveAttribute("aria-valuenow", "150");
+  await point.press("Home");
+  await expect(page.getByRole("button", { name: "Workshop, 4 kVA, off" })).toBeVisible(); // nothing is left connected
+
+  // Better iron moves the top, and impossible readings are refused.
+  await page.getByRole("button", { name: "Reset" }).click();
+  const iron = page.getByLabel("Loss in the iron, W", { exact: true });
+  await iron.fill("100");
+  await iron.press("Enter");
+  await expect(page.locator(".mx")).toContainText("The top moves to 53% load.");
+  await expect(page.locator(".tf-year")).toHaveText("876 kWh");
+  await expect(meter(page, "Best load")).toContainText("Verified");
+  await iron.fill("500");
+  await expect(page.getByRole("alert")).toHaveText("Use a number from 0.1 to 460.");
+  await iron.press("Escape");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "Transformer");
+  await expect(side(page)).toContainText("Motion is off.");
+  await fits(page);
+  await swipes(page, '[data-id="house2"]');
+});

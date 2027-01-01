@@ -166,20 +166,6 @@ test("a lab number is compared with the maths, and the other machines are one pr
   await expect(speed(page)).toHaveText("1762");
 });
 
-test("the machine without a page of its own yet shows results, fit a phone and pass the accessibility scan", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page);
-  for (const name of ["Transformer"]) {
-    await page.getByRole("button", { name, exact: true }).click();
-    await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 0.9 }); // the switch scrolls to it
-    await expect(page.locator(".bn-picture svg")).toBeVisible();
-    await expect(page.locator(".bn-tell")).not.toContainText(/NaN|undefined|_/);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    const scan = await new AxeBuilder({ page }).include(".studio-page").analyze();
-    expect(scan.violations.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 300)}`)).toEqual([]);
-  }
-});
-
 test("with reduced motion it is simply there", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
