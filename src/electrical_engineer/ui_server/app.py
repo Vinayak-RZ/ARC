@@ -1424,7 +1424,12 @@ def create_app(root: Path | None = None, *, hosts: frozenset[str] | None = None)
     # Every studio's routes come from its StudioSpec (studio_kernel/registry.py); none are named here.
     for _spec, register in studio_registry.route_registrars():
         register(app, root=cwd)
-    register_learn_routes(app, root=cwd)
+
+    def _own_runs() -> bool:
+        # A sample gets its mark only when it has finished, so while samples are being made none count.
+        return not seed_state["active"] and any(not _is_sample_run(p) for p in _visible_run_dirs(runs))
+
+    register_learn_routes(app, root=cwd, has_runs=_own_runs)
     register_workspace_routes(app, root=cwd)  # no-op unless the desktop shell started the server
 
     @app.get("/api/studios")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,7 @@ from fastapi.responses import JSONResponse, Response
 
 from electrical_engineer.catalog import load_recipe_meta
 from electrical_engineer.learn import courses as courses_mod
+from electrical_engineer.learn import profile as profile_mod
 from electrical_engineer.learn import progress as progress_mod
 from electrical_engineer.learn import revision as revision_mod
 from electrical_engineer.learn.curriculum import expand_topics, load_curriculum
@@ -101,7 +103,7 @@ def curriculum_payload(
     }
 
 
-def register_learn_routes(app: FastAPI, *, root: Path) -> None:
+def register_learn_routes(app: FastAPI, *, root: Path, has_runs: Callable[[], bool] = lambda: False) -> None:
     @app.get("/api/learn/curriculum")
     def learn_curriculum() -> dict:
         return curriculum_payload(root, progress=progress_mod.load(root), asset_root=install_root())
@@ -171,6 +173,24 @@ def register_learn_routes(app: FastAPI, *, root: Path) -> None:
             "topics_done": updated.get("topics_done") or {},
             "labs_opened": updated.get("labs_opened") or {},
         }
+
+    @app.get("/api/learn/profile")
+    def learn_profile_get() -> dict:
+        """The student's answers, and whether there is work here from before the first-start steps existed."""
+        return {"profile": profile_mod.load(root), "used": profile_mod.has_progress(root) or has_runs()}
+
+    @app.put("/api/learn/profile")
+    async def learn_profile_put(request: Request) -> Response:
+        try:
+            body = await request.json()
+        except (ValueError, TypeError):
+            return _err("invalid_profile", "invalid json", 422)
+        if not isinstance(body, dict):
+            return _err("invalid_profile", "body must be object", 422)
+        try:
+            return {"profile": profile_mod.save(root, body)}
+        except profile_mod.ProfileError as exc:
+            return _err("invalid_profile", str(exc), 422)
 
     @app.get("/api/learn/achievements")
     def learn_achievements() -> dict:
