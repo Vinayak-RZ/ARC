@@ -72,6 +72,8 @@ $("boardForm").addEventListener("submit", async (event) => {
     $("boardNote").textContent = `Counted for ${bhawan}.`;
   } catch (err) {
     $("count").disabled = false;
-    $("boardNote").textContent = err.status === 429 ? "A fix was counted a moment ago. Try again soon." : "That did not go through. Try again.";
+    $("boardNote").textContent = err.status === 429 ? "A fix was counted a moment ago. Try again soon."
+      : err.status === 400 ? err.message // the server says what it will not count
+        : "That did not go through. Try again.";
   }
 });
