@@ -36,6 +36,51 @@ test("a shared link opens the sender's circuit and leaves the reader's own alone
   expect(reader.url()).not.toContain("#c=");
 });
 
+const OWN = JSON.stringify({
+  schema: "arc.circuit.v1",
+  nodes: [{ id: "r9", type: "resistor", refdes: "R9", value: 5, unit: "ohm", x: 100, y: 100, rot: 0 }],
+  edges: [],
+});
+
+function linkTo(title: string, ohms: number) {
+  const parts = [["r1", "resistor", "R1", ohms, "ohm", 0, 0, 0], ["r2", "resistor", "R2", ohms, "ohm", 160, 0, 0]];
+  return `${STUDIO}#c=${Buffer.from(JSON.stringify([1, title, parts, []])).toString("base64url")}`;
+}
+
+test("the reader's own circuit survives changing a shared one and reloading", async ({ page }) => {
+  const parts = page.locator(".react-flow__node");
+  const saved = () => page.evaluate(() => localStorage.getItem("arc-circuit-sandbox-v1"));
+  const rename = async (to: string) => {
+    await page.getByTitle("Rename circuit").click();
+    await page.getByLabel("Document title").fill(to);
+    await page.keyboard.press("Enter");
+  };
+  await page.goto(STUDIO);
+  await expect(parts.first()).toBeVisible();
+  await page.evaluate((g) => {
+    localStorage.setItem("arc-circuit-sandbox-v1", g);
+    localStorage.setItem("arc-circuit-sandbox-v1:meta", JSON.stringify({ docTitle: "Mine" }));
+  }, OWN);
+
+  await page.goto("about:blank");
+  await page.goto(linkTo("Friend one", 10));
+  await rename("Edited");
+  await page.goto("about:blank");
+  await page.goto(linkTo("Friend two", 20)); // a second link must not replace the copy
+  await rename("Edited again");
+  await page.reload();
+  await expect(parts).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Back to my own circuit" }).click();
+  await expect(parts).toHaveCount(1);
+  await expect(page.getByTitle("Rename circuit")).toHaveText("Mine");
+  await page.waitForTimeout(900);
+  expect(JSON.parse((await saved())!).nodes.map((n) => n.id)).toEqual(["r9"]);
+  await page.reload();
+  await expect(parts).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Back to my own circuit" })).toHaveCount(0);
+});
+
 test("a broken link says so and shows the reader's circuit", async ({ page }) => {
   await page.goto(`${STUDIO}#c=bm90LWEtY2lyY3VpdA`);
   await expect(page.locator(".react-flow__node").first()).toBeVisible();

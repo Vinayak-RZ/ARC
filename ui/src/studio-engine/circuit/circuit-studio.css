@@ -1192,11 +1192,12 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 8px 16px;
   background: var(--ee-color-surface-soft);
   color: var(--ee-color-ink);
   font-size: 14px;
 }
-.cs-share-note button { border: none; background: transparent; color: inherit; font-size: 20px; cursor: pointer; min-width: 32px; min-height: 32px; }
+.cs-share-note span { flex: 1 1 260px; }
+.cs-share-close { border: none; background: transparent; color: inherit; font-size: 20px; cursor: pointer; min-width: 32px; min-height: 32px; }
