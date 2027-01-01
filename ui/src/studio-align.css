@@ -2,8 +2,9 @@
    Studio density: 32px controls, 10px control radius, 12px surfaces, one chevron, Unchecked/Verified words. */
 :root { --rv-studio-control-h: 32px; }
 
-/* ---- shared field look ---- */
-.cs-studio-v2.cs-studio-v2 select,
+/* ---- shared field look ----
+   .cs-studio-v2 stands three times so that the drop-downs win over circuit-studio.css whichever of the two files arrives first. */
+.cs-studio-v2.cs-studio-v2.cs-studio-v2 select,
 .ss-studio.ss-studio select {
   appearance: none; -webkit-appearance: none;
   height: var(--rv-studio-control-h); padding: 0 30px 0 10px;
