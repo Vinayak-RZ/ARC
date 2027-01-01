@@ -37,7 +37,7 @@ Arc is a local workspace for undergraduate electrical engineering. It has a page
 | "Verified" on a saved problem | It means Arc ran the same solver again. That catches a changed file, not a wrong formula |
 | LTspice | Import works on files. Running circuits on LTspice has not been tried with a real copy |
 | MATLAB and Simulink | Optional, called by Arc itself. Tested with a stand-in, not with a licensed MATLAB. The Engines page does not detect it |
-| Control Studio | A diagram with two sources simulates only the first, and the result is marked unchecked. Saturation runs as a gain of 1. Other nonlinear or sampled blocks give an error |
+| Control Studio | With two or more sources, the step result is the sum of the response to each; if one cannot be added, only the first is shown and the page says why. Saturation runs as a gain of 1. Other nonlinear or sampled blocks give an error |
 | Small studios | Numbers come from the usual formulas and are not checked a second way. The page says so |
 | Lessons | They use simple models. Each says what it left out under "Show the maths" |
 | Photo to netlist | A stub. You confirm the circuit, and nothing is simulated |
