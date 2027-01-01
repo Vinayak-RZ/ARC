@@ -13,7 +13,7 @@ MIN_WIDTH_PX = 1200
 def save_schematic_figure(draw_obj, path: Path, theme) -> None:
     """Save schemdraw Drawing at publication width."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    draw_obj.draw()
+    draw_obj.draw(show=False)  # a bare draw() opens a window and waits for it to close
     fig = getattr(draw_obj, "fig", None)
     if fig is not None:
         if hasattr(fig, "set_facecolor"):
