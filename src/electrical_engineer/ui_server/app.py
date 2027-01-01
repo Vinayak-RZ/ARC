@@ -26,10 +26,6 @@ from electrical_engineer.ui_server.solve_routes import register as register_solv
 
 _LOG = logging.getLogger(__name__)
 
-# Windows reads file types from the registry, where .mjs can be text/plain. A browser then
-# refuses to run it, and the PDF reader's worker is one.
-mimetypes.add_type("text/javascript", ".mjs")
-
 BIND_HOST = "127.0.0.1"
 BIND_PORT = int(os.environ.get("EE_UI_PORT", os.environ.get("ARC_CAPTURE_PORT", "8765")))
 _BODY_MAX = 20 * 1024 * 1024
