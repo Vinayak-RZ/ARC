@@ -44,3 +44,13 @@ test("every game can be won, and none is won at the start", () => {
     assert.ok(!m.check(start, solve(start)), `${m.id} at the start`);
   }
 });
+
+test("a coil evens out what reaches the lamp and keeps the average", () => {
+  const p = { ...base, topology: "bridge" };
+  const bare = solve(p);
+  const coil = solve({ ...p, filter: "coil", l: 0.5 });
+  assert.ok(coil.ripple < bare.ripple / 2, `${coil.ripple} against ${bare.ripple}`);
+  near(coil.mean, bare.mean, 0.005);
+  const lamp = coil.samples.reduce((a, s) => a + s.load, 0) / coil.samples.length;
+  near(lamp, coil.mean, 0.005);
+});

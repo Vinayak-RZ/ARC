@@ -77,7 +77,7 @@ export function RectifyPlay({ values, setValues, modes }) {
               <div><dt>Ripple</dt><dd>{brief(Number(out.ripple.toPrecision(2)), "V")}</dd></div>
               <div><dt>Load current</dt><dd>{brief(n3(out.current), "A")}</dd></div>
             </dl>
-            <p className="cp-check">{ideal !== null ? `Formula: ${brief(n3(ideal), "V")}${Math.abs(out.mean - ideal) <= 0.01 * ideal + 0.5 ? " ✓ the circuit agrees" : ""}` : out.stops && values.filter === "coil" ? "The current stops in every pulse." : ""}</p>
+            <p className="cp-check">{ideal !== null ? `Formula: ${brief(n3(ideal), "V")}${Math.abs(out.mean - ideal) <= 0.01 * ideal + 0.5 ? " ✓ the circuit agrees" : ""}` : values.filter === "coil" ? (out.stops ? "The current stops in every pulse." : "The coil keeps the average and evens out what reaches the lamp.") : ""}</p>
           </div>
         </div>
         <div className="cp-actions">
