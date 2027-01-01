@@ -3,6 +3,8 @@ window.LAUNCH = {
   ready: false, // true once there is something to download
   version: "0.0.0", // placeholder
   date: "Release date", // placeholder
+  // Asking which version is best: each page gets a small bar. url: a voting form, or "" to ask for a reply on the post.
+  vote: { on: true, url: "" },
   repo: "https://github.com/Vinayak-RZ/ARC",
   systems: [
     { id: "windows", name: "Windows", file: "Arc-Setup.exe", size: "00 MB", needs: "Windows version", other: [{ name: "Portable", file: "Arc-portable.zip", size: "00 MB" }], link: "" },
