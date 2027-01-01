@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { PARTS } from "../../slots/canvas/graph.js";
 import { baseUnitForKind, fromDisplay, toDisplay, unitOptionsForKind } from "./circuitUnits.js";
+import { WireUp } from "./WireUp.jsx";
 
 const TYPE_OPTIONS = PARTS.filter((p) => p.type !== "junction" && p.type !== "vcvs" && p.type !== "opamp" && p.type !== "mutual");
 
@@ -52,6 +53,8 @@ export function CircuitInspector({
   onDelete,
   displayMeta,
   onDisplayMeta,
+  nodes,
+  onConnect,
 }) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const kind = selectedPart?.data?.kind;
@@ -225,6 +228,8 @@ export function CircuitInspector({
           </label>
         </div>
       </section>
+
+      <WireUp key={selectedPart.id} part={selectedPart} nodes={nodes} onConnect={onConnect} />
 
       <section className="cs-inspector-advanced">
         <button type="button" className="cs-advanced-toggle" onClick={() => setAdvancedOpen((v) => !v)}>

@@ -7,6 +7,8 @@ const PRESET_TITLES = {
   rc: "RC Low-Pass",
   prc: "Parallel RC",
   divider: "Load Divider",
+  lamps: "Two Lamps and a Switch",
+  fade: "Lamp That Fades",
 };
 
 export function defaultTitleForPreset(presetId) {

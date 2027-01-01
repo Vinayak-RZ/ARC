@@ -1,0 +1,145 @@
+/* Circuit Studio in Big colour: the drawing sits on the subject's colour, flat, and everything you do is there.
+   The inspector and the results below it stay calm and white. Values come from bc-system.css. */
+.lab-surface-circuit.is-live { border-radius: 0; --lb-line: color-mix(in srgb, var(--on) 46%, var(--bg)); font-family: var(--bc-font); }
+.is-live > .st-stage { padding-bottom: 8px; }
+.lb-games { display: flex; flex-wrap: wrap; gap: 8px; }
+.lb-game { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px clamp(16px, 2.4vw, 32px); background: var(--block); color: var(--on); }
+.lb-game p { flex: 1 1 320px; margin: 0; font-size: 18px; line-height: 1.3; font-weight: 500; }
+.lb-game b { font-weight: 700; }
+.lb-game.is-won { background: var(--hi); color: var(--bc-ink); }
+
+/* The drawing: the same colours turned round, so parts, labels and controls need no rules of their own. */
+.is-live .cs-studio-v2 :is(.cs-toolbar, .cs-canvas, .lb) {
+  --ee-color-ink: var(--on); --ee-color-body: var(--on); --ee-color-muted: var(--on); --ee-color-surface-card: var(--bg); --ee-color-surface-soft: var(--block);
+  --ee-color-hairline: var(--lb-line); --ee-color-hairline-strong: var(--lb-line); --ee-border-input-hover: var(--on);
+  --ee-color-primary: var(--on); --ee-color-primary-ink: var(--bg); --ee-color-primary-tint: var(--on);
+  background: var(--bg); color: var(--on);
+}
+.is-live .cs-studio-v2 .cs-left-work { grid-template-rows: var(--cs-toolbar-h) minmax(0, 1fr) auto; border-right: 0; background: var(--bg); }
+.is-live .cs-studio-v2 .cs-canvas .react-flow__background { display: none; }
+.is-live .cs-studio-v2 .cs-toolbar { padding: 0 clamp(16px, 2.4vw, 32px); border-bottom: 0; }
+.is-live.is-live .cs-studio-v2 :is(.cs-btn-tool, .cs-seg, .cs-zoom-fit, .cs-zoom-group) { border-width: 2px; border-radius: 999px; box-shadow: none; font-weight: 650; }
+.is-live.is-live .cs-studio-v2 :is(.cs-toolbar, .cs-canvas) :is(.cs-btn-tool, .cs-seg, .cs-zoom-fit, .cs-zoom-group) { height: 36px; min-height: 36px; }
+.is-live .cs-studio-v2 :is(.cs-toolbar, .cs-canvas) button { font-weight: 650; }
+.is-live .cs-studio-v2 .cs-toolbar .cs-preset-wrap label { font-size: 15px; font-weight: 550; }
+.is-live .cs-studio-v2.cs-studio-v2 .cs-toolbar select { height: 36px; border: 2px solid #ffffff; border-radius: 999px; background-color: #ffffff; color: var(--bc-ink); font-size: 14px; font-weight: 600; }
+.is-live :is(.cs-toolbar, .cs-canvas, .lb, .lb-game) :focus-visible { outline: 3px solid var(--on); outline-offset: 3px; }
+.is-live .lb-game.is-won :focus-visible { outline-color: var(--bc-ink); }
+
+/* Wires and parts: thick lines on colour. */
+.is-live .cs-canvas .react-flow__edge-path { stroke-width: 2.4px !important; }
+.is-live .cs-canvas .react-flow__edge:is(.selected, :focus, :focus-visible) .react-flow__edge-path { stroke: var(--on) !important; stroke-width: 4.5px !important; }
+.is-live .cs-canvas .react-flow__edge:is(.selected, :focus-visible) .react-flow__edge-path { stroke-dasharray: 9 5; }
+.is-live .cs-canvas .react-flow__edge { cursor: pointer; }
+.is-live .cs-studio-v2 .junction-node { transform: scale(1.1); }
+.lw-dots { fill: none; stroke: var(--hi); stroke-width: 6.5; stroke-linecap: round; pointer-events: none; }
+.lw-lit { fill: none; stroke: var(--tint); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.lp { overflow: visible; display: block; }
+.lp-line { fill: none; stroke: var(--on); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lp-line.is-plate { stroke-width: 3.4; }
+.lp-body { fill: var(--on); stroke: var(--on); stroke-width: 2.4; stroke-linejoin: round; }
+.lp-body.is-on { fill: var(--hi); }
+.lp-sign { fill: none; stroke: var(--bg); stroke-width: 3; stroke-linecap: round; }
+.lp-charge { fill: var(--hi); }
+.lp-field { fill: none; stroke: var(--tint); stroke-width: 1.8; }
+.lp-pin { fill: var(--on); }
+.lp-bulb { stroke: var(--on); stroke-width: 2.4; }
+.lp-wire { fill: none; stroke: var(--on); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.lp-wire.is-dark { stroke: var(--bc-ink); }
+.lp-ray { stroke: var(--hi); stroke-width: 3; stroke-linecap: round; }
+.is-live .cs-studio-v2 .part-node.is-schematic .part-value { font-weight: 500; }
+.is-live .cs-studio-v2 .part-node.is-schematic.label-above .part-labels { bottom: calc(100% + 6px); }
+.is-live .cs-studio-v2 .part-node.is-schematic.label-right .part-labels { padding-left: 13px; }
+.is-live .cs-studio-v2 .part-node.is-schematic.is-lamp.label-right .part-labels { padding-left: 24px; }
+.is-live .cs-studio-v2 .part-node.is-schematic.is-lamp.label-above .part-labels { bottom: calc(100% + 18px); }
+.is-live .cs-studio-v2 .part-node.is-schematic.is-selected { background: var(--block); outline: 2px solid var(--on); outline-offset: 3px; border-radius: 6px; }
+.is-live .cs-canvas .react-flow__node:focus-visible { outline: 3px solid var(--on) !important; outline-offset: 9px; }
+
+/* A wire starts at the end of a part. The end is one point, so its touch area is drawn round it. */
+.is-live .cs-studio-v2 .circuit-port::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+.is-live .cs-studio-v2.is-wire-mode .circuit-port::after { inset: -14px; }
+.is-live .cs-studio-v2 .cs-port-mark { border-width: 2px; background: var(--bg); }
+.is-live.is-live .cs-studio-v2 .junction-node .circuit-port { width: 1px !important; height: 1px !important; min-width: 1px; min-height: 1px; border: 0 !important; }
+.is-live .cs-studio-v2.is-wire-mode .junction-node .circuit-port { pointer-events: all; }
+
+/* Under the drawing. */
+.is-live .cs-studio-v2 .lb.lb { grid-row: 3; display: grid; grid-template-columns: 236px minmax(0, 1fr) 176px; gap: 4px clamp(16px, 2vw, 28px); align-items: center; padding: 8px clamp(16px, 2.4vw, 32px) 10px; background: var(--block); }
+.lb-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; }
+.lb p { margin: 0; }
+.lb-say { font-size: 16px; line-height: 1.3; font-weight: 600; }
+.lb-check { font-size: 14px; line-height: 1.3; }
+.lb-name { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 550; }
+.lb-name b { font-size: 26px; line-height: 1.1; letter-spacing: -0.035em; white-space: nowrap; }
+.lb-knob input { display: block; width: 100%; height: 30px; margin: 0; accent-color: var(--hi); cursor: pointer; }
+.lb-now { font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.lb-run { min-width: 0; }
+.lb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; font-weight: 550; }
+.lb-bar small { font-size: 14px; }
+.lb-clock { min-width: 74px; margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+:is(.lb, .lb-game) button { min-height: 34px; padding: 0 14px; border: 2px solid var(--lb-line); border-radius: 999px; background: transparent; color: inherit; font: 650 14px/1 var(--bc-font); cursor: pointer; }
+:is(.lb, .lb-game) button:hover { border-color: currentColor; }
+.lb-game button { min-height: 44px; padding: 0 20px; border: 0; background: var(--bc-ink); color: #ffffff; font-size: 16px; }
+.lb-game button.is-quiet { border: 2px solid currentColor; background: transparent; color: inherit; }
+.lb button:disabled, .lb input:disabled { opacity: 0.5; cursor: default; }
+.lb-wave { position: relative; height: 62px; margin-top: 6px; }
+.lb-wave svg { display: block; width: 100%; height: 100%; }
+.lb-wave path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.lb-zero { stroke: var(--lb-line); stroke-width: 2; }
+.lb-curve { stroke: var(--on); stroke-width: 5; }
+.lb-ball { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border: 4px solid var(--block); border-radius: 50%; background: var(--hi); pointer-events: none; }
+.lb-wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.lb-wave:has(input:focus-visible) { outline: 3px solid var(--on); outline-offset: 3px; }
+.lb-reading span { display: block; font-size: 16px; font-weight: 550; }
+.lb-reading b { display: block; font-size: clamp(44px, 4.2vw, 64px); line-height: 1; letter-spacing: -0.05em; color: var(--hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(.lb-wave, .lb-reading).is-held { opacity: 0.45; transition: opacity 0.2s 0.25s; }
+.lb-tag { position: absolute; z-index: 12; transform: translate(-50%, calc(-100% - 14px)); padding: 6px 12px; border-radius: 999px; background: #ffffff; color: var(--bc-ink); font-size: 18px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+
+/* With the results open there is a plot below, so the strip keeps only its controls. */
+.cs-studio-v2:not(.is-dock-collapsed) :is(.lb-wave, .lb-check, .lb-now) { display: none; }
+.cs-studio-v2:not(.is-dock-collapsed) .lb-reading { display: flex; align-items: baseline; gap: 10px; }
+.cs-studio-v2:not(.is-dock-collapsed) .lb-reading b { font-size: 28px; }
+
+/* A linked run has its activity beside it, so the drawing can be narrow on a wide screen. */
+.is-live .cs-studio-v2 .cs-left-work { container: work / inline-size; }
+@container work (max-width: 800px) {
+  .is-live .cs-studio-v2 .lb.lb { grid-template-columns: 170px minmax(0, 1fr) auto; }
+  .lb-bar small, .is-live.is-live .cs-studio-v2 .cs-wide, .is-live .cs-studio-v2 .cs-preset-wrap label { display: none; }
+  .lb-reading b { font-size: 36px; }
+  .is-live .cs-studio-v2 .cs-toolbar { gap: 8px; }
+  .is-live .cs-studio-v2 .cs-preset-wrap select { min-width: 0; }
+  .lb-name { display: block; }
+  .lb-name b { display: block; }
+}
+@media (max-width: 900px) {
+  .lab-surface-circuit.is-live { display: block; height: auto; overflow-y: auto; }
+  .is-live .studio-circuit-lab-shell, .is-live .studio-circuit-lab-shell.is-collab { display: block; height: auto; min-height: 0; }
+  .is-live .studio-lab-drawer { max-height: none; border: 0; }
+  .is-live.has-linked-run .cs-studio-v2 .cs-canvas { min-height: 0; }
+  .is-live .cs-studio-v2 .cs-dock-header { flex-wrap: wrap; height: auto; min-height: 44px; gap: 0 12px; padding: 4px 12px; }
+  .is-live .cs-studio-v2 .cs-dock-tabs { height: 40px; }
+  .is-live .cs-studio-v2.is-dock-collapsed .cs-dock { height: auto; }
+  .is-live .cs-studio-v2 { display: flex; flex-direction: column; height: auto; overflow: visible; }
+  .is-live .cs-studio-v2 :is(.cs-upper, .cs-left-work) { display: contents; }
+  .is-live .cs-studio-v2 .cs-toolbar { flex-wrap: wrap; height: auto; padding: 2px 12px 6px; gap: 8px; }
+  .is-live .cs-studio-v2 .cs-canvas { flex: none; height: max(300px, 40vh); min-height: 0; border-bottom: 0; }
+  .is-live .cs-canvas :is(.react-flow__pane, .react-flow__renderer, .react-flow__viewport) { touch-action: pan-y; }
+  .is-live .cs-studio-v2 .cs-inspector { order: 3; width: auto; min-width: 0; max-width: none; height: auto; max-height: none; border: 0; }
+  .is-live .cs-studio-v2 .cs-dock { order: 4; }
+  .is-live .cs-studio-v2 .lb.lb { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px 14px; }
+  .lb-reading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .lb-game { padding: 10px 12px; }
+  :is(.lb, .lb-game) button, .is-live .lb-games .chip { min-height: 44px; }
+  .lb-knob input { height: 44px; }
+  .lb-wave { height: 84px; }
+  .is-live .cs-wide, .is-live .cs-preset-wrap label, .is-live .cs-seg svg:not(:only-child) { display: none; }
+  .is-live .cs-studio-v2 .cs-toolbar { justify-content: space-between; }
+  .is-live.is-live .cs-studio-v2 .cs-toolbar :is(.cs-btn-tool:not(.cs-wide), .cs-seg, select) { height: 44px; min-height: 44px; }
+  .is-live.is-live .cs-studio-v2 .cs-btn-tool.cs-wide { display: none; }
+  .is-live .cs-studio-v2 .cs-toolbar .cs-seg button { min-width: 44px; justify-content: center; }
+  .is-live .cs-studio-v2 .cs-toolbar :is(.cs-preset-wrap, .cs-preset-wrap select) { flex: 1 1 100%; width: 100%; margin: 0; }
+  .is-live .lb-games { gap: 6px; }
+  .is-live .lb-games .chip { padding: 0 11px; font-size: 14.5px; letter-spacing: -0.02em; }
+  .is-live.is-game .cs-preset-wrap { display: none; }
+  .lb-game p { flex: 1 1 100%; font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { :is(.lb-wave, .lb-reading).is-held { transition: none; } }

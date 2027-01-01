@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { Handle, Position, useUpdateNodeInternals } from "@xyflow/react";
 import { normRot } from "./graph.js";
 import { formatSchematicValue } from "../../studio-engine/circuit/circuitUnits.js";
+import { LivePart, isLamp } from "../../studio-engine/circuit/LivePart.jsx";
+import { useLive } from "../../studio-engine/circuit/liveStore.js";
 
 const STROKE = { fill: "none", stroke: "currentColor", strokeWidth: 1.85, strokeLinecap: "round", strokeLinejoin: "round" };
 
@@ -135,6 +137,7 @@ export function JunctionNode({ selected }) {
 
 function SchematicPartNode({ id, data, selected }) {
   const kind = data?.kind;
+  const bench = useLive((s) => s.bench); // only the Circuit Studio draws parts alive
   const updateNodeInternals = useUpdateNodeInternals();
   const rot = normRot(data?.rot);
   const twoPort = kind !== "ground";
@@ -170,6 +173,7 @@ function SchematicPartNode({ id, data, selected }) {
         selected ? "is-selected" : "",
         vertical ? "is-vertical" : "",
         side === "right" ? "label-right" : "label-above",
+        bench && isLamp(data) ? "is-lamp" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -194,7 +198,7 @@ function SchematicPartNode({ id, data, selected }) {
         }}
       >
         <span style={{ display: "inline-flex", transform: `rotate(${glyphRot}deg)` }}>
-          <Glyph kind={kind} />
+          {bench ? <LivePart id={id} data={data} /> : <Glyph kind={kind} />}
         </span>
       </span>
       <span className="part-labels">

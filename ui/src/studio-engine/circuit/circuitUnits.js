@@ -56,7 +56,7 @@ export function pickDisplayUnit(kind, siValue) {
   const abs = Math.abs(siValue);
   let best = opts[0];
   for (const o of opts) {
-    const m = abs / o.scale;
+    const m = Number((abs / o.scale).toPrecision(9)); // 1e-6 / 1e-9 falls just short of 1000
     if (m >= 1 && m < 1000) return o;
     if (m >= 1) best = o;
   }

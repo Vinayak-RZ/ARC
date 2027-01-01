@@ -1,7 +1,7 @@
 import { useReactFlow, useStore } from "@xyflow/react";
 import { Maximize2, Minus, Plus } from "lucide-react";
 
-export function CircuitZoomCluster() {
+export function CircuitZoomCluster({ fit }) {
   const { zoomIn, zoomOut, fitView, setViewport, getViewport } = useReactFlow();
   const zoom = useStore((s) => s.transform[2] || 1);
   const pct = Math.round(zoom * 100);
@@ -13,7 +13,7 @@ export function CircuitZoomCluster() {
         className="cs-zoom-fit"
         title="Fit"
         aria-label="Fit view"
-        onClick={() => fitView({ padding: 0.22, duration: 150 })}
+        onClick={() => fitView({ ...fit, duration: 150 })}
       >
         <Maximize2 size={15} strokeWidth={1.75} aria-hidden />
       </button>

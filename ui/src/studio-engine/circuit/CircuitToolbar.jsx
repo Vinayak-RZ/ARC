@@ -4,7 +4,7 @@ import { Maximize2, MousePointer2, Plus, Redo2, Spline, Undo2 } from "lucide-rea
 import { PARTS } from "../../slots/canvas/graph.js";
 
 const ADD_GROUPS = [
-  { name: "Passives", types: ["resistor", "capacitor", "inductor"] },
+  { name: "Passives", types: ["resistor", "lamp", "capacitor", "inductor"] },
   { name: "Sources", types: ["source_v", "source_i"] },
   { name: "Devices", types: ["switch", "diode"] },
   { name: "Reference", types: ["ground"] },
@@ -76,7 +76,7 @@ export function CircuitToolbar({
           onClick={() => setAddOpen((v) => !v)}
         >
           <Plus size={14} strokeWidth={1.75} aria-hidden />
-          Add component
+          <span>Add<span className="cs-wide"> component</span></span>
         </button>
         {addOpen
           ? createPortal(
@@ -90,7 +90,7 @@ export function CircuitToolbar({
                   <div key={group.name} className="cs-add-group">
                     <p className="cs-add-label">{group.name}</p>
                     {group.types.map((type) => {
-                      const part = PARTS.find((p) => p.type === type);
+                      const part = type === "lamp" ? { label: "Lamp" } : PARTS.find((p) => p.type === type);
                       if (!part) return null;
                       return (
                         <button
@@ -147,7 +147,7 @@ export function CircuitToolbar({
         </button>
       </div>
 
-      <button type="button" className="cs-btn-tool" disabled={disabled} onClick={onFit}>
+      <button type="button" className="cs-btn-tool cs-wide" disabled={disabled} onClick={onFit}>
         <Maximize2 size={14} strokeWidth={1.75} aria-hidden />
         Fit
       </button>

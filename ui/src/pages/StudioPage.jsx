@@ -236,7 +236,6 @@ export function StudioPage({ onNavigate }) {
 
       {tab === "circuits" ? (
         <div className="studio-workspace-pane studio-circuits st-column">
-          <StudioStage subject="circuits" title="Circuit Studio" />
           <CircuitSandbox linkedRunId={studioRunId} />
         </div>
       ) : null}
