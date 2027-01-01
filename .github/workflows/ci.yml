@@ -26,6 +26,10 @@ jobs:
       - name: Python import smoke
         run: uv run python -c "import electrical_engineer; print(electrical_engineer.__name__)"
 
+      # The web version links folders, which Windows refuses, so nobody on Windows can run these.
+      - name: Web version
+        run: uv run pytest -q tests/test_hosted.py tests/test_shared_store.py
+
       - name: UI install + build smoke
         run: cd ui && npm ci && npm run build
 
