@@ -21,7 +21,7 @@ Arc is a local workspace for undergraduate electrical engineering. It has a page
 | Circuit Studio | Place and wire, then simulate with ngspice, or with LTspice when ngspice is not installed. Imports `.asc`, `.cir`, `.net` and `.sp` |
 | Control Studio | Block diagrams, step, Bode, root locus, Nyquist, Routh. Answers in about 0.1 s. A Live switch with sliders for the gains |
 | Digital Studio | State machines, K-maps, hazards, counters, setup and hold |
-| Signals Studio | Eight views, typed signals, workspaces with undo, readouts checked by a second solver |
+| Signals Studio | Eight views, typed signals, workspaces with undo, readouts checked by a second solver; Build (blocks) and Music (an original tune through filters and a sampler) views |
 | Small studios | DC to DC, rectifiers, inverters, machines, power line, Smith chart, bridges, circuit studies, meters |
 | Search | Ctrl K finds pages, lessons, formulas, topics and kinds of problem |
 | Library | Reference tables with units, notes and sources, and your own books |
