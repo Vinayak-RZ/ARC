@@ -4,7 +4,7 @@ import { MotorFigure } from "./MotorFigure.jsx";
 import { Circuit, LabNumber, Typed } from "./Parts.jsx";
 import { fitting } from "./figure.js";
 import { EXAMPLES, METALS, START, advance, at, derive, fix, inertia, rest, settle, trim } from "./motor.js";
-import { useChecked, useSession } from "./useSession.js";
+import { sessionName, useChecked, useSession } from "./useSession.js";
 import { curveSentence, rotorSentence, sentence, supplySentence } from "./words.js";
 
 const TAU = 2 * Math.PI;
@@ -14,12 +14,12 @@ const STANDING = { torque: 0, current: 0, rotorCurrent: 0, efficiency: 0 };
 const ease = (x) => x * x * (3 - 2 * x);
 
 /* Whether it is switched off, or stands still under a load it could only carry once running. Arc's state does not say, so this tab remembers. */
-const memoryKey = () => `arc-machines-motor:${new URLSearchParams(window.location.search).get("session") || ""}`;
-function remembered() {
-  try { return JSON.parse(sessionStorage.getItem(memoryKey())) || {}; } catch { return {}; }
+const memoryKey = (name) => `arc-machines-motor:${name}`;
+function remembered(name) {
+  try { return JSON.parse(sessionStorage.getItem(memoryKey(name))) || {}; } catch { return {}; }
 }
-function remember(how) {
-  try { sessionStorage.setItem(memoryKey(), JSON.stringify(how)); } catch { /* no storage: it starts running */ }
+function remember(name, how) {
+  try { sessionStorage.setItem(memoryKey(name), JSON.stringify(how)); } catch { /* no storage: it starts running */ }
 }
 
 function useCalm() {
@@ -63,8 +63,9 @@ export function MachinesPlay({ stage, sent, onSent, onNavigate }) {
 
   const go = (n) => { sim.rpm = n; setRpm(n); };
   const jump = (doc) => { const x = derive(doc); go(x.chosen ?? settle(x.c, doc.load_nm)?.rpm ?? 0); };
-  const [before] = useState(() => (sent ? {} : remembered()));
-  const session = useSession((doc, first) => {
+  const [name] = useState(sessionName);
+  const [before] = useState(() => (sent ? {} : remembered(name)));
+  const session = useSession(name, (doc, first) => {
     setSlid(null);
     if (!first) return;
     jump(doc);
@@ -85,7 +86,7 @@ export function MachinesPlay({ stage, sent, onSent, onNavigate }) {
   const goal = runs && held === null ? rest(d.c, speed, load) : null;
   const stalled = runs && held === null && !goal && speed < 0.5;
   const still = held === null && !goal;
-  useEffect(() => { if (server) remember({ off: !on, still }); }, [Boolean(server), on, still]);
+  useEffect(() => { if (server) remember(name, { off: !on, still }); }, [Boolean(server), on, still]);
   const settled = held !== null || stalled || (goal !== null && speed === goal.rpm);
   const checked = useChecked(session, settled ? slip : null);
   const status = !runs ? "off" : !settled ? "changing" : online ? "checking" : "unchecked";

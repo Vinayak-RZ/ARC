@@ -323,3 +323,13 @@ test("a finger that swipes over the motor scrolls the page", async ({ browser })
   expect(await top()).toBe(before);
   await context.close();
 });
+
+test("an edit made just before leaving for another page goes to the same motor", async ({ page }) => {
+  const session = await open(page);
+  const shared = (await (await page.request.get(`${BASE}/api/machines-studio/state`)).json()).load_nm;
+  await load(page).fill("77");
+  await load(page).press("Enter");
+  await page.getByRole("button", { name: "Home", exact: true }).first().click(); // takes `session` out of the address
+  await expect.poll(async () => (await saved(page, session)).load_nm).toBe(77);
+  expect((await (await page.request.get(`${BASE}/api/machines-studio/state`)).json()).load_nm).toBe(shared);
+});
