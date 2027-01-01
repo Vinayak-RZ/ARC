@@ -129,6 +129,7 @@ export function RectifierLab() {
 
   return (
     <LabShell
+      subject="pe"
       title="Rectifiers"
       controls={controls}
       readouts={

@@ -336,10 +336,8 @@ body { margin: 0; background: var(--ee-color-canvas); height: 100dvh; overflow: 
 /* Dense PE instrument: study rail + schematic + figure (no general parts palette) */
 .cs-app.control-studio.studio.studio-circuit-app.is-pe-study {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 36px auto auto minmax(96px, 0.42fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(96px, 0.42fr) minmax(0, 1fr);
   grid-template-areas:
-    "bar"
-    "presets"
     "study"
     "canvas"
     "results";
@@ -347,27 +345,11 @@ body { margin: 0; background: var(--ee-color-canvas); height: 100dvh; overflow: 
 @media (min-width: 960px) {
   .cs-app.control-studio.studio.studio-circuit-app.is-pe-study {
     grid-template-columns: minmax(300px, 0.82fr) minmax(420px, 1.18fr);
-    grid-template-rows: 36px auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
-      "bar bar"
-      "presets study"
+      "study study"
       "canvas results";
   }
-  .cs-app.control-studio.studio.studio-circuit-app.is-pe-study .pe-study-rail {
-    border-bottom: 0;
-    border-left: 1px solid var(--cs-border, var(--ee-color-hairline));
-    align-content: center;
-  }
-}
-.cs-app.control-studio.studio.studio-circuit-app.is-pe-study .studio-circuit-presets {
-  padding: 4px 10px 6px;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.cs-app.control-studio.studio.studio-circuit-app.is-pe-study .studio-circuit-presets .chip {
-  min-height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
 }
 .cs-app.control-studio.studio.studio-circuit-app.is-pe-study .studio-circuit-results {
   padding: 6px 12px 8px;
@@ -539,21 +521,7 @@ body { margin: 0; background: var(--ee-color-canvas); height: 100dvh; overflow: 
   pointer-events: none;
   text-align: right;
 }
-.studio-circuit-presets {
-  grid-area: presets;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--cs-border, var(--ee-color-hairline));
-  background: var(--ee-color-surface-card);
-}
-.studio-circuit-presets .chip {
-  min-height: 28px;
-  font-size: 12px;
-}
+.studio-circuit-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .product-workspace .studio-workspace-pane .cs-app.control-studio.studio.studio-circuit-app {
   max-height: 100%;
   border: 0;
@@ -3538,10 +3506,6 @@ a { color: var(--ee-color-primary); }
 .studio-lab-drawer h3 {
   margin: 12px 0 8px;
   font-size: 13px;
-}
-.lab-surface-circuit.has-linked-run .studio-circuit-presets {
-  grid-column: 1;
-  grid-row: 2;
 }
 .lab-surface-circuit.has-linked-run .studio-circuit-canvas {
   min-height: 400px;

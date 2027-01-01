@@ -8,8 +8,9 @@ import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } 
 import { Bench } from "../studio-engine/bench/Bench.jsx";
 import { BENCH } from "../studio-engine/bench/fields.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
-import { LAB_REGISTRY, LAB_TITLES } from "../studio-engine/labs/registry.js";
+import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
 import { bcSubject } from "../bcSubject.js";
+import { StudioStage } from "../components/StudioStage.jsx";
 import { StudiosShelf } from "./StudiosShelf.jsx";
 
 const LAB_LOADERS = {
@@ -19,6 +20,7 @@ const LAB_LOADERS = {
   lead: () => import("../studio-engine/labs/LeadLab.jsx"),
 };
 
+const LAB_SUBJECTS = { rectifier: "pe", converter: "pe", idmt: "power", lead: "control" };
 const PRIMARY_TABS = ["circuits", "control", "digital", "signals"];
 const PRIMARY = PRIMARY_TABS.map((t) => STUDIO_WORKSPACES.find((w) => w.tab === t)).filter(Boolean);
 const GROUPS = [
@@ -179,14 +181,15 @@ export function StudioPage({ onNavigate }) {
 
   const inWorkspace = tab !== "home" && tab !== "diagrams";
 
-  // The top bar shows the name; this says it to a screen reader. The small studios carry their own.
-  const name = tab === "labs" ? LAB_TITLES[lab] : BENCH[tab] ? "" : STUDIO_WORKSPACES.find((w) => w.tab === (tab === "timing" ? "digital" : tab))?.title;
+  // The subject sets the colour of the stage and of everything drawn below it.
+  const subject = !inWorkspace ? undefined
+    : tab === "labs" ? LAB_SUBJECTS[lab] || "circuits"
+      : ["dcdc", "rectifier", "inverter"].includes(tab) ? "pe"
+        : tab === "timing" ? "electronics" : bcSubject(tab);
 
   return (
-    <div className={`studio-page page-column${inWorkspace ? " studio-page-workspace" : " studio-home"}`}>
-      {!inWorkspace ? (
-        <h1 className="visually-hidden">Studios</h1>
-      ) : name ? <h1 className="visually-hidden">{name}</h1> : null}
+    <div className={`studio-page page-column${inWorkspace ? " studio-page-workspace" : " studio-home"}`} data-subject={subject}>
+      {!inWorkspace ? <h1 className="visually-hidden">Studios</h1> : null}
 
       {tab === "home" || tab === "diagrams" ? (
         <StudiosShelf onOpen={(workspaceTab) => openWorkspace(workspaceTab)} />
@@ -197,11 +200,15 @@ export function StudioPage({ onNavigate }) {
       ) : null}
 
       {tab === "digital" ? (
-        <div className="studio-workspace-pane">{renderSlot("digital.studio", { autoBoot: true })}</div>
+        <div className="studio-workspace-pane st-column">
+          <StudioStage subject="electronics" title="Digital Studio" />
+          {renderSlot("digital.studio", { autoBoot: true })}
+        </div>
       ) : null}
 
       {tab === "circuits" ? (
-        <div className="studio-workspace-pane studio-circuits">
+        <div className="studio-workspace-pane studio-circuits st-column">
+          <StudioStage subject="circuits" title="Circuit Studio" />
           <CircuitSandbox linkedRunId={studioRunId} />
         </div>
       ) : null}
@@ -212,7 +219,8 @@ export function StudioPage({ onNavigate }) {
 
       {tab === "dcdc" ? (
         <div className="studio-workspace-pane studio-circuits">
-          <CircuitSandbox initialGraph={BUCK} presets={DCDC_PRESETS} storageKey="arc-dcdc-graph-v4" studyKind="dcdc" />
+          <CircuitSandbox initialGraph={BUCK} presets={DCDC_PRESETS} storageKey="arc-dcdc-graph-v4" studyKind="dcdc"
+            title={STUDIO_WORKSPACES.find((w) => w.tab === "dcdc")?.title} />
         </div>
       ) : null}
 
@@ -223,6 +231,7 @@ export function StudioPage({ onNavigate }) {
             presets={RECT_PRESETS}
             storageKey="arc-rect-graph-v4"
             studyKind="rectifier"
+            title={STUDIO_WORKSPACES.find((w) => w.tab === "rectifier")?.title}
           />
         </div>
       ) : null}
@@ -234,6 +243,7 @@ export function StudioPage({ onNavigate }) {
             presets={INV_PRESETS}
             storageKey="arc-inv-graph-v4"
             studyKind="inverter"
+            title={STUDIO_WORKSPACES.find((w) => w.tab === "inverter")?.title}
           />
         </div>
       ) : null}
@@ -244,7 +254,8 @@ export function StudioPage({ onNavigate }) {
 
       {/* Gate timing card retired: old `timing` links open Digital Studio in Logic & timing. */}
       {tab === "timing" ? (
-        <div className="studio-workspace-pane">
+        <div className="studio-workspace-pane st-column">
+          <StudioStage subject="electronics" title="Digital Studio" />
           {renderSlot("digital.studio", { autoBoot: true, initialGolden: "hazard_static1", urlTab: "timing" })}
         </div>
       ) : null}

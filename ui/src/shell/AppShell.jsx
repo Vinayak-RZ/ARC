@@ -290,7 +290,7 @@ export function AppShell() {
   const isSolveListBleed = view === "solve" && !revFocusNow;
   const isSolvePracticeList = (view === "solve" && revFocusNow === "practice") || (view === "problems" && !id);
   const isStudioHomeBleed = view === "studio" && (studioTabNow === "home" || studioTabNow === "diagrams");
-  const isBenchBleed = view === "studio" && ["dcdc", "rectifier", "inverter", "power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow) && ["power", "machine", "bridge", "meter", "smith", "circuit"].includes(studioTabNow);
+  const isBenchBleed = view === "studio" && !isStudioHomeBleed; // every studio has its own coloured stage
   const isWorkspacesBleed = view === "workspaces";
   const isAgentsBleed = view === "agents";
   const isSettingsBleed = view === "settings";

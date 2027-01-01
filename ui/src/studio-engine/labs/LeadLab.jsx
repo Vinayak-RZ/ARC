@@ -75,6 +75,7 @@ export function LeadLab() {
 
   return (
     <LabShell
+      subject="control"
       title="Compensators"
       controls={controls}
       readouts={

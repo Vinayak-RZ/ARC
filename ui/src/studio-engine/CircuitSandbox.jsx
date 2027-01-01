@@ -1,3 +1,4 @@
+import { StudioStage } from "../components/StudioStage.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useResizable } from "../shell/useResizable.js";
 import { Splitter } from "../shell/Splitter.jsx";
@@ -183,7 +184,7 @@ function FitViewOnChange({ signal }) {
   return null;
 }
 
-function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = null, storageKey = STORAGE_KEY, studyKind = "" }) {
+function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = null, storageKey = STORAGE_KEY, studyKind = "", title = "" }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [msg, setMsg] = useState("");
@@ -1206,37 +1207,33 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   if (peMode) {
     return (
       <div className={`lab-surface lab-surface-circuit${linkedRunId ? " has-linked-run" : ""} is-pe-study`}>
+        <StudioStage subject="pe" title={title}>
+          <div className="studio-circuit-presets" role="group" aria-label="Topology">
+            {(presets || EXAMPLES).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={presetId === id ? "chip is-pressed" : "chip"}
+                aria-pressed={presetId === id}
+                onClick={() => loadExample(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="st-note">Ideal switches</span>
+          <button
+            type="button"
+            className="st-run studio-circuit-simulate-btn"
+            disabled={simBusy}
+            onClick={() => runSimulate(null, { silent: false })}
+          >
+            {simBusy ? "Simulating…" : "Simulate"}
+          </button>
+        </StudioStage>
         {collabChrome}
         <div className={`studio-circuit-lab-shell${linkedRunId ? " is-collab" : ""}`}>
           <div className="cs-app control-studio studio studio-circuit-app is-pe-study">
-            <header className="studio-bar" aria-label="Circuit toolbar">
-              <div className="studio-bar-title">
-                <span className="pe-engine-label">Ideal switches</span>
-              </div>
-              <div className="studio-bar-actions">
-                <button
-                  type="button"
-                  className="cs-btn cs-btn-primary cs-simulate-btn studio-circuit-simulate-btn"
-                  disabled={simBusy}
-                  onClick={() => runSimulate(null, { silent: false })}
-                >
-                  {simBusy ? "Simulating…" : "Simulate"}
-                </button>
-              </div>
-            </header>
-            <div className="studio-circuit-presets" role="group" aria-label="Topology">
-              {(presets || EXAMPLES).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={presetId === id ? "chip is-pressed" : "chip"}
-                  aria-pressed={presetId === id}
-                  onClick={() => loadExample(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
             <div className="pe-study-rail" role="group" aria-label="Study parameters">
               {railFields.map((key) => {
                 const threePhase = key === "v_rms" && presetId?.endsWith("3");
@@ -1449,7 +1446,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   );
 }
 
-export function CircuitSandbox({ linkedRunId = "", initialGraph = null, presets = null, storageKey = "arc-circuit-sandbox-v1", studyKind = "" }) {
+export function CircuitSandbox({ linkedRunId = "", initialGraph = null, presets = null, storageKey = "arc-circuit-sandbox-v1", studyKind = "", title = "" }) {
   return (
     <ReactFlowProvider>
       <CircuitSandboxInner
@@ -1458,6 +1455,7 @@ export function CircuitSandbox({ linkedRunId = "", initialGraph = null, presets 
         presets={presets}
         storageKey={storageKey}
         studyKind={studyKind}
+        title={title}
       />
     </ReactFlowProvider>
   );
