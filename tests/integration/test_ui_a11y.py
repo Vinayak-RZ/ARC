@@ -31,10 +31,9 @@ def test_skip_link_and_no_wan() -> None:
     sidebar = _read("shell", "Sidebar.jsx")
     assert 'alt="Arc"' in sidebar or 'label="Arc"' in sidebar
     home = _read("pages", "HomePage.jsx")
-    assert "Try a worked example" in home
-    assert "/api/examples" in home
+    assert "Your own numbers" in home
     settings = _read("pages", "SettingsPage.jsx")
-    assert "AssistantConnect" in settings
+    assert 'view: "agents"' in settings
     assert "electrical-engineer mcp" in _read("components", "AssistantConnect.jsx")
     assert "named runs · exact token unchecked" not in shell
     assert 'register("rag.inventory"' in root
@@ -46,7 +45,7 @@ def test_skip_link_and_no_wan() -> None:
     assert "PDF, Markdown or text, up to 20 MB each." in library
     assert "Nothing found for" in library
     problems = _read("pages", "ProblemsPage.jsx")
-    assert "No problems yet" in problems
+    assert "No saved runs match." in problems
     assert "product-sidebar" in _read("tokens.css")
     assert BIND_HOST == "127.0.0.1"
 
