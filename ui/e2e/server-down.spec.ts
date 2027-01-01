@@ -4,12 +4,12 @@ const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
 
 test("with the server down one strip says so, lessons still work, and the page recovers by itself", async ({ page }) => {
   await page.route("**/api/**", (r) => r.abort());
-  await page.goto(`${BASE}/?view=learn`);
+  await page.goto(`${BASE}/?view=learn&tab=semesters`);
   const strip = page.getByText("Arc is not answering.");
   await expect(strip).toBeVisible();
   await expect(page.getByText("Your courses did not load")).toBeVisible();
 
-  await page.getByRole("tab", { name: "Explore" }).click();
+  await page.getByRole("tab", { name: "Lessons" }).click();
   await expect(page.getByRole("button", { name: /Balancing a bridge/ })).toBeVisible();
 
   await page.getByRole("tab", { name: "Semesters" }).click();

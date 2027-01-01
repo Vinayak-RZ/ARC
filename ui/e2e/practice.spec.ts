@@ -42,7 +42,7 @@ test("practise fits a phone and passes the accessibility scan", async ({ page })
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(400);
     expect(await page.locator(".product-workspace").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    expect((await new AxeBuilder({ page }).include(".sv").analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
+    expect((await new AxeBuilder({ page }).include(".bc-pr, .sv").analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
   }
 });
 

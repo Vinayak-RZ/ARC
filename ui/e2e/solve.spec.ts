@@ -5,7 +5,7 @@ const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
 
 test("solve with your own numbers: the answer follows what you type, and saving opens the working", async ({ page }) => {
   await page.goto(`${BASE}/?view=problems`);
-  await page.getByRole("button", { name: "New problem" }).click();
+  await page.getByRole("button", { name: "Your own numbers" }).click();
   await page.getByRole("searchbox", { name: "Search problems to solve" }).fill("resonant");
   await page.getByRole("button", { name: "Resonant circuit" }).click();
   await expect(page.getByRole("heading", { name: "Resonant circuit" })).toBeFocused();

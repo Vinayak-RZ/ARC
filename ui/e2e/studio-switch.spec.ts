@@ -6,8 +6,9 @@ test("switching studios never carries one studio's session into another", async 
   await page.goto(`${BASE}/?view=studio&tab=control`);
   await expect(page).toHaveURL(/session=cs-/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Studios", exact: true }).first().click();
-  await expect(page.getByRole("button", { name: "Open studio: Digital Studio" })).toBeVisible();
-  await page.getByRole("button", { name: "Open studio: Digital Studio" }).click();
+  // The studios are a shelf: open Digital's spine, then the studio.
+  await page.getByRole("button", { name: "Digital", exact: true }).click();
+  await page.getByRole("button", { name: "Open Digital", exact: true }).click();
   await expect(page.getByLabel("Page").getByText("Digital Studio")).toBeVisible();
   await expect(page).not.toHaveURL(/session=cs-/);
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });

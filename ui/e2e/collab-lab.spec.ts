@@ -17,5 +17,5 @@ test("agent-built circuit opens in Studio circuits lab", async ({ page, request 
   expect((labBody.graph?.nodes || []).length).toBeGreaterThan(2);
   await page.goto(`${BASE}/?problem=${runId}`);
   await page.getByRole("tab", { name: "Diagram" }).click();
-  await page.waitForSelector(".react-flow", { timeout: 30000 });
+  await expect(page.locator("svg.se-schematic").first()).toBeVisible({ timeout: 30000 });
 });

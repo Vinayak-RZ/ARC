@@ -22,8 +22,8 @@ test.describe("Revision map", () => {
     await page.locator('[data-concept="laplace"]').click();
     const panel = page.getByTestId("rm-concept-panel");
     await expect(panel.getByRole("heading", { name: "Laplace transform" })).toBeVisible();
-    await expect(panel.getByText("The idea")).toBeVisible();
-    await expect(panel.getByText(/^Unlocks \(/)).toBeVisible();
+    await expect(panel.getByText("In short.")).toBeVisible();
+    await expect(panel.getByText(/^Opens up \(/)).toBeVisible();
     await expect(page).toHaveURL(/focus=laplace/);
   });
 
@@ -96,16 +96,18 @@ test.describe("Revision map", () => {
   test("suggest a change saves feedback", async ({ page }) => {
     await page.goto(`${BASE}/?view=learn&tab=revision&focus=routh`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Suggest a change" }).click();
-    await page.getByLabel("What is wrong").selectOption("note_needs_work");
+    await page.getByRole("button", { name: "Note issue" }).click();
+    await page.getByLabel("What is wrong").selectOption("wrong_note");
     await page.getByRole("button", { name: "Send" }).click();
     await expect(page.getByText(/Saved/)).toBeVisible();
   });
 
-  test("subject page links into the map with a course lens", async ({ page }) => {
+  test("a course page links to what it builds on in the map", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("arc.revision.view", "roadmap"));
     await page.goto(`${BASE}/?view=learn&subject=eec-204`, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "What this builds on" }).click();
-    await page.waitForURL(/tab=revision/);
-    await expect(page.getByLabel("Course lens")).toHaveValue("eec-204", { timeout: 20000 });
+    await page.getByRole("button", { name: "Maths", exact: true }).click();
+    await page.waitForURL(/tab=revision&focus=lane(:|%3A)maths/);
+    await expect(page.locator('.cw-map-lane[data-subject="maths"] h2')).toBeInViewport({ timeout: 20000 });
   });
 
   test("a phone offers the roadmap and the outline, and neither scrolls sideways", async ({ page }) => {
@@ -117,7 +119,7 @@ test.describe("Revision map", () => {
     await expect(page.getByTestId("rm-outline")).toBeVisible({ timeout: 20000 }); // the map was remembered, and it needs a wide page
     expect(await sideways()).toBeLessThanOrEqual(0);
     await views.getByRole("button", { name: "Roadmap" }).click();
-    await expect(page.getByTestId("rd-roadmap")).toBeVisible();
+    await expect(page.locator(".cw-map-stop").first()).toBeVisible();
     expect(await sideways()).toBeLessThanOrEqual(0);
   });
 });
@@ -125,44 +127,31 @@ test.describe("Revision map", () => {
 test.describe("Revision map views", () => {
   test("opens on the roadmap, numbers what a topic needs, and remembers the chosen view", async ({ page }) => {
     await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
-    const roadmap = page.getByTestId("rd-roadmap");
-    await expect(roadmap).toBeVisible({ timeout: 20000 });
-    await expect(roadmap.locator("[data-topic]")).toHaveCount(53);
-    await roadmap.locator('[data-topic="compensation"]').click();
-    await expect(page.getByTestId("rm-concept-panel").getByRole("heading", { name: "PID and compensation" })).toBeVisible();
-    await expect(roadmap.locator('[data-topic="odes"] .rd-step')).toContainText("1");
-
-    await page.getByRole("button", { name: "Board", exact: true }).click();
-    const board = page.getByTestId("rd-board");
-    await expect(board.locator('[data-topic="compensation"]')).toHaveAttribute("aria-pressed", "true");
-    await expect(board.locator(".rd-lines path").first()).toBeAttached();
+    const stops = page.locator(".cw-map-stop");
+    await expect(stops).toHaveCount(53, { timeout: 20000 });
+    const compensation = page.locator('.cw-map-stop[data-id="compensation"]');
+    await compensation.click();
+    await expect(compensation).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("complementary", { name: "About this stop" }).getByRole("heading", { level: 3 })).toHaveText("PID and compensation");
+    await expect(page.locator('.cw-map-stop[data-id="odes"] em')).toHaveText("1");
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("rm-concept-panel")).toHaveCount(0);
+    await expect(compensation).toHaveAttribute("aria-pressed", "false");
 
+    await page.getByRole("button", { name: "Outline", exact: true }).click();
+    await expect(page.getByTestId("rm-outline")).toBeVisible();
     await page.reload({ waitUntil: "networkidle" });
-    await expect(board).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId("rm-outline")).toBeVisible({ timeout: 20000 });
   });
 
-  test("each stage offers a lesson, and a finished one makes way for the next", async ({ page }) => {
-    await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
-    const lessons = page.locator(".rd-lesson");
-    await expect(lessons).toHaveCount(9, { timeout: 20000 });
-    const first = await lessons.first().locator("strong").innerText();
-    await lessons.first().click();
-    await expect(page).toHaveURL(/tab=explore&focus=/);
-    const id = new URL(page.url()).searchParams.get("focus")!;
-    await page.evaluate((x) => localStorage.setItem("arc-lessons-done", JSON.stringify({ [x]: { steps: [0], total: 1 } })), id);
-    await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
-    await expect(lessons.first().locator("strong")).not.toHaveText(first);
-  });
   test("Enter in the search opens the best match, and a link brings its topic on screen", async ({ page }) => {
     await page.goto(`${BASE}/?view=learn&tab=revision`, { waitUntil: "networkidle" });
     await page.getByLabel("Find a topic").fill("per-unit");
     await page.getByLabel("Find a topic").press("Enter");
-    await expect(page.getByTestId("rm-concept-panel").getByRole("heading", { level: 2 }).first()).toContainText("Per-unit");
+    const sheet = page.getByRole("complementary", { name: "About this stop" });
+    await expect(sheet.getByRole("heading", { level: 3 })).toContainText("Per-unit");
+    await expect(page).toHaveURL(/focus=/);
     await page.reload({ waitUntil: "networkidle" });
-    await expect(page.locator(".rd-topic.is-selected")).toBeInViewport();
+    await expect(page.locator('.cw-map-stop[aria-pressed="true"]')).toBeInViewport({ timeout: 20000 });
   });
 
   test("a course link opens the map even when another view is remembered", async ({ page }) => {

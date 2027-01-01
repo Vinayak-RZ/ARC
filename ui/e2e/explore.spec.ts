@@ -4,12 +4,14 @@ const BASE = process.env.ARC_UI_URL || "http://127.0.0.1:8765";
 
 test("lessons open from Learn and from a course page, and Back returns to the list", async ({ page }) => {
   await page.goto(`${BASE}/?view=learn`);
-  await page.getByRole("tab", { name: "Explore" }).click();
-  await page.getByRole("button", { name: /The feedback loop/ }).click();
+  await page.getByRole("tab", { name: "Lessons" }).click();
+  // The lessons are a shelf of books: pick one, then open it.
+  await page.getByRole("button", { name: "The feedback loop (Control)" }).click();
+  await page.getByRole("button", { name: /^Open (this lesson|it again)$/ }).click();
   await expect(page).toHaveURL(/tab=explore&focus=feedback-loop/);
   await expect(page.getByRole("heading", { name: "What does a pole do?" })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Control", exact: true })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "Lesson" })).toBeVisible();
   await page.goto(`${BASE}/?view=learn&subject=eec-204`);
   await page.getByRole("button", { name: /The feedback loop/ }).click();
   await expect(page.getByRole("heading", { name: "What does a pole do?" })).toBeVisible();
@@ -17,11 +19,11 @@ test("lessons open from Learn and from a course page, and Back returns to the li
 
 test("a course page lists its topics, a topic opens in the map, and links to its lesson", async ({ page }) => {
   await page.goto(`${BASE}/?view=learn&subject=eec-202`);
-  const topics = page.getByRole("region", { name: "Topics to revise" });
-  await expect(topics.getByRole("button")).toHaveCount(3);
-  await topics.getByRole("button", { name: /bridge/i }).click();
+  const topics = page.getByLabel("Topics and lessons").getByRole("button").filter({ hasNotText: "min lesson" });
+  await expect(topics).toHaveCount(3);
+  await topics.filter({ hasText: /bridge/i }).click();
   await expect(page).toHaveURL(/tab=revision&focus=bridges/);
-  await page.getByRole("button", { name: /Try it: Balancing a bridge/ }).click();
+  await page.getByRole("button", { name: /^Open lesson, / }).click();
   await expect(page.getByRole("heading", { name: "How can zero tell you a value?" })).toBeVisible();
 });
 
@@ -71,33 +73,26 @@ test("a solved step keeps its tick, and a finished lesson says Done in the list"
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("slider", { name: "Load" }).fill("50");
   await page.getByRole("button", { name: "More lessons" }).click();
-  await expect(page.getByRole("button", { name: /Two coils and some iron/ })).toContainText("Done");
+  await page.getByRole("button", { name: /^All \d+ lessons$/ }).click();
+  await expect(page.getByRole("dialog", { name: "All lessons" }).getByRole("button", { name: /\(done\)$/ })).toHaveCount(1);
 });
 
 test("the lesson list is searched by textbook name, and says so when there is nothing", async ({ page }) => {
   await page.goto(`${BASE}/?view=learn&tab=explore`);
-  const box = page.getByRole("searchbox", { name: "Find a lesson or topic" });
+  await page.getByRole("button", { name: /^All \d+ lessons$/ }).click();
+  const all = page.getByRole("dialog", { name: "All lessons" });
+  const box = all.getByRole("searchbox", { name: "Find a lesson" });
   await box.fill("symmetrical");
-  await expect(page.locator(".cx-lesson")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /Three tidy sets/ })).toBeVisible();
+  await expect(all.locator(".bc-ls-group button")).toHaveCount(1);
+  await expect(all.getByRole("button", { name: /Three tidy sets/ })).toBeVisible();
   await box.fill("zzz");
-  await expect(page.getByRole("status").filter({ hasText: "No lesson" })).toBeVisible();
+  await expect(all.getByText("No lesson has those words.")).toBeVisible();
 });
 
-test("Home brings back a lesson that was started, and questions to try again", async ({ page }) => {
+test("Home brings back a lesson that was started", async ({ page }) => {
   await page.goto(`${BASE}/`);
-  const panel = page.getByRole("region", { name: "Continue working" });
-  await expect(panel).toBeVisible();
-  await expect(panel.getByText("Questions to try again")).toHaveCount(0);
-  await page.evaluate(() => {
-    localStorage.setItem("arc-lessons-done", JSON.stringify({ "charging-ringing": { steps: [0], total: 4, at: 5 } }));
-    localStorage.setItem("arc-practise-again", JSON.stringify(["resonance"]));
-  });
+  await page.evaluate(() => localStorage.setItem("arc-lessons-done", JSON.stringify({ transformer: { steps: [0], total: 4, at: 5 } })));
   await page.reload();
-  await expect(panel.getByText("Lesson · 1 of 4 steps")).toBeVisible();
-  await panel.getByRole("button", { name: /Questions to try again/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Resonant circuit" })).toBeVisible();
-  await page.goBack();
-  await panel.getByRole("button", { name: /Charging and ringing/ }).click();
-  await expect(page).toHaveURL(/focus=charging-ringing/);
+  await page.getByRole("button", { name: /^Continue: Two coils and some iron/ }).click();
+  await expect(page).toHaveURL(/focus=transformer/);
 });

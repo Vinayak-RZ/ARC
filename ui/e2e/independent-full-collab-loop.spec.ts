@@ -39,7 +39,7 @@ test.describe("Full collab loop (independent TE)", () => {
       await page.goto(`${BASE}/?problem=${runId}`);
       await reinforceTheme(page, vp.theme);
       await page.getByRole("tab", { name: /Diagram/i }).click();
-      await page.waitForSelector(".react-flow", { timeout: 45000 });
+      await expect(page.locator("svg.se-schematic").first()).toBeVisible({ timeout: 45000 });
 
       await page.goto(`${BASE}/?view=studio&tab=circuits&run=${runId}`);
       await reinforceTheme(page, vp.theme);

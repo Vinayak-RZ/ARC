@@ -111,7 +111,7 @@ test("a PDF opens when clicked, and a search result opens at its page", async ({
   await dialog.getByLabel(/I have the right/).check();
   await dialog.getByRole("button", { name: "Add 1 document" }).click();
 
-  await page.getByRole("button", { name: /^Lecture 4/ }).click();
+  await page.getByRole("list", { name: "Documents shelf" }).getByRole("button", { name: /Lecture 4/ }).click();
   await expect(page.locator('.ws-sheet[data-ready="1"]')).toBeVisible();
   await expect(page.locator(".ws-text")).toContainText("Kirchhoff loops");
   await expect(page.getByRole("heading", { name: "Lecture 4" })).toBeFocused();
@@ -126,7 +126,7 @@ test("a PDF opens when clicked, and a search result opens at its page", async ({
   await page.getByRole("button", { name: "Lecture 4 Open page 2" }).click();
   await expect(page.locator('.ws-sheet[data-ready="2"]')).toBeVisible();
   await expect(page.locator(".ws-text")).toContainText("Thevenin equivalents");
-  await page.getByRole("button", { name: "Back to results" }).click();
+  await page.getByRole("region", { name: "Open document" }).getByRole("button", { name: "Back to results" }).click();
   await expect(page.getByRole("heading", { name: "1 passage for “thevenin”" })).toBeVisible();
 });
 
