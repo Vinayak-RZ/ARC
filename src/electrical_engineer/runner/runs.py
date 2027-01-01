@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import stat
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,6 +28,12 @@ class UnsafePathError(ValueError):
     """A caller-supplied id or name that is not one plain entry of its folder."""
 
 
+def _real(path: Path) -> Path:
+    """``path`` with links followed. While another process swaps a file in, Windows gives its path in the
+    long ``\\\\?\\C:\\...`` form, which would not compare equal to the same place written plainly."""
+    return Path(str(path.resolve()).removeprefix("\\\\?\\"))
+
+
 def safe_join(base: Path, *names: str) -> Path:
     """``base/name/...`` where every name is a single entry that stays inside its parent.
 
@@ -44,7 +51,7 @@ def safe_join(base: Path, *names: str) -> Path:
             raise UnsafePathError(f"invalid id or name: {name[:80]!r}")
         child = base / name
         try:
-            inside = base.resolve() in child.resolve().parents
+            inside = _real(base) in _real(child).parents
         except (OSError, RuntimeError):  # a link loop, or a target that cannot be read
             inside = False
         if not inside:
@@ -74,7 +81,7 @@ def _refuse_links_out(folder: Path) -> None:
 def stay_inside(folder: Path, path: Path) -> Path:
     """``path``, unless a link on the way leads out of ``folder``."""
     try:
-        inside = path.resolve().is_relative_to(folder.resolve())
+        inside = _real(path).is_relative_to(_real(folder))
     except (OSError, RuntimeError):
         inside = False
     if not inside:
@@ -125,7 +132,27 @@ def new_run_id(*, now: datetime | None = None) -> str:
     return f"{suffix}-{ts}"
 
 
+# The hosted server answers many students from one process. It names the current student's folder
+# here for the length of a request; on one computer it stays unset and the working folder is used.
+VISITOR_ROOT: ContextVar[Path | None] = ContextVar("arc_visitor_root", default=None)
+
+
+class PerVisitorLists(dict):
+    """A ``defaultdict(list)`` whose keys are kept apart for each hosted visitor."""
+
+    def _key(self, key: str) -> tuple[Path | None, str]:
+        return (VISITOR_ROOT.get(), key)
+
+    def __getitem__(self, key: str) -> list:
+        return super().setdefault(self._key(key), [])
+
+    def get(self, key: str, default=None):
+        return super().get(self._key(key), default)
+
+
 def project_root(cwd: Path | None = None) -> Path:
+    if cwd is None and (visitor := VISITOR_ROOT.get()) is not None:
+        return visitor
     p = (cwd or Path.cwd()).resolve()
     for cand in [p, *p.parents]:
         if (cand / "workflows").is_dir() or (cand / ".electrical-engineer").is_dir():

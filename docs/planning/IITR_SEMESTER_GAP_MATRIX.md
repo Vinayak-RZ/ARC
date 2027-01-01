@@ -4,6 +4,7 @@
 **Authority:** [`../curriculum-map.md`](../curriculum-map.md), [`../../src/electrical_engineer/learn/curriculum.yaml`](../../src/electrical_engineer/learn/curriculum.yaml), [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §0, [`../WORKFLOWS.md`](../WORKFLOWS.md), [`../CANNOT_DO.md`](../CANNOT_DO.md).  
 **Date:** 2026-11-28  
 **Since then:** Signals Studio, the Smith chart, digital timing, and pages for bridges, machines, a power line and converters exist. The `need` marks below are from November.  
+**Semesters corrected:** January 2027, from the [department's programme structure](https://iitr.ac.in/Departments/Electrical%20Engineering%20Department/static/Academics/Structure/UG/Structure_B.Tech_EE_NEP.pdf), pages 4 to 6. Odd semesters run in autumn, even ones in spring.
 **Not:** eval gold design; not a promise to ship every `need` row in one graph.
 
 ## Legend
@@ -44,7 +45,7 @@ Score keys for Studio kinds: see [Studio registry](#studio-registry).
 | `power-oneline` | **render-only** | Visual Kit `power.oneline_bus` + study onelines | power | `power-network-study`, `render-figure` | Render + protection study diagrams; no capped edit/confirm studio |
 | `bode-plant` | **have** | via Control Studio | control | `lti-analysis` | Covered |
 | `converter-topology` | **need** | `converter_graph.json` (switch network) | power_electronics | `converter-model`; optional `lumped-circuit-sim` | Buck/boost/rectifier topology authoring |
-| `smith-chart` | **need** | `smith.json` (Γ points, stubs) | em | `fields-analytic`, `render-figure` | TL stub matching Sem 3 |
+| `smith-chart` | **need** | `smith.json` (Γ points, stubs) | em | `fields-analytic`, `render-figure` | TL stub matching; no core course |
 | `ladder-logic` | **out** | — | control (PLC elective) | — | Live PLC = `CD-PLC`; study-only diagrams deferred |
 
 ---
@@ -54,11 +55,10 @@ Score keys for Studio kinds: see [Studio registry](#studio-registry).
 | Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
 |---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
 | PHI-101 Physics-I | em | inferred | thin | inferred | render-only | `solve-em-problem`, `explain-em`; units electrostatics/magnetostatics; `capacitance-geometry-study` | Vector/EM unit notes thin; no interactive field/diagram compose | `CD-EM-HFSS` |
-| EEC-102 Basic Electrical Science | circuits | inferred | **strong** | mega-yaml | **have** (`circuit-graph`) | `solve-circuit-problem`, `simulate-circuit`, Thevenin/resonance/two-port studies; ngspice | Learn rail still `inferred` (no provided notes); deepen Sem 1 topic → recipe links | — |
 | Mathematics I | maths | inferred | partial | mega-yaml | out (symbolic, not a studio) | `solve-maths-for-ee`, `explain-maths-for-ee`; Laplace/Fourier units | CAS depth limited | `CD-MATHS-CAS`, `CD-LAPLACE-IMPROPER` |
 | ECE-101 Fundamentals of Electronics | electronics | inferred | partial | mega-yaml | need (`circuit-graph` for analog; **no** device-bias canvas beyond RLC allowlist) | `bjt-bias-study`, `opamp-amplifier-study`, `solve-electronics-problem` | Device schematic beyond RLC palette; notes inferred | `CD-ELEC-PDK`, `CD-TAPEOUT` |
 
-**Sem 1 AI-learning takeaway:** Circuits composition is the model. Electronics needs the same pattern for bias/op-amp nets once the palette grows; Physics/Maths stay check + notes, not studios.
+**Sem 1 AI-learning takeaway:** Electronics needs the pattern of the circuit canvas for bias/op-amp nets once the palette grows; Physics/Maths stay check + notes, not studios.
 
 ---
 
@@ -67,6 +67,7 @@ Score keys for Studio kinds: see [Studio registry](#studio-registry).
 | Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
 |---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
 | EEC-104 Signals and Systems | signals | inferred | partial | mega-yaml | **need** (`signal-flow`) | `fourier-series-study`, `convolution-study`, `dft-spectrum-study`, `sampling-aliasing-study`, `laplace-inverse-study`, `solve-signals-problem` | No interactive convolution / signal-flow authoring; units_from pack only | `CD-SIGNALS-MATLAB` |
+| EEC-102 Basic Electrical Science | circuits | inferred | **strong** | mega-yaml | **have** (`circuit-graph`) | `solve-circuit-problem`, `simulate-circuit`, Thevenin/resonance/two-port studies; ngspice | Learn rail still `inferred` (no provided notes); deepen topic → recipe links | — |
 | ECE-103 Digital Electronics | electronics | inferred | partial | mega-yaml | **need** (`fsm`, `truth-table`, `kmap` UI, `timing-waveform`) | `kmap-minimization-study` (solver only); `solve-electronics-problem` | **Highest Sem 2 compose gap:** FSM studio + truth table + timing; sequential unit `11-sequential-logic-fsm` has no artifact bind | `CD-KMAP-GT6` |
 | Mathematics II | maths | inferred | thin–partial | mega-yaml | out | maths solve/explain; z-transform / probability units | Numeric methods / RV depth thin | `CD-MATHS-CAS` |
 
@@ -79,11 +80,17 @@ Score keys for Studio kinds: see [Studio registry](#studio-registry).
 | Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
 |---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
 | EEC-201 Network Theory | circuits | inferred | **strong** | mega-yaml | **have** | `resonance-study`, `two-port-study`, simulate/solve circuits; topic_recipes wired | Three-phase / graph-theory visuals thin; notes inferred | — |
-| EEC-202 Electrical and Electronic Measurements | measurements | inferred | partial | mega-yaml | need (instrument / bridge diagram) | `bridge-balance-study`, `meter-range-extension-study`, `solve-measurements-problem` | No bridge/schematic compose; no live bench | `CD-MEAS-BENCH` |
+
+**Sem 3 AI-learning takeaway:** Network Theory rides circuit canvas.
+
+### Topics with no core course of their own
+
+The programme structure lists no core course in electromagnetic fields or analog electronics. The topics stay here because Arc covers them.
+
+| Subject | Pack | Source | Solve | Explain | Compose | Recipes / engines | Gap | Cannot-do |
+|---------|------|--------|-------|---------|---------|-------------------|-----|-----------|
 | Electromagnetic Fields | em | inferred | partial | mega-yaml | **need** (`smith-chart`); TL render thin | `line-parameters-study`, `capacitance-geometry-study`, `solve-em-problem`; topic_recipe on TL | Smith chart / stub matching interactive; plane-wave explain depth | `CD-EM-HFSS` |
 | Analog Electronics | electronics | inferred | partial | mega-yaml | need (extend `circuit-graph` palette) | `bjt-bias-study`, `opamp-amplifier-study` topic_recipes | Feedback/oscillator compose; op-amp as first-class palette parts | `CD-ELEC-PDK` |
-
-**Sem 3 AI-learning takeaway:** Network Theory rides circuit canvas. EM Smith chart and measurements bridge diagrams are the subject-critical compose gaps.
 
 ---
 
@@ -94,8 +101,9 @@ Score keys for Studio kinds: see [Studio registry](#studio-registry).
 | EEC-204 Control Systems | control | inferred | **strong** | mega-yaml | **have** (`control-block`, `bode-plant`) | `solve-control-problem`, `control-diagram-to-model`, PID/lead/lag/Routh/second-order studies; python-control | Sem 4 Learn still `inferred` (Sem 5 EET-123 is `provided`) | `CD-SIMULINK-PLANT` |
 | EEC-206 Electrical Machines | machines | inferred | partial | mega-yaml | **need** (`machine-eq-circuit`, interactive `phasor`) | `transformer-tests-study`, `induction-torque-slip-study`, `synchronous-regulation-study`, `solve-machines-problem` | Equivalent-circuit authoring + phasor place; no FEA | `CD-MACHINES-FEA` |
 | EEC-208 Power Systems-I | power | inferred | partial–strong | mega-yaml | **render-only** → **need** edit (`power-oneline`) | `solve-power-problem`, load-flow topic_recipe, fault studies, pandapower | One-line **edit/confirm** studio; per-unit/T&D notes inferred | `CD-POWER-EMS` |
+| EEC-202 Electrical and Electronic Measurements | measurements | inferred | partial | mega-yaml | need (instrument / bridge diagram) | `bridge-balance-study`, `meter-range-extension-study`, `solve-measurements-problem` | No bridge/schematic compose; no live bench | `CD-MEAS-BENCH` |
 
-**Sem 4 AI-learning takeaway:** Control composition is done. Machines eq-circuit + power one-line editor are the critical missing relations for mid-programme cores.
+**Sem 4 AI-learning takeaway:** Control composition is done. Machines eq-circuit + power one-line editor are the critical missing relations for mid-programme cores, then a bridge diagram for Measurements.
 
 ---
 
@@ -156,7 +164,7 @@ Ordered for a **separate** implementation plan after this matrix. Reuse Control 
 | **4** | Machine equivalent-circuit + interactive phasor | Mid-programme machines viva/lab numerics | Sem 4 EEC-206 | `machine_circuit.json`, extend phasor props | `machine-model` + `render-figure` |
 | **5** | Power one-line edit/confirm | PSA/protection already render; agents still invent topology | Sem 4–5 | capped `oneline.json` | `power-network-study` after confirm; study-level only |
 
-**Next after top 5 (not ranked for immediate follow-on):** `signal-flow` (Sem 2/6), `smith-chart` (Sem 3), measurements bridge diagram, extended analog palette on `circuit-graph`.
+**Next after top 5 (not ranked for immediate follow-on):** `signal-flow` (Sem 2/6), `smith-chart` (no core course), measurements bridge diagram, extended analog palette on `circuit-graph`.
 
 ### Capability id rule
 
@@ -170,10 +178,10 @@ Ordered for a **separate** implementation plan after this matrix. Reuse Control 
 
 | Sem | Subjects | `provided` notes | Strongest compose | Biggest compose hole |
 |-----|----------|------------------|-------------------|----------------------|
-| 1 | 4 | 0 | `circuit-graph` | electronics device palette |
-| 2 | 3 | 0 | — | **`fsm` + digital suite** |
-| 3 | 4 | 0 | `circuit-graph` | `smith-chart`, measurements diagram |
-| 4 | 3 | 0 | `control-block` | `machine-eq-circuit`, `power-oneline` edit |
+| 1 | 3 | 0 | — | electronics device palette |
+| 2 | 4 | 0 | `circuit-graph` | **`fsm` + digital suite** |
+| 3 | 1 | 0 | `circuit-graph` | — |
+| 4 | 4 | 0 | `control-block` | `machine-eq-circuit`, `power-oneline` edit, measurements diagram |
 | 5 | 4 | 3 EE + AI/ML out | control + PSA engines | `converter-topology`, PE timing |
 | 6 | 3 | 0 | — | DSP signal-flow, drives chain |
 | 7 | 3 | 0 | protection solvers | coordination canvas |

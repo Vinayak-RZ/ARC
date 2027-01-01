@@ -1,4 +1,5 @@
 import { ArrowRight, ArrowRightToLine, CircleDot } from "lucide-react";
+import { DraftInput } from "../DraftInput.jsx";
 
 export function FsmPalette({
   capMessage,
@@ -54,12 +55,12 @@ export function FsmPalette({
           <h4 className="studio-palette-section-label">State {selState.id}</h4>
           <label className="ds-inspector-field">
             Label
-            <input type="text" value={selState.label || ""} onChange={(e) => onUpdateState({ label: e.target.value })} />
+            <DraftInput key={selState.id} value={selState.label || ""} onText={(label) => onUpdateState({ label })} />
           </label>
           {machineType === "moore" ? (
             <label className="ds-inspector-field">
               Output {outputNames.join("")}
-              <input type="text" value={selState.output ?? ""} onChange={(e) => onUpdateState({ output: e.target.value })} />
+              <DraftInput key={selState.id} value={selState.output ?? ""} onText={(output) => onUpdateState({ output })} />
             </label>
           ) : null}
           <label className="ds-inspector-check">

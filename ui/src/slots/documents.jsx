@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, FileUp, Plus, Search, X } from "lucide-react";
 import { packLabel } from "../lib/packLabels.js";
 import { docSubjectKey, monogramOf, themeForSubject } from "../lib/libraryMeta.js";
 import { BookCoverMark } from "../components/LibraryEmblem.jsx";
+import { useHosted } from "../lib/hosted.js";
 import { documentsFrom, excerpt, fileProblem, titleFrom } from "./documents.js";
 import "../workspaces/workspaces.css";
 import "./documents.css";
@@ -186,6 +187,7 @@ function AddDialog({ files, docs, onFiles, onClose, onAdded }) {
 
 export function DocumentsTab({ tabBar, onThemeChange }) {
   const picker = useRef(null);
+  const hosted = useHosted();
   const [docs, setDocs] = useState(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -270,7 +272,7 @@ export function DocumentsTab({ tabBar, onThemeChange }) {
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        choose(e.dataTransfer.files);
+        if (!hosted) choose(e.dataTransfer.files);
       }}
     >
       <input
@@ -292,7 +294,7 @@ export function DocumentsTab({ tabBar, onThemeChange }) {
             <div className="lib-stage-left">
               <div className="lib-stage-pills">
                 {tabBar}
-                {!open ? (
+                {!open && !hosted ? (
                   <button type="button" className="lib-pill-ghost" onClick={() => picker.current.click()}>
                     <Plus size={14} aria-hidden="true" /> Add documents
                   </button>
@@ -307,7 +309,9 @@ export function DocumentsTab({ tabBar, onThemeChange }) {
               <p className="lib-lede">
                 {open
                   ? open.doc.title
-                  : "Local textbooks, class notes, and PDFs. Search every passage without uploading anything off this machine."}
+                  : hosted
+                    ? "Search every passage of the notes that come with Arc."
+                    : "Local textbooks, class notes, and PDFs. Search every passage without uploading anything off this machine."}
               </p>
               {!open ? (
                 <form className="lib-search-row" role="search" onSubmit={search}>
@@ -469,7 +473,10 @@ export function DocumentsTab({ tabBar, onThemeChange }) {
                 </ul>
               ) : null}
 
-              {docs ? (
+              {docs && hosted ? (
+                <p className="doc-drop-meta">To add your own notes and books, use Arc on your own computer.</p>
+              ) : null}
+              {docs && !hosted ? (
                 <button type="button" className={`doc-drop${own.length ? "" : " is-large"}`} onClick={() => picker.current.click()}>
                   <FileUp size={22} strokeWidth={1.75} aria-hidden="true" />
                   <span>

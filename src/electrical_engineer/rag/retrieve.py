@@ -6,7 +6,12 @@ import time
 from pathlib import Path
 
 from electrical_engineer.rag.graph_store import load_graph, neighbors
-from electrical_engineer.rag.hybrid import bm25_scores, dense_scores, rrf_fuse
+from electrical_engineer.rag.hybrid import (
+    bm25_scores,
+    dense_model_installed,
+    dense_scores,
+    rrf_fuse,
+)
 from electrical_engineer.rag.inventory import listed_inventory, rag_root
 from electrical_engineer.rag.ontology import (
     ENGINE_ID,
@@ -146,15 +151,14 @@ def retrieve(
         bm_rank = sorted(range(len(records)), key=lambda i: -bm[i])
         dens_rank = sorted(range(len(records)), key=lambda i: -dens[i])
         fused = rrf_fuse([bm_rank, dens_rank])
-        # drop zero-ish lexical+dense misses when query present
+        # A passage needs a shared word. The dense score counts only from the real model: the hash
+        # fallback gives unrelated text a score above 0.05 by chance.
+        use_dense = dense_model_installed()
         seed_indices = [
             idx
             for idx, _score in fused
-            if bm[idx] > 0 or dens[idx] > 0.05
+            if bm[idx] > 0 or (use_dense and dens[idx] > 0.05)
         ][:12]
-        if not seed_indices:
-            # fall back to top fused even if weak — empty handled later
-            seed_indices = [idx for idx, _ in fused[:3]]
     else:
         seed_indices = list(range(min(3, len(records))))
 

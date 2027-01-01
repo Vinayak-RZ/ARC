@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f7340">
+  <title>This motor won't start. Fix it. · Arc</title>
+  <meta name="description" content="A hoist motor with something wrong. Find it and fix it. No sign-in.">
+  <link rel="icon" href="/arc-icon.png">
+</head>
+<body class="bc mo" data-subject="machines">
+  <main class="bc-stage bc-in mo-stage">
+    <header class="mo-top">
+      <a class="bc-logo" href="./"><span><img src="/arc-icon.png" alt=""></span>Arc</a>
+      <p class="mo-time" aria-label="Time taken"><b id="time">0</b> s</p>
+    </header>
+    <section class="mo-tell">
+      <h1 class="bc-goal">This motor won't start. Fix it.</h1>
+      <p class="bc-say" id="say" role="status"></p>
+    </section>
+
+    <section class="mo-hoist" aria-label="The motor and the crate it lifts">
+      <svg id="hoist" viewBox="0 0 360 300" preserveAspectRatio="xMinYMid meet" role="img" aria-label="A motor with a rope drum and a crate">
+        <rect x="0" y="282" width="360" height="18" fill="var(--block)"/>
+        <g fill="var(--tint)">
+          <rect x="38" y="252" width="40" height="30"/><rect x="172" y="252" width="40" height="30"/>
+        </g>
+        <g id="body">
+          <circle cx="125" cy="150" r="112" fill="#fff"/>
+          <circle cx="125" cy="150" r="96" fill="var(--shade)"/>
+          <g id="coils" fill="var(--alt)"></g>
+          <circle cx="125" cy="150" r="58" fill="var(--tint)"/>
+          <g id="rotor">
+            <circle cx="125" cy="150" r="58" fill="none" stroke="var(--shade)" stroke-width="10" stroke-dasharray="9 11"/>
+            <circle cx="125" cy="150" r="30" fill="#fff"/>
+            <rect x="119" y="108" width="12" height="42" rx="6" fill="var(--bc-ink)"/>
+          </g>
+          <circle cx="125" cy="150" r="10" fill="var(--bc-ink)"/>
+        </g>
+        <path d="M125 120 H300" stroke="#fff" stroke-width="5" fill="none"/>
+        <circle cx="300" cy="138" r="18" fill="#fff"/><circle cx="300" cy="138" r="5" fill="var(--bg)"/>
+        <line id="rope" x1="318" y1="138" x2="318" y2="232" stroke="#fff" stroke-width="5"/>
+        <g id="crate">
+          <rect x="288" y="232" width="60" height="50" fill="var(--alt)"/>
+          <path d="M292 278 L344 236 M292 236 h52 v42 h-52 z" stroke="var(--bc-ink)" stroke-width="4" fill="none"/>
+        </g>
+      </svg>
+      <p class="mo-plate"><b>Nameplate</b> 400 V Δ &nbsp;50 Hz &nbsp;3 phase</p>
+      <p class="mo-speed"><b id="rpm">0</b> turns a minute</p>
+    </section>
+
+    <section class="mo-panel" aria-label="Switch board">
+      <div class="mo-box">
+        <h2>Fuses <span>Tap a fuse to change it</span></h2>
+        <div class="mo-fuses" id="fuses"></div>
+      </div>
+      <div class="mo-box">
+        <h2>Terminal links <span>400 V supply. Tap to move them.</span></h2>
+        <button type="button" class="mo-links" id="links"></button>
+      </div>
+      <div class="mo-box">
+        <h2><label for="rext">Starting resistor</label> <span id="rextOut"></span></h2>
+        <input type="range" id="rext" min="0" max="40" step="1" value="0">
+      </div>
+    </section>
+
+    <section class="mo-win" id="win" hidden aria-labelledby="winTitle">
+      <h2 id="winTitle" tabindex="-1">You fixed it in <b id="winTime"></b> seconds.</h2>
+      <p>A dead line gives no turning field. Star puts 231 V on a winding built for 400 V, which is a third of the torque. Resistance in the rotor raises the starting torque, if there is not too much of it.</p>
+      <div id="board" hidden>
+        <form id="boardForm" class="mo-actions" novalidate>
+          <select id="bhawan" aria-label="Your Bhawan"></select>
+          <button type="submit" class="mo-btn" id="count">Count it for my Bhawan</button>
+        </form>
+        <p id="boardNote" role="status"></p>
+        <table class="mo-board" id="boardTable">
+          <caption>Most fixes by Bhawan</caption>
+          <thead><tr><th scope="col">Place</th><th scope="col">Bhawan</th><th scope="col">Fixes</th><th scope="col">Fastest</th></tr></thead>
+          <tbody id="boardRows"></tbody>
+        </table>
+      </div>
+      <div class="mo-actions">
+        <button type="button" class="mo-btn" id="share">Send this to a friend</button>
+        <button type="button" class="mo-btn is-plain" id="again">Break it again</button>
+        <a class="mo-btn is-plain" href="./?view=studio">Open the studios</a>
+      </div>
+      <p id="shareNote" role="status"></p>
+    </section>
+    <p class="mo-small">A model of a slip-ring motor with a hoist brake. Torques come from its equivalent circuit. Resistor ohms are as seen from the stator.</p>
+  </main>
+  <script type="module" src="/src/motor/main.js"></script>
+</body>
+</html>

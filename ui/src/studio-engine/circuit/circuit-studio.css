@@ -1167,3 +1167,37 @@
   }
   .cs-studio-v2 .cs-dock { grid-row: 4; }
 }
+
+/* Sharing a circuit as a link */
+.cs-share-btn {
+  appearance: none;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ee-color-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.cs-share-btn:hover { text-decoration: underline; }
+/* A phone's top bar is full, so Share is in the menu there. */
+@media (max-width: 600px) { .cs-share-btn { display: none; } }
+.cs-share-note {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 16px;
+  background: var(--ee-color-surface-soft);
+  color: var(--ee-color-ink);
+  font-size: 14px;
+}
+.cs-share-note span { flex: 1 1 260px; }
+.cs-share-close { border: none; background: transparent; color: inherit; font-size: 20px; cursor: pointer; min-width: 32px; min-height: 32px; }

@@ -94,8 +94,9 @@ def store_sim_result(
     *,
     root: Path | None = None,
 ) -> dict[str, Any]:
-    payload = load_session(session_id, root)
-    payload["last_sim"] = result
-    payload["last_sim_revision"] = payload.get("revision")
-    save_session(session_id, payload, root)
+    with STORE.lock(root):
+        payload = load_session(session_id, root)
+        payload["last_sim"] = result
+        payload["last_sim_revision"] = payload.get("revision")
+        save_session(session_id, payload, root)
     return payload

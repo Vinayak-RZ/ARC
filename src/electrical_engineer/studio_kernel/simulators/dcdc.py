@@ -14,6 +14,8 @@ from electrical_engineer.studio_kernel.simulators._figure import (
 )
 
 KIND = "dcdc"
+# How near the second method has to be. The formulas take the output as steady within a period.
+CLOSE = {"vo_v": 0.01, "delta_il_a": 0.02, "delta_vo_v": 0.05}
 # Inputs this simulator reads (all optional; defaults apply). Shown to agents and checked before a run.
 PARAMS: dict[str, dict[str, Any]] = {
     "topology": {"type": "string", "enum": ["buck", "boost", "buck-boost"]},
@@ -72,6 +74,31 @@ def _dcdc_traces(topo: str, vin: float, vo: float, d: float, L: float, fs: float
     }
 
 
+def _diode_fed_ripple(io: float, d: float, delta_il: float, c_f: float, fs: float) -> float:
+    """Output ripple of a boost or buck-boost whose inductor current never stops.
+
+    The capacitor feeds the load alone while the switch is closed. When the diode current then falls
+    below the load current before the period ends, the capacitor starts to empty early.
+    """
+    above = io / (1 - d) + delta_il / 2 - io  # how far the diode current starts above the load current
+    if above >= delta_il:
+        return io * d / (c_f * fs)
+    return above**2 * (1 - d) / (2 * delta_il * c_f * fs)
+
+
+def _second_method(topo: str, vin: float, d: float, L: float, C: float, fs: float, R: float, said: dict[str, Any]) -> tuple[str, str]:
+    """("verified", "") when following the circuit through time gives the same numbers, else why not."""
+    from electrical_engineer.engines.converter_steps import steady_state
+
+    found = steady_state(topo, vin=vin, duty=d, l_h=L, c_f=C, fs_hz=fs, r_ohm=R, guess=(abs(said["vo_v"]) / R, abs(said["vo_v"])))
+    if found is None:
+        return "unchecked", "The second method found no steady state for these values."
+    near = all(math.isclose(abs(said[k]), found[k], rel_tol=tol) for k, tol in CLOSE.items())
+    if near and said["ccm"] == found["ccm"]:
+        return "verified", ""
+    return "unchecked", "The capacitor is too small for these formulas: the output moves too much within a period. Use a larger one, or switch faster."
+
+
 def _dcdc_svg(body: dict[str, Any], topo: str, vin: float, vo: float, d: float, L: float, fs: float, R: float, delta_il: float, ccm: bool) -> str:
     import matplotlib
 
@@ -121,7 +148,7 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
         vo = vin / (1 - d)
         delta_il = (vin * d) / (L * fs)
         io = vo / R
-        delta_vo = (io * d) / (C * fs)
+        delta_vo = _diode_fed_ripple(io, d, delta_il, C, fs)
         lcrit = (d * (1 - d) ** 2 * R) / (2 * fs)
         on = f"Vin*D = {vin:.4g}*{d:.4g}"
         off = f"(Vo - Vin)*(1-D) = {vo - vin:.4g}*{1 - d:.4g}"
@@ -129,7 +156,7 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
         vo = -(vin * d) / (1 - d)
         delta_il = (vin * d) / (L * fs)
         io = abs(vo) / R
-        delta_vo = (io * d) / (C * fs)
+        delta_vo = _diode_fed_ripple(io, d, delta_il, C, fs)
         lcrit = ((1 - d) ** 2 * R) / (2 * fs)
         on = f"Vin*D = {vin:.4g}*{d:.4g}"
         off = f"|Vo|*(1-D) = {abs(vo):.4g}*{1 - d:.4g}"
@@ -156,6 +183,8 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
         io = abs(vo) / R
         fed = d + d2 if topo == "buck" else d2  # share of the cycle in which L feeds the output
         delta_vo = (delta_il - io) ** 2 / delta_il * fed / (2 * C * fs)
+    said = {"vo_v": vo, "delta_il_a": delta_il, "delta_vo_v": delta_vo, "ccm": ccm}
+    status, reason = _second_method(topo, vin, d, L, C, fs, R, said)
     tr = _dcdc_traces(topo, vin, vo, d, L, fs, R, delta_il, ccm)
     names = {"buck": "Buck", "boost": "Boost", "buck-boost": "Buck-boost"}
     label = names.get(topo, topo)
@@ -178,6 +207,8 @@ def dcdc(body: dict[str, Any]) -> dict[str, Any]:
     ]
     return {
         "ok": True,
+        "status": status,
+        **({"reason": reason} if reason else {}),
         "tool": "converter-model",
         "topology": topo,
         "vo_v": vo,

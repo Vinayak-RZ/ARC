@@ -29,6 +29,21 @@ test("sampling too slowly shows the alias, and a faster rate shows the tone", as
   await expect(lines).not.toHaveAttribute("aria-label", /: 3 Hz/);
 });
 
+test("a game is won by matching the dashed wave, and the signal can be heard", async ({ page }) => {
+  await page.goto(OPEN);
+  await page.getByRole("button", { name: "Rescue the tone" }).click();
+  const goal = page.getByRole("status").filter({ hasText: "match" });
+  await expect(goal).toContainText("needs 85%");
+  await page.locator(".sb-block", { hasText: "Low-pass" }).click();
+  await page.getByRole("slider", { name: /Cutoff/ }).fill("7");
+  await expect(goal).toContainText("Done");
+  // Picking another block keeps the stage on the output being matched.
+  await page.locator(".sb-block", { hasText: "Noise" }).click();
+  await expect(page.getByRole("img", { name: /^Output against time/ })).toBeVisible();
+  await page.getByRole("button", { name: /Listen/ }).click();
+  await expect(page.getByRole("button", { name: /Listening/ })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("Explore keeps the eight pages, and its links still open them", async ({ page }) => {
   await page.goto(OPEN);
   await page.getByRole("button", { name: "Explore", exact: true }).click();
@@ -58,7 +73,8 @@ test("Undo brings back what Reset and Remove took away, and a damaged save does 
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await page.keyboard.press("Control+z");
   await expect(page.locator(".sb-block")).toHaveCount(5);
-  await page.evaluate(() => localStorage.setItem("arc.signals.bench", JSON.stringify({ blocks: [{ id: "s", type: "sine", x: 0, y: 0 }], wires: [] })));
+  // Written as the next load starts, before the app runs: written any sooner, the open page can save over it.
+  await page.addInitScript(() => localStorage.setItem("arc.signals.bench", JSON.stringify({ blocks: [{ id: "s", type: "sine", x: 0, y: 0 }], wires: [] })));
   await page.reload();
   await expect(page.locator(".sb-block")).toHaveCount(1);
 });
