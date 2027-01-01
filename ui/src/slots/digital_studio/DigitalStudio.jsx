@@ -15,7 +15,7 @@ import { DigitalToolbar } from "./DigitalToolbar.jsx";
 import { KmapEditor } from "./KmapEditor.jsx";
 import { studioEdgeTypes } from "./edges.jsx";
 import { studioNodeTypes } from "./nodes.jsx";
-import { allTokens, diagramToFlow, examplesFor, fitFsm, flowToDiagram, mergeMeasured, stateCodes, templateSection } from "./utils.js";
+import { allTokens, diagramToFlow, examplesFor, fitFsm, flowToDiagram, mergeMeasured, stateCodes, templateSection, withoutStates } from "./utils.js";
 import { DesignPanel } from "./fsm/DesignPanel.jsx";
 import { FsmPalette } from "./fsm/FsmPalette.jsx";
 import { FsmResults } from "./fsm/FsmResults.jsx";
@@ -24,6 +24,7 @@ import { StateTable } from "./fsm/StateTable.jsx";
 import { useDesign } from "./fsm/useDesign.js";
 import { FsmSlack } from "./fsm/FsmSlack.jsx";
 import { FSM_TIMING_DEFAULT, useFsmTiming } from "./fsm/useFsmTiming.js";
+import { holdEdit, merge3 } from "./merge3.js";
 import { LogicView } from "./logic/LogicView.jsx";
 import { SeqView } from "./seq/SeqView.jsx";
 import { normSeq } from "./seq/seqModel.js";
@@ -136,6 +137,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   const logicRef = useRef(EMPTY_LOGIC);
   const seqRef = useRef(null);
   const diagramRef = useRef(null);
+  const savedRef = useRef({ revision: 0, diagram: null, logic: EMPTY_LOGIC, seq: null }); // see agree()
   const putChain = useRef(Promise.resolve());
   const sessionIdRef = useRef(null);
   const playRef = useRef(null);
@@ -156,68 +158,101 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
   sessionIdRef.current = sessionId;
   liveRef.current = { session, simResult, inputString, goldenId };
 
-  const commitLogic = useCallback((fn, op = "edit_logic", target = null) => {
-    const sid = sessionIdRef.current;
-    const next = fn(logicRef.current);
-    logicRef.current = next;
-    setLogic(next);
-    setLogicMsg("");
-    putChain.current = putChain.current.then(() => {
-      const base = diagramRef.current;
-      if (!base || !sid) return null;
-      const diagram = { ...base, logic: logicRef.current, meta: { ...base.meta, active_view: "logic" } };
-      return fetch(`/api/digital-studio/sessions/${sid}/diagram`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diagram, author: "human", op, target }),
-      })
-        .then((r) => r.json())
-        .then((p) => {
-          if (sid !== sessionIdRef.current) return;
-          if (p.error) {
-            setLogicMsg(`Not saved yet: ${p.error}`);
-            return;
-          }
-          diagramRef.current = p.diagram;
-          setSession((cur) =>
-            cur ? { ...cur, revision: p.revision, diagram: p.diagram, can_undo: p.can_undo, can_redo: p.can_redo } : cur,
-          );
-        })
-        .catch(() => setLogicMsg("Not saved yet: the studio server did not answer."));
-    });
+  /** The server's copy `p` is what this page and the server now agree on; `sent` is what was saved to get it. */
+  const agree = useCallback((p, sent = p.diagram) => {
+    diagramRef.current = p.diagram || null;
+    savedRef.current = {
+      revision: p.revision || 0,
+      diagram: p.diagram,
+      logic: sent?.logic || EMPTY_LOGIC,
+      seq: normSeq(sent?.seq),
+    };
   }, []);
+
+  /** Take in what an agent or another tab saved, keeping what this page has not saved yet. Gives the server's diagram. */
+  const catchUp = useCallback(async (sid) => {
+    const p = await sessionApi.get(sid);
+    const was = savedRef.current;
+    if (sid !== sessionIdRef.current || p.revision <= was.revision) return p.diagram;
+    const diagram = merge3(was.diagram, diagramRef.current, p.diagram);
+    agree(p);
+    diagramRef.current = diagram;
+    logicRef.current = merge3(was.logic, logicRef.current, savedRef.current.logic);
+    setLogic(logicRef.current);
+    seqRef.current = merge3(was.seq, seqRef.current, savedRef.current.seq);
+    setSeq(seqRef.current);
+    // The results on screen are still the ones from before this edit.
+    setSession((cur) => ({ ...p, diagram, last_sim: cur?.last_sim, last_sim_revision: cur?.last_sim_revision }));
+    return p.diagram;
+  }, [agree]);
+
+  /** Save what make() gives once earlier saves are done. It looks for a newer copy first, so as not to write over it. */
+  const save = useCallback((make, op, target, onError) => {
+    const sid = sessionIdRef.current;
+    if (!sid) return;
+    const edit = holdEdit(make, savedRef.current.diagram);
+    putChain.current = putChain.current
+      .then(() => catchUp(sid))
+      .then((stored) => {
+        const diagram = edit(sid === sessionIdRef.current, stored);
+        return fetch(`/api/digital-studio/sessions/${sid}/diagram`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ diagram, author: "human", op, target }),
+        })
+          .then((r) => r.json())
+          .then((p) => {
+            if (sid !== sessionIdRef.current) return;
+            if (p.error) {
+              onError(p.error);
+              return;
+            }
+            agree(p, diagram);
+            setSession((cur) => (cur ? { ...cur, ...p } : cur));
+          });
+      })
+      .catch(() => onError(null));
+  }, [agree, catchUp]);
+
+  const saveFailed = useCallback(
+    (error) => setLogicMsg(`Not saved yet: ${error || "the studio server did not answer."}`),
+    [],
+  );
+
+  const commitLogic = useCallback((fn, op = "edit_logic", target = null) => {
+    logicRef.current = fn(logicRef.current);
+    setLogic(logicRef.current);
+    setLogicMsg("");
+    save(() => {
+      const base = diagramRef.current;
+      return { ...base, logic: logicRef.current, meta: { ...base.meta, active_view: "logic" } };
+    }, op, target, saveFailed);
+  }, [save, saveFailed]);
 
   /** Same undoable save path as commitLogic, for the sequential-timing model. */
   const commitSeq = useCallback((fn, op = "edit_seq", target = null) => {
-    const sid = sessionIdRef.current;
-    const next = fn(seqRef.current || normSeq(null));
-    seqRef.current = next;
-    setSeq(next);
+    seqRef.current = fn(seqRef.current || normSeq(null));
+    setSeq(seqRef.current);
     setLogicMsg("");
-    putChain.current = putChain.current.then(() => {
+    save(() => {
       const base = diagramRef.current;
-      if (!base || !sid) return null;
-      const diagram = { ...base, seq: seqRef.current, meta: { ...base.meta, active_view: "seq" } };
-      return fetch(`/api/digital-studio/sessions/${sid}/diagram`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diagram, author: "human", op, target }),
-      })
-        .then((r) => r.json())
-        .then((p) => {
-          if (sid !== sessionIdRef.current) return;
-          if (p.error) {
-            setLogicMsg(`Not saved yet: ${p.error}`);
-            return;
-          }
-          diagramRef.current = p.diagram;
-          setSession((cur) =>
-            cur ? { ...cur, revision: p.revision, diagram: p.diagram, can_undo: p.can_undo, can_redo: p.can_redo } : cur,
-          );
-        })
-        .catch(() => setLogicMsg("Not saved yet: the studio server did not answer."));
-    });
-  }, []);
+      return { ...base, seq: seqRef.current, meta: { ...base.meta, active_view: "seq" } };
+    }, op, target, saveFailed);
+  }, [save, saveFailed]);
+
+  // An agent's edit, or another tab's, shows up by itself. It queues behind this page's own saves, so
+  // the news of an edit made here is old by the time it is read.
+  useEffect(() => {
+    if (!sessionId) return undefined;
+    const es = new EventSource(`/api/digital-studio/sessions/${sessionId}/events`);
+    es.onmessage = (ev) => {
+      const rev = JSON.parse(ev.data).revision || 0;
+      putChain.current = putChain.current
+        .then(() => (rev > savedRef.current.revision ? catchUp(sessionId) : null))
+        .catch(() => {});
+    };
+    return () => es.close();
+  }, [sessionId, catchUp]);
 
   const timing = useLogicTiming({
     logic,
@@ -276,7 +311,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       const p = snap.session;
       sectionRef.current = key;
       sessionIdRef.current = p.session_id;
-      diagramRef.current = p.diagram || null;
+      agree(p);
       const lg = p.diagram?.logic || EMPTY_LOGIC;
       logicRef.current = lg;
       setLogic(lg);
@@ -301,7 +336,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       remember(key, p.session_id);
       syncUrl(p.session_id, snap.goldenId);
     },
-    [paint, syncUrl],
+    [agree, paint, syncUrl],
   );
 
   /** The section's session: cached, else the remembered one, else a fresh copy of its default example. */
@@ -454,26 +489,10 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     return () => clearInterval(playRef.current);
   }, [playing, simResult]);
 
-  function persistDiagram(nextDiagram, op = "edit") {
-    const sid = sessionIdRef.current;
-    if (!sid) return;
-    putChain.current = putChain.current.then(() =>
-      fetch(`/api/digital-studio/sessions/${sid}/diagram`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diagram: nextDiagram, author: "human", op }),
-      })
-        .then((r) => r.json())
-        .then((p) => {
-          if (sid !== sessionIdRef.current) return;
-          if (p.error) {
-            setCapMessage(p.error);
-            return;
-          }
-          diagramRef.current = p.diagram;
-          setSession((s) => ({ ...s, ...p, diagram: p.diagram, revision: p.revision }));
-        })
-        .catch(() => setCapMessage("The studio server did not answer.")),
+  /** Save an edit made to `base` (the diagram on screen), on top of whatever has been saved since. */
+  function persistDiagram(nextDiagram, op = "edit", base = session?.diagram) {
+    save(() => merge3(base, nextDiagram, diagramRef.current), op, null, (error) =>
+      setCapMessage(error || "The studio server did not answer."),
     );
   }
 
@@ -633,19 +652,13 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     );
   }
 
-  function deleteSelectedState() {
-    const diagram = session?.diagram;
-    if (!diagram || !selectedStateId) return;
-    const states = (diagram.fsm?.states || []).filter((s) => s.id !== selectedStateId);
-    const transitions = (diagram.fsm?.transitions || []).filter(
-      (t) => t.from !== selectedStateId && t.to !== selectedStateId,
-    );
-    if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
+  function deleteStates(ids) {
     setSelectedStateId(null);
-    persistDiagram(
-      { ...diagram, fsm: { states, transitions }, meta: { ...diagram.meta, sync: "from_fsm" } },
-      "delete_state",
-    );
+    persistDiagram(withoutStates(session.diagram, new Set(ids)), "delete_state");
+  }
+
+  function deleteSelectedState() {
+    if (session?.diagram && selectedStateId) deleteStates([selectedStateId]);
   }
 
   function deleteSelectedEdge() {
@@ -787,7 +800,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       .then((p) => {
         if (!p) return;
         if (sid !== sessionIdRef.current) return;
-        diagramRef.current = p.diagram;
+        agree(p);
         const lg = p.diagram?.logic || EMPTY_LOGIC;
         logicRef.current = lg;
         setLogic(lg);
@@ -850,7 +863,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     };
     diagramRef.current = next;
     setSession((s) => (s ? { ...s, diagram: next } : s));
-    persistDiagram(next, "set_minterms");
+    persistDiagram(next, "set_minterms", base);
   }
 
   function updateTableCell(rowIdx, field, value) {
@@ -1077,16 +1090,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
                     cycleEdgeInput(edge.id);
                   }}
                   onNodesDelete={(deleted) => {
-                    if (!session?.diagram || !deleted?.length) return;
-                    const ids = new Set(deleted.map((n) => n.id));
-                    const states = (session.diagram.fsm?.states || []).filter((s) => !ids.has(s.id));
-                    const transitions = (session.diagram.fsm?.transitions || []).filter((t) => !ids.has(t.from) && !ids.has(t.to));
-                    if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
-                    setSelectedStateId(null);
-                    persistDiagram(
-                      { ...session.diagram, fsm: { states, transitions }, meta: { ...session.diagram.meta, sync: "from_fsm" } },
-                      "delete_state",
-                    );
+                    if (session?.diagram && deleted?.length) deleteStates(deleted.map((n) => n.id));
                   }}
                   onPaneClick={() => {
                     setSelectedStateId(null);
