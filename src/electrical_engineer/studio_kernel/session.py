@@ -8,6 +8,9 @@ what an edit does to its diagram. See ``docs/studios/ADDING_A_STUDIO.md``.
 
 Undo model: the top of ``undo_stack`` is always the current diagram. An edit pushes the new diagram
 and clears ``redo_stack``; undo moves the top to ``redo_stack``; redo moves it back.
+
+Two writers (threads of the UI server, or an agent's MCP process beside it) take turns: every change
+holds ``SessionStore.lock`` from its load to its save. Reading never waits for it.
 """
 
 from __future__ import annotations
@@ -15,17 +18,29 @@ from __future__ import annotations
 import itertools
 import json
 import os
+import sys
+import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
 from electrical_engineer.runner.runs import UnsafePathError, project_path, project_root, safe_join
 
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
 UNDO_KEEP = 64
 # The op log keeps the last LOG_KEEP entries (a slider drag logs every step).
 LOG_KEEP = 500
+# Tries for the write lock, up to 0.1 s apart: about 10 s, and a save takes milliseconds.
+LOCK_TRIES = 100
+_held = threading.local()  # the lock files this thread holds, so a change may call another change
 
 
 class SessionError(ValueError):
@@ -169,6 +184,36 @@ def history_flags(payload: dict[str, Any]) -> dict[str, bool]:
     return {"can_undo": len(payload.get("undo_stack") or []) > 1, "can_redo": bool(payload.get("redo_stack"))}
 
 
+def session_event(payload: dict[str, Any]) -> dict[str, Any]:
+    """What an open page is told about a saved session."""
+    return {
+        "type": "session",
+        "revision": payload.get("revision"),
+        "presence": payload.get("presence"),
+        "last_op": (payload.get("op_log") or [])[-1:],
+    }
+
+
+def _flip_lock(fd: int, take: bool) -> None:
+    """Take (or raise at once) or give back the system's lock on an open file. It ends with the process that holds it."""
+    if os.name == "nt":
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK if take else msvcrt.LK_UNLCK, 1)
+    else:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB if take else fcntl.LOCK_UN)
+
+
+def _locked(method: Callable[..., Any]) -> Callable[..., Any]:
+    """Run a ``SessionStore`` method holding the store's lock."""
+
+    @wraps(method)
+    def run(self: SessionStore, *args: Any, root: Path | None = None, **kwargs: Any) -> Any:
+        with self.lock(root):
+            return method(self, *args, root=root, **kwargs)
+
+    return run
+
+
 class SessionStore:
     """File-backed sessions for one studio.
 
@@ -202,6 +247,31 @@ class SessionStore:
                 root = self._default_root()
         return studio_dir(self.name, root)
 
+    @contextmanager
+    def lock(self, root: Path | None = None) -> Iterator[None]:
+        """Let no other thread or process change this studio's sessions meanwhile. Hold it from load to save.
+
+        A thread that holds it may take it again. Loading does not need it.
+        """
+        # ponytail: one lock for the studio's folder; one per session if edits to different sessions ever queue up.
+        path = str((self.dir(root) / ".lock").resolve())
+        held: set[str] = _held.__dict__.setdefault("paths", set())
+        if path in held:
+            yield
+            return
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "ab") as fh:
+            try:
+                _patiently(lambda: _flip_lock(fh.fileno(), True), (PermissionError, BlockingIOError), LOCK_TRIES)
+            except (PermissionError, BlockingIOError):
+                raise self.error("another change is still being saved; try again") from None
+            held.add(path)
+            try:
+                yield
+            finally:
+                held.discard(path)
+                _flip_lock(fh.fileno(), False)
+
     def new_id(self) -> str:
         return f"{self.prefix}{uuid.uuid4().hex[:12]}"
 
@@ -229,20 +299,12 @@ class SessionStore:
         return kept.name
 
     def save(self, session_id: str, payload: dict[str, Any], root: Path | None = None) -> None:
-        write_file(self.path(session_id, root), json.dumps(payload, indent=2))
-        try:
-            from electrical_engineer.ui_server.studio_events import publish
-        except ImportError:
-            return
-        publish(
-            session_id,
-            {
-                "type": "session",
-                "revision": payload.get("revision"),
-                "presence": payload.get("presence"),
-                "last_op": (payload.get("op_log") or [])[-1:],
-            },
-        )
+        with self.lock(root):
+            write_file(self.path(session_id, root), json.dumps(payload, indent=2))
+        # Not loaded means no page listens in this process; loading it here would hold up the other writers for seconds.
+        publish = getattr(sys.modules.get("electrical_engineer.ui_server.studio_events"), "publish", None)
+        if publish:
+            publish(session_id, session_event(payload))
 
     # --- lifecycle ---------------------------------------------------------------------------
 
@@ -324,6 +386,7 @@ class SessionStore:
             return False
         return _now_ms() - int(last.get("ts_ms") or 0) <= self.merge_window_ms
 
+    @_locked
     def commit(
         self,
         session_id: str,
@@ -373,6 +436,7 @@ class SessionStore:
             **history_flags(payload),
         }
 
+    @_locked
     def update(
         self,
         session_id: str,
@@ -402,6 +466,7 @@ class SessionStore:
         self.save(session_id, payload, root)
         return payload
 
+    @_locked
     def undo(self, session_id: str, *, author: str = "human", root: Path | None = None) -> dict[str, Any]:
         payload = self.load(session_id, root)
         stack = payload.get("undo_stack") or []
@@ -417,6 +482,7 @@ class SessionStore:
         self.save(session_id, payload, root)
         return {"session_id": session_id, "diagram": payload["diagram"], "revision": payload["revision"], **history_flags(payload)}
 
+    @_locked
     def redo(self, session_id: str, *, author: str = "human", root: Path | None = None) -> dict[str, Any]:
         payload = self.load(session_id, root)
         rstack = payload.get("redo_stack") or []

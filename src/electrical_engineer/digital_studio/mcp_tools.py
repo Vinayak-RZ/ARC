@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Any
 
 from electrical_engineer.digital_studio import seqtiming as seq_mod
@@ -198,61 +199,23 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 "waits": False,
             }
         if name in ("digital_studio_timing_analyze", "digital_studio_fix_hazard"):
-            return _timing_tool(name, args)
+            # The fix is worked out from the saved logic, so nobody may save in between.
+            fixes_saved = name == "digital_studio_fix_hazard" and args.get("session_id")
+            with session_mod.STORE.lock() if fixes_saved else nullcontext():
+                return _timing_tool(name, args)
         if name == "digital_studio_seq_analyze":
             return _seq_tool(args)
         sid = str(args.get("session_id") or "")
         if not sid:
             return {"error": "session_id required", "waits": False}
+        if name in ("digital_studio_add_state", "digital_studio_add_transition", "digital_studio_set_minterms"):
+            with session_mod.STORE.lock():
+                out = _edit_tool(name, sid, args)
+            out["ui_url"] = f"{ui_page_url()}?view=studio&tab=digital&session={sid}"
+            out["waits"] = False
+            return out
         payload = session_mod.load_session(sid)
         diagram = payload["diagram"]
-        if name == "digital_studio_add_state":
-            st = {
-                "id": str(args["state_id"]),
-                "label": str(args.get("label") or args["state_id"]),
-                "output": str(args["output"]) if args.get("output") is not None else "0",
-                "initial": bool(args.get("initial")),
-                "x": float(args.get("x") or 80),
-                "y": float(args.get("y") or 80),
-            }
-            diagram["fsm"]["states"].append(st)
-            diagram = table_from_fsm(parse_diagram(diagram))
-            out = session_mod.apply_diagram(
-                sid, diagram, author="agent", op="add_state", target=st["id"], auto_sync_table=False
-            )
-            out["ui_url"] = f"{ui_page_url()}?view=studio&tab=digital&session={sid}"
-            out["waits"] = False
-            return out
-        if name == "digital_studio_add_transition":
-            tid = str(args.get("transition_id") or f"t{len(diagram['fsm']['transitions']) + 1}")
-            tr = {
-                "id": tid,
-                "from": str(args["from"]),
-                "to": str(args["to"]),
-                "input": str(args["input"]),
-                "output": str(args["output"]) if args.get("output") is not None else None,
-            }
-            diagram["fsm"]["transitions"].append(tr)
-            diagram = table_from_fsm(parse_diagram(diagram))
-            out = session_mod.apply_diagram(
-                sid, diagram, author="agent", op="add_transition", target=tid, auto_sync_table=False
-            )
-            out["ui_url"] = f"{ui_page_url()}?view=studio&tab=digital&session={sid}"
-            out["waits"] = False
-            return out
-        if name == "digital_studio_set_minterms":
-            comb = diagram.setdefault("combinational", {})
-            if args.get("n_vars") is not None:
-                comb["n_vars"] = int(args["n_vars"])
-            comb["minterms"] = [int(x) for x in (args.get("minterms") or [])]
-            comb["dont_cares"] = [int(x) for x in (args.get("dont_cares") or [])]
-            diagram["meta"]["active_panel"] = "kmap"
-            out = session_mod.apply_diagram(
-                sid, diagram, author="agent", op="set_minterms", auto_sync_table=False
-            )
-            out["ui_url"] = f"{ui_page_url()}?view=studio&tab=digital&session={sid}"
-            out["waits"] = False
-            return out
         if name == "digital_studio_validate":
             result = validate(diagram)
             result["ui_url"] = f"{ui_page_url()}?view=studio&tab=digital&session={sid}"
@@ -287,6 +250,48 @@ def handle_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return {"error": f"unknown digital studio tool {name}", "waits": False}
     except StudioError as exc:
         return {"error": str(exc), "waits": False}
+
+
+def _edit_tool(name: str, sid: str, args: dict[str, Any]) -> dict[str, Any]:
+    """An agent's edit of the saved diagram. Call it holding the store's lock."""
+    diagram = session_mod.load_session(sid)["diagram"]
+    if name == "digital_studio_add_state":
+        st = {
+            "id": str(args["state_id"]),
+            "label": str(args.get("label") or args["state_id"]),
+            "output": str(args["output"]) if args.get("output") is not None else "0",
+            "initial": bool(args.get("initial")),
+            "x": float(args.get("x") or 80),
+            "y": float(args.get("y") or 80),
+        }
+        diagram["fsm"]["states"].append(st)
+        diagram = table_from_fsm(parse_diagram(diagram))
+        return session_mod.apply_diagram(
+            sid, diagram, author="agent", op="add_state", target=st["id"], auto_sync_table=False
+        )
+    if name == "digital_studio_add_transition":
+        tid = str(args.get("transition_id") or f"t{len(diagram['fsm']['transitions']) + 1}")
+        tr = {
+            "id": tid,
+            "from": str(args["from"]),
+            "to": str(args["to"]),
+            "input": str(args["input"]),
+            "output": str(args["output"]) if args.get("output") is not None else None,
+        }
+        diagram["fsm"]["transitions"].append(tr)
+        diagram = table_from_fsm(parse_diagram(diagram))
+        return session_mod.apply_diagram(
+            sid, diagram, author="agent", op="add_transition", target=tid, auto_sync_table=False
+        )
+    comb = diagram.setdefault("combinational", {})
+    if args.get("n_vars") is not None:
+        comb["n_vars"] = int(args["n_vars"])
+    comb["minterms"] = [int(x) for x in (args.get("minterms") or [])]
+    comb["dont_cares"] = [int(x) for x in (args.get("dont_cares") or [])]
+    diagram["meta"]["active_panel"] = "kmap"
+    return session_mod.apply_diagram(
+        sid, diagram, author="agent", op="set_minterms", auto_sync_table=False
+    )
 
 
 def _timing_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
