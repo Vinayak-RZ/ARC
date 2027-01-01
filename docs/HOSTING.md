@@ -11,6 +11,17 @@ link, run the hosted server (`ui_server/hosted.py`) from the `Dockerfile`.
 - Adding documents, connecting a coding agent and opening your own folders work only in the local or
   desktop version, and the pages say so.
 
+## The Bhawan board
+
+`GET /api/bhawans` lists the student Bhawans with their number of motor fixes and fastest time.
+`POST /api/bhawans` with `{"bhawan": "Rajiv Bhawan", "seconds": 23}` counts one. It is kept in
+`bhawans.json` on the disk, with nothing about who did it. Without accounts the times cannot be
+proved: a determined student can post made-up ones, slowly. Times under five seconds are refused.
+
+To reset a Bhawan, stop the server, set its row in `bhawans.json` to
+`{"fixes": 0, "best_s": null}`, and start it again. The board is held in memory, so an edit made
+while it runs is overwritten by the next fix.
+
 ## What the server needs
 
 | Need | Why |
