@@ -55,12 +55,13 @@ export function useAnswer(studio, kindId, body) {
   return { answer, problem, setProblem };
 }
 
-/** A small studio: values on the left, what they lead to on the right. `studio` is a key of BENCH. */
-export function Bench({ studio, onNavigate }) {
+/** A small studio: values on the left, what they lead to on the right. `studio` is a key of BENCH. `only` shows one of its studies, under a stage of the caller's own. */
+export function Bench({ studio, only, onNavigate }) {
   const { title, kinds } = BENCH[studio];
   const ids = Object.keys(kinds);
   const [first] = useState(() => opening(studio, useLayout.getState().studioPrefill));
-  const [kindId, setKindId] = useState(first.kindId);
+  const [picked, setKindId] = useState(first.kindId);
+  const kindId = only || picked;
   const [all, setAll] = useState(first.all);
   // Sent values are used once: opening the studio again later starts from its own values.
   useEffect(() => useLayout.getState().setStudioPrefill(null), []);
@@ -76,14 +77,14 @@ export function Bench({ studio, onNavigate }) {
   const now = answer?.kindId === kindId ? answer : null;
   return (
     <div className="bn">
-      <div className="bn-bc-header" data-subject={subjectKey}>
+      {only ? null : <div className="bn-bc-header" data-subject={subjectKey}>
         <h1>{title}</h1>
         {ids.length > 1 ? (
           <div className="bn-kinds" role="group" aria-label="What to study">
             {ids.map((k) => <button key={k} type="button" className={k === kindId ? "chip is-pressed" : "chip"} aria-pressed={k === kindId} onClick={() => { setProblem(""); setKindId(k); }}>{kinds[k].name}</button>)}
           </div>
         ) : null}
-      </div>
+      </div>}
       <section className="bn-side" aria-label="Values">
         {asks(kind).map((f) => <Value key={`${kindId}-${f.key}`} f={f} value={values[f.key]} onChange={(v) => change({ [f.key]: v })} />)}
         <button type="button" className="rv-link bn-reset" onClick={() => change(starts(kind))}>Back to the starting values</button>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowRight, AudioWaveform, Binary, CircuitBoard, SlidersHorizontal } from "lucide-react";
 import { useLayout } from "../store.js";
 import { PageHeader } from "../components/PageHeader.jsx";
@@ -14,6 +14,8 @@ import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
 import { bcSubject } from "../bcSubject.js";
 import { StudioStage } from "../components/StudioStage.jsx";
 import { StudiosShelf } from "./StudiosShelf.jsx";
+
+const MachinesPage = lazy(() => import("../studio-engine/machines/MachinesPage.jsx"));
 
 const LAB_LOADERS = {
   rectifier: () => import("../studio-engine/labs/RectifierLab.jsx"),
@@ -289,7 +291,9 @@ export function StudioPage({ onNavigate }) {
         </div>
       ) : null}
 
-      {["machine", "power", "smith", "circuit"].includes(tab) ? (
+      {tab === "machine" ? <Suspense fallback={<StudioStage subject="machines" title="Machines" />}><MachinesPage onNavigate={onNavigate} /></Suspense> : null}
+
+      {["power", "smith", "circuit"].includes(tab) ? (
         <Bench key={tab} studio={tab} onNavigate={onNavigate} />
       ) : null}
     </div>

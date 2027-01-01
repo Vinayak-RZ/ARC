@@ -16,6 +16,7 @@ dist/
 .electrical-engineer/control_studio/
 .electrical-engineer/digital_studio/
 .electrical-engineer/signals_studio/
+.electrical-engineer/machines_studio/
 
 # Kernel-harden raw run dirs (traces are bulky); CORPUS_INDEX.jsonl is committed
 artifacts/kernel-harden/raw/

@@ -46,7 +46,7 @@ export const STUDIO_WORKSPACES = [
   {
     id: "machine",
     title: "Machines",
-    blurb: "An induction motor, a transformer, a generator and a DC motor, each with sliders.",
+    blurb: "Hang things on a motor until it stalls, then swap its rotor. Also a transformer, a generator and a DC motor.",
     tab: "machine",
     preview: "/studio-previews/machine.png",
   },
