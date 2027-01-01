@@ -25,7 +25,7 @@ export function ControlStudioHome(props) {
         <div className="rv-segmented" role="group" aria-label="Control Studio view">
           {MODES.map((m) => <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => pick(m.id)}>{m.label}</button>)}
         </div>
-        <p className="st-note">{MODES.find((m) => m.id === mode).note}</p>
+        <p className="st-note is-hint">{MODES.find((m) => m.id === mode).note}</p>
       </StudioStage>
       {mode === "explore" ? <Suspense fallback={<div className="cx" />}><div className="cx"><ExploreLoop /></div></Suspense> : <ControlStudio {...props} />}
     </div>
