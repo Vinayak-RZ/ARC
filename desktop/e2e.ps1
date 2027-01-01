@@ -160,8 +160,6 @@ catch {
         $c = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $Type::Document)
         $picked = $Window.FindFirst($Down, $c).GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).GetSelection()
         Write-Output "selected text: $(($picked | ForEach-Object { $_.GetText(-1) }) -join ' | ')"
-        $c = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $Type::Text)
-        foreach ($el in $Window.FindAll($Down, $c)) { if ($el.Current.Name -like '*could not*') { Write-Output "shown: $($el.Current.Name)" } }
     } catch { Write-Output "could not read the page: $_" }
     if ($Shot -and $App -and -not $App.HasExited) { Save-Shot $Shot }
     throw

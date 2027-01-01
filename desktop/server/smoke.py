@@ -75,7 +75,8 @@ def main() -> None:
             assets = args.server.resolve().parent.rglob("pdf.worker*.mjs")
             for path in [script, f"/assets/{next(assets).name}"]:
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=30) as res:
-                    print(f"     {path}: {res.headers['Content-Type']}")
+                    # Windows can call .mjs plain text, and then no PDF opens.
+                    assert "javascript" in res.headers["Content-Type"], f"{path}: {res.headers}"
             forms = call("/api/solvers")["forms"]
             for form in forms:
                 if form["practice"]:
