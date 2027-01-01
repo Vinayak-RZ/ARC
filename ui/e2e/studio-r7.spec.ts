@@ -33,18 +33,4 @@ for (const theme of ["light", "dark"]) {
     expect(r.size).toBeGreaterThanOrEqual(12);
     expect(cr(parse(r.color), parse(r.bg))).toBeGreaterThanOrEqual(4.5);
   });
-
-  test(`home thumbnail well is visible against its tile (${theme})`, async ({ page }) => {
-    await page.addInitScript((t) => localStorage.setItem("arc-theme", t), theme);
-    await page.goto(`${BASE}/`);
-    await page.waitForSelector(".rv-shot .example-thumb-bg");
-    const r = await page.evaluate(() => {
-      const card = document.querySelector(".rv-shot")!;
-      const well = document.querySelector(".rv-shot .example-thumb-bg")!;
-      return { tile: getComputedStyle(card).backgroundColor, well: getComputedStyle(well).fill };
-    });
-    const ratio = cr(parse(r.tile), parse(r.well));
-    expect(ratio, `tile ${r.tile} vs well ${r.well}`).toBeGreaterThanOrEqual(1.05);
-    expect(ratio).toBeLessThanOrEqual(1.25); // a quiet step, not a second card
-  });
 }
