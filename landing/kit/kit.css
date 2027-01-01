@@ -10,4 +10,5 @@ body { margin: 0; font-family: Geist, system-ui, sans-serif; color: var(--ee-col
 .votebar { position: fixed; right: 12px; bottom: 48px; z-index: 100; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 14px; background: #fff; color: #1a2130; border: 1px solid #d5dae3; border-radius: 12px; box-shadow: 0 6px 24px rgb(20 30 60 / .16); font-size: 14px; font-weight: 600; }
 .votebar[hidden] { display: none; }
 .votebar a { color: #285cc4; text-underline-offset: 3px; }
+.votebar button { padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
 .votebar a.go { padding: 6px 14px; border-radius: 8px; background: #285cc4; color: #fff; text-decoration: none; }
