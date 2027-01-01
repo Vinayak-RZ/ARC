@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./studios-shelf.css";
 
-/* Faithful React port of docs/design/big-colour/references/pages/studios/c.html.
+/* Faithful React port of design-system/references/pages/studios/c.html.
    Twelve vertical colour-spine blocks with live formula curves, interactive sliders,
    gentle idle sway, and direct navigation into every real ARC studio. */
 

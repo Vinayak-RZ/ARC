@@ -1,5 +1,5 @@
 /* Arc Big colour unified design system (Dec 2026).
-   Canonical source: docs/design/big-colour/bc.css.
+   Canonical source: design-system/bc.css.
    #1b2430 ink chrome (sidebar + mobile nav), seamless stage-matched topbar,
    pill buttons/chips/tabs/nav, square (0px) panels/tiles/stages, 12px inputs,
    zero faint gridlines, zero drop shadows, flat solid subject colours. */
@@ -73,7 +73,7 @@
   --ee-border-input-hover: #8ca0bc;
 }
 
-/* Settled Big colour subject palette (exact values from docs/design/big-colour/bc.css). */
+/* Settled Big colour subject palette (exact values from design-system/bc.css). */
 [data-subject] { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
 [data-subject="circuits"]          { --bg: #285fc5; --on: #ffffff; --hi: #ffd77a; --block: #204c9e; }
 [data-subject="electronics"]       { --bg: #17706f; --on: #ffffff; --hi: #ffe08a; --block: #125a59; }

@@ -5,7 +5,7 @@ import { useConfidence } from "./useRevision.js";
 import { useStageTopBar } from "../bcSubject.js";
 import "./roadmap-bc.css";
 
-/* Faithful React port of docs/design/colour-and-wire/map.html.
+/* Faithful React port of design-system/colour-and-wire/map.html.
    Nine stacked full-width subject bands on ONE continuous snaking wire with
    white circular topic nodes, custom SVG icons, Arc drag token, prerequisite
    highlighting, and sticky bottom bar. */
