@@ -148,7 +148,7 @@ export function WaveCanvas({ rows, tEnd, labelW = 64, rowH = 28, padT = 24, unde
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
+        role={over ? "group" : "img"}
         aria-label={ariaLabel}
         data-testid={testId}
       >

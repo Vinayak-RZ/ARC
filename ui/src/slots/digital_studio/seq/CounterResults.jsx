@@ -39,19 +39,68 @@ function busSegments(wf, bits, transients, tEnd) {
   return segs;
 }
 
-function Chip({ label, value, tone, testId }) {
+const reasonOf = (d) => d?.fail_reason || d?.fails_reason || d?.reason || "The count does not settle within one clock period.";
+const arrows = (t) => String(t || "-").replace(/->/g, "\u2192").replace(/\.\.\./g, "\u2026");
+const plural = (n) => `${n} glitch${n === 1 ? "" : "es"}`;
+
+/** The sentence on top, and the rows of the Numbers table: both counters side by side. */
+export function counterFacts(analysis, status) {
+  const r = analysis?.ripple;
+  const y = analysis?.sync;
+  const check = analysis ? status : "";
+  const both = (f) => [f(r, "ripple"), f(y, "sync")];
+  const verdict = (d, kind) => {
+    const n = (d?.glitches || []).length;
+    return d?.fails ? { value: "Fails", tone: "bad", testId: `fails-${kind}` } : { value: n ? "Glitches" : "Works", tone: n ? "bad" : "ok" };
+  };
+  const word = (d) => (d.fails ? "fails at this clock" : (d.glitches || []).length ? `works, with ${plural(d.glitches.length)} on DEC` : "works, with no glitches");
+  const say = analysis ? `The ripple counter ${word(r)}. The synchronous counter ${word(y)}.` : "Checking both counters...";
+  const rows = [
+    { name: "At this clock", values: both(verdict), means: [r, y].some((d) => d?.fails) ? reasonOf(r?.fails ? r : y) : "Whether the count is right before the next clock edge.", check },
+    { name: "Settles after", values: both((d, k) => ({ value: `${fmtN(d?.settle_ns, 1)} ns`, testId: `settle-${k}` })), means: "How long the count is wrong after a clock edge. Ripple waits for each bit in turn.", check },
+    { name: <>Fastest clock <Sym k="fmax" /></>, values: both((d, k) => ({ value: `${fmtN(d?.fmax_mhz, 1)} MHz`, testId: `fmax-${k}` })), means: "Above this, the count is not ready in time.", check },
+    { name: "Shortest period", values: both((d) => ({ value: `${fmtN(d?.min_period_ns, 2)} ns` })), means: "The same limit as a time.", check },
+    { name: "Glitches on DEC", values: both((d, k) => ({ value: (d?.glitches || []).length, tone: (d?.glitches || []).length ? "bad" : "ok", testId: `glitch-count-${k}` })), means: "Times the decoder blinks for a count that is only passing through.", check },
+    { name: "Critical path", values: both((d) => ({ value: arrows(d?.critical) })), means: "The slowest way through each counter.", check },
+  ];
+  return { say, rows };
+}
+
+export function CounterWorking({ seq, analysis }) {
+  if (!analysis) return <p>Checking both counters...</p>;
   return (
-    <span className={`ds-seq-chip${tone ? ` is-${tone}` : ""}`} data-testid={testId}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </span>
+    <ol className="tb-steps">
+      {[
+        ["ripple", "Ripple: the delay of every bit adds up", analysis.ripple],
+        ["sync", "Synchronous: one clock-to-Q delay, then the AND chain", analysis.sync],
+      ].map(([kind, title, data]) => (
+        <li key={kind} data-testid={`formula-${kind}`}>
+          <h3>{title}</h3>
+          {data?.min_period_ns != null
+            ? [...counterTex(kind, seq, data), { tex: `f_{\\max} = 1000 / ${fmtN(data.min_period_ns, 3)} = ${fmtN(data.fmax_mhz, 1)}\\ \\text{MHz}`, plain: `max frequency ${fmtN(data.fmax_mhz, 1)} MHz` }].map((l, i) => <Tex key={i} tex={l.tex} plain={l.plain} className="ds-formula-line" />)
+            : null}
+          {(data?.transients || []).some((t) => t.passes_through?.length) ? (
+            <p>
+              On its way it passes through wrong counts:{" "}
+              {data.transients
+                .filter((t) => t.passes_through?.length)
+                .map((t) => `${t.from} \u2192 ${[...t.passes_through, t.to].join(" \u2192 ")}`)
+                .join(", ")}
+              .
+            </p>
+          ) : (
+            <p>All bits change together, so it passes through no wrong counts.</p>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
 
-function CounterPanel({ kind, title, data, seq, bits, cursor, stale, availH = 0, transientsFallback }) {
+function CounterPanel({ kind, title, data, seq, bits, cursor, stale }) {
   const wf = data?.waveforms;
   const glitches = data?.glitches || [];
-  const transients = data?.transients || transientsFallback || [];
+  const transients = data?.transients || [];
   const byId = useMemo(() => Object.fromEntries((wf?.signals || []).map((s) => [s.id, s])), [wf]);
   const rows = useMemo(() => {
     if (!wf) return [];
@@ -62,52 +111,18 @@ function CounterPanel({ kind, title, data, seq, bits, cursor, stale, availH = 0,
     return r;
   }, [wf, byId, bits, transients]);
   const n = rows.length;
-  const fit = availH ? Math.floor((availH - 20 - 78 - 20 - 24 - 26) / Math.max(1, n)) : 0;
-  const rowH = Math.max(20, Math.min(34, fit || (n <= 6 ? 28 : n <= 7 ? 25 : n <= 8 ? 22 : 20)));
-  const fails = !!data?.fails;
-  const reason = data?.fail_reason || data?.fails_reason || data?.reason || "The count does not settle within one clock period.";
+  const rowH = n <= 7 ? 32 : 28;
   const decIdx = n - 1;
   return (
-    <section className="ds-counter-panel" aria-label={`${title} counter results`} data-testid={`counter-${kind}`}>
-      <header className="ds-counter-head">
-        <h4>{title}</h4>
-        <Chip label="settles" value={`${fmtN(data?.settle_ns, 1)} ns`} testId={`settle-${kind}`} />
-        <Chip label={<Sym k="fmax" />} value={`${fmtN(data?.fmax_mhz, 1)} MHz`} testId={`fmax-${kind}`} />
-        <Chip label="min period" value={`${fmtN(data?.min_period_ns, 2)} ns`} />
-        {fails ? (
-          <span className="ds-seq-chip is-bad" data-testid={`fails-${kind}`} title={reason}>
-            <strong>Fails at this clock</strong>
-          </span>
-        ) : glitches.length ? (
-          <span className="ds-seq-chip is-bad" data-testid={`glitch-count-${kind}`}>
-            <strong>{`${glitches.length} DEC glitch${glitches.length === 1 ? "" : "es"}`}</strong>
-          </span>
-        ) : (
-          <span className="ds-seq-chip is-ok" data-testid={`glitch-count-${kind}`}>
-            <strong>No glitches</strong>
-          </span>
-        )}
-      </header>
-      {data?.formula && data?.min_period_ns != null ? (
-        <div className="ds-counter-formula" data-testid={`formula-${kind}`}>
-          {counterTex(kind, seq, data).map((l, i) => (
-            <Tex key={i} tex={l.tex} plain={l.plain} className="ds-formula-line" />
-          ))}
-        </div>
-      ) : null}
-      {data?.critical ? (
-        <p className="ds-counter-line" title={data.critical}>
-          <span>{`Critical path: ${data.critical.replace(/->/g, "\u2192").replace(/\.\.\./g, "\u2026")}`}</span>
-        </p>
-      ) : null}
-      {fails ? <p className="ds-counter-line is-bad">{reason}</p> : null}
+    <section className="tb-part" aria-label={`${title} counter results`} data-testid={`counter-${kind}`}>
+      <h3>{title}</h3>
       {wf ? (
         <WaveCanvas
           rows={rows}
           tEnd={wf.t_end_ns}
-          labelW={46}
+          labelW={62}
           rowH={rowH}
-          padT={20}
+          padT={24}
           stale={stale}
           cursor={cursor}
           ariaLabel={`${title} counter waveforms`}
@@ -144,7 +159,7 @@ function CounterPanel({ kind, title, data, seq, bits, cursor, stale, availH = 0,
   );
 }
 
-export function CounterResults({ seq, analysis, error, stale, cursor, availH }) {
+export function CounterResults({ seq, analysis, error, stale, cursor }) {
   return (
     <div className="ds-counter-results" data-testid="counter-results">
       {error ? (
@@ -153,9 +168,9 @@ export function CounterResults({ seq, analysis, error, stale, cursor, availH }) 
         </p>
       ) : null}
       {analysis ? (
-        <div className="ds-counter-cols">
-          <CounterPanel kind="ripple" title="Ripple" data={analysis.ripple} seq={seq} bits={seq.bits} cursor={cursor} stale={stale} availH={availH} />
-          <CounterPanel kind="sync" title="Synchronous" data={analysis.sync} seq={seq} bits={seq.bits} cursor={cursor} stale={stale} availH={availH} />
+        <div className="tb-two">
+          <CounterPanel kind="ripple" title="Ripple" data={analysis.ripple} seq={seq} bits={seq.bits} cursor={cursor} stale={stale} />
+          <CounterPanel kind="sync" title="Synchronous" data={analysis.sync} seq={seq} bits={seq.bits} cursor={cursor} stale={stale} />
         </div>
       ) : !error ? (
         <p className="hint">Checking both counters...</p>

@@ -262,10 +262,7 @@ export function StudioPage({ onNavigate }) {
       ) : null}
 
       {tab === "digital" ? (
-        <div className="studio-workspace-pane st-column">
-          <StudioStage subject="electronics" title="Digital Studio" />
-          {renderSlot("digital.studio", { autoBoot: true })}
-        </div>
+        <div className="studio-workspace-pane">{renderSlot("digital.studio", { autoBoot: true })}</div>
       ) : null}
 
       {tab === "circuits" ? (
@@ -291,8 +288,7 @@ export function StudioPage({ onNavigate }) {
 
       {/* Gate timing card retired: old `timing` links open Digital Studio in Logic & timing. */}
       {tab === "timing" ? (
-        <div className="studio-workspace-pane st-column">
-          <StudioStage subject="electronics" title="Digital Studio" />
+        <div className="studio-workspace-pane">
           {renderSlot("digital.studio", { autoBoot: true, initialGolden: "hazard_static1", urlTab: "timing" })}
         </div>
       ) : null}

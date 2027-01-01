@@ -1,4 +1,5 @@
 import { test, expect, Page, APIRequestContext } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 const BASE = process.env.STUDIO_BASE ?? "http://127.0.0.1:8765";
 
@@ -91,12 +92,11 @@ test("examples follow the section and switching never opens a browser dialog", a
 });
 
 for (const width of [1280, 1440]) {
-  test(`toolbar is identical in both views and does not scroll (${width})`, async ({ page, request }) => {
+  test(`the top stays the same in both views and nothing scrolls sideways (${width})`, async ({ page, request }) => {
     await openGoldenSession(page, request, "sequence_detector_101", width);
-    const bar = page.locator(".studio-bar");
-    const fits = () => bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+    const fits = () => page.locator(".tb-page").evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(await fits()).toBe(true);
-    const x = async () => (await page.getByRole("group", { name: "Zoom" }).boundingBox())!.x;
+    const x = async () => (await page.getByRole("group", { name: "View", exact: true }).boundingBox())!.x;
     const before = await x();
     await page.getByRole("button", { name: /Logic & timing/ }).click();
     await expect(page.getByTestId("logic-canvas")).toBeVisible({ timeout: 30_000 });
@@ -164,39 +164,67 @@ test("switching sections never shows the opening screen and keeps each sections 
   expect(errors).toEqual([]);
 });
 
-test("State machine opens with State table, Design and Simulation side by side and results already in", async ({ page, request }) => {
+test("State machine opens as one page with every result already in", async ({ page, request }) => {
   await openGoldenSession(page, request, "sequence_detector_101", 1440);
   await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 60_000 });
-  const boxes = [];
-  for (const name of ["State table", "Design", "Simulation"]) {
-    const p = page.getByRole("region", { name, exact: true });
-    await expect(p).toBeVisible();
-    boxes.push((await p.boundingBox())!);
-  }
-  // side by side, on one row, all inside the viewport without scrolling
-  expect(boxes[0].x + boxes[0].width).toBeLessThanOrEqual(boxes[1].x + 1);
-  expect(boxes[1].x + boxes[1].width).toBeLessThanOrEqual(boxes[2].x + 1);
-  for (const b of boxes) expect(b.y + b.height).toBeLessThanOrEqual(900);
-  // results are there without pressing anything
+  // results are there without pressing anything or opening a tab
   await expect(page.getByTestId("sim-status")).toHaveText("Verified", { timeout: 30_000 });
+  await expect(page.getByTestId("say")).toHaveText("In goes 1011, out comes 0010. It stops in S1.");
+  for (const name of ["State table", "Simulation", "Timing"]) await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
   await expect(page.getByTestId("fsm-timing")).toBeVisible();
   await expect(page.getByTestId("sim-summary")).toContainText("0010");
   await expect(page.getByTestId("state-table").locator("tbody tr")).toHaveCount(4);
+  await expect(page.getByTestId("sim-trace").locator("tbody tr")).toHaveCount(4);
   await expect(page.getByTestId("eq-D1")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId("design-cost")).toContainText("flip-flop");
+  await expect(page.getByTestId("design-cost")).toContainText("2");
+  await expect(page.getByTestId("fsm-fmax")).toContainText("212.8 MHz");
+  await expect(page.getByTestId("slack-working")).toBeVisible();
+  // the picture, its numbers and the set up share the first screen
+  for (const name of ["Picture", "Set up"]) expect((await page.getByRole("region", { name, exact: true }).boundingBox())!.y).toBeLessThan(300);
 });
 
-test("at 1024 the State table stays on the left and Simulation | Design are tabs beside it", async ({ page, request }) => {
-  await openGoldenSession(page, request, "vending_machine", 1024);
-  await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 60_000 });
-  const table = (await page.getByRole("region", { name: "State table", exact: true }).boundingBox())!;
-  const sim = (await page.getByRole("region", { name: "Simulation", exact: true }).boundingBox())!;
-  expect(table.x + table.width).toBeLessThanOrEqual(sim.x + 1);
-  await page.getByRole("tab", { name: "Design" }).click();
-  await expect(page.getByRole("region", { name: "Design", exact: true })).toBeVisible();
-  const sel = (await page.getByLabel("Preset").boundingBox())!;
-  expect(sel.width).toBeGreaterThanOrEqual(200);
+test("the index moves through the page, and key numbers stay when the picture is gone", async ({ page, request }) => {
+  await openGoldenSession(page, request, "sequence_detector_101", 1366);
+  await expect(page.getByTestId("sim-status")).toHaveText("Verified", { timeout: 60_000 });
+  const index = page.getByRole("navigation", { name: "On this page" });
+  await expect(page.locator(".tb-strip")).not.toHaveClass(/is-on/);
+  for (const name of ["Graphs", "Working", "Notes"]) {
+    await index.getByRole("button", { name }).click();
+    await expect(index.getByRole("button", { name })).toHaveAttribute("aria-current", "location");
+    await expect(page.getByRole("heading", { name, exact: true, level: 2 })).toBeInViewport();
+  }
+  await expect(page.locator(".tb-strip")).toHaveClass(/is-on/);
+  await expect(page.locator(".tb-strip")).toContainText("212.8 MHz");
 });
+
+test("the wheel scrolls the page even over the drawing", async ({ page, request }) => {
+  await openGoldenSession(page, request, "sequence_detector_101", 1366);
+  await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 60_000 });
+  const box = (await page.locator(".tb-canvas").boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + 40);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.locator(".tb-page").evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+});
+
+test("what you change is listed in Notes", async ({ page, request }) => {
+  await openGoldenSession(page, request, "sequence_detector_101");
+  await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Add state", exact: true }).click();
+  await expect(page.getByTestId("edit-history")).toContainText("You: added a state", { timeout: 30_000 });
+});
+
+for (const [golden, ready] of [["vending_machine", "fsm-numbers"], ["hazard_static1", "timing-summary"], ["register_path_fmax", "seq-numbers"], ["ripple_vs_sync_3bit", "seq-numbers"]]) {
+  for (const width of [390, 1366]) {
+    test(`${golden} fits and has no accessibility faults at ${width}`, async ({ page, request }) => {
+      await openGoldenSession(page, request, golden, width);
+      await expect(page.getByTestId(ready)).toContainText("Verified", { timeout: 60_000 });
+      for (const name of ["Picture", "Numbers", "Set up", "Graphs", "Working", "Notes"]) await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+      await expect.poll(() => page.locator(".tb-page").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      const found = await new AxeBuilder({ page }).include(".tb-page").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(found.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(", ")}`)).toEqual([]);
+    });
+  }
+}
 
 test("state machine: undo and redo an added state with the keyboard", async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

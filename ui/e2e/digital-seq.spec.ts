@@ -50,6 +50,7 @@ test("dragging D into the window makes Q2 show X; Reset D clears it", async ({ p
   await open(page, request, "register_path_fmax");
   await expect(page.getByTestId("drag-d")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("x-Q2")).toHaveCount(0);
+  await page.getByTestId("path-waveform").scrollIntoViewIfNeeded();
   const h = await page.getByTestId("drag-d").boundingBox();
   const edge = await page.getByTestId("capture-edge").boundingBox();
   const cx = h!.x + h!.width / 2;
@@ -66,6 +67,13 @@ test("dragging D into the window makes Q2 show X; Reset D clears it", async ({ p
   await expect(page.getByTestId("violation-label").first()).toBeVisible();
   await page.getByRole("button", { name: "Reset D" }).click();
   await expect(page.getByTestId("x-Q2")).toHaveCount(0, { timeout: 15_000 });
+});
+
+test("the CLK2 edge on the graph moves with the arrow keys", async ({ page, request }) => {
+  await open(page, request, "register_path_fmax");
+  await expect(page.getByTestId("setup-slack")).toContainText("+4.2 ns", { timeout: 30_000 });
+  await page.getByTestId("drag-clk2").press("ArrowRight");
+  await expect(page.getByTestId("setup-slack")).toContainText("+4.3 ns", { timeout: 15_000 });
 });
 
 test("hold golden: hold fails and stays failing with a slower clock", async ({ page, request }) => {
@@ -86,18 +94,19 @@ test("counter golden: ripple glitches on DEC, synchronous does not", async ({ pa
   await expect(page.getByTestId("bus-COUNT-warn").first()).toBeAttached();
   await expect(page.getByTestId("logic-status")).toHaveText("Verified");
   // slow motion lights the FFs of the ripple cascade one after another
+  // Each flip-flop is lit for about half a second, so look at every frame from before the press.
+  const lit = page.waitForFunction(() => document.querySelector('[data-testid^="ff-ripple-"][data-active="1"]'), null, { timeout: 10_000 });
   await page.getByRole("button", { name: "Step one clock edge" }).click();
   await expect(page.getByTestId("wave-cursor").first()).toBeVisible();
-  await expect(page.locator('[data-testid^="ff-ripple-"][data-active="1"]').first()).toBeVisible({ timeout: 10_000 });
+  await lit;
 });
 
-test("FSM Timing tab: raising f_clk turns a slack negative and the equation red", async ({ page, request }) => {
+test("State machine timing: raising f_clk turns a slack negative and the equation red", async ({ page, request }) => {
   await open(page, request, "sequence_detector_101");
   await expect(page.locator(".ds-state-node").first()).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("tab", { name: "Timing" }).first().click();
   await expect(page.getByTestId("fsm-slack")).toBeVisible();
   await expect(page.getByTestId("slack-D1")).toHaveAttribute("data-bad", "0", { timeout: 30_000 });
-  await expect(page.getByTestId("fsm-timing-status")).toHaveText("Verified");
+  await expect(page.getByTestId("fsm-worst")).toContainText("Verified");
   await page.getByLabel("Clock frequency value").fill("250");
   await expect(page.getByTestId("slack-D1")).toHaveAttribute("data-bad", "1", { timeout: 15_000 });
   await expect(page.getByTestId("eq-D1")).toHaveAttribute("data-failing", "1");
@@ -148,9 +157,9 @@ test("parameter-group help opens a dialog; Esc closes it and focus returns", asy
 
 test("timing formulas are typeset on one line each", async ({ page, request }) => {
   await open(page, request, "register_path_fmax");
-  const lines = page.getByTestId("setup-slack").locator(".ds-formula-line");
+  const lines = page.getByTestId("setup-working").locator(".ds-formula-line");
   await expect(lines).toHaveCount(2, { timeout: 30_000 });
-  await expect(page.getByTestId("setup-slack").locator(".katex-html").first()).toBeVisible();
+  await expect(page.getByTestId("setup-working").locator(".katex-html").first()).toBeVisible();
   const boxes = await lines.evaluateAll((els) => els.map((e) => (e as HTMLElement).getBoundingClientRect().height));
   expect(Math.max(...boxes)).toBeLessThan(40);
 });

@@ -10,24 +10,27 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { MascotState } from "../../components/MascotState.jsx";
+import { HelpButton, HelpContent } from "../../components/HelpButton.jsx";
+import { Sym } from "../../components/rich.jsx";
+import { EditHistory, FLOW_IN_PAGE, NumbersTable, TextbookBody, TextbookPage, TextbookPart } from "../../components/TextbookPage.jsx";
 import { CanvasHint } from "./CanvasHint.jsx";
-import { DigitalToolbar } from "./DigitalToolbar.jsx";
+import { DigitalHeader, ExampleField, ZoomTools } from "./DigitalToolbar.jsx";
+import { HELP, OP_LABELS } from "./help.js";
 import { KmapEditor } from "./KmapEditor.jsx";
 import { studioEdgeTypes } from "./edges.jsx";
 import { studioNodeTypes } from "./nodes.jsx";
 import { allTokens, diagramToFlow, examplesFor, fitFsm, flowToDiagram, mergeMeasured, stateCodes, templateSection, withoutStates } from "./utils.js";
-import { DesignPanel } from "./fsm/DesignPanel.jsx";
+import { DesignSteps, EncodingField, designStatus } from "./fsm/DesignPanel.jsx";
 import { FsmPalette } from "./fsm/FsmPalette.jsx";
-import { FsmResults } from "./fsm/FsmResults.jsx";
-import { SimPanel } from "./fsm/SimPanel.jsx";
+import { SimDiagram, SimInput, SimPlayer, SimTrace } from "./fsm/SimPanel.jsx";
 import { StateTable } from "./fsm/StateTable.jsx";
 import { useDesign } from "./fsm/useDesign.js";
-import { FsmSlack } from "./fsm/FsmSlack.jsx";
+import { FsmClock, FsmSlack, SlackStep, slackStatus } from "./fsm/FsmSlack.jsx";
 import { FSM_TIMING_DEFAULT, useFsmTiming } from "./fsm/useFsmTiming.js";
 import { holdEdit, merge3 } from "./merge3.js";
 import { LogicView } from "./logic/LogicView.jsx";
 import { SeqView } from "./seq/SeqView.jsx";
-import { normSeq } from "./seq/seqModel.js";
+import { fmtN, normSeq, signed } from "./seq/seqModel.js";
 import { useSeqAnalysis } from "./seq/useSeqAnalysis.js";
 import { EMPTY_LOGIC } from "./logic/logicModel.js";
 import { fromSop } from "./logic/timingApi.js";
@@ -38,8 +41,7 @@ import "../../digital-studio/studio.css";
 import "../../digital-studio/logic.css";
 import "../../digital-studio/results.css";
 import "../../digital-studio/seq.css";
-import { useResizable } from "../../shell/useResizable.js";
-import { Splitter } from "../../shell/Splitter.jsx";
+import "../../digital-studio/textbook.css";
 
 // Used only until the server's palette lists them; each carries view: "logic".
 const LOGIC_GOLDENS = [
@@ -92,20 +94,6 @@ function keyOfTemplate(t) {
 
 export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "digital" }) {
   const [activeView, setActiveView] = useState("fsm");
-  const layoutRef = useRef(null);
-  const paletteSplit = useResizable({
-    key: "digital.palette", cssVar: "--ds-palette-w", axis: "x", defaultPx: 168, minPx: 160, maxPx: 420,
-    side: "start", containerRef: layoutRef, minOtherPx: 360, enabled: activeView !== "seq",
-  });
-  // The Sequential section has sliders where the others have a palette: wider by default, own minimum.
-  const paramsSplit = useResizable({
-    key: "digital.parameters", cssVar: "--ds-params-w", axis: "x", defaultPx: 236, minPx: 210, maxPx: 420,
-    side: "start", containerRef: layoutRef, minOtherPx: 360, enabled: activeView === "seq",
-  });
-  const dockSplit = useResizable({
-    key: "digital.dock", cssVar: "--ds-dock-h", axis: "y", defaultPx: 260, minPx: 160, maxPx: 640,
-    side: "end", containerRef: layoutRef, minOtherPx: 44 + 280,
-  });
   const [templates, setTemplates] = useState([]);
   const [session, setSession] = useState(null);
   const [booting, setBooting] = useState(() => autoBoot || !!new URLSearchParams(window.location.search).get("session"));
@@ -208,7 +196,8 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
               return;
             }
             agree(p, diagram);
-            setSession((cur) => (cur ? { ...cur, ...p } : cur));
+            // A save answers with its own edit, not the whole list.
+            setSession((cur) => (cur ? { ...cur, ...p, op_log: p.last_op ? [...(cur.op_log || []), p.last_op] : cur.op_log } : cur));
           });
       })
       .catch(() => onError(null));
@@ -901,16 +890,17 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     );
   }
 
+  const page = { subject: "electronics", title: "Digital Studio", className: "ds-app digital-studio cs-ctl" };
   if (!session && (booting || switching)) {
     return (
-      <section className="ds-app digital-studio studio studio-booting">
+      <TextbookPage {...page}>
         <MascotState kind="loading" title="Opening Digital Studio…" message="Loading session." />
-      </section>
+      </TextbookPage>
     );
   }
   if (bootError && !session) {
     return (
-      <section className="ds-app digital-studio studio studio-booting">
+      <TextbookPage {...page}>
         <MascotState
           kind="error"
           title="Studio did not start"
@@ -922,7 +912,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
             setBooting(true);
           }}
         />
-      </section>
+      </TextbookPage>
     );
   }
   if (!session) return null;
@@ -944,67 +934,94 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
       ? design.data.encoding?.codes
       : stateCodes((diagram?.fsm?.states || []).map((s) => s.id), encoding);
 
-  const fsmHead = (
-    <>
-      {resultsStale ? <span className="ds-badge-stale">Results stale</span> : null}
-      {validateMsg ? (
-        <span
-          className={`ds-validate${validateMsg.ok ? " is-ok" : " is-bad"}`}
-          role="status"
-          title={[...(validateMsg.errors || []), ...(validateMsg.warnings || [])].join("\n")}
-        >
-          {validateMsg.ok ? "Valid" : `Invalid: ${(validateMsg.errors || []).join("; ") || "see log"}`}
-        </span>
-      ) : null}
-    </>
-  );
+  // People read the label on a state; its id only shows when it has none.
+  const nameOf = (id) => (diagram?.fsm?.states || []).find((x) => x.id === id)?.label || id;
+  const shownSim = simResult?.ok
+    ? { ...simResult, final_state: nameOf(simResult.final_state), trace: trace.map((t) => ({ ...t, state: nameOf(t.state), next: nameOf(t.next) })) }
+    : simResult;
+  const ft = fsmTiming.data;
+  const worst = ft?.worst;
+  const timeCheck = slackStatus(fsmTiming);
+  const cost = design.data?.cost;
+  const gateCheck = designStatus(design);
+  const ran = simResult?.ok && trace.length > 0;
+  const outputText = ran ? trace.map((t) => t.output).join(String(trace[0].output ?? "").length > 1 ? " " : "") : "";
+  const simCheck = ran ? simStatus : "";
+  const fsmRows = [
+    { name: "State now", value: activeState ? nameOf(activeState) : "-", means: taken ? `After clock ${playIdx + 1}. It was in ${nameOf(taken.state)} and read ${taken.input}.` : "Where the machine is. Press Play under the picture to move it." },
+    { name: "Output", value: outputText || "-", means: "What comes out, one value for each clock.", check: simCheck },
+    { name: "Final state", value: ran ? shownSim.final_state || "-" : "-", means: "Where it stops when the input ends.", check: simCheck },
+    { name: "Flip-flops", value: cost ? cost.flip_flops : "-", means: "How many bits it needs to remember its state.", check: gateCheck, testId: "design-cost" },
+    { name: "Literals", value: cost ? cost.literals : "-", means: "Inputs to gates, counted over all equations. Fewer is smaller.", check: gateCheck },
+    { name: "Gates, about", value: cost ? cost.gates_estimate : "-", means: "AND, OR and NOT gates, if every equation is built on its own.", check: gateCheck },
+    { name: "Worst slack", value: worst ? `${signed(worst.slack_ns, 1)} ns` : "-", tone: worst ? (worst.slack_ns < 0 ? "bad" : "ok") : null, means: worst ? `Time to spare on the slowest equation, ${worst.target}. Below zero, the clock is too fast.` : "Time to spare on the slowest equation.", check: timeCheck, testId: "fsm-worst" },
+    { name: <>Fastest clock <Sym k="fmax" /></>, value: ft ? `${fmtN(ft.fmax_mhz, 1)} MHz` : "-", means: "Above this, the slowest equation is not ready in time.", check: timeCheck, testId: "fsm-fmax" },
+    { name: "Shortest period", value: ft ? `${fmtN(ft.min_period_ns, 2)} ns` : "-", means: "The same limit as a time: 1000 / MHz.", check: timeCheck },
+    { name: "Hold slack", value: ft?.hold ? `${signed(ft.hold.slack_ns, 1)} ns` : "-", tone: ft?.hold ? (ft.hold.ok ? "ok" : "bad") : null, means: "How long data stays after the clock edge beyond what the flip-flop needs. A slower clock does not change it.", check: timeCheck },
+  ];
+  const fsmSay = statesEmpty
+    ? "This machine has no states yet. Add one to begin."
+    : simResult && !simResult.ok
+      ? `It could not run: ${(simResult.errors || []).join("; ") || simResult.error}`
+      : resultsStale
+        ? "You changed the machine. Press Simulate again to see what it does now."
+        : taken
+          ? `Clock ${playIdx + 1} of ${trace.length}: in ${nameOf(taken.state)}, input ${taken.input} leads to ${nameOf(taken.next)}. The output is ${taken.output}.`
+          : ran
+            ? `In goes ${trace.map((t) => t.input).join(inputNames.length > 1 ? " " : "")}, out comes ${outputText}. It stops in ${shownSim.final_state}.`
+            : "Press Simulate to run the input through the machine.";
+  const view = {
+    example: (
+      <ExampleField
+        value={goldenId}
+        options={sectionOptions}
+        summary={summary}
+        onPick={(id) => {
+          const g = presetList.find((x) => x.id === id);
+          if (g) openGolden(g.id, g.title);
+        }}
+      />
+    ),
+    history: (
+      <TextbookPart title="What changed">
+        <EditHistory log={session.op_log} labels={OP_LABELS} />
+      </TextbookPart>
+    ),
+    fitApi,
+  };
 
   return (
-    <section
-      ref={layoutRef}
-      className={`ds-app digital-studio studio cs-ctl${activeView === "logic" ? " is-logic" : ""}${activeView === "seq" ? " is-seq" : ""}${switching ? " is-switching" : ""}`}
-      data-section={sectionRef.current}
-      aria-busy={switching || undefined}
-      aria-label={SECTION_LABEL[sectionRef.current] || "Digital Studio"}
-    >
-      <ReactFlowProvider>
-        <DigitalToolbar
-          presetValue={goldenId}
-          presetOptions={sectionOptions}
-          onPreset={(id) => {
-            const g = presetList.find((p) => p.id === id);
-            if (g) openGolden(g.id, g.title);
-          }}
-          view={activeView}
-          onView={switchView}
-          machineType={machineType}
-          onMachine={setMachine}
-          resultsStale={resultsStale}
-          simRunning={simRunning}
-          logicStatus={activeView === "seq" ? seqTiming.status : timing.status}
-          logicInputCount={logic.inputs.length}
-          statusText={activeView === "seq" ? seqStatusTitle(seqTiming.status, seq) : undefined}
-          onFit={() => fitApi.current?.(true)}
-          onUndo={() => undoRedo("undo")}
-          onRedo={() => undoRedo("redo")}
-          canUndo={session?.can_undo ?? true}
-          canRedo={session?.can_redo ?? false}
-          onValidate={runValidate}
-          onBuildKmap={buildFromKmap}
-          onSimulate={runSimulate}
-        />
-        <div className="ds-progress" aria-hidden="true" />
-
-        {activeView === "seq" ? (
-          <SeqView
-            key={sessionId}
-            seq={seq}
-            commit={commitSeq}
-            timing={seqTiming}
-            caption={summary}
-            fitApi={fitApi}
-            resetKey={sessionId}
+    <ReactFlowProvider>
+      <TextbookPage
+        {...page}
+        className={`${page.className}${switching ? " is-switching" : ""}`}
+        resetKey={sectionRef.current}
+        data-section={sectionRef.current}
+        aria-busy={switching || undefined}
+        aria-label={SECTION_LABEL[sectionRef.current] || "Digital Studio"}
+        header={
+          <DigitalHeader
+            view={activeView}
+            onView={switchView}
+            machineType={machineType}
+            onMachine={setMachine}
+            resultsStale={resultsStale}
+            simRunning={simRunning}
+            logicStatus={activeView === "seq" ? seqTiming.status : timing.status}
+            logicInputCount={logic.inputs.length}
+            statusText={activeView === "seq" ? seqStatusTitle(seqTiming.status, seq) : undefined}
+            onUndo={() => undoRedo("undo")}
+            onRedo={() => undoRedo("redo")}
+            canUndo={session?.can_undo ?? true}
+            canRedo={session?.can_redo ?? false}
+            onValidate={runValidate}
+            onBuildKmap={buildFromKmap}
+            onSimulate={runSimulate}
           />
+        }
+      >
+        {activeView === "seq" ? (
+          <SeqView key={sessionId} seq={seq} commit={commitSeq} timing={seqTiming} resetKey={sessionId} {...view} />
         ) : activeView === "logic" ? (
           <LogicView
             key={sessionId}
@@ -1013,117 +1030,119 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
             timing={timing}
             message={logicMsg}
             onMessage={setLogicMsg}
-            caption={summary}
-            fitApi={fitApi}
-            kmap={
-              <KmapEditor
-                diagram={diagram}
-                onToggle={toggleMinterm}
-                onMinimize={runMinimize}
-                onBuild={buildFromKmap}
-                result={minimizeResult}
-              />
-            }
+            kmap={<KmapEditor diagram={diagram} onToggle={toggleMinterm} onMinimize={runMinimize} onBuild={buildFromKmap} result={minimizeResult} />}
+            {...view}
           />
         ) : (
-          <>
-            <aside className="studio-palette-pane ds-palette" aria-label="Palette">
-              <FsmPalette
-                capMessage={capMessage}
-                onAddState={addState}
-                onHintReopen={() => setHintReopen((n) => n + 1)}
-                selState={selState}
-                selEdge={selEdge}
-                machineType={machineType}
-                outputNames={outputNames}
-                onUpdateState={updateSelectedState}
-                onDeleteState={deleteSelectedState}
-                onCycleEdge={() => cycleEdgeInput(selectedEdgeId)}
-                onDeleteEdge={deleteSelectedEdge}
-              />
-            </aside>
-
-            <div className={`ds-canvas${connecting ? " is-connecting" : ""}`}>
-              <div className="ds-caption-row">
-                {summary ? (
-                  <p className="ds-caption" data-testid="example-summary" title={summary}>
-                    {summary}
+          <TextbookBody
+            say={fsmSay}
+            keys={[
+              { name: "State now", value: activeState ? nameOf(activeState) : "-" },
+              { name: "Output", value: outputText || "-" },
+              { name: "Fastest clock", value: ft ? `${fmtN(ft.fmax_mhz, 1)} MHz` : "-" },
+              { name: "Worst slack", value: worst ? `${signed(worst.slack_ns, 1)} ns` : "-", tone: worst?.slack_ns < 0 ? "bad" : null },
+            ]}
+            tools={{ picture: <ZoomTools onFit={() => fitApi.current?.(true)} /> }}
+            picture={
+              <>
+                {validateMsg ? (
+                  <p className={`ds-validate${validateMsg.ok ? " is-ok" : " is-bad"}`} role="status">
+                    {validateMsg.ok ? "Valid: every state has one way out for each input." : `Invalid: ${(validateMsg.errors || []).join("; ") || "the machine could not be checked"}`}
+                    {(validateMsg.warnings || []).length ? ` ${validateMsg.warnings.join("; ")}` : ""}
                   </p>
-                ) : (
-                  <span className="ds-caption" />
-                )}
+                ) : null}
+                <div className={`ds-canvas tb-canvas${connecting ? " is-connecting" : ""}`}>
+                  {statesEmpty ? (
+                    <div className="ds-empty-canvas">
+                      <p>Add a state to begin</p>
+                      <button type="button" className="cs-btn cs-btn-primary" onClick={() => addState()}>
+                        Add state
+                      </button>
+                    </div>
+                  ) : null}
+                  <div className={`ds-canvas-flow${fsmReady ? " is-ready" : ""}`}>
+                    <ReactFlow
+                      nodes={nodes}
+                      edges={edges}
+                      nodeTypes={studioNodeTypes}
+                      edgeTypes={studioEdgeTypes}
+                      onNodesChange={onNodesChange}
+                      onEdgesChange={onEdgesChange}
+                      onConnect={onConnect}
+                      onConnectStart={() => setConnecting(true)}
+                      onConnectEnd={() => setConnecting(false)}
+                      onEdgesDelete={onEdgesDelete}
+                      onNodeDragStop={onNodeDragStop}
+                      onNodeClick={(_e, node) => {
+                        setSelectedStateId(node.id);
+                        setSelectedEdgeId(null);
+                      }}
+                      onEdgeClick={(_e, edge) => {
+                        setSelectedEdgeId(edge.id);
+                        setSelectedStateId(null);
+                      }}
+                      onEdgeDoubleClick={(_e, edge) => {
+                        setSelectedEdgeId(edge.id);
+                        cycleEdgeInput(edge.id);
+                      }}
+                      onNodesDelete={(deleted) => {
+                        if (session?.diagram && deleted?.length) deleteStates(deleted.map((n) => n.id));
+                      }}
+                      onPaneClick={() => {
+                        setSelectedStateId(null);
+                        setSelectedEdgeId(null);
+                      }}
+                      deleteKeyCode={["Backspace", "Delete"]}
+                      connectionMode={ConnectionMode.Loose}
+                      connectionRadius={28}
+                      snapToGrid
+                      snapGrid={[GRID, GRID]}
+                      connectionLineType={ConnectionLineType.Straight}
+                      defaultEdgeOptions={{ type: "fsm" }}
+                      {...FLOW_IN_PAGE}
+                      minZoom={0.2}
+                      maxZoom={1.5}
+                      proOptions={{ hideAttribution: true }}
+                      onInit={(inst) => {
+                        fsmFlow.current = inst;
+                        fitApi.current = (animated) => fitFsm(inst, diagramRef.current, animated ? 160 : 0);
+                        fitFsm(inst, diagramRef.current, 0);
+                        setFsmReady(true);
+                      }}
+                    >
+                      <Background gap={8} color="var(--cs-border)" size={1} />
+                      <Background gap={32} color="var(--cs-border-strong)" size={1} offset={0} />
+                    </ReactFlow>
+                  </div>
+                </div>
                 <CanvasHint storageKey="arc.digital.fsmHintDismissed" reopenKey={hintReopen}>
                   Drag a state's dot onto another state to connect
                 </CanvasHint>
-              </div>
-              {statesEmpty ? (
-                <div className="ds-empty-canvas">
-                  <p className="hint">Add a state to begin</p>
-                  <button type="button" className="cs-btn cs-btn-primary" onClick={() => addState()}>
-                    Add state
-                  </button>
-                </div>
-              ) : null}
-              <div className={`ds-canvas-flow${fsmReady ? " is-ready" : ""}`}>
-                <ReactFlow
-                  nodes={nodes}
-                  edges={edges}
-                  nodeTypes={studioNodeTypes}
-                  edgeTypes={studioEdgeTypes}
-                  onNodesChange={onNodesChange}
-                  onEdgesChange={onEdgesChange}
-                  onConnect={onConnect}
-                  onConnectStart={() => setConnecting(true)}
-                  onConnectEnd={() => setConnecting(false)}
-                  onEdgesDelete={onEdgesDelete}
-                  onNodeDragStop={onNodeDragStop}
-                  onNodeClick={(_e, node) => {
-                    setSelectedStateId(node.id);
-                    setSelectedEdgeId(null);
+                <SimPlayer
+                  simResult={shownSim}
+                  simStatus={simStatus}
+                  stale={!!resultsStale}
+                  playIdx={playIdx}
+                  playing={playing}
+                  onPlay={() => {
+                    if (!playing && playIdx >= trace.length - 1) setPlayIdx(-1);
+                    setPlaying((p) => !p);
                   }}
-                  onEdgeClick={(_e, edge) => {
-                    setSelectedEdgeId(edge.id);
-                    setSelectedStateId(null);
+                  onStep={(d) => {
+                    setPlaying(false);
+                    setPlayIdx((i) => Math.max(-1, Math.min(trace.length - 1, i + d)));
                   }}
-                  onEdgeDoubleClick={(_e, edge) => {
-                    setSelectedEdgeId(edge.id);
-                    cycleEdgeInput(edge.id);
+                  onReset={() => {
+                    setPlaying(false);
+                    setPlayIdx(-1);
                   }}
-                  onNodesDelete={(deleted) => {
-                    if (session?.diagram && deleted?.length) deleteStates(deleted.map((n) => n.id));
-                  }}
-                  onPaneClick={() => {
-                    setSelectedStateId(null);
-                    setSelectedEdgeId(null);
-                  }}
-                  deleteKeyCode={["Backspace", "Delete"]}
-                  connectionMode={ConnectionMode.Loose}
-                  connectionRadius={28}
-                  snapToGrid
-                  snapGrid={[GRID, GRID]}
-                  connectionLineType={ConnectionLineType.Straight}
-                  defaultEdgeOptions={{ type: "fsm" }}
-                  minZoom={0.2}
-                  maxZoom={1.5}
-                  proOptions={{ hideAttribution: true }}
-                  onInit={(inst) => {
-                    fsmFlow.current = inst;
-                    fitApi.current = (animated) => fitFsm(inst, diagramRef.current, animated ? 160 : 0);
-                    fitFsm(inst, diagramRef.current, 0);
-                    setFsmReady(true);
-                  }}
-                >
-                  <Background gap={8} color="var(--cs-border)" size={1} />
-                  <Background gap={32} color="var(--cs-border-strong)" size={1} offset={0} />
-                </ReactFlow>
-              </div>
-            </div>
-
-            <FsmResults
-              head={fsmHead}
-              timingBad={failingTargets.size > 0}
-              panels={{
-                table: (
+                />
+              </>
+            }
+            numbers={
+              <>
+                <NumbersTable data-testid="fsm-numbers" rows={fsmRows} />
+                <TextbookPart title="State table">
                   <StateTable
                     diagram={diagram}
                     codes={codes}
@@ -1136,49 +1155,85 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
                     }}
                     onEditCell={updateTableCell}
                   />
-                ),
-                design: <DesignPanel design={design} encoding={encoding} onEncoding={setEncoding} failing={failingTargets} />,
-                timing: <FsmSlack timing={fsmTiming} params={fsmParams} onParams={setFsmParams} />,
-                sim: (
-                  <SimPanel
+                </TextbookPart>
+              </>
+            }
+            setup={
+              <>
+                {view.example}
+                <TextbookPart title="Input">
+                  <SimInput inputNames={inputNames} inputString={inputString} onInput={setInputString} simResult={simResult} running={simRunning} onRun={runSimulate} />
+                </TextbookPart>
+                <TextbookPart title="Build the machine">
+                  <FsmPalette
+                    capMessage={capMessage}
+                    onAddState={addState}
+                    onHintReopen={() => setHintReopen((n) => n + 1)}
+                    selState={selState}
+                    selEdge={selEdge}
+                    machineType={machineType}
+                    outputNames={outputNames}
+                    onUpdateState={updateSelectedState}
+                    onDeleteState={deleteSelectedState}
+                    onCycleEdge={() => cycleEdgeInput(selectedEdgeId)}
+                    onDeleteEdge={deleteSelectedEdge}
+                  />
+                </TextbookPart>
+                <TextbookPart title="State codes" tools={<HelpButton topic={HELP["fsm.design"]} label="How the design is derived" />}>
+                  <EncodingField encoding={encoding} onEncoding={setEncoding} />
+                </TextbookPart>
+                <TextbookPart title="Clock and delays" tools={<HelpButton topic={HELP["fsm.timing"]} label="How to read the timing" extra={ft?.assumptions} />}>
+                  <FsmClock params={fsmParams} onParams={setFsmParams} />
+                </TextbookPart>
+              </>
+            }
+            graphs={
+              <>
+                <TextbookPart title="Simulation">
+                  <SimDiagram
                     diagram={diagram}
                     inputNames={inputNames}
                     outputNames={outputNames}
-                    inputString={inputString}
-                    onInput={setInputString}
-                    simResult={simResult}
-                    simStatus={simStatus}
+                    simResult={shownSim}
                     stale={!!resultsStale}
-                    running={simRunning}
-                    onRun={runSimulate}
                     playIdx={playIdx}
-                    playing={playing}
-                    onPlay={() => {
-                      if (!playing && playIdx >= trace.length - 1) setPlayIdx(-1);
-                      setPlaying((p) => !p);
-                    }}
                     onPick={(i) => {
                       setPlaying(false);
                       setPlayIdx(Math.min(i, trace.length - 1));
                     }}
-                    onStep={(d) => {
-                      setPlaying(false);
-                      setPlayIdx((i) => Math.max(-1, Math.min(trace.length - 1, i + d)));
-                    }}
-                    onReset={() => {
-                      setPlaying(false);
-                      setPlayIdx(-1);
-                    }}
                   />
-                ),
-              }}
-            />
-          </>
+                </TextbookPart>
+                <TextbookPart title="Timing">
+                  <FsmSlack timing={fsmTiming} params={fsmParams} />
+                </TextbookPart>
+              </>
+            }
+            working={
+              <ol className="tb-steps">
+                {trace.length && simResult?.ok ? (
+                  <li>
+                    <h3>Follow the input through the state table</h3>
+                    <SimTrace trace={shownSim.trace} outputNames={outputNames} playIdx={playIdx} />
+                  </li>
+                ) : null}
+                <DesignSteps design={design} failing={failingTargets} />
+                <SlackStep timing={fsmTiming} />
+              </ol>
+            }
+            notes={
+              <div className="tb-two">
+                <TextbookPart title="From diagram to gates">
+                  <HelpContent topic={HELP["fsm.design"]} />
+                </TextbookPart>
+                <TextbookPart title="Is it fast enough?">
+                  <HelpContent topic={HELP["fsm.timing"]} extra={ft?.assumptions} />
+                </TextbookPart>
+                {view.history}
+              </div>
+            }
+          />
         )}
-        <Splitter resizable={paletteSplit} label="Resize palette" area="palette" media="(min-width: 600px)" />
-        <Splitter resizable={paramsSplit} label="Resize parameters panel" area="palette" media="(min-width: 600px)" />
-        <Splitter resizable={dockSplit} label="Resize results panel" area="dock" media="(min-width: 600px)" />
-      </ReactFlowProvider>
-    </section>
+      </TextbookPage>
+    </ReactFlowProvider>
   );
 }

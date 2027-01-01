@@ -39,6 +39,19 @@ export function holdTex(seq, hold) {
   ];
 }
 
+/** Shortest period: tcq + tmax + tsu - skew, then the frequency */
+export function fmaxTex(seq, a) {
+  const { tcq_ns, tsu_ns } = seq.ff;
+  return [
+    { tex: "T_{\\min} = t_{\\text{cq}} + t_{\\max} + t_{\\text{su}} - t_{\\text{skew}}", plain: "min period = tcq + tmax + tsu - skew" },
+    {
+      tex: `= ${n(tcq_ns)} + ${n(seq.logic.tmax_ns)} + ${n(tsu_ns)} - ${n(seq.clock.skew_ns)} = ${res(a.min_period_ns)}${ns}`,
+      plain: `= ${fmtN(a.min_period_ns)} ns`,
+    },
+    { tex: `f_{\\max} = 1000 / ${res(a.min_period_ns)} = ${fmtN(a.fmax_mhz, 1)}\\ \\text{MHz}`, plain: `max frequency ${fmtN(a.fmax_mhz, 1)} MHz` },
+  ];
+}
+
 /** Counter minimum period. `kind` is "ripple" or "sync". */
 export function counterTex(kind, seq, data) {
   const { bits, gate_tpd_ns: g } = seq;

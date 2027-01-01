@@ -20,7 +20,7 @@ export function StateTable({
   const t = buildStateTable(diagram);
   const rows = diagram?.transition_table?.rows || [];
   return (
-    <div className="ds-panel-body ds-st">
+    <div className="ds-st">
       <div className="ds-panel-tools">
         <div className="ds-seg" role="group" aria-label="State table view">
           {[
@@ -35,7 +35,7 @@ export function StateTable({
         <span className="ds-panel-note">{t.mealy ? "next / output" : `output ${outputNames.join("")}`}</span>
       </div>
       {mode === "table" ? (
-        <div className="ds-scroll">
+        <div className="tb-scroll" tabIndex={0} role="group" aria-label="State table rows">
           <table className="ds-table ds-table-compact ds-state-table" data-testid="state-table">
             <thead>
               <tr>
@@ -72,7 +72,7 @@ export function StateTable({
           </table>
         </div>
       ) : (
-        <div className="ds-scroll">
+        <div className="tb-scroll" tabIndex={0} role="group" aria-label="State table rows">
           <table className="ds-table ds-table-compact">
             <thead>
               <tr>

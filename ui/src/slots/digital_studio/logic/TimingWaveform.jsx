@@ -72,6 +72,7 @@ export function TimingWaveform({
   order = [],
   show,
   stale = false,
+  testId = "timing-waveform",
 }) {
   const [ref, width] = useWidth();
   const tEnd = Math.max(1, Number(waveforms?.t_end_ns) || 1);
@@ -122,7 +123,7 @@ export function TimingWaveform({
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label="Gate-level timing waveform"
-        data-testid="timing-waveform"
+        data-testid={testId}
       >
         {ticks.map((t) => (
           <g key={t}>
@@ -133,7 +134,7 @@ export function TimingWaveform({
             </text>
           </g>
         ))}
-        <text className="ds-wave-tick" x={width - PAD_R} y={axisY + 18} textAnchor="end">
+        <text className="ds-wave-tick" x={LABEL_W - 14} y={axisY + 18} textAnchor="end">
           ns
         </text>
         <line className="ds-wave-axis" x1={LABEL_W} x2={LABEL_W + plotW} y1={axisY} y2={axisY} />
@@ -198,7 +199,7 @@ export function TimingWaveform({
           <g data-testid="critical-marker">
             <line className="ds-wave-crit" x1={x(critAt)} x2={x(critAt)} y1={PAD_T - 6} y2={axisY} />
             <text className="ds-wave-crit-label" x={x(critAt) + 6} y={PAD_T - 12}>
-              settles by {fmtNs(critAt)} ns ({fmtNs(criticalDelay)} ns)
+              settles by {fmtNs(critAt)} ns{plotW > 420 ? ` (${fmtNs(criticalDelay)} ns)` : ""}
             </text>
           </g>
         ) : null}

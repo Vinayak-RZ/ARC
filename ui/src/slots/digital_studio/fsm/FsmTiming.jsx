@@ -84,7 +84,7 @@ export function FsmTiming({ trace, diagram, inputNames, outputNames, playIdx, on
   const box = useRef(null);
   const W = useWidth(box);
   const n = trace.length + 1;
-  const cw = Math.max(30, Math.min(72, Math.floor((W - LW - 10) / n)));
+  const cw = Math.max(30, Math.min(110, Math.floor((W - LW - 10) / n)));
   const x0 = LW;
   const width = x0 + n * cw + 10;
   const mealy = diagram?.meta?.machine_type === "mealy";
@@ -104,8 +104,8 @@ export function FsmTiming({ trace, diagram, inputNames, outputNames, playIdx, on
 
   const rowCount = 2 + nIn + (split ? outputNames.length : 1);
   const dense = rowCount >= 5;
-  const RH = dense ? 25 : 30;
-  const AMP = dense ? 13 : 16;
+  const RH = dense ? 32 : 38;
+  const AMP = dense ? 17 : 22;
   let row = 0;
   const rowY = () => PAD_T + RH * row++;
   const rows = [];
@@ -152,9 +152,9 @@ export function FsmTiming({ trace, diagram, inputNames, outputNames, playIdx, on
         <Bus values={stateVals} x0={x0} cw={cw} y={stateY} testid="timing-state" amp={AMP} />
         {outRows.map((r) => (
           <g key={r.key} className="ds-tg-out">
-            <text x={LW - 8} y={r.y + 2 + AMP / 2 + 1} textAnchor="end" className="ds-tg-label">
+            <text x={LW - 8} y={r.y + AMP / 2 - 1} textAnchor="end" className="ds-tg-label">
               {r.label}
-              <tspan x={LW - 8} dy="11" className="ds-tg-sub">
+              <tspan x={LW - 8} dy="14" className="ds-tg-sub">
                 {r.sub}
               </tspan>
             </text>

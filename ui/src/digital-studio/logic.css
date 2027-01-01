@@ -1,13 +1,5 @@
 /* Digital Studio: Logic & timing view. Tokens only; 32px controls per DESIGN.md Studios. */
 
-
-.ds-sim-status {
-  display: flex;
-}
-.ds-kmap-build {
-  margin-top: 10px;
-}
-
 /* palette */
 .ds-gate-palette {
   display: grid;
@@ -26,7 +18,7 @@
   background: var(--ee-color-surface-card);
   color: var(--ee-color-ink);
   font: inherit;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -94,7 +86,7 @@
   border-radius: 4px;
   background: var(--ee-color-canvas);
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ee-color-body);
 }
@@ -115,7 +107,7 @@
   background: var(--ee-color-surface-card);
   white-space: nowrap;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: 14px;
   line-height: 14px;
   color: var(--ee-color-body);
 }
@@ -158,7 +150,7 @@
   border-radius: 999px;
   background: var(--ee-color-surface-card);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
 }
 .ds-port-node.is-output {
   border-radius: 8px;
@@ -180,45 +172,9 @@
 }
 
 /* dock */
-.ds-timing-grid {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-.ds-timing-plot {
-  min-width: 0;
-}
-.ds-stat-list {
-  display: grid;
-  grid-template-columns: auto auto auto;
-  justify-content: space-between;
-  gap: 8px 12px;
-  margin: 0 0 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--ee-color-hairline);
-  border-radius: 12px;
-  background: var(--ee-color-surface-soft);
-}
-.ds-stat-list dt {
-  white-space: nowrap;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ee-color-muted);
-}
-.ds-stat-list dd {
-  margin: 0;
-  font-weight: 600;
-  font-size: 14px;
-  font-family: var(--ee-font-mono, ui-monospace, monospace);
-}
-.ds-stat-list .is-wide {
-  grid-column: 1 / -1;
-}
 .ds-expr {
   margin: 0 0 10px;
-  font-size: 13px;
+  font-size: 16px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -229,9 +185,7 @@
   gap: 6px;
 }
 .ds-stim-label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 16px;
   color: var(--ee-color-muted);
 }
 .ds-stim-bits {
@@ -248,7 +202,7 @@
   background: var(--ee-color-surface-card);
   color: var(--ee-color-body);
   font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 13px;
+  font-size: 16px;
   cursor: pointer;
 }
 .ds-bit.is-high {
@@ -261,7 +215,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 16px;
 }
 .ds-stim-flip select {
   height: 32px;
@@ -299,12 +253,12 @@
 }
 .ds-wave-tick {
   fill: var(--ee-color-muted);
-  font-size: 11px;
+  font-size: 14px;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
 .ds-wave-label {
   fill: var(--ee-color-ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
@@ -337,7 +291,7 @@
 }
 .ds-wave-glitch-tag {
   fill: var(--ee-semantic-down);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
@@ -348,7 +302,7 @@
 }
 .ds-wave-marker-label {
   fill: var(--ee-color-body);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
@@ -359,7 +313,7 @@
 }
 .ds-wave-crit-label {
   fill: var(--ee-color-primary-ink);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
@@ -374,7 +328,7 @@
   border-radius: 10px;
   background: var(--ee-semantic-up-tint);
   color: var(--ee-semantic-up-text);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
 }
 .ds-hazards {
@@ -388,7 +342,7 @@
 }
 .ds-hazard-explain {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: 16px;
   color: var(--ee-color-body);
 }
 .ds-hazard-row .cs-btn {
@@ -440,7 +394,7 @@
 }
 .ds-gate-btn {
   padding: 4px 0 4px;
-  font-size: 10.5px;
+  font-size: 14px;
 }
 .ds-gate-btn .ds-gate-svg {
   width: 42px;

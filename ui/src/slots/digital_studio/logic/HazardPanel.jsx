@@ -87,6 +87,7 @@ export function HazardPanel({
               order={order}
               show={hazardSignals(logic, shown)}
               stale={stale}
+              testId="hazard-waveform"
             />
           </>
         ) : (

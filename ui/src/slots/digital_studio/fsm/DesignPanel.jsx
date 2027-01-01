@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { HelpButton } from "../../../components/HelpButton.jsx";
-import { HELP } from "../help.js";
 import { Tex } from "../../control_studio/Tex.jsx";
-import { StatusChip } from "../logic/StatusChip.jsx";
 import { cellIndex, grayCodes, kmapAxes } from "../utils.js";
 
 const ENCODINGS = [
@@ -58,7 +55,7 @@ function MiniRow({ r, cols, mt, dc }) {
 }
 
 function Equation({ eq, failing }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const canMap = eq.vars.length >= 2 && eq.vars.length <= 6;
   return (
     <li className={`ds-eq${failing ? " is-failing" : ""}`} data-testid={`eq-${eq.target}`} data-failing={failing ? "1" : undefined}>
@@ -85,71 +82,85 @@ function Equation({ eq, failing }) {
   );
 }
 
-export function DesignPanel({ design, encoding, onEncoding, failing }) {
-  const { data, error, loading } = design;
-  const checks = data?.checks || [];
-  const status = loading && !data ? "Checking" : data?.ok && data.unchecked === false ? "Verified" : data ? "Unchecked" : "Idle";
-  const nextEq = (data?.equations || []).filter((e) => e.kind === "next_state");
-  const outEq = (data?.equations || []).filter((e) => e.kind === "output");
-  const checkText = checks.map((c) => (typeof c === "string" ? c : `${c.ok ? "ok" : "fail"}: ${c.detail || c.id}`)).join("\n");
+/** How the states are written as bits. */
+export function EncodingField({ encoding, onEncoding }) {
   return (
-    <div className="ds-panel-body ds-design">
-      <div className="ds-panel-tools">
-        <div className="ds-seg" role="group" aria-label="State encoding">
-          {ENCODINGS.map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={encoding === id} className={encoding === id ? "is-active" : ""} onClick={() => onEncoding(id)}>
-              {label}
-            </button>
+    <div className="ds-seg" role="group" aria-label="State encoding">
+      {ENCODINGS.map(([id, label]) => (
+        <button key={id} type="button" aria-pressed={encoding === id} className={encoding === id ? "is-active" : ""} onClick={() => onEncoding(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function designStatus({ data, loading }) {
+  return !data ? (loading ? "Checking" : "") : loading ? "Checking" : data.ok && data.unchecked === false ? "Verified" : "Unchecked";
+}
+
+/** The steps from a state table to gates, as list items of a `tb-steps` list. */
+export function DesignSteps({ design, failing }) {
+  const { data, error, loading } = design;
+  if (!data) {
+    return (
+      <li>
+        <h3>Codes and equations</h3>
+        <p role="status" data-testid={error ? "design-error" : undefined}>
+          {error ? `The equations are not available yet. ${error}` : "Working out the equations..."}
+        </p>
+      </li>
+    );
+  }
+  const checks = data.checks || [];
+  const nextEq = (data.equations || []).filter((e) => e.kind === "next_state");
+  const outEq = (data.equations || []).filter((e) => e.kind === "output");
+  const list = (eqs) => (
+    <ul className={`ds-eq-list${loading ? " is-refreshing" : ""}`}>
+      {eqs.map((e) => (
+        <Equation key={e.target} eq={e} failing={failing?.has(e.target)} />
+      ))}
+    </ul>
+  );
+  const bits = data.encoding?.bits || [];
+  return (
+    <>
+      <li>
+        <h3>Give every state a code{bits.length ? ` (${bits.join(" ")})` : ""}</h3>
+        <div className="ds-assign" aria-label="State assignment">
+          {Object.entries(data.encoding?.codes || {}).map(([s, c]) => (
+            <span key={s} className="ds-assign-item">
+              {s}
+              <span className="ds-code">{c}</span>
+            </span>
           ))}
         </div>
-        {status !== "Idle" ? <StatusChip status={status} testId="design-status" title={checkText || "Equations checked against the state table"} /> : null}
-        <HelpButton topic={HELP["fsm.design"]} label="How the design is derived" />
-      </div>
-
-      {error && !data ? (
-        <p className="hint ds-panel-empty" role="status" data-testid="design-error">
-          Minimised equations are not available yet. {error}
-        </p>
+      </li>
+      {nextEq.length ? (
+        <li>
+          <h3>Next state (D flip-flops)</h3>
+          <p>A D flip-flop stores what is on D, so each D is one bit of the next state. Group the 1s in its K-map.</p>
+          {list(nextEq)}
+        </li>
       ) : null}
-      {!data && !error ? <p className="hint ds-panel-empty">Working out the equations...</p> : null}
-
-      {data ? (
-        <div className={`ds-scroll${loading ? " is-refreshing" : ""}`}>
-          <div className="ds-assign" aria-label="State assignment">
-            {Object.entries(data.encoding?.codes || {}).map(([s, c]) => (
-              <span key={s} className="ds-assign-item">
-                {s}
-                <span className="ds-code">{c}</span>
-              </span>
-            ))}
-          </div>
-          {data.equations?.length ? (
-            <>
-              {nextEq.length ? <h4 className="ds-eq-head">Next state (D flip-flops)</h4> : null}
-              <ul className="ds-eq-list">
-                {nextEq.map((e) => (
-                  <Equation key={e.target} eq={e} failing={failing?.has(e.target)} />
-                ))}
-              </ul>
-              {outEq.length ? <h4 className="ds-eq-head">Output</h4> : null}
-              <ul className="ds-eq-list">
-                {outEq.map((e) => (
-                  <Equation key={e.target} eq={e} failing={failing?.has(e.target)} />
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="hint" data-testid="design-note">
-              {checks.map((c) => c.detail).filter(Boolean).join(" ") || "No equations for this machine."}
-            </p>
-          )}
-          {data.cost ? (
-            <p className="ds-cost" data-testid="design-cost">
-              {data.cost.flip_flops} flip-flop{data.cost.flip_flops === 1 ? "" : "s"} · {data.cost.literals} literals · about {data.cost.gates_estimate} gates
-            </p>
-          ) : null}
-        </div>
+      {outEq.length ? (
+        <li>
+          <h3>Output</h3>
+          {list(outEq)}
+        </li>
       ) : null}
-    </div>
+      {!data.equations?.length ? (
+        <li>
+          <h3>Equations</h3>
+          <p data-testid="design-note">{checks.map((c) => c.detail).filter(Boolean).join(" ") || "No equations for this machine."}</p>
+        </li>
+      ) : null}
+      {checks.some((c) => c.ok && c.detail) ? (
+        <li>
+          <h3>Check them against the state table</h3>
+          <p>{checks.filter((c) => c.detail).map((c) => `${c.detail[0].toUpperCase()}${c.detail.slice(1)}.`).join(" ")}</p>
+        </li>
+      ) : null}
+    </>
   );
 }
