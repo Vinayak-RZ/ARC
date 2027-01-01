@@ -15,7 +15,7 @@
   --ee-color-primary: var(--on); --ee-color-primary-ink: var(--bg); --ee-color-primary-tint: var(--on);
   background: var(--bg); color: var(--on);
 }
-.is-live .cs-studio-v2 .cs-left-work { grid-template-rows: var(--cs-toolbar-h) minmax(0, 1fr) auto; border-right: 0; background: var(--bg); }
+.is-live .cs-studio-v2 .cs-left-work { grid-template-rows: auto minmax(0, 1fr) auto; border-right: 0; background: var(--bg); }
 .is-live .cs-studio-v2 .cs-canvas .react-flow__background { display: none; }
 .is-live .cs-studio-v2 .cs-toolbar { padding: 0 clamp(16px, 2.4vw, 32px); border-bottom: 0; }
 .is-live.is-live .cs-studio-v2 :is(.cs-btn-tool, .cs-seg, .cs-zoom-fit, .cs-zoom-group) { border-width: 2px; border-radius: 999px; box-shadow: none; font-weight: 650; }
@@ -96,19 +96,32 @@
 
 /* With the results open there is a plot below, so the strip keeps only its controls. */
 .cs-studio-v2:not(.is-dock-collapsed) :is(.lb-wave, .lb-check, .lb-now) { display: none; }
-.cs-studio-v2:not(.is-dock-collapsed) .lb-reading { display: flex; align-items: baseline; gap: 10px; }
+.cs-studio-v2:not(.is-dock-collapsed) .lb-reading { display: flex; align-items: baseline; gap: 10px; overflow: hidden; white-space: nowrap; }
 .cs-studio-v2:not(.is-dock-collapsed) .lb-reading b { font-size: 28px; }
 
 /* A linked run has its activity beside it, so the drawing can be narrow on a wide screen. */
 .is-live .cs-studio-v2 .cs-left-work { container: work / inline-size; }
 @container work (max-width: 800px) {
-  .is-live .cs-studio-v2 .lb.lb { grid-template-columns: 170px minmax(0, 1fr) auto; }
+  /* The reading keeps its width whatever its digits, or the drawing above would jump. */
+  .is-live .cs-studio-v2 .lb.lb { grid-template-columns: 140px minmax(0, 1fr) 176px; gap: 4px 14px; }
   .lb-bar small, .is-live.is-live .cs-studio-v2 .cs-wide, .is-live .cs-studio-v2 .cs-preset-wrap label { display: none; }
   .lb-reading b { font-size: 36px; }
+  .lb-now { min-height: 2.6em; }
   .is-live .cs-studio-v2 .cs-toolbar { gap: 8px; }
   .is-live .cs-studio-v2 .cs-preset-wrap select { min-width: 0; }
   .lb-name { display: block; }
   .lb-name b { display: block; }
+}
+@container work (max-width: 520px) {
+  .is-live .cs-studio-v2 .lb.lb { grid-template-columns: minmax(0, 1fr) 176px; padding: 6px 16px 8px; }
+  .lb-run { grid-column: 1 / -1; order: 1; }
+  .lb-say { font-size: 15px; }
+  .is-live .cs-studio-v2 .cs-toolbar { flex-wrap: wrap; height: auto; padding: 4px 10px; gap: 4px 6px; }
+  .is-live .cs-studio-v2 .cs-toolbar > * { flex-shrink: 0; }
+  .is-live .cs-studio-v2 .cs-seg svg:not(:only-child) { display: none; }
+  /* Results open as well: what is left is the pause, the reading and why nothing moves. */
+  .is-live .cs-studio-v2:not(.is-dock-collapsed) :is(.lb-knob, .lb-clock, .lb-bar button + button) { display: none; }
+  .is-live .cs-studio-v2:not(.is-dock-collapsed) .lb-run { grid-column: 1; order: 0; }
 }
 @media (max-width: 900px) {
   .lab-surface-circuit.is-live { display: block; height: auto; overflow-y: auto; }

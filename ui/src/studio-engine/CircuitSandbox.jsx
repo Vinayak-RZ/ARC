@@ -1540,7 +1540,11 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
         onTitleChange={persistDocTitle}
         saveState={saveState}
         simBusy={simBusy}
-        onRun={() => runSimulate(null, { silent: false })}
+        onRun={() => {
+          void runSimulate(null, { silent: false });
+          // On a phone the results open below the drawing, out of sight.
+          requestAnimationFrame(() => studioRef.current?.querySelector(".cs-dock")?.scrollIntoView({ block: "nearest" }));
+        }}
         onShare={shareCircuit}
         onImport={() => importRef.current?.pick()}
         onCopyNetlist={copyNetlist}

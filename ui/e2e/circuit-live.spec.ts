@@ -82,6 +82,19 @@ test("nothing moves when there is no answer, and the page says why", async ({ pa
   await expect(dots(page)).toHaveCount(0);
 });
 
+test("pressing Run just before the automatic run still shows its error", async ({ page }) => {
+  await page.route("**/api/circuit-sandbox/simulate", async (route) => {
+    await new Promise((r) => setTimeout(r, 900)); // longer than the automatic run waits
+    await route.fulfill({ status: 400, json: { ok: false, error: "This one was asked for." } });
+  });
+  await page.goto(OPEN);
+  await page.locator(".react-flow__node").first().waitFor();
+  await page.getByTestId("run-simulation").click();
+  await expect(page.getByTestId("circuit-sim-error")).toHaveText("This one was asked for.");
+  await page.waitForTimeout(1200);
+  await expect(page.getByTestId("circuit-sim-error")).toBeVisible();
+});
+
 test("a wire can be drawn with the mouse", async ({ page }) => {
   await open(page, "divider");
   const wires = page.locator(".react-flow__edge");
@@ -136,6 +149,34 @@ test("games are won by changing parts, and the reader's own circuit comes back",
   await page.getByRole("button", { name: "Leave the game" }).click();
   await expect(page.locator(".part-ref", { hasText: "Lamp2" })).toBeVisible();
   await expect(goal).toHaveCount(0);
+});
+
+test("the drawing stays still while its readings change", async ({ page }) => {
+  for (const width of [1440, 1130]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "rlc");
+    for (const results of ["closed", "open"]) {
+      if (results === "open") await page.getByRole("button", { name: "Toggle results dock" }).click();
+      await page.getByRole("button", { name: "Switch on again" }).click();
+      await page.waitForTimeout(300);
+      const heights = await page.evaluate(async () => {
+        const seen = new Set<number>();
+        for (const until = performance.now() + 2500; performance.now() < until; ) {
+          seen.add(document.querySelector(".cs-canvas")!.clientHeight);
+          await new Promise(requestAnimationFrame);
+        }
+        return [...seen];
+      });
+      expect(heights, `${width}, results ${results}`).toHaveLength(1);
+    }
+  }
+});
+
+test("on a phone, Run brings the results into view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "rlc");
+  await page.getByTestId("run-simulation").click();
+  await expect(page.getByRole("tab", { name: "Waveforms" })).toBeInViewport();
 });
 
 test("one drag of a slider is one step back", async ({ page }) => {

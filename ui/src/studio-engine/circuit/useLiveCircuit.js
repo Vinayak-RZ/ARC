@@ -30,7 +30,8 @@ export function useLiveCircuit({ on, auto, nodes, edges, sim, busy, run, reuse }
   const fresh = Boolean(sim?.ok) && sim.graphSig === sig;
 
   useEffect(() => {
-    if (!on || !auto || !nodes.length || fresh || fail?.sig === sig) return undefined;
+    // A run that was asked for goes first: an automatic one must not take its place, or its error.
+    if (!on || !auto || busy || !nodes.length || fresh || fail?.sig === sig) return undefined;
     if (replies.current.has(sig)) {
       reuse(replies.current.get(sig));
       return undefined;
@@ -45,7 +46,7 @@ export function useLiveCircuit({ on, auto, nodes, edges, sim, busy, run, reuse }
       clearTimeout(wait);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, auto, sig, sim, fail]);
+  }, [on, auto, busy, sig, sim, fail]);
 
   const answer = useMemo(() => (on && fresh ? readAnswer(sim, graph.current) : null), [on, fresh, sim]);
   if (answer) last.current = answer;
