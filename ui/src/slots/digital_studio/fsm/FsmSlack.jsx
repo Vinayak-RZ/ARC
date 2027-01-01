@@ -1,8 +1,4 @@
-import { useState } from "react";
-import { ChevronRight } from "lucide-react";
-import { StatusChip } from "../logic/StatusChip.jsx";
-import { HelpButton } from "../../../components/HelpButton.jsx";
-import { HELP } from "../help.js";
+import { Tex } from "../../control_studio/Tex.jsx";
 import { Sym } from "../../../components/rich.jsx";
 import { fmtN, signed } from "../seq/seqModel.js";
 
@@ -64,104 +60,101 @@ function SlackRow({ p, scale, params }) {
   );
 }
 
-export function FsmSlack({ timing, params, onParams }) {
-  const [open, setOpen] = useState(false);
-  const { data, error, loading } = timing;
+/** The clock, and how long each part takes. */
+export function FsmClock({ params, onParams }) {
   const f = params.f_clk_mhz;
-  const period = 1000 / f;
-  const paths = data?.paths || [];
-  const scale = Math.max(period, ...paths.map((p) => p.arrival_ns), 1) * 1.05;
-  const status = !data ? (error ? "Unchecked" : "Checking") : loading ? "Checking" : data.ok && data.unchecked === false ? "Verified" : "Unchecked";
-  const worst = data?.worst;
   const setF = (v) => onParams((p) => ({ ...p, f_clk_mhz: Math.max(1, Math.min(2000, +Number(v).toFixed(2))) }));
+  const ff = (k) => (v) => onParams((p) => ({ ...p, ff: { ...p.ff, [k]: v } }));
+  const gate = (k) => (v) => onParams((p) => ({ ...p, gates: { ...p.gates, [k]: v } }));
   return (
-    <div className="ds-panel-body ds-slack" data-testid="fsm-slack">
-      <div className="ds-slack-controls">
-        <label className="ds-slack-f">
-          <span className="ds-sr">Clock frequency</span>
-          <span className="ds-slack-flabel">
-            <Sym k="fclk" />
-          </span>
-          <input
-            type="range"
-            aria-label="Clock frequency"
-            min="0"
-            max="1"
-            step="0.002"
-            value={toPos(Math.max(F_MIN, Math.min(F_MAX, f)))}
-            onChange={(e) => setF(fromPos(Number(e.target.value)))}
-          />
-          <input type="number" className="ds-slack-fnum" aria-label="Clock frequency value" min="1" step="1" value={+f.toFixed(1)} onChange={(e) => Number(e.target.value) > 0 && setF(Number(e.target.value))} />
-          <em>MHz</em>
-        </label>
-        <span className="ds-slack-period tabular-nums" data-testid="fsm-period">
-          T = {fmtN(period, 2)} ns
+    <>
+      <div className="ds-slack-f">
+        <span>
+          <Sym k="fclk" />
         </span>
-        <button type="button" className={`ds-eq-toggle${open ? " is-open" : ""}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <ChevronRight size={14} strokeWidth={1.75} aria-hidden />
-          <span>Delays</span>
-        </button>
-        <span className="ds-slack-chip">
-          <StatusChip status={status} testId="fsm-timing-status" title="Each equation's slack is checked against the state table" />
-          <HelpButton topic={HELP["fsm.timing"]} label="How to read the timing tab" extra={data?.assumptions} />
+        <input type="number" className="ds-slack-fnum" aria-label="Clock frequency value" min="1" step="1" value={+f.toFixed(1)} onChange={(e) => Number(e.target.value) > 0 && setF(Number(e.target.value))} />
+        <em>MHz</em>
+        <span className="ds-slack-period tabular-nums" data-testid="fsm-period">
+          T = {fmtN(1000 / f, 2)} ns
         </span>
       </div>
-      {open ? (
-        <div className="ds-delays" data-testid="fsm-delays">
-          <Num label="tcq" sym="tcq" value={params.ff.tcq_ns} onChange={(v) => onParams((p) => ({ ...p, ff: { ...p.ff, tcq_ns: v } }))} />
-          <Num label="tsu" sym="tsu" value={params.ff.tsu_ns} onChange={(v) => onParams((p) => ({ ...p, ff: { ...p.ff, tsu_ns: v } }))} />
-          <Num label="th" sym="th" value={params.ff.th_ns} onChange={(v) => onParams((p) => ({ ...p, ff: { ...p.ff, th_ns: v } }))} />
-          <Num label="NOT" value={params.gates.not_ns} onChange={(v) => onParams((p) => ({ ...p, gates: { ...p.gates, not_ns: v } }))} />
-          <Num label="AND" value={params.gates.and_ns} onChange={(v) => onParams((p) => ({ ...p, gates: { ...p.gates, and_ns: v } }))} />
-          <Num label="OR" value={params.gates.or_ns} onChange={(v) => onParams((p) => ({ ...p, gates: { ...p.gates, or_ns: v } }))} />
-        </div>
-      ) : null}
+      <input type="range" className="ds-param-range" aria-label="Clock frequency" min="0" max="1" step="0.002" value={toPos(Math.max(F_MIN, Math.min(F_MAX, f)))} onChange={(e) => setF(fromPos(Number(e.target.value)))} />
+      <div className="ds-delays" data-testid="fsm-delays">
+        <Num label="tcq" sym="tcq" value={params.ff.tcq_ns} onChange={ff("tcq_ns")} />
+        <Num label="tsu" sym="tsu" value={params.ff.tsu_ns} onChange={ff("tsu_ns")} />
+        <Num label="th" sym="th" value={params.ff.th_ns} onChange={ff("th_ns")} />
+        <Num label="NOT" value={params.gates.not_ns} onChange={gate("not_ns")} />
+        <Num label="AND" value={params.gates.and_ns} onChange={gate("and_ns")} />
+        <Num label="OR" value={params.gates.or_ns} onChange={gate("or_ns")} />
+      </div>
+    </>
+  );
+}
 
-      {error && !data ? (
-        <p className="hint ds-panel-empty" role="status" data-testid="fsm-timing-error">
-          Timing is not available for this machine yet. {error}
-        </p>
-      ) : null}
-      {!data && !error ? <p className="hint ds-panel-empty">Working out the path delays...</p> : null}
-      {data ? (
-        <div className={`ds-scroll${loading ? " is-refreshing" : ""}`}>
-          {paths.length ? (
-            <ul className="ds-slack-list">
-              {paths.map((p) => (
-                <SlackRow key={p.target} p={p} scale={scale} params={params} />
-              ))}
-            </ul>
-          ) : (
-            <p className="hint" data-testid="fsm-timing-note">
-              {(data.checks || []).map((c) => c.detail).filter(Boolean).join(" ") || "No equations to time for this machine."}
-            </p>
-          )}
-          <p className="ds-slack-legend">
-            <i className="ds-lg is-ff" /> flip-flop <Sym k="tcq" /> <i className="ds-lg is-gate" /> logic gates <i className="ds-lg is-req" /> required: T {"\u2212"} <Sym k="tsu" /> <i className="ds-lg is-over" /> too late
-          </p>
-          <p className="ds-slack-foot" data-testid="fsm-fmax">
-            <span className={worst && worst.slack_ns < 0 ? "is-bad" : ""}>
-              <i>Worst slack</i>
-              <b>{worst ? `${worst.target} ${signed(worst.slack_ns, 1)} ns` : "-"}</b>
-            </span>
-            <span>
-              <i>Max clock frequency</i>
-              <b>{`${fmtN(data.fmax_mhz, 1)} MHz`}</b>
-            </span>
-            <span>
-              <i>Min period</i>
-              <b>{`${fmtN(data.min_period_ns, 2)} ns`}</b>
-            </span>
-            {data.hold ? (
-              <span className={data.hold.ok ? "" : "is-bad"}>
-                <i>Hold slack</i>
-                <b>{`${signed(data.hold.slack_ns, 1)} ns`}</b>
-              </span>
-            ) : null}
-          </p>
-          {data.assumptions?.length ? <p className="ds-slack-assume">Simple delay model; the ? button lists what it assumes.</p> : null}
-        </div>
-      ) : null}
+export function slackStatus({ data, error, loading }) {
+  return !data ? (error ? "Unchecked" : "Checking") : loading ? "Checking" : data.ok && data.unchecked === false ? "Verified" : "Unchecked";
+}
+
+/** One bar for each equation, from the clock edge to when its result is ready. */
+export function FsmSlack({ timing, params }) {
+  const { data, error, loading } = timing;
+  if (!data) {
+    return (
+      <p role="status" data-testid={error ? "fsm-timing-error" : undefined}>
+        {error ? `Timing is not available for this machine yet. ${error}` : "Working out the path delays..."}
+      </p>
+    );
+  }
+  const paths = data.paths || [];
+  const scale = Math.max(1000 / params.f_clk_mhz, ...paths.map((p) => p.arrival_ns), 1) * 1.05;
+  return (
+    <div className={loading ? "is-refreshing" : ""} data-testid="fsm-slack">
+      {paths.length ? (
+        <ul className="ds-slack-list">
+          {paths.map((p) => (
+            <SlackRow key={p.target} p={p} scale={scale} params={params} />
+          ))}
+        </ul>
+      ) : (
+        <p data-testid="fsm-timing-note">{(data.checks || []).map((c) => c.detail).filter(Boolean).join(" ") || "No equations to time for this machine."}</p>
+      )}
+      <p className="ds-slack-legend">
+        <i className="ds-lg is-ff" /> flip-flop <Sym k="tcq" /> <i className="ds-lg is-gate" /> logic gates <i className="ds-lg is-req" /> needed by: T {"\u2212"} <Sym k="tsu" /> <i className="ds-lg is-over" /> too late
+      </p>
     </div>
+  );
+}
+
+const ns = "\\ \\text{ns}";
+/** The slowest path worked out with your numbers, as a list item of a `tb-steps` list. */
+export function SlackStep({ timing }) {
+  const d = timing.data;
+  const p = (d?.paths || []).find((x) => x.critical) || null;
+  if (!p) return null;
+  const gate = { NOT: d.gates.not_ns, AND: d.gates.and_ns, OR: d.gates.or_ns };
+  const parts = p.levels || [];
+  const n = (v) => fmtN(v, 3);
+  const lines = [
+    ["Ready after", `t_{cq}${parts.map((l) => ` + \\text{${l}}`).join("")} = ${[d.ff.tcq_ns, ...parts.map((l) => gate[l])].map(n).join(" + ")} = ${n(p.arrival_ns)}${ns}`],
+    ["Needed by", `T - t_{su} = ${n(d.period_ns)} - ${n(d.ff.tsu_ns)} = ${n(p.required_ns)}${ns}`],
+    ["Slack", `${n(p.required_ns)} - ${n(p.arrival_ns)} = ${n(p.slack_ns)}${ns}`],
+    ["Shortest clock period", `T_{min} = ${n(p.arrival_ns)} + ${n(d.ff.tsu_ns)} = ${n(d.min_period_ns)}${ns}`],
+    ["Fastest clock", `f_{max} = 1000 / ${n(d.min_period_ns)} = ${n(d.fmax_mhz)}\\ \\text{MHz}`],
+  ];
+  if (d.hold) lines.push(["Hold slack", `t_{cq} + \\text{shortest logic} - t_h = ${n(d.hold.slack_ns)}${ns}`]);
+  return (
+    <li data-testid="slack-working">
+      <h3>Time the slowest path, {p.target}</h3>
+      <dl className="ds-work">
+        {lines.map(([name, tex]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>
+              <Tex tex={tex} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </li>
   );
 }

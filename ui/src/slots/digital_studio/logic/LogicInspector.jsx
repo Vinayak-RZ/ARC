@@ -32,7 +32,7 @@ export function LogicInspector({ selected, onChange, onDelete }) {
             </select>
           </label>
           <label className="ds-inspector-field">
-            Delay <Sym k="tpd" /> (ns)
+            <span>Delay <Sym k="tpd" /> (ns)</span>
             <input
               type="number"
               aria-label="Gate delay tpd_ns"

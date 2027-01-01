@@ -93,6 +93,8 @@ not installed (`engines/spice_runner.py`, `engines/ltspice_runner.py`). Do not a
 - On a window narrower than 1600px the sidebar starts as icons. The shell does this. The studio does nothing.
 - Give the numbers first and draw a plot when it is shown. Loading the scientific libraries at import slows every page,
   so import them inside the function that needs them.
+- A studio with many numbers and tools can use the Textbook page (`ui/src/components/TextbookPage.jsx`), as Digital Studio
+  does. What goes where: [`PATTERNS.md`](../../design-system/PATTERNS.md), Textbook page.
 - Side panels use `ui/src/shell/useResizable.js` and `Splitter.jsx`.
 - After an edit, mark the old result out of date. If the studio simulates while the student drags, as Control Studio
   does with **Live**, leave it off until it is chosen, and save a drag as one step.

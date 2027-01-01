@@ -3095,7 +3095,6 @@ a { color: var(--ee-color-primary); }
   height: 100%;
   overflow: hidden;
 }
-.studio-page-workspace .studio-workspace-pane .ds-app.digital-studio.studio,
 .studio-page-workspace .studio-workspace-pane .cs-app.control-studio.studio {
   flex: 1;
   height: 100%;

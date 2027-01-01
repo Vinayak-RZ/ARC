@@ -56,6 +56,20 @@ The object is huge and its main reading is the largest text on the page. The fir
 
 The app does this with `StudioStage` (`ui/src/components/StudioStage.jsx`): the subject colour behind the name and the switches, white below, and the same colour as the accent and main curve of the working area. Course labs put their readings on the stage as the big numbers.
 
+### Textbook page: a studio with a lot to show
+
+For a studio that has many numbers, graphs and tools. Nothing is hidden in tabs and nothing is cut; every kind of thing has one place, in the same order in every studio:
+
+1. **Coloured stage:** the name, the switches, the main actions, and one sentence that says the result in plain words.
+2. **Picture:** the thing you work on. It can be made taller by pulling its corner.
+3. **Numbers:** one table with the name, the value, what it means, and the check. A number is not shown without its meaning.
+4. **Set up:** the example, the inputs and the parts to add. On a laptop it stays beside the picture and numbers; on a phone it comes after them.
+5. **Graphs**, 6. **Working** (steps with the student's own values), 7. **Notes** (how to read the page, assumptions, and what changed).
+
+An index on the left jumps to each part. On a phone it is a bar that stays at the top. When the picture scrolls away, the key numbers stay in a strip. The page scrolls, including when the pointer is over the drawing, and never sideways; a wide drawing scrolls inside its own frame.
+
+The app does this with `TextbookPage` and its parts (`ui/src/components/TextbookPage.jsx`). Digital Studio is the first to use it, **as a trial**: move the other studios only after it is agreed (#179). The shelf and the front pages keep their own design.
+
 ## Subject page on the roadmap
 
 [Reference](references/pages/map/c.html#circuits) · [screenshot](references/shots/subject.jpg)

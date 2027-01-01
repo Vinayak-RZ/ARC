@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Pause, Play, RotateCcw, StepForward } from "lucide-react";
 import { CanvasHint } from "../CanvasHint.jsx";
-import { HelpButton } from "../../../components/HelpButton.jsx";
+import { HelpContent } from "../../../components/HelpButton.jsx";
+import { NumbersTable, TextbookBody, TextbookPart } from "../../../components/TextbookPage.jsx";
 import { HELP } from "../help.js";
-import { CounterResults } from "./CounterResults.jsx";
+import { CounterResults, CounterWorking, counterFacts } from "./CounterResults.jsx";
 import { CounterSchematic } from "./CounterSchematic.jsx";
 import { ParamPanel } from "./ParamPanel.jsx";
-import { PathResults } from "./PathResults.jsx";
+import { PathResults, PathWorking, pathFacts } from "./PathResults.jsx";
 import { PathSchematic } from "./PathSchematic.jsx";
-import { setParam } from "./seqModel.js";
+import { fmtN, setParam, signed } from "./seqModel.js";
 import { useSlowMotion } from "./useSlowMotion.js";
 
 const ICON = { size: 15, strokeWidth: 1.75, "aria-hidden": true };
@@ -25,30 +26,8 @@ function risingEdges(wf) {
   return out;
 }
 
-/**
- * The Sequential timing section: parameter panel on the left, a clean schematic on the canvas, and the
- * results dock with slacks and waveforms. Every edit goes through `commit`, the same undoable save path
- * the other sections use.
- */
-function useBoxHeight() {
-  const ref = useRef(null);
-  const [h, setH] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const measure = () => setH(el.clientHeight);
-    measure();
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, h];
-}
-
-export function SeqView({ seq, commit, timing, caption, fitApi, resetKey }) {
+export function SeqView({ seq, commit, timing, fitApi, resetKey, example, history }) {
   const analysis = timing.analysis;
-  const [bodyRef, bodyH] = useBoxHeight();
   const isCounter = seq.kind === "counter";
 
   useEffect(() => {
@@ -70,47 +49,32 @@ export function SeqView({ seq, commit, timing, caption, fitApi, resetKey }) {
   });
   const hasMotion = isCounter && !!rip?.waveforms;
 
+  const { say, rows } = isCounter ? counterFacts(analysis, timing.status) : pathFacts(seq, analysis, timing.status);
+  const ns = (v) => (v == null ? "-" : `${signed(v)} ns`);
+  const keys = isCounter
+    ? [
+        { name: "Ripple", value: `${fmtN(rip?.fmax_mhz, 1)} MHz`, tone: rip?.fails ? "bad" : null },
+        { name: "Synchronous", value: `${fmtN(analysis?.sync?.fmax_mhz, 1)} MHz`, tone: analysis?.sync?.fails ? "bad" : null },
+        { name: "Ripple glitches", value: (rip?.glitches || []).length },
+      ]
+    : [
+        { name: "Setup slack", value: ns(analysis?.setup?.slack_ns), tone: analysis?.setup && !analysis.setup.ok ? "bad" : null },
+        { name: "Hold slack", value: ns(analysis?.hold?.slack_ns), tone: analysis?.hold && !analysis.hold.ok ? "bad" : null },
+        { name: "Fastest clock", value: analysis?.fmax_mhz != null ? `${fmtN(analysis.fmax_mhz, 1)} MHz` : "-" },
+      ];
+
   return (
-    <>
-      <aside className="studio-palette-pane ds-palette ds-seq-palette" aria-label="Parameters">
-        <ParamPanel seq={seq} onParam={onParam} />
-      </aside>
-
-      <div className="ds-canvas ds-seq-canvas" data-testid="seq-canvas">
-        <div className="ds-caption-row">
-          {caption ? (
-            <p className="ds-caption" data-testid="example-summary" title={caption}>
-              {caption}
-            </p>
-          ) : (
-            <span className="ds-caption" />
-          )}
-          <CanvasHint storageKey="arc.digital.seqHintDismissed">
-            {isCounter ? "Press Play to watch the clock edge ripple through" : "Drag the D2 edge or the CLK2 edge below"}
-          </CanvasHint>
-        </div>
-        <div className="ds-canvas-flow is-ready ds-seq-stage">
+    <TextbookBody
+      say={timing.error || say}
+      keys={keys}
+      picture={
+        <>
+          <div className="ds-seq-stage" data-testid="seq-canvas" role="group" aria-label="Drawing" tabIndex={0}>
+            {isCounter ? <CounterSchematic seq={seq} analysis={analysis} cursor={motion.t} /> : <PathSchematic seq={seq} analysis={analysis} stale={timing.stale} />}
+          </div>
           {isCounter ? (
-            <CounterSchematic seq={seq} analysis={timing.analysis} cursor={motion.t} />
-          ) : (
-            <PathSchematic seq={seq} analysis={timing.analysis} stale={timing.stale} />
-          )}
-        </div>
-      </div>
-
-      <div className="ds-dock ds-seq-dock">
-        <div className="ds-dock-head">
-          <h3 className="ds-dock-title">Results</h3>
-          <HelpButton topic={HELP[isCounter ? "seq.counter" : "seq.path"]} label="How to read these results" />
-          {isCounter ? (
-            <span className="ds-dock-sub">Same parameters, both counters</span>
-          ) : (
-            <span className="ds-dock-sub">Register to register path</span>
-          )}
-          <span className="ds-dock-spacer" />
-          {isCounter ? (
-            <>
-            <span className="ds-motion-label">Slow motion</span>
+            <div className="ds-sim-bar">
+              <span className="ds-motion-label">Slow motion</span>
             <div className="cs-tool-group ds-motion" role="group" aria-label="Slow motion">
               <button type="button" className="cs-tool-btn is-icon" onClick={motion.reset} disabled={!hasMotion || motion.t == null} aria-label="Reset slow motion" title="Back to the start">
                 <RotateCcw {...ICON} />
@@ -129,17 +93,37 @@ export function SeqView({ seq, commit, timing, caption, fitApi, resetKey }) {
                 {motion.playing ? <Pause {...ICON} /> : <Play {...ICON} />}
               </button>
             </div>
-            </>
+              {motion.t != null ? <span className="tabular-nums">{fmtN(motion.t, 1)} ns</span> : null}
+            </div>
           ) : null}
+          <CanvasHint storageKey="arc.digital.seqHintDismissed">
+            {isCounter ? "Press Play to watch the clock edge ripple through" : "Drag the D2 edge or the CLK2 edge in Graphs"}
+          </CanvasHint>
+        </>
+      }
+      numbers={<NumbersTable data-testid="seq-numbers" columns={isCounter ? ["Ripple", "Synchronous"] : undefined} rows={rows} />}
+      setup={
+        <>
+          {example}
+          <ParamPanel seq={seq} onParam={onParam} />
+        </>
+      }
+      graphs={
+        isCounter ? (
+          <CounterResults seq={seq} analysis={analysis} error={timing.error} stale={timing.stale} cursor={motion.t} />
+        ) : (
+          <PathResults seq={seq} analysis={analysis} error={timing.error} stale={timing.stale} onDrag={onDrag} onResetD={onResetD} />
+        )
+      }
+      working={isCounter ? <CounterWorking seq={seq} analysis={analysis} /> : <PathWorking seq={seq} analysis={analysis} />}
+      notes={
+        <div className="tb-two">
+          <TextbookPart title={HELP[isCounter ? "seq.counter" : "seq.path"].title}>
+            <HelpContent topic={HELP[isCounter ? "seq.counter" : "seq.path"]} />
+          </TextbookPart>
+          {history}
         </div>
-        <div className="ds-dock-body ds-seq-body" ref={bodyRef}>
-          {isCounter ? (
-            <CounterResults seq={seq} analysis={timing.analysis} error={timing.error} stale={timing.stale} cursor={motion.t} availH={bodyH} />
-          ) : (
-            <PathResults seq={seq} analysis={timing.analysis} error={timing.error} stale={timing.stale} onDrag={onDrag} onResetD={onResetD} availH={bodyH} />
-          )}
-        </div>
-      </div>
-    </>
+      }
+    />
   );
 }

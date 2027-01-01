@@ -106,7 +106,7 @@ export const HELP = {
       "The critical path is the slowest input-to-output route; its summed delay sets f_{max}.",
       "Click a gate to change its delay t_{pd}. Start with picks the input values.",
       "A hazard is a brief wrong output when one input changes, from paths of unequal delay.",
-      "The consensus fix adds the product term that bridges two neighbouring terms. Use Fix to see it.",
+      "The consensus fix adds the product term that bridges two neighbouring terms. Use Add consensus term to see it.",
       "In the K-map, a hazard is two adjacent groups that no single group covers.",
     ],
   },
@@ -124,3 +124,27 @@ export function groupHelpKey(kind, title) {
   if (t.startsWith("logic")) return "path.logic";
   return "path.clock";
 }
+
+/** What each saved change is called in the history. */
+export const OP_LABELS = {
+  add_state: "added a state",
+  add_transition: "added a transition",
+  add_gate: "added a gate",
+  add_input: "added an input",
+  add_output: "added an output",
+  connect: "connected two parts",
+  disconnect: "removed a connection",
+  delete_state: "deleted a state",
+  delete_node: "deleted a part",
+  move: "moved a part",
+  edit: "edited the machine",
+  edit_gate: "changed a gate",
+  edit_logic: "changed the circuit",
+  edit_seq: "changed a value",
+  edit_table: "edited the state table",
+  fix_hazard: "added the term that stops a glitch",
+  from_kmap: "built gates from the K-map",
+  reset_d: "reset D",
+  set_machine_type: "changed the machine type",
+  set_minterms: "changed the K-map",
+};

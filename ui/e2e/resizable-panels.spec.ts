@@ -118,21 +118,6 @@ const SURFACES: Surface[] = [
       const res = await r.post(`${BASE}/api/examples/rlc-step/run`, { data: {} });
       return `${BASE}/?view=studio&tab=circuits&run=${(await res.json()).run_id}`; },
     ready: ".studio-lab-drawer", sep: "Resize activity panel", panel: ".studio-lab-drawer", axis: "w", dx: -80, dy: 0, grows: true },
-  // Every Digital section sets its own default grid, so each one needs its own check.
-  ...[
-    { section: "state machine", golden: "sequence_detector_101", ready: ".ds-state-node" },
-    { section: "logic", golden: "hazard_static1", ready: "[data-testid=logic-canvas]" },
-    { section: "sequential", golden: "setup_hold_window", ready: "[data-testid=seq-canvas]", side: "parameters panel" },
-  ].flatMap(({ section, golden, ready, side = "palette" }): Surface[] => {
-    const url = async (r: APIRequestContext) => {
-      const res = await r.post(`${BASE}/api/digital-studio/sessions`, { data: { title: golden, golden } });
-      return `${BASE}/?view=studio&tab=digital&session=${(await res.json()).session_id}`;
-    };
-    return [
-      { name: `Digital ${section} ${side}`, url, ready, sep: `Resize ${side}`, panel: ".studio-palette-pane", axis: "w", dx: 60, dy: 0, grows: true },
-      { name: `Digital ${section} results`, url, ready, sep: "Resize results panel", panel: ".ds-dock", axis: "h", dx: 0, dy: -80, grows: true },
-    ];
-  }),
   { name: "Signals parameters", url: async () => `${BASE}/?view=studio&tab=signals&sv=convolution`, ready: ".ss-side",
     sep: "Resize parameters panel", panel: ".ss-side", axis: "w", dx: -80, dy: 0, grows: true },
   { name: "Revision outline", url: async () => `${BASE}/?view=learn&tab=revision`, ready: ".rm-root",

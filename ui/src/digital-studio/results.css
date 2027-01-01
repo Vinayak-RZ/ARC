@@ -1,13 +1,6 @@
 /* Digital Studio: State machine results dock (three panels), section-switch polish. Tokens only. */
 
 /* ---- one grid for both sections: same palette width, same dock height ---- */
-.ds-app.digital-studio.studio,
-.ds-app.digital-studio.studio.is-logic {
-  grid-template-rows: 44px minmax(260px, 1fr) var(--ds-dock-h, clamp(250px, 38vh, 400px));
-}
-.ds-app.digital-studio.studio {
-  position: relative;
-}
 
 /* ---- soft swap: new content fades in; while the next section loads the old one dims in place ---- */
 @keyframes ds-fade-in {
@@ -21,43 +14,12 @@
 .ds-fade {
   animation: ds-fade-in 140ms ease-out both;
 }
-.ds-dock-body,
-.ds-panels {
-  animation: ds-fade-in 140ms ease-out both;
-}
-.ds-app .ds-canvas-flow,
-.ds-app .ds-dock,
-.ds-app .ds-palette {
+.ds-app .ds-canvas-flow {
   transition: opacity 120ms ease;
 }
-.ds-app.is-switching .ds-canvas-flow,
-.ds-app.is-switching .ds-dock,
-.ds-app.is-switching .ds-palette {
+.ds-app.is-switching .ds-canvas-flow {
   opacity: 0.55;
   pointer-events: none;
-}
-.ds-progress {
-  position: absolute;
-  z-index: 6;
-  top: 44px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease;
-}
-.ds-app.is-switching .ds-progress {
-  opacity: 1;
-}
-.ds-progress::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 30%;
-  background: var(--ee-color-primary);
-  animation: ds-progress 900ms ease-in-out infinite;
 }
 @keyframes ds-progress {
   from {
@@ -68,78 +30,14 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ds-fade,
-  .ds-dock-body,
-  .ds-panels {
+  .ds-fade {
     animation: none;
-  }
-  .ds-progress::after {
-    animation: none;
-    width: 100%;
   }
 }
 
 /* ---- toolbar: contextual actions pinned right in both sections ---- */
-.ds-app .ds-bar .ds-bar-actions {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-.ds-app .ds-bar .ds-bar-status {
-  margin-left: 0;
-}
 
 /* ---- the three-panel results dock ---- */
-.ds-fsm-dock {
-  container-type: inline-size;
-  container-name: dsdock;
-}
-.ds-panels {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: clamp(300px, 31%, 400px) minmax(0, 1fr) minmax(0, 1.35fr);
-}
-.ds-panel {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.ds-panel + .ds-panel {
-  border-left: 1px solid var(--ee-color-hairline);
-}
-.ds-panel-head {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 8px 14px 4px;
-}
-.ds-panel-head h4 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ee-color-ink);
-}
-.ds-panel-head span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11.5px;
-  color: var(--ee-color-muted);
-}
-.ds-panel-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 4px 14px 10px;
-}
 .ds-scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -158,23 +56,12 @@
 }
 .ds-panel-note {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 16px;
   color: var(--ee-color-muted);
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
 .ds-panel-tools .cs-status-chip {
   margin-left: auto;
-}
-.ds-panel-empty {
-  margin: 4px 0;
-}
-.ds-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 /* segmented control */
@@ -194,7 +81,7 @@
   background: transparent;
   color: var(--ee-color-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -240,9 +127,7 @@
 }
 .ds-st-init {
   margin-left: 6px;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 16px;
   color: var(--ee-color-muted);
 }
 .ds-code {
@@ -252,7 +137,7 @@
   background: var(--ee-color-surface-soft);
   border: 1px solid var(--ee-color-hairline);
   font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 11px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 16px;
   color: var(--ee-color-body);
@@ -269,19 +154,11 @@
   flex-wrap: wrap;
   gap: 4px 10px;
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
 }
 .ds-assign-item .ds-code {
   margin-left: 4px;
-}
-.ds-eq-head {
-  margin: 8px 0 2px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ee-color-muted);
 }
 .ds-eq-list {
   list-style: none;
@@ -304,7 +181,7 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--ee-color-ink);
 }
 .ds-eq-toggle {
@@ -319,7 +196,7 @@
   background: transparent;
   color: var(--ee-color-muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -342,7 +219,7 @@
   margin: 4px 0 6px;
   align-items: center;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 11px;
+  font-size: 16px;
 }
 .ds-minik-h,
 .ds-minik-corner {
@@ -367,14 +244,6 @@
 .ds-minik-c.is-x {
   background: var(--ee-color-surface-soft);
 }
-.ds-cost {
-  margin: 8px 0 0;
-  padding-top: 6px;
-  border-top: 1px solid var(--ee-color-hairline);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ee-color-body);
-}
 
 /* simulation panel */
 .ds-sim-bar {
@@ -393,7 +262,7 @@
   background: var(--ee-color-surface-card);
   color: var(--ee-color-ink);
   font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 14px;
+  font-size: 16px;
   letter-spacing: 0.08em;
 }
 .ds-sim-field input:focus-visible {
@@ -414,7 +283,7 @@
   background: var(--ee-color-surface-card);
   color: var(--ee-color-body);
   font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 12px;
+  font-size: 16px;
   cursor: pointer;
 }
 .ds-chip-btn:hover {
@@ -425,25 +294,18 @@
   height: var(--cs-ctl-h, 32px);
   padding: 0 14px;
 }
-.ds-sim-chip {
-  margin-left: auto;
-}
 .ds-sim-line {
   flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
   margin: 0;
-  font-size: 12px;
+  font-size: 16px;
   color: var(--ee-color-muted);
 }
 .ds-sim-line strong {
   color: var(--ee-color-ink);
-  font-size: 13px;
-}
-.ds-scroll-x {
-  overflow-x: auto;
-  overflow-y: auto;
+  font-size: 16px;
 }
 .ds-timing {
   position: relative;
@@ -466,13 +328,13 @@
 }
 .ds-tg-label {
   fill: var(--ee-color-body);
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 600;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
 .ds-tg-tick {
   fill: var(--ee-color-muted);
-  font-size: 10.5px;
+  font-size: 14px;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
 .ds-tg-wave {
@@ -505,7 +367,7 @@
 }
 .ds-tg-text {
   fill: var(--ee-color-ink);
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 600;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
 }
@@ -522,7 +384,7 @@
   white-space: nowrap;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 500;
 }
 .ds-validate.is-ok {
@@ -533,69 +395,9 @@
   background: var(--ee-semantic-warn-tint);
   color: var(--ee-semantic-warn-text);
 }
-.ds-dock-head .ds-badge-stale {
-  margin-left: 0;
-}
-.ds-narrow-tabs {
-  display: none;
-}
-.ds-narrow-tabs button {
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--ee-color-muted);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.ds-narrow-tabs button:hover {
-  color: var(--ee-color-ink);
-}
-.ds-narrow-tabs button.is-active {
-  background: var(--ee-color-primary-tint, var(--ee-color-surface-soft));
-  color: var(--ee-color-primary-ink, var(--ee-color-ink));
-}
 
 /* wide: all three at once; narrow: tabs */
 /* narrower: State table stays on the left, Simulation | Design share the right column as tabs */
-@container dsdock (max-width: 1179px) {
-  .ds-panels {
-    grid-template-columns: clamp(300px, 40%, 420px) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .ds-narrow-tabs {
-    display: flex;
-    grid-column: 2;
-    grid-row: 1;
-    align-items: center;
-    gap: 4px;
-    padding: 6px 14px 0;
-    border-left: 1px solid var(--ee-color-hairline);
-  }
-  .ds-panel[data-panel="table"] {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-  .ds-panel[data-panel="sim"],
-  .ds-panel[data-panel="timing"],
-  .ds-panel[data-panel="design"] {
-    grid-column: 2;
-    grid-row: 2;
-    display: none;
-    border-left: 1px solid var(--ee-color-hairline);
-  }
-  .ds-panel.is-tab-active {
-    display: flex;
-  }
-  .ds-panel[data-panel="sim"] .ds-panel-head,
-  .ds-panel[data-panel="timing"] .ds-panel-head,
-  .ds-panel[data-panel="design"] .ds-panel-head {
-    display: none;
-  }
-}
 
 /* ---- Logic dock: K-map tab ---- */
 .ds-kmap-view {
@@ -629,7 +431,7 @@
   text-align: center;
   margin: 0;
   font-family: var(--ee-font-mono, ui-monospace, monospace);
-  font-size: 11.5px;
+  font-size: 16px;
 }
 .ds-kmap-actions {
   display: flex;
@@ -637,7 +439,7 @@
 }
 .ds-kmap-result {
   margin: 0;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 /* ---- logic wires ---- */
@@ -659,19 +461,14 @@
 }
 .ds-tg-sub {
   fill: var(--ee-color-muted);
-  font-size: 9.5px;
+  font-size: 14px;
   font-weight: 500;
-  letter-spacing: 0.02em;
 }
 .ds-state-table td,
 .ds-state-table th {
   white-space: nowrap;
   padding-left: 8px;
   padding-right: 8px;
-}
-.ds-state-table th {
-  text-transform: none;
-  letter-spacing: 0;
 }
 .ds-state-table td,
 .ds-state-table th {
@@ -682,26 +479,4 @@
 .ds-kmap-view .ds-kmap {
   align-self: flex-start;
   justify-content: start;
-}
-
-@container dsbar (max-width: 1220px) {
-  .ds-app .ds-bar .cs-tool-readout,
-  .ds-app .ds-bar .cs-preset-label {
-    display: none;
-  }
-}
-@container dsbar (max-width: 880px) {
-  .ds-app .ds-bar .cs-preset-select {
-    width: 130px;
-  }
-}
-@container dsbar (max-width: 950px) {
-  .ds-app .ds-bar .cs-simulate-btn span {
-    display: none;
-  }
-  .ds-app .ds-bar .cs-simulate-btn {
-    width: var(--cs-ctl-h);
-    padding: 0;
-    justify-content: center;
-  }
 }

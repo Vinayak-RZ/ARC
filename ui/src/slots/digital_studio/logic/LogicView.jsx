@@ -13,9 +13,12 @@ import { logicEdgeTypes } from "./wireEdge.jsx";
 import { mergeMeasured } from "../utils.js";
 import { GateSymbol } from "./gateNodes.jsx";
 import { HazardPanel } from "./HazardPanel.jsx";
-import { HelpButton } from "../../../components/HelpButton.jsx";
 import { HELP } from "../help.js";
 import { Sym } from "../../../components/rich.jsx";
+import { HelpContent } from "../../../components/HelpButton.jsx";
+import { FLOW_IN_PAGE, NumbersTable, TextbookBody, TextbookPart } from "../../../components/TextbookPage.jsx";
+import { Tex } from "../../control_studio/Tex.jsx";
+import { ZoomTools } from "../DigitalToolbar.jsx";
 import { LogicInspector } from "./LogicInspector.jsx";
 import { TimingWaveform } from "./TimingWaveform.jsx";
 import {
@@ -61,13 +64,12 @@ function fitLogic(inst, duration) {
   );
 }
 
-export function LogicView({ logic, commit, timing, onMessage, message, caption, fitApi, kmap }) {
+export function LogicView({ logic, commit, timing, onMessage, message, fitApi, kmap, example, history }) {
   const [selectedId, setSelectedId] = useState(null);
   const { analysis, stim, setStim, pending, error, notice, fixedHazard } = timing;
   const flow = useMemo(() => logicToFlow(logic, analysis, selectedId), [logic, analysis, selectedId]);
   const [nodes, setNodes, onNodesChange] = useNodesState(flow.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(flow.edges);
-  const [dockTab, setDockTab] = useState("timing");
   const [pickedKey, setPickedKey] = useState(null);
   const fitRef = useRef(null);
   const skipFit = useRef(false);
@@ -248,11 +250,152 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
     : null;
   const hazKey = (h) => `${h.output}|${h.kind}|${h.changing}|${JSON.stringify(h.fixed)}`;
   const selectedHazard = hazards.find((h) => hazKey(h) === pickedKey) || hazards[0] || null;
+  const status = analysis ? timing.status : "";
+  const ids = (list) => (list || []).join(" \u2192 ") || "-";
+  const delayOf = (id) => logic.gates.find((g) => g.id === id)?.tpd_ns;
+  const critGates = (crit?.nodes || []).filter((id) => delayOf(id) != null);
+  const mhz = sp?.fmax_mhz != null ? `${+Number(sp.fmax_mhz).toFixed(1)} MHz` : "-";
+  const glitches = analysis?.glitches || [];
+  const truth = analysis?.truth;
+  const flipText = toggle ? `${toggle.input} ${toggle.dir}` : "";
+  const say = error
+    ? error
+    : !analysis
+      ? pending
+        ? "Checking the circuit..."
+        : "Wire the circuit to see its timing."
+      : `The slowest path takes ${fmtNs(crit?.delay_ns)} ns: ${ids(crit?.nodes)}. ${
+          glitches.length
+            ? `When ${toggle?.input} flips, ${[...new Set(glitches.map((g) => g.signal))].join(" and ")} glitches.`
+            : hazards.length
+              ? `${hazards.length === 1 ? "One change of input" : `${hazards.length} changes of input`} can still make it glitch.`
+              : "No single change of input makes it glitch."
+        }`;
+  const rows = [
+    { name: "Critical delay", value: `${fmtNs(crit?.delay_ns)} ns`, means: "The longest wait between an input changing and the output being right.", check: status, testId: "critical-delay" },
+    { name: "Critical path", value: ids(crit?.nodes), means: "The slowest way through the circuit. It is drawn thicker in the picture.", check: status, testId: "critical-path" },
+    ...((sp?.per_output || []).length > 1 ? sp.per_output.map((o) => ({ name: `Delay to ${o.output}`, value: `${fmtNs(o.delay_ns)} ns`, means: ids(o.path), check: status })) : []),
+    { name: <>Fastest clock <Sym k="fmax" /></>, value: mhz, means: "How often you could use the circuit if each result must be ready first.", check: status },
+    { name: "Depth", value: `${sp?.depth ?? "-"} gates`, means: "The most gates a signal passes through.", check: status },
+    { name: "Hazards", value: hazards.length, tone: hazards.length ? "bad" : "ok", means: "Single input changes that can make an output blink to the wrong value.", check: status },
+    { name: "Glitches in this run", value: glitches.length, tone: glitches.length ? "bad" : "ok", means: flipText ? `Wrong blinks when ${flipText} with the inputs you set.` : "Wrong blinks for the inputs you set.", check: status },
+    ...Object.entries(exprs).map(([o, e]) => ({ name: `${o} =`, value: <span className="ds-sop">{e}</span>, means: "The shortest sum of products for this output.", check: status })),
+  ];
   const empty = !logic.inputs.length && !logic.gates.length && !logic.outputs.length;
 
   return (
-    <>
-      <aside className="studio-palette-pane ds-palette" aria-label="Logic palette">
+    <TextbookBody
+      say={say}
+      keys={[
+        { name: "Critical delay", value: analysis ? `${fmtNs(crit?.delay_ns)} ns` : "-" },
+        { name: "Fastest clock", value: mhz },
+        { name: "Hazards", value: analysis ? hazards.length : "-", tone: hazards.length ? "bad" : null },
+        { name: "Glitches", value: analysis ? glitches.length : "-", tone: glitches.length ? "bad" : null },
+      ]}
+      tools={{ picture: <ZoomTools onFit={() => fitApi.current?.(true)} /> }}
+      picture={
+        <>
+      <div className="ds-canvas ds-logic-canvas tb-canvas" data-testid="logic-canvas">
+        {empty ? (
+          <div className="ds-empty-canvas">
+            <p className="hint">Add an input, a gate and an output, then wire them together.</p>
+          </div>
+        ) : null}
+        <div className={`ds-canvas-flow${ready ? " is-ready" : ""}`}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={logicNodeTypes}
+          edgeTypes={logicEdgeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          onEdgesDelete={onEdgesDelete}
+          onNodesDelete={onNodesDelete}
+          onNodeDragStop={onNodeDragStop}
+          onNodeClick={(_e, n) => setSelectedId(n.id)}
+          onPaneClick={() => setSelectedId(null)}
+          deleteKeyCode={["Backspace", "Delete"]}
+          connectionRadius={28}
+          snapToGrid
+          snapGrid={[GRID, GRID]}
+          connectionLineType={ConnectionLineType.SmoothStep}
+          {...FLOW_IN_PAGE}
+          minZoom={0.2}
+          maxZoom={1.5}
+          fitView
+          fitViewOptions={{ padding: 0.12, maxZoom: 1.1, duration: 0 }}
+          proOptions={{ hideAttribution: true }}
+          onInit={(inst) => {
+            fitRef.current = (animated) => fitLogic(inst, animated ? 160 : 0);
+            if (fitApi) fitApi.current = fitRef.current;
+            fitLogic(inst, 0);
+            setReady(true);
+          }}
+        >
+          <Background gap={8} color="var(--cs-border)" size={1} />
+          <Background gap={32} color="var(--cs-border-strong)" size={1} offset={0} />
+        </ReactFlow>
+        </div>
+      </div>
+          <LogicInspector selected={selected} onChange={updateSelected} onDelete={deleteSelected} />
+          <CanvasHint storageKey="arc.digital.logicHintDismissed">Drag from a pin onto another pin to wire</CanvasHint>
+        </>
+      }
+      numbers={
+        <>
+          {error ? (
+            <p role="status" data-testid="logic-error">
+              {error}
+            </p>
+          ) : null}
+          {analysis ? <NumbersTable data-testid="timing-summary" rows={rows} /> : !error ? <p>{pending ? "Checking timing..." : "Wire the circuit to see its numbers."}</p> : null}
+          {truth?.vars?.length ? (
+            <TextbookPart title="Truth table">
+              <TruthTable truth={truth} />
+            </TextbookPart>
+          ) : null}
+        </>
+      }
+      setup={
+        <>
+          {example}
+          <TextbookPart title="Inputs for the graph">
+                <div className="ds-stim" aria-label="Stimulus">
+                  <span className="ds-stim-label">Start with</span>
+                  <div className="ds-stim-bits">
+                    {inputIds.map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`ds-bit${stim.initial[id] ? " is-high" : ""}`}
+                        aria-pressed={!!stim.initial[id]}
+                        aria-label={`${id}=${stim.initial[id] ? 1 : 0} at the start`}
+                        onClick={() =>
+                          setStim((s) => ({ ...s, initial: { ...stim.initial, [id]: stim.initial[id] ? 0 : 1 } }))
+                        }
+                      >
+                        {id}={stim.initial[id] ? 1 : 0}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="ds-stim-flip">
+                    Then flip
+                    <select
+                      aria-label="Input to flip"
+                      value={stim.toggle || ""}
+                      onChange={(e) => setStim((s) => ({ ...s, initial: stim.initial, toggle: e.target.value }))}
+                    >
+                      {inputIds.map((id) => (
+                        <option key={id} value={id}>
+                          {id}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+          </TextbookPart>
+          <TextbookPart title="Build the circuit">
         <div className="studio-palette-sections ds-fade">
           <section className="studio-palette-section" aria-label="Gates">
             <h4 className="studio-palette-section-label">Gates</h4>
@@ -294,166 +437,13 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
               {message}
             </p>
           ) : null}
-          <LogicInspector selected={selected} onChange={updateSelected} onDelete={deleteSelected} />
         </div>
-      </aside>
-
-      <div className="ds-canvas ds-logic-canvas" data-testid="logic-canvas">
-        <div className="ds-caption-row">
-          {caption ? (
-            <p className="ds-caption" data-testid="example-summary" title={caption}>
-              {caption}
-            </p>
-          ) : (
-            <span className="ds-caption" />
-          )}
-          <CanvasHint storageKey="arc.digital.logicHintDismissed">Drag from a pin onto another pin to wire</CanvasHint>
-        </div>
-        {empty ? (
-          <div className="ds-empty-canvas">
-            <p className="hint">Add an input, a gate and an output, then wire them together.</p>
-          </div>
-        ) : null}
-        <div className={`ds-canvas-flow${ready ? " is-ready" : ""}`}>
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={logicNodeTypes}
-          edgeTypes={logicEdgeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onEdgesDelete={onEdgesDelete}
-          onNodesDelete={onNodesDelete}
-          onNodeDragStop={onNodeDragStop}
-          onNodeClick={(_e, n) => setSelectedId(n.id)}
-          onPaneClick={() => setSelectedId(null)}
-          deleteKeyCode={["Backspace", "Delete"]}
-          connectionRadius={28}
-          snapToGrid
-          snapGrid={[GRID, GRID]}
-          connectionLineType={ConnectionLineType.SmoothStep}
-          minZoom={0.2}
-          maxZoom={1.5}
-          fitView
-          fitViewOptions={{ padding: 0.12, maxZoom: 1.1, duration: 0 }}
-          proOptions={{ hideAttribution: true }}
-          onInit={(inst) => {
-            fitRef.current = (animated) => fitLogic(inst, animated ? 160 : 0);
-            if (fitApi) fitApi.current = fitRef.current;
-            fitLogic(inst, 0);
-            setReady(true);
-          }}
-        >
-          <Background gap={8} color="var(--cs-border)" size={1} />
-          <Background gap={32} color="var(--cs-border-strong)" size={1} offset={0} />
-        </ReactFlow>
-        </div>
-      </div>
-
-      <div className="ds-dock ds-logic-dock">
-        <div className="ds-dock-head">
-          <h3 className="ds-dock-title">Results</h3>
-          <HelpButton topic={HELP["logic.timing"]} label="How to read timing and hazards" />
-          <div className="ds-dock-tabs" role="tablist">
-            {[
-              ["timing", "Timing"],
-              ["hazards", `Hazards${analysis ? ` (${hazards.length})` : ""}`],
-              ["kmap", "K-map"],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={dockTab === id}
-                className={dockTab === id ? "is-active" : ""}
-                onClick={() => setDockTab(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="ds-dock-body">
-          {error && dockTab !== "kmap" ? (
-            <p className="hint" role="status" data-testid="logic-error">
-              {error}
-            </p>
-          ) : null}
-
-          {notice && dockTab === "hazards" ? (
-            <p className="ds-hazard-notice" role="status" data-testid="hazard-notice">
-              {notice}
-            </p>
-          ) : null}
-
-          {dockTab === "timing" && analysis ? (
-            <div className="ds-timing-grid">
-              <div className="ds-timing-side">
-                <dl className="ds-stat-list" data-testid="timing-summary">
-                  <div>
-                    <dt>Critical delay</dt>
-                    <dd data-testid="critical-delay">{fmtNs(crit?.delay_ns)} ns</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <Sym k="fmax" />
-                    </dt>
-                    <dd>{sp?.fmax_mhz != null ? `${+Number(sp.fmax_mhz).toFixed(1)} MHz` : "-"}</dd>
-                  </div>
-                  <div>
-                    <dt>Depth</dt>
-                    <dd>{sp?.depth ?? "-"} gates</dd>
-                  </div>
-                  <div className="is-wide">
-                    <dt>Critical path</dt>
-                    <dd data-testid="critical-path">{(crit?.nodes || []).join(" \u2192 ") || "-"}</dd>
-                  </div>
-                </dl>
-                {Object.keys(exprs).length ? (
-                  <p className="ds-expr">
-                    {Object.entries(exprs).map(([o, e]) => (
-                      <span key={o}>
-                        {o} = <span className="ds-sop">{e}</span>
-                      </span>
-                    ))}
-                  </p>
-                ) : null}
-                <div className="ds-stim" aria-label="Stimulus">
-                  <span className="ds-stim-label">Start with</span>
-                  <div className="ds-stim-bits">
-                    {inputIds.map((id) => (
-                      <button
-                        key={id}
-                        type="button"
-                        className={`ds-bit${stim.initial[id] ? " is-high" : ""}`}
-                        aria-pressed={!!stim.initial[id]}
-                        aria-label={`Initial ${id}`}
-                        onClick={() =>
-                          setStim((s) => ({ ...s, initial: { ...stim.initial, [id]: stim.initial[id] ? 0 : 1 } }))
-                        }
-                      >
-                        {id}={stim.initial[id] ? 1 : 0}
-                      </button>
-                    ))}
-                  </div>
-                  <label className="ds-stim-flip">
-                    Then flip
-                    <select
-                      aria-label="Input to flip"
-                      value={stim.toggle || ""}
-                      onChange={(e) => setStim((s) => ({ ...s, initial: stim.initial, toggle: e.target.value }))}
-                    >
-                      {inputIds.map((id) => (
-                        <option key={id} value={id}>
-                          {id}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </div>
-              <div className="ds-timing-plot">
+          </TextbookPart>
+        </>
+      }
+      graphs={
+        analysis ? (
+          <TextbookPart title="Every signal over time">
                 <TimingWaveform
                   waveforms={analysis.waveforms}
                   glitches={analysis.glitches || []}
@@ -462,16 +452,46 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
                   order={order}
                   stale={stale}
                 />
-              </div>
-            </div>
+          </TextbookPart>
+        ) : (
+          <p>{pending ? "Checking timing..." : "Wire the circuit to see its signals."}</p>
+        )
+      }
+      working={
+        <>
+          {analysis ? (
+            <ol className="tb-steps">
+              <li>
+                <h3>Write each output as a sum of products</h3>
+                <p className="ds-expr">
+                  {Object.entries(exprs).map(([o, e]) => (
+                    <span key={o}>
+                      {o} = <span className="ds-sop">{e}</span>
+                    </span>
+                  ))}
+                </p>
+              </li>
+              {critGates.length ? (
+                <li data-testid="delay-working">
+                  <h3>Add the delays along the slowest path</h3>
+                  <p>{crit.nodes.map((id) => (delayOf(id) != null ? `${id} (${fmtNs(delayOf(id))} ns)` : id)).join(" \u2192 ")}</p>
+                  <Tex tex={`${critGates.map((id) => fmtNs(delayOf(id))).join(" + ")} = ${fmtNs(crit.delay_ns)}\\ \\text{ns}`} />
+                </li>
+              ) : null}
+              {sp?.fmax_mhz != null ? (
+                <li>
+                  <h3>Turn the delay into a clock limit</h3>
+                  <Tex tex={`f_{max} = 1000 / ${fmtNs(crit?.delay_ns)} = ${+Number(sp.fmax_mhz).toFixed(1)}\\ \\text{MHz}`} />
+                </li>
+              ) : null}
+            </ol>
           ) : null}
-          {dockTab === "timing" && !analysis && !error ? (
-            <p className="hint">{pending ? "Checking timing..." : "Wire the circuit to see its timing."}</p>
-          ) : null}
-
-          {dockTab === "kmap" ? kmap : null}
-
-          {dockTab === "hazards" ? (
+          <TextbookPart title={`Hazards${analysis ? ` (${hazards.length})` : ""}`}>
+            {notice ? (
+              <p className="ds-hazard-notice" role="status" data-testid="hazard-notice">
+                {notice}
+              </p>
+            ) : null}
             <HazardPanel
               logic={logic}
               analysis={analysis}
@@ -487,9 +507,57 @@ export function LogicView({ logic, commit, timing, onMessage, message, caption, 
               }}
               onFix={timing.addConsensus}
             />
-          ) : null}
+          </TextbookPart>
+          <TextbookPart title="Start from a K-map">
+            <p>A separate function F you can draw here, then turn into gates. Building replaces the circuit above; Undo brings it back.</p>
+            {kmap}
+          </TextbookPart>
+        </>
+      }
+      notes={
+        <div className="tb-two">
+          <TextbookPart title="Reading timing and hazards">
+            <HelpContent topic={HELP["logic.timing"]} />
+          </TextbookPart>
+          {history}
         </div>
-      </div>
-    </>
+      }
+    />
+  );
+}
+
+/** One row for each mix of inputs. */
+function TruthTable({ truth }) {
+  const n = truth.vars.length;
+  const outs = Object.entries(truth.outputs || {}).map(([o, ones]) => [o, new Set(ones)]);
+  return (
+    <div className="tb-scroll ds-truth" tabIndex={0} role="group" aria-label="Truth table rows">
+      <table className="ds-table ds-table-compact" data-testid="truth-table">
+        <thead>
+          <tr>
+            {truth.vars.map((v) => (
+              <th key={v}>{v}</th>
+            ))}
+            {outs.map(([o]) => (
+              <th key={o}>{o}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: 2 ** n }, (_, m) => (
+            <tr key={m}>
+              {truth.vars.map((v, k) => (
+                <td key={v}>{(m >> (n - 1 - k)) & 1}</td>
+              ))}
+              {outs.map(([o, ones]) => (
+                <td key={o}>
+                  <strong>{ones.has(m) ? 1 : 0}</strong>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { WaveCanvas } from "./WaveCanvas.jsx";
 import { fmtN, signed } from "./seqModel.js";
+import { Sym } from "../../../components/rich.jsx";
 import { Tex } from "../../control_studio/Tex.jsx";
-import { setupTex, holdTex } from "./formulas.js";
+import { fmaxTex, holdTex, setupTex } from "./formulas.js";
 
 const SNAP = 0.05;
 const snap = (v) => Math.round(v / SNAP) * SNAP;
@@ -14,20 +15,6 @@ function Formula({ lines }) {
       {lines.map((l, i) => (
         <Tex key={i} tex={l.tex} plain={l.plain} className="ds-formula-line" />
       ))}
-    </div>
-  );
-}
-
-function Stat({ label, value, tone, formula, testId, note, info }) {
-  return (
-    <div className={`ds-seq-stat${tone ? ` is-${tone}` : ""}`} data-testid={testId}>
-      <div className="ds-seq-stat-head">
-        <span className="ds-seq-stat-label">{label}</span>
-        <strong className="ds-seq-stat-value">{value}</strong>
-      </div>
-      {formula ? <Formula lines={formula} /> : null}
-      {note ? <span className="ds-seq-note">{note}</span> : null}
-      {info ? <span className="ds-seq-info">{info}</span> : null}
     </div>
   );
 }
@@ -43,7 +30,13 @@ function nearestDEdge(events, around, span) {
   return best;
 }
 
-function Handle({ x, y, h, kind, label, active, onDown, onMove, onUp, testId }) {
+function Handle({ x, y, h, value, limit, label, active, onDown, onMove, onUp, onStep, testId }) {
+  const key = (e) => {
+    const by = { ArrowLeft: -0.1, ArrowDown: -0.1, ArrowRight: 0.1, ArrowUp: 0.1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    onStep(Math.max(-limit, Math.min(limit, value + by)));
+  };
   return (
     <g className={`ds-handle-g${active ? " is-active" : ""}`}>
       <rect
@@ -55,7 +48,12 @@ function Handle({ x, y, h, kind, label, active, onDown, onMove, onUp, testId }) 
         height={h}
         aria-label={label}
         role="slider"
-        tabIndex={-1}
+        tabIndex={0}
+        aria-valuemin={-limit}
+        aria-valuemax={limit}
+        aria-valuenow={+value.toFixed(3)}
+        aria-valuetext={`${fmtN(value)} ns`}
+        onKeyDown={key}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -66,7 +64,70 @@ function Handle({ x, y, h, kind, label, active, onDown, onMove, onUp, testId }) 
   );
 }
 
-export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, availH = 0 }) {
+/** The sentence on top, and the rows of the Numbers table. */
+export function pathFacts(seq, analysis, status) {
+  const setup = analysis?.setup;
+  const hold = analysis?.hold;
+  const check = analysis ? status : "";
+  const ns = (v, sign) => (v == null ? "-" : `${sign ? signed(v) : fmtN(v)} ns`);
+  const pinned = seq.d_offset_ns != null;
+  const say = !analysis
+    ? "Checking the register path..."
+    : pinned && analysis.violations?.length
+      ? "You put the D2 edge inside the setup and hold window, so FF2 cannot tell which value to keep."
+      : !setup.ok
+        ? `The data arrives ${fmtN(Math.abs(setup.slack_ns))} ns too late, so FF2 may keep the wrong value. Slow the clock or shorten the logic.`
+        : !hold.ok
+          ? `The new data arrives ${fmtN(Math.abs(hold.slack_ns))} ns too soon and disturbs the old value. A slower clock will not fix it.`
+          : `The data arrives ${fmtN(setup.slack_ns)} ns before it is needed and stays long enough, so FF2 reads it correctly.`;
+  const rows = [
+    {
+      name: "Setup slack",
+      testId: "setup-slack",
+      value: ns(setup?.slack_ns, true),
+      tone: setup ? (setup.ok ? "ok" : "bad") : null,
+      means: pinned
+        ? `Time to spare before FF2 reads the data. D is pinned by hand at ${signed(seq.d_offset_ns)} ns from the CLK2 edge, so Q2 can fail even though the logic path has slack. Reset D to follow the logic.`
+        : "Time to spare before FF2 reads the data. Below zero, the data is late.",
+      check,
+    },
+    {
+      name: "Hold slack",
+      testId: "hold-slack",
+      value: ns(hold?.slack_ns, true),
+      tone: hold ? (hold.ok ? "ok" : "bad") : null,
+      means: hold && !hold.ok ? "Below zero, new data arrives too soon. Hold does not depend on the period: a slower clock will not fix it." : "How long the old data stays beyond what FF2 needs after the edge.",
+      check,
+    },
+    { name: <>Fastest clock <Sym k="fmax" /></>, testId: "fmax", value: analysis?.fmax_mhz != null ? `${fmtN(analysis.fmax_mhz, 1)} MHz` : "-", means: "Above this, the data is late.", check },
+    { name: "Shortest period", value: ns(analysis?.min_period_ns), means: "The same limit as a time.", check },
+    { name: "Data arrives", value: ns(setup?.arrival_ns), means: "After the clock edge at FF1, along the slowest path.", check },
+    { name: "Data needed by", value: ns(setup?.required_ns), means: "The next edge at FF2, less the setup time.", check },
+    { name: "Window", value: analysis?.window ? `${signed(analysis.window.open_ns)} to ${signed(analysis.window.close_ns)} ns` : "-", means: "Around each CLK2 edge. D2 must not change inside it.", check },
+  ];
+  return { say, rows };
+}
+
+export function PathWorking({ seq, analysis }) {
+  if (!analysis) return <p>Checking the register path...</p>;
+  const steps = [
+    ["Setup: does the slowest data arrive in time?", setupTex(seq, analysis.setup), "setup-working"],
+    ["Hold: does the fastest data stay away long enough?", holdTex(seq, analysis.hold), "hold-working"],
+  ];
+  if (analysis.fmax_mhz != null) steps.push(["Speed: the clock where the setup slack is zero", fmaxTex(seq, analysis), "fmax-working"]);
+  return (
+    <ol className="tb-steps">
+      {steps.map(([title, lines, id]) => (
+        <li key={id} data-testid={id}>
+          <h3>{title}</h3>
+          <Formula lines={lines} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function PathResults({ seq, analysis, error, stale, onDrag, onResetD }) {
   const svgRef = useRef(null);
   const [drag, setDrag] = useState(null); // { kind, delta, t0, v0, settled }
   const wf = analysis?.waveforms;
@@ -89,6 +150,7 @@ export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, ava
     return () => clearTimeout(id);
   }, [drag?.settled]);
 
+  const dLimit = seq.clock.period_ns * 0.9;
   const begin = (kind, base) => (e) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const t0 = svgRef.current ? ((e.clientX - svgRef.current.getBoundingClientRect().left) ) : 0;
@@ -99,8 +161,8 @@ export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, ava
     const px = e.clientX - svgRef.current.getBoundingClientRect().left;
     const dt = ((px - drag.px0) / g.plotW) * g.tEnd;
     let v = snap(drag.v0 + dt);
-    if (drag.kind === "skew") v = Math.max(-5, Math.min(5, v));
-    else v = Math.max(-seq.clock.period_ns * 0.9, Math.min(seq.clock.period_ns * 0.9, v));
+    const limit = drag.kind === "skew" ? 5 : dLimit;
+    v = Math.max(-limit, Math.min(limit, v));
     const delta = v - drag.v0;
     setDrag((d) => (d ? { ...d, delta } : d));
     onDrag(drag.kind, +v.toFixed(3));
@@ -115,39 +177,10 @@ export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, ava
     .map((id) => ({ key: id, label: id, kind: id.startsWith("CLK") ? "clock" : id === "Q2" ? "out" : "bit", events: byId[id].events }));
   const rowIdx = (id) => rows.findIndex((r) => r.key === id);
 
-  const setup = analysis?.setup;
-  const hold = analysis?.hold;
   const dPinned = seq.d_offset_ns != null;
 
   return (
-    <div className="ds-seq-grid" data-testid="path-results">
-      <div className="ds-seq-side">
-        <div className={`ds-seq-stats${stale ? " is-stale" : ""}`}>
-          <Stat
-            label="Setup slack"
-            testId="setup-slack"
-            value={setup ? `${signed(setup.slack_ns)} ns` : "-"}
-            tone={setup ? (setup.ok ? "ok" : "bad") : null}
-            formula={setup ? setupTex(seq, setup) : null}
-            info={dPinned ? `D is pinned by hand at ${signed(seq.d_offset_ns)} ns from the CLK2 edge, so Q2 can fail even though the logic path has slack. Reset D to follow the logic.` : null}
-          />
-          <Stat
-            label="Hold slack"
-            testId="hold-slack"
-            value={hold ? `${signed(hold.slack_ns)} ns` : "-"}
-            tone={hold ? (hold.ok ? "ok" : "bad") : null}
-            formula={hold ? holdTex(seq, hold) : null}
-            note={hold && !hold.ok ? "Hold does not depend on the period: a slower clock will not fix it." : null}
-          />
-          <Stat
-            label="Max clock frequency"
-            testId="fmax"
-            value={analysis?.fmax_mhz != null ? `${fmtN(analysis.fmax_mhz, 1)} MHz` : "-"}
-            formula={analysis?.min_period_ns != null ? [{ tex: `T_{\\min} = ${fmtN(analysis.min_period_ns)}\\ \\text{ns}`, plain: `min period ${fmtN(analysis.min_period_ns)} ns` }] : null}
-          />
-        </div>
-      </div>
-      <div className="ds-seq-plot">
+      <div data-testid="path-results">
         {error ? (
           <p className="hint ds-error-hint" role="status" data-testid="seq-error">
             {error}
@@ -158,8 +191,8 @@ export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, ava
             <WaveCanvas
               rows={rows}
               tEnd={wf.t_end_ns}
-              labelW={50}
-              rowH={availH ? Math.max(28, Math.min(46, Math.floor((availH - 20 - 26 - 24 - 44) / 5))) : 30}
+              labelW={56}
+              rowH={38}
               padT={26}
               svgRef={svgRef}
               stale={stale}
@@ -219,6 +252,9 @@ export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, ava
                       y={g.tops[ck] + 2}
                       h={g.rowH - 4}
                       active={drag?.kind === "skew"}
+                      value={seq.clock.skew_ns || 0}
+                      limit={5}
+                      onStep={(v) => onDrag("skew", +v.toFixed(3))}
                       onDown={begin("skew", seq.clock.skew_ns || 0)}
                       onMove={move(g)}
                       onUp={end}
@@ -237,6 +273,9 @@ export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, ava
                       y={g.tops[dr] + 2}
                       h={g.rowH - 4}
                       active={drag?.kind === "d"}
+                      value={seq.d_offset_ns != null ? seq.d_offset_ns : dEdge - edge}
+                      limit={dLimit}
+                      onStep={(v) => onDrag("d", +v.toFixed(3))}
                       onDown={begin("d", seq.d_offset_ns != null ? seq.d_offset_ns : dEdge - edge)}
                       onMove={move(g)}
                       onUp={end}
@@ -269,6 +308,5 @@ export function PathResults({ seq, analysis, error, stale, onDrag, onResetD, ava
           <p className="hint">Checking the register path...</p>
         ) : null}
       </div>
-    </div>
   );
 }
