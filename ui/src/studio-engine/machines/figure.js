@@ -6,9 +6,11 @@
 import { B, C, COPPER, FLOOR, LEVELS, PAINT, STEEL, TAU, at, bed, box, disc, f, feet, polar, pt, range, ring, shape, sides, stroke } from "./toolkit.js";
 
 /* ---- what stands still ---- */
-const R = 226, RIM = -34, SLOTS = 24, BORE = 134, AIR = 98, BARS = 20;
+export const SLOTS = 24, BORE = 134;
+const R = 226, RIM = -34, AIR = 98, BARS = 20;
 
-function body() {
+/** The ribbed body without its front cover. `cord`: how the cable goes on from the terminal box. */
+export function body(cord = "h30c70 0 120 30 150 90s60 300 90 400s40 500 50 1400") {
   const gear = Array.from({ length: 46 }, (_, i) => [[0, 208], [0.5, 208], [0.5, R], [1, R]].map(([u, r]) => polar(r, ((i + u) / 46) * TAU))).flat();
   let out = feet();
   // fan cowl at the back, then the ribbed body
@@ -19,7 +21,7 @@ function body() {
   const eye = at(-6, -243, 26), g = at(58, -226, 126);
   out += `<circle cx="${f(eye[0])}" cy="${f(eye[1])}" r="17" fill="none" stroke="var(--m1)" stroke-width="10"/>` + box(-22, -230, 10, -216, 14, 38, ["m2", "m0", "m4"]);
   out += box(-58, -250, 58, -204, 74, 176, ["m2", "m0", "m4"]) + box(-66, -261, 66, -247, 66, 184, ["m1", "m0", "m3"]);
-  out += `<path d="M${f(g[0] - 4)} ${f(g[1])}h30c70 0 120 30 150 90s60 300 90 400s40 500 50 1400" fill="none" stroke="var(--m6)" stroke-width="20"/><rect class="m2" x="${f(g[0] - 6)}" y="${f(g[1] - 16)}" width="26" height="32" rx="4"/>`;
+  out += `<path d="M${f(g[0] - 4)} ${f(g[1])}${cord}" fill="none" stroke="var(--m6)" stroke-width="20"/><rect class="m2" x="${f(g[0] - 6)}" y="${f(g[1] - 16)}" width="26" height="32" rx="4"/>`;
   // front flange, open in the middle
   const c = at(0, 0, RIM), circle = (r) => `M${f(c[0] - r)} ${f(c[1])}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
   out += sides(ring(R, 140), RIM, -10, PAINT) + `<path class="m0" fill-rule="evenodd" d="${circle(R)}${circle(189)}"/><clipPath id="mx-hole"><path d="${circle(189)}"/></clipPath>`;
@@ -45,13 +47,17 @@ function pole(k) {
   return `<path class="${k % 2 ? "south" : "north"}" d="M${[...outer, ...inner].map(pt).join("L")}Z"/>`
     + `<text class="pole" transform="rotate(${k * 90}) translate(${BORE - 18} 0) rotate(90)" text-anchor="middle" dy=".36em">${k % 2 ? "S" : "N"}</text>`;
 }
-function inside() {
+/** The ring of steel and its coils, with whatever turns in the gap drawn between the two. */
+export function stator(gap) {
   const core = disc(RIM, 200, "m6") + disc(0, 196, "m3") + disc(0, 160, "m4")
     + range(SLOTS, (i) => `<rect class="cu" data-k="${i}" x="${BORE + 2}" y="-9" width="26" height="18" rx="4" transform="translate(${C}) rotate(${f((i / SLOTS) * 360)})"/>`);
   const coils = range(SLOTS, (i) => stroke(endTurn(i, 0), "copper-dark", 15))
     + range(SLOTS, (i) => `${stroke(endTurn(i, -14), "copper-dark", 15)}<path class="cu is-line" data-k="${i}" d="${endTurn(i, -14)}" fill="none" stroke-width="10" stroke-linecap="round"/>`);
+  return `<g clip-path="url(#mx-hole)">${core}${disc(0, BORE, "m6")}${gap}${coils}</g>`;
+}
+function inside() {
   const bars = range(BARS, (i) => `<rect class="rotor-bar" x="71" y="-6.5" width="19" height="13" rx="6" transform="rotate(${(i * 360) / BARS})"/>`);
-  return `<g clip-path="url(#mx-hole)">${core}${disc(0, BORE, "m6")}<g transform="translate(${C})"><g data-p="field">${range(4, pole)}</g></g>${coils}</g>`
+  return stator(`<g transform="translate(${C})"><g data-p="field">${range(4, pole)}</g></g>`)
     + `<g transform="translate(${C})"><circle class="m4" r="${AIR - 3}"/><g data-p="rotorBox"><circle class="endring" r="${AIR - 3}"/><circle class="m7" r="68"/><path data-p="wedge"/>`
     + `<g data-p="rotor">${bars}<rect class="m0" x="18" y="-5" width="54" height="10"/></g></g></g>`;
 }

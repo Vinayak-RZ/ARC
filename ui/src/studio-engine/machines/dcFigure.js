@@ -1,6 +1,6 @@
 /** The DC motor, cut open: two steady magnets, the armature that turns between them, and the brushes on its commutator. */
 import { createFigure, drum } from "./figure.js";
-import { B, C, COPPER, LEVELS, PAINT, STEEL, TAU, at, bed, box, disc, f, feet, polar, pt, range, ring, shape, sides, stroke } from "./toolkit.js";
+import { B, C, COPPER, LEVELS, PAINT, STEEL, TAU, at, bed, box, disc, f, feet, lead, polar, pt, range, ring, shape, sides, stroke } from "./toolkit.js";
 
 const R = 226, HOLE = 196, RIM = -34; // the steel ring that carries the field round
 const COILS = 16, ARM = 120, IN = 99; // the armature, and where its wires lie
@@ -64,8 +64,7 @@ function arrow(from, strong) {
 /** Names with a line to the part. */
 function names({ u, phone }) {
   const x = phone ? -36 : -6, y1 = phone ? 50 : 92, y2 = phone ? 138 : 214, p1 = at(-20, -90, (NEAR + FAR) / 2 - 16), p2 = at(...polar(38, 3.7), NEAR);
-  const one = (words, y, run, p) => { const d = `M${x + 2} ${y + 11 * u}h${f(run * u)}L${pt(p)}`; return `<text x="${x}" y="${y}">${words}</text><path class="lead-under" d="${d}"/><path class="lead-line" d="${d}"/><circle class="lead-dot" cx="${f(p[0])}" cy="${f(p[1])}" r="${f(6 * u)}"/>`; };
-  return one("Brush", y1, phone ? 110 : 50, p1) + one("Commutator", y2, 104, p2);
+  return lead("Brush", x, y1, phone ? 110 : 50, p1, u) + lead("Commutator", x, y2, 104, p2, u);
 }
 
 /** Draws the motor into `svg` and returns what can change, with the same hooks for the load as the induction motor. */

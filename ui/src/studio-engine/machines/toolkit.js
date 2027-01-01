@@ -64,3 +64,27 @@ export const COPPER = Array.from({ length: LEVELS + 1 }, (_, i) => (i < 4 ? `col
 /** A resistor and a coil in a circuit, `l` long, as the next piece of a path. dx, dy: which way it goes. */
 export const zig = (l, dx, dy) => Array.from({ length: 6 }, (_, i) => { const s = i % 2 ? 11 : -11; return `l${dx * (l / 12) + dy * s} ${dy * (l / 12) + dx * s}l${dx * (l / 12) - dy * s} ${dy * (l / 12) - dx * s}`; }).join("");
 export const coil = (l, dx, dy) => `a${l / 8} ${l / 8} 0 0 1 ${(dx * l) / 4} ${(dy * l) / 4}`.repeat(4);
+
+/** A name with a line to its part at `p`. `run`: how far the line goes level first. `u`: page units in one pixel. */
+export function lead(words, x, y, run, p, u) {
+  const d = `M${x + 2} ${y + 11 * u}h${f(run * u)}L${pt(p)}`;
+  return `<text x="${x}" y="${y}">${words}</text><path class="lead-under" d="${d}"/><path class="lead-line" d="${d}"/><circle class="lead-dot" cx="${f(p[0])}" cy="${f(p[1])}" r="${f(6 * u)}"/>`;
+}
+
+/* ---- things that are switched on and off, hanging on a wire along the bench ---- */
+export const WIRE = 626;
+export const socket = (id, x, art, w = 92) => `<g class="load" data-id="${id}" transform="translate(${x} ${WIRE})" role="button" tabindex="0"><rect x="-47" y="-14" width="${w + 2}" height="140" fill="transparent"/>${art}`
+  + `<circle class="m0" r="5.5"/><circle class="m0" cy="30" r="5.5"/><path class="lever" d="M0 30V2"/><rect class="focus" x="-46" y="-13" width="${w}" height="138" rx="8"/></g>`;
+/** Shows whether it is on, to the eye and to a screen reader. */
+export function setSocket(n, name, on) {
+  n.classList.toggle("is-on", on);
+  n.setAttribute("aria-pressed", on);
+  n.setAttribute("aria-label", `${name[0].toUpperCase()}${name.slice(1)}, ${on ? "on" : "off"}`);
+}
+/** items: { id: node }. A tap, Enter or the space bar switches one. */
+export function onPress(items, press) {
+  for (const [id, n] of Object.entries(items)) {
+    n.addEventListener("click", () => press(id));
+    n.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(id); } });
+  }
+}

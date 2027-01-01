@@ -1,0 +1,226 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Compare } from "./Compare.jsx";
+import { GenArrows } from "./GenArrows.jsx";
+import { arrowSentence, sentence } from "./genWords.js";
+import { createGenerator } from "./genFigure.js";
+import { LIMITS, LOADS, START, question, sentGenerator, solve, total } from "./generator.js";
+import { Mark, Typed, useCalm, useSize } from "./kit.jsx";
+import { fix, trim } from "./numbers.js";
+import { coil, onPress, zig } from "./toolkit.js";
+import { reader, useServer } from "./useServer.js";
+import "./generator.css";
+
+const TAU = 2 * Math.PI;
+const TURNS = TAU * 50, SLOW = 100, TRACE_S = 12; // a two-pole magnet at 50 Hz, and how much slower it is drawn
+
+/** The generator and its loads. Tap a load to switch it. */
+function Figure({ figure, g, now, onSwitch }) {
+  const ref = useRef(null), press = useRef(onSwitch);
+  press.current = onSwitch;
+  useLayoutEffect(() => {
+    const fig = createGenerator(ref.current), resize = new ResizeObserver(() => fig.fit());
+    figure.current = fig;
+    fig.fit();
+    resize.observe(ref.current);
+    onPress(fig.items, (id) => press.current(id));
+    return () => { resize.disconnect(); figure.current = null; ref.current?.replaceChildren(); };
+  }, [figure]);
+  useLayoutEffect(() => figure.current.show({ on: g.on, volts: now.v / g.v, magnet: (g.e / g.v) / (START.e / START.v) }));
+  return <svg ref={ref} className="mx-fig" role="group" preserveAspectRatio="xMidYMin meet" aria-label="Synchronous generator with its front cover off. Water turns a wheel, and the wheel turns a magnet inside a ring of coils. Two lamps, two fans and a capacitor on the bench can be switched on." />;
+}
+
+/** One phase as a circuit, and its values to type. */
+function Circuit({ g, now, onSet }) {
+  const box = useRef(null);
+  const [w, height] = useSize(box);
+  const small = w < 600, top = 64, low = height - 20, x0 = small ? 24 : 40, xr = w - (small ? 70 : 190), l = small ? 50 : 92, a = x0 + (xr - x0) * 0.27, b = x0 + (xr - x0) * 0.7, h = (top + low) / 2;
+  const FIELDS = [["e", "Voltage inside, V"], ["xs", "Reactance of the coils, Ω"], ["ra", "Resistance of the coils, Ω"], ["v", "Voltage it should give, V"]];
+  return (
+    <>
+      <div className="mx-circuit">
+        <svg ref={box} role="img" aria-label="Circuit of one phase: the voltage the magnet makes, resistance and reactance of the coils, and the load">
+          {w ? (
+            <>
+              <path d={`M${x0} ${h - 24}V${top}H${a - l / 2}${zig(l, 1, 0)}H${b - l / 2}${coil(l, 1, 0)}H${xr}V${h - 34}M${xr} ${h + 34}V${low}H${x0}V${h + 24}M${x0 - 11} ${h}q5.5 -12 11 0t11 0`} /><circle cx={x0} cy={h} r="24" />
+              <path className="is-load" d={`M${xr - 15} ${h - 34}h30v68h-30Z`} />
+              <text x={a} y={top - 24} textAnchor="middle">{small ? "Ra" : "Ra resistance"}</text><text x={a} y={top + 36} textAnchor="middle">{trim(g.ra, 3)} Ω</text>
+              <text x={b} y={top - 24} textAnchor="middle">{small ? "Xs" : "Xs reactance"}</text><text x={b} y={top + 36} textAnchor="middle">{trim(g.xs, 3)} Ω</text>
+              <text x={x0 + 32} y={h + 6}>{fix(g.e)} V</text>
+              <text className="is-load" x={small ? xr - 24 : xr + 28} y={h - 5} textAnchor={small ? "end" : "start"}>{fix(now.v)} V</text><text className="is-load" x={small ? xr - 24 : xr + 28} y={h + 18} textAnchor={small ? "end" : "start"}>{trim(now.amps)} A</text>
+            </>
+          ) : null}
+        </svg>
+      </div>
+      <div className="mx-fields">
+        {FIELDS.map(([key, name]) => <div key={key}><span aria-hidden="true">{name}</span><Typed className="is-field" label={name} value={g[key]} min={LIMITS[key][0]} max={LIMITS[key][1]} digits={key === "e" || key === "v" ? 2 : 4} onSet={(v) => onSet({ [key]: v })} /></div>)}
+      </div>
+    </>
+  );
+}
+
+/** The synchronous generator feeds what you switch on. Its state lives on this page only; Arc's model checks the numbers. */
+export default function GeneratorPlay({ stage, sent, onNavigate }) {
+  const calm = useCalm();
+  const figure = useRef(null), trace = useRef(null), floor = useRef(null), arrowTitle = useRef(null);
+  const [g, setG] = useState(() => (sent ? sentGenerator(sent) : START));
+  const [last, setLast] = useState(null);
+  const [off, setOff] = useState(null); // what was switched on before everything was let go: { on, own }
+  const load = total(g), now = solve(g), idle = Math.hypot(load.p, load.q) < 1e-9;
+  const sim = useRef({ angle: -0.5, pen: null, clock: 0, seen: true }).current;
+  const live = useRef({});
+  live.current = { g, now };
+
+  const server = useServer(question(g)), read = reader(server, true);
+  const change = (values) => { setLast(null); setG((old) => ({ ...old, ...values })); };
+  /** A load as a whole: what is switched on stays on, and the rest is the student's own. */
+  const setLoad = ({ p, q }) => { const items = total({ ...g, own: { p: 0, q: 0 } }); setOff(null); change({ own: { p: p - items.p, q: q - items.q } }); };
+  const press = (id) => {
+    const on = !g.on.includes(id), next = { ...g, on: LOADS.map((l) => l.id).filter((k) => (k === id ? on : g.on.includes(k))) };
+    setOff(null);
+    setLast({ name: LOADS.find((l) => l.id === id).name, on, by: solve(next).v - now.v });
+    setG(next);
+  };
+  const letGo = () => { if (idle && off) { change(off); setOff(null); } else { setOff({ on: g.on, own: g.own }); change({ on: [], own: { p: 0, q: 0 } }); } };
+
+  const turn = (dt) => {
+    const { g: q, now: s } = live.current, most = (q.e / q.xs) / 2.4; // the drawing's full scale
+    figure.current?.turn({ angle: sim.angle, ahead: (s.angle * Math.PI) / 180, amps: s.amps / most, water: (s.power / 3 + s.amps * s.amps * q.ra) / (q.v * most), volts: s.v / q.v, dt });
+  };
+  const record = (dt) => {
+    const share = live.current.now.v / live.current.g.v;
+    sim.pen ||= [[-TRACE_S, share]];
+    sim.clock += dt;
+    sim.pen.push([sim.clock, share]);
+    while (sim.pen.length > 1 && sim.pen[1][0] < sim.clock - TRACE_S) sim.pen.shift();
+    const skip = Math.max(1, Math.floor(sim.pen.length / 240));
+    trace.current?.setAttribute("d", sim.pen.filter((_, i) => i % skip === 0 || i === sim.pen.length - 1).map(([t, v], i) => `${i ? "L" : "M"}${(480 * (1 - Math.min(TRACE_S, sim.clock - t) / TRACE_S)).toFixed(1)} ${(58 - 36 * Math.min(1.5, v)).toFixed(1)}`).join(""));
+  };
+  useEffect(() => {
+    if (calm) return undefined;
+    const watch = new IntersectionObserver(([e]) => { sim.seen = e.isIntersecting; });
+    watch.observe(floor.current);
+    let before = performance.now();
+    let id = requestAnimationFrame(function tick(t) {
+      const dt = Math.min(0.05, Math.max(0, t - before) / 1000);
+      before = t;
+      if (!document.hidden) {
+        sim.angle = (sim.angle + (TURNS / SLOW) * dt) % TAU;
+        record(dt);
+        if (sim.seen) turn(dt);
+      }
+      id = requestAnimationFrame(tick);
+    });
+    return () => { cancelAnimationFrame(id); watch.disconnect(); };
+  }, [calm]);
+  useLayoutEffect(() => turn(0)); // also while motion is off
+
+  const shown = { v: read("voltage_v", now.v), amps: read("current_a", now.amps), power: read("power_w", now.power), angle: read("angle_deg", now.angle), reg: read("regulation_pct", now.regulation) };
+  const kilo = Math.abs(shown.power.value) >= 1000;
+  const METERS = [
+    ["Current", "A", trim(shown.amps.value), "In each of the three phases", shown.amps],
+    ["Power", kilo ? "kW" : "W", kilo ? trim(shown.power.value / 1000, 2) : fix(shown.power.value), "All three phases together. The water brings this, and the heat in the coils", shown.power],
+    ["Angle", "°", fix(shown.angle.value, 1), "The magnet runs this far ahead of the coils' field", shown.angle],
+    ["Regulation", "%", fix(shown.reg.value, 1), "How far the voltage jumps when all is switched off", shown.reg],
+  ];
+  // Everything switched off: the jump is that of the load that was there.
+  const loaded = idle && off ? solve({ ...g, ...off }) : now, ends = Math.max(g.e, loaded.v);
+  const step = g.v / 230, high = Math.max(2 * g.v, g.e), low = Math.min(0.4 * g.v, g.e);
+  const all = (offText, onText) => <button type="button" className="mx-btn is-white is-big" onClick={letGo} disabled={idle && !off}>{idle && off ? onText : offText}</button>;
+  const rated = Math.hypot(load.p, load.q);
+  const setRated = (i, pf, lead) => setLoad({ p: i * pf, q: (lead ? -1 : 1) * i * Math.sqrt(Math.max(0, 1 - pf * pf)) });
+
+  return (
+    <div className="mx">
+      {stage(server.online ? "" : "Arc is not answering. The generator still runs, but nothing is checked.")}
+      <section className="mx-floor" ref={floor} aria-label="Synchronous generator">
+        <div className="mx-machine"><Figure figure={figure} g={g} now={now} onSwitch={press} /></div>
+        <div className="mx-side">
+          <section className="mx-part is-first" aria-label="Feed them">
+            <p className="mx-speed"><b data-testid="mx-speed">{fix(shown.v.value)}</b><span>volts at the lamps <Mark status={shown.v.status} /></span></p>
+            <p className="mx-say" aria-live="polite">{sentence(g, now, last)}</p>
+            {calm ? null : <div className="mx-trace" aria-hidden="true"><svg viewBox="0 0 480 60" preserveAspectRatio="none"><path className="base" d="M0 22H480" /><path ref={trace} className="run" /></svg><span>Voltage, last {TRACE_S} seconds. The thin line is {trim(g.v)} V.</span></div>}
+            <div className="mx-ctl is-load">
+              <div className="mx-ctl-top"><span>Magnet makes</span><Typed label="Voltage the magnet makes" value={g.e} unit="V" min={LIMITS.e[0]} max={LIMITS.e[1]} digits={1} onSet={(e) => change({ e })} /></div>
+              <input className="mx-slider" type="range" aria-label="Voltage the magnet makes, slider" min={low} max={high} step={step} value={g.e} aria-valuetext={`${fix(g.e)} volts inside`} onChange={(ev) => change({ e: Number(ev.target.value) })} />
+            </div>
+            <div className="mx-go">
+              {all("All off", "Back on")}
+              <button type="button" className="mx-link" onClick={() => { arrowTitle.current.scrollIntoView({ behavior: calm ? "auto" : "smooth" }); arrowTitle.current.focus({ preventScroll: true }); }}>Drag the current ↓</button>
+            </div>
+            <p className="mx-slow">{calm ? "Motion is off." : `At 50 Hz this magnet turns 3000 times a minute. It is drawn ${SLOW} times slower.`} The voltage changes at once here. In a real one it takes a moment.</p>
+          </section>
+
+          <section className="mx-part" aria-labelledby="gen-h-arrow">
+            <h2 id="gen-h-arrow" ref={arrowTitle} tabIndex={-1}>Drag the current</h2>
+            <p className="mx-lead">A fan or a motor takes its current late, a capacitor takes it early. Pull the white knob down, then up, and watch what comes out.</p>
+            <div>
+              <GenArrows g={g} now={now} onLoad={setLoad} />
+              <p className="mx-say is-curve" aria-live="polite">{arrowSentence(g, now)}</p>
+              <div className="mx-ctl">
+                <div className="mx-ctl-top"><span>It takes, at {trim(g.v)} V</span><Typed label={`Current of the load at ${trim(g.v)} volts`} value={rated} unit="A" min={0} max={LIMITS.i[1]} digits={2} onSet={(i) => setRated(i, now.pf, load.q < 0)} /></div>
+                <input className="mx-slider" type="range" aria-label="Current of the load, slider" min="0" max={Math.max(g.v / 11.5, rated)} step={g.v / 2300} value={rated} aria-valuetext={`${trim(rated)} amps`} onChange={(ev) => setRated(Number(ev.target.value), now.pf, load.q < 0)} />
+              </div>
+              <div className="mx-pick">
+                <span>Power factor</span><Typed label="Power factor" value={now.pf} min={0} max={1} digits={3} onSet={(pf) => setRated(rated || g.v / 23, pf, load.q < 0)} />
+                <div className="mx-seg" role="group" aria-label="Kind of load">
+                  {[["lag", "Late"], ["lead", "Early"]].map(([id, name]) => <button key={id} type="button" aria-pressed={now.type === id} disabled={now.type === "unity"} onClick={() => setLoad({ p: load.p, q: Math.abs(load.q) * (id === "lead" ? -1 : 1) })}>{name}</button>)}
+                </div>
+              </div>
+            </div>
+            <div className="mx-acts"><button type="button" className="mx-btn is-line" onClick={() => { setOff(null); change(START); }}>Reset</button></div>
+          </section>
+
+          <section className="mx-part" aria-labelledby="gen-h-jump">
+            <h2 id="gen-h-jump">Let it all go</h2>
+            <p className="mx-lead">Switch everything off at once and the coils lose nothing any more. All the magnet makes stands at the terminals.</p>
+            <dl className="gen-jump">
+              <div><dt>With the load</dt><dd><i style={{ width: `${(100 * loaded.v) / ends}%` }} /><b>{fix(loaded.v)} V</b></dd></div>
+              <div className="is-hi"><dt>Switched off</dt><dd><i style={{ width: `${(100 * g.e) / ends}%` }} /><b>{fix(g.e)} V</b></dd></div>
+            </dl>
+            <p className="mx-hint">{loaded.amps < 1e-6 ? "Switch something on first." : `${loaded.regulation < 0 ? `It falls by ${fix(loaded.v - g.e)} V` : `It jumps up by ${fix(g.e - loaded.v)} V`}, which is ${trim(loaded.regulation)}% of ${fix(loaded.v)} V. Engineers call that the voltage regulation.`}</p>
+            <div className="mx-acts">{all("Switch everything off", "Switch it back on")}</div>
+          </section>
+
+          <section className="mx-part" aria-labelledby="gen-h-read">
+            <h2 id="gen-h-read">Meters</h2>
+            <dl className="mx-meters">
+              {METERS.map(([name, unit, value, what, { status: s, reason }]) => <div key={name}><dt>{name}</dt><dd className="value">{value} <small>{unit}</small></dd><dd className="what">{s === "unchecked" && reason ? reason : what}</dd><dd><Mark status={s} /></dd></div>)}
+            </dl>
+            <p className="mx-hint"><b>Verified</b> means two different methods agree: one adds up the arrows, the other uses the closed formula. Both treat the coils as one fixed reactance. In a real one the iron fills up, so its voltage changes a little less.</p>
+          </section>
+        </div>
+      </section>
+
+      <section className="mx-read" aria-labelledby="gen-h-circuit">
+        <h2 id="gen-h-circuit">Change the parts inside</h2>
+        <p>One of the three phases, as a circuit. Type a new value and the generator above changes. Nearly all of the loss in voltage comes from Xs.</p>
+        <Circuit g={g} now={now} onSet={change} />
+      </section>
+
+      <section className="mx-read is-more" aria-label="More">
+        <details><summary>Check a lab number</summary>
+          <Compare none="Switch something on, then compare." asks={[
+            { id: "v", button: "I measured voltage", lead: "With this load, one phase of my generator gave", unit: "V", digits: 1, calc: now.v, why: (mine) => `What would fit: a magnet that makes ${trim((g.e * mine) / now.v)} V inside instead of ${trim(g.e)}. Did you measure from line to line? That reads ${trim(now.v * Math.sqrt(3))} V.` },
+            { id: "e", button: "I measured with no load", lead: "With everything switched off, one phase gave", unit: "V", digits: 1, calc: g.e, why: (mine) => (idle ? "Check the strength of the magnet." : `With this load that would be a regulation of ${trim((100 * (mine - now.v)) / now.v)}%.`) },
+          ]} />
+        </details>
+        <details><summary>Why does a fan pull it down more than a lamp?</summary>
+          <div className="mx-two">
+            <p>The coils of the generator are a reactance, so what they lose is a quarter turn ahead of the current. A lamp&apos;s current is in step with the voltage. Its loss stands sideways and hardly shortens the arrow.</p>
+            <p>A fan&apos;s current is late. Its loss then points along the voltage and comes straight off it. A capacitor&apos;s current is early, and the loss turns into a gain.</p>
+          </div>
+          <div className="mx-maths">
+            <p><b>E = V + I (Ra + jXs)</b>The arrows, added up for one phase: {trim(g.e)} V inside, {trim(now.v)} V outside.</p>
+            <p><b>E² = (V cos φ + I Ra)² + (V sin φ ± I Xs)²</b>The closed formula. Plus is for a late current, minus for an early one.</p>
+            <p><b>(E − V) / V = {trim(now.regulation)}%</b>The voltage regulation.</p>
+            <p><b>P = 3 V I cos φ = {trim(now.power, 0)} W</b>This is what the water has to bring, besides the heat in the coils.</p>
+          </div>
+          <p className="mx-links">
+            <button type="button" className="mx-link" onClick={() => onNavigate?.({ view: "learn", tab: "explore", focus: "rubber-band" })}>Learn it by dragging</button>
+            <button type="button" className="mx-link" onClick={() => onNavigate?.({ view: "solve", focus: "practice-synchronous_regulation" })}>Practise a question</button>
+          </p>
+        </details>
+      </section>
+    </div>
+  );
+}

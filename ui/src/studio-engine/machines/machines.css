@@ -177,6 +177,11 @@
 .mx-fig .thing:hover .art { transform: translateY(-5px); transition: transform var(--bc-fast); }
 .mx-fig :is(.thing, .hanging):focus-visible .focus { stroke: var(--on); }
 .mx-fig .hanging text { fill: var(--bc-ink); font-weight: 700; letter-spacing: -.04em; }
+/* things that are switched on and off */
+.mx-fig .load { cursor: pointer; }
+.mx-fig .lever { fill: none; stroke: var(--m0); stroke-width: 6; stroke-linecap: round; transform: rotate(38deg); transform-origin: 0 30px; transition: transform var(--bc-fast); }
+.mx-fig .load.is-on .lever { transform: none; }
+.mx-fig .load:focus-visible .focus { stroke: var(--on); }
 
 /* phone: the motor on top and in sight, what you do below it */
 @container mx (max-width: 860px) {
