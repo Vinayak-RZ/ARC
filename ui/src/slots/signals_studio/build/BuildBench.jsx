@@ -164,6 +164,9 @@ function Bench({ running }) {
     if (result && result.score >= playing.need && !won[game]) setWon((w) => ({ ...w, [game]: true }));
   }, [result]);
 
+  // In a game the stage and the sound stay on the output being matched, whichever block is being changed.
+  const shownOut = (playing && blocks.find((b) => b.id === playing.probe)) || chosen;
+
   const shown = nodes.map((n) => {
     const b = blocks.find((m) => m.id === n.id);
     return b ? { ...n, ariaLabel: `${BLOCKS[b.type].name} block`, data: { type: b.type, params: b.params, y: out.get(b.id), from, span, top: Math.max(1, peakOf(out.get(b.id))), looped: looped.has(b.id) } } : n;
@@ -176,7 +179,7 @@ function Bench({ running }) {
         <div className="sb-games" role="group" aria-label="Games">
           <span>Try a game:</span>
           {Object.entries(GAMES).map(([id, g]) => <button key={id} type="button" className={game === id ? "is-on" : undefined} aria-pressed={game === id} onClick={() => (game === id ? setGame("") : play(id))}>{won[id] ? "★ " : ""}{g.name}</button>)}
-          {chosen ? <Listen y={out.get(chosen.id)} /> : null}
+          {shownOut ? <Listen y={out.get(shownOut.id)} /> : null}
           <small>Sound plays {SPEED} times faster than the graph, so you can hear it.</small>
         </div>
         {playing ? (
@@ -187,7 +190,7 @@ function Bench({ running }) {
             <div className="sb-bar-match" role="progressbar" aria-label="Match" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score}><i style={{ width: `${score}%` }} /></div>
           </div>
         ) : null}
-        {chosen ? <Stage y={out.get(chosen.id)} from={from} span={span} name={BLOCKS[chosen.type].name} target={playing && chosen.id === playing.probe ? target : null} shift={result?.shift || 0} /> : null}
+        {shownOut ? <Stage y={out.get(shownOut.id)} from={from} span={span} name={shownOut === chosen ? BLOCKS[chosen.type].name : "Output"} target={shownOut.id === playing?.probe ? target : null} shift={result?.shift || 0} /> : null}
       </div>
     <div className="sb">
       <nav className="sb-palette" aria-label="Blocks">

@@ -90,6 +90,12 @@ test("no game starts won, and each can be won", () => {
   }
 });
 
+test("two sines are not enough for the square", () => {
+  const g = GAMES.square;
+  const blocks = g.blocks.map((b) => (b.id === "b" ? { ...b, params: { ...b.params, f: 6, a: 0.45 } } : b));
+  assert.ok(match(run(blocks, g.wires).out.get(g.probe), g.target()).score < g.need);
+});
+
 test("a delayed copy still matches", () => {
   const y = GAMES.rescue.target();
   const late = y.map((_, i) => y[(i - 512 + y.length) % y.length]);

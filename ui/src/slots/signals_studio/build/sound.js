@@ -1,7 +1,7 @@
 import { RATE } from "./model.js";
 
 /** One second of signal is only a few hertz, too low to hear, so it is played this much faster. */
-export const SPEED = 40;
+export const SPEED = 100;
 
 /** Loops the signal through the speakers. `play` again with a new signal to change the sound. */
 export function player() {
@@ -23,13 +23,23 @@ export function player() {
       const next = ctx.createBufferSource();
       next.buffer = buffer;
       next.loop = true;
-      next.connect(volume);
+      // Fade from the old sound to the new over a few milliseconds, so that turning a slider does not click.
+      const fade = ctx.createGain();
+      const now = ctx.currentTime;
+      fade.gain.setValueAtTime(0, now);
+      fade.gain.linearRampToValueAtTime(1, now + 0.012);
+      next.connect(fade);
+      fade.connect(volume);
       next.start();
-      source?.stop();
-      source = next;
+      if (source) {
+        source.fade.gain.setValueAtTime(source.fade.gain.value, now);
+        source.fade.gain.linearRampToValueAtTime(0, now + 0.012);
+        source.node.stop(now + 0.02);
+      }
+      source = { node: next, fade };
     },
     close() {
-      source?.stop();
+      source?.node.stop();
       source = null;
       ctx.close();
     },

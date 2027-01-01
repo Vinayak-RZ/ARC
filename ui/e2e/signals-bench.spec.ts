@@ -37,6 +37,9 @@ test("a game is won by matching the dashed wave, and the signal can be heard", a
   await page.locator(".sb-block", { hasText: "Low-pass" }).click();
   await page.getByRole("slider", { name: /Cutoff/ }).fill("7");
   await expect(goal).toContainText("Done");
+  // Picking another block keeps the stage on the output being matched.
+  await page.locator(".sb-block", { hasText: "Noise" }).click();
+  await expect(page.getByRole("img", { name: /^Output against time/ })).toBeVisible();
   await page.getByRole("button", { name: /Listen/ }).click();
   await expect(page.getByRole("button", { name: /Listening/ })).toHaveAttribute("aria-pressed", "true");
 });

@@ -200,7 +200,7 @@ export const GAMES = {
     target: () => output("sine", { f: 4, a: 1, ph: 0 }, []),
   },
   square: {
-    name: "Make it square", need: 0.72, goal: "Add more sines until the output turns square. Each one must be a faster, smaller copy.",
+    name: "Make it square", need: 0.7, goal: "Add more sines until the output turns square. Each one must be a faster, smaller copy.",
     target: () => output("square", { f: 2, a: 1 }, []),
     probe: "m", span: 1,
     blocks: [block("a", "sine", 0, 0, { f: 2, a: 1.25 }), block("b", "sine", 0, 130, { f: 3, a: 0 }), block("c", "sine", 0, 260, { f: 4, a: 0 }), block("m", "add", 270, 130)],
