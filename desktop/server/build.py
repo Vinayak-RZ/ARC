@@ -56,6 +56,7 @@ def licence_files(folder: Path) -> list[Path]:
         if f.is_file()
         and LICENCE_FILE.match(f.name)
         and "node_modules" not in f.relative_to(folder).parts
+        and "LIBERATION" not in f.name  # pdf.js's GPL fonts, which ui/vite.config.js leaves out
     )
 
 

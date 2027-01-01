@@ -6,7 +6,7 @@ This page says what works, what is partly done and what is missing. The counts c
 
 ## In one paragraph
 
-Arc is a local workspace for undergraduate electrical engineering. It has a page in the browser (`electrical-engineer ui`, on `127.0.0.1:8765` only), a command line, and an MCP server for coding assistants. All three use the same engines and the same saved runs. You install it from a clone. There is no desktop installer and no PyPI release yet.
+Arc is a local workspace for undergraduate electrical engineering. It has a page in the browser (`electrical-engineer ui`, on `127.0.0.1:8765` only), a command line, and an MCP server for coding assistants. All three use the same engines and the same saved runs. You install it from a clone. A desktop app for Windows, Mac and Linux is built for every change (`desktop/`), but it is not released yet. PyPI has an old version.
 
 ## What works
 
@@ -47,7 +47,6 @@ Arc is a local workspace for undergraduate electrical engineering. It has a page
 
 ## Not built
 
-- A desktop app or installer
 - Workspaces as folders you choose. The page exists and is empty
 - Attaching a file to a problem
 - An assistant inside Arc, and any sign of whether an outside one is connected
