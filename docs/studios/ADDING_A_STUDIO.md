@@ -79,8 +79,8 @@ type come back as `ok: false` before the simulator runs.
 
 Give it a page with one entry in `ui/src/studio-engine/bench/fields.js`: names, units, ranges, starting values, the
 results to show, one sentence about them, and the matching lesson and practice question. The drawing goes in
-`bench/pictures.jsx`. Then add a card to `ui/src/studio-engine/catalog.js`. The machines, power, Smith chart, bridge,
-circuit study and meter pages are made this way. How they look: [`DESIGN.md`](../design/DESIGN.md) §6, Studios.
+`bench/pictures.jsx`. Then add a card to `ui/src/studio-engine/catalog.js`. The power, Smith chart, bridge,
+circuit study and meter pages are made this way, and three of the four machines. How they look: [`DESIGN.md`](../design/DESIGN.md) §6, Studios.
 
 ## Circuits
 
