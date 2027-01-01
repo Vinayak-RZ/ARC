@@ -135,6 +135,7 @@ export function IdmtLab() {
 
   return (
     <LabShell
+      subject="power"
       title="Protection & relays"
       controls={controls}
       readouts={

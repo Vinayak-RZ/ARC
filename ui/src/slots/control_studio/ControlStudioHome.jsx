@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { ControlStudio } from "./ControlStudio.jsx";
 import "../../explore/kit/explore.css";
+import { StudioStage } from "../../components/StudioStage.jsx";
 
 const ExploreLoop = lazy(() => import("../../explore/lessons/feedback-loop/index.jsx"));
 const MODES = [
@@ -20,12 +21,12 @@ export function ControlStudioHome(props) {
   }
   return (
     <div className="cx-pane">
-      <div className="cx-switch" style={{ flex: "none" }}>
+      <StudioStage subject="control" title="Control Studio">
         <div className="rv-segmented" role="group" aria-label="Control Studio view">
           {MODES.map((m) => <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => pick(m.id)}>{m.label}</button>)}
         </div>
-        <span>{MODES.find((m) => m.id === mode).note}</span>
-      </div>
+        <p className="st-note is-hint">{MODES.find((m) => m.id === mode).note}</p>
+      </StudioStage>
       {mode === "explore" ? <Suspense fallback={<div className="cx" />}><div className="cx"><ExploreLoop /></div></Suspense> : <ControlStudio {...props} />}
     </div>
   );

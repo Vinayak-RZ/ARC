@@ -1,0 +1,51 @@
+/* Inside a studio, Big colour: a short coloured stage, then a calm white working area (design-system/PATTERNS.md). */
+.st-stage { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 16px; padding: 6px clamp(16px, 2.4vw, 32px) 10px; background: var(--bg); color: var(--on); }
+.st-stage h1 { margin: 0; font-family: var(--bc-font); font-size: clamp(24px, 2.4vw, 32px); font-weight: 700; line-height: 1; letter-spacing: -0.045em; color: var(--on); }
+.st-stage :focus-visible { outline: 3px solid var(--on); outline-offset: 3px; }
+.st-note { margin: 0; font-size: 15px; font-weight: 550; }
+.st-stage .chip { min-height: 38px; padding: 0 16px; border: 2px solid color-mix(in srgb, var(--on) 46%, transparent); background: transparent; color: var(--on); font-weight: 650; cursor: pointer; }
+.st-stage .chip.is-pressed { background: var(--on); border-color: var(--on); color: var(--bg); }
+.st-stage .st-run { margin-left: auto; min-height: 44px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--bc-ink); color: #ffffff; font: 700 15px/1 var(--bc-font); cursor: pointer; }
+.st-stage .st-run:disabled { opacity: 0.55; cursor: default; }
+.studio-workspace-pane:has(> * > .st-stage), .studio-workspace-pane:has(> .st-stage) { min-height: 0; }
+
+/* The white working area takes its accent from the subject. Ink is mixed in where the stage colour is too light for text. */
+.studio-page[data-subject] { --st-ink: var(--bg); --ee-color-primary: var(--st-ink); --ee-color-primary-active: color-mix(in srgb, var(--st-ink) 78%, var(--bc-ink)); --ee-color-primary-ink: color-mix(in srgb, var(--st-ink) 82%, var(--bc-ink)); --ee-color-primary-tint: color-mix(in srgb, var(--st-ink) 11%, var(--bc-paper)); }
+.studio-page[data-subject="signals"] { --st-ink: color-mix(in srgb, var(--bg) 70%, var(--bc-ink)); }
+.studio-page[data-subject="power"] { --st-ink: var(--hi); }
+/* The second curve must not look like the first on red, orange or brown. */
+.studio-page:is([data-subject="control"], [data-subject="signals"], [data-subject="pe"], [data-subject="power"]) { --ee-color-copper: #285fc5; }
+:root[data-theme="dark"] .studio-page[data-subject] { --st-ink: color-mix(in srgb, var(--bg) 55%, #ffffff); --ee-color-primary-ink: color-mix(in srgb, var(--bg) 40%, #ffffff); --ee-color-primary-tint: color-mix(in srgb, var(--bg) 28%, #0f151e); --ee-color-copper: #7fb0ff; }
+
+/* Flat, square panels and one thick curve. */
+.studio-page[data-subject] :is(.card, .lab-controls fieldset, .se-waveform table) { border-radius: 0; box-shadow: none; }
+.studio-page[data-subject] .se-waveform-plot path[vector-effect="non-scaling-stroke"] { stroke-width: 3; }
+
+/* Controls that sit on the stage instead of in a toolbar of their own. */
+.st-stage .ss-toolbar { flex: 1 1 100%; padding: 0; border: 0; background: none; }
+.ss-studio .st-stage .ss-toolbar :is(.ss-tab, .ss-button, .ss-units button) { color: var(--on); background: transparent; border: 2px solid color-mix(in srgb, var(--on) 46%, transparent); border-radius: 999px; min-height: 36px; font-weight: 650; }
+.ss-studio .st-stage .ss-toolbar :is(.ss-tab.is-active, .ss-units button.is-active) { background: var(--bc-ink); border-color: var(--bc-ink); color: #ffffff; }
+.ss-studio .st-stage .ss-toolbar .ss-units { border: 0; background: none; gap: 4px; }
+.ss-studio .st-stage .ss-toolbar .ss-run { background: var(--bc-ink); border-color: var(--bc-ink); color: #ffffff; }
+.st-stage .ss-agent-note { color: var(--on); }
+
+/* Course lab readings are the big live numbers on the stage. */
+.st-stage .lab-readouts { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 0; }
+.st-stage .lab-readouts .card { min-width: 0; padding: 0; border: 0; background: none; color: var(--on); }
+.st-stage .lab-readouts .card * { color: var(--on); }
+.st-stage .lab-readouts .learn-code-label { margin: 0; font-size: 14px; font-weight: 550; letter-spacing: 0; text-transform: none; opacity: 1; }
+.st-stage .lab-readouts strong { font-size: clamp(22px, 2.6vw, 34px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.st-stage .lab-readouts .card:first-child strong { color: var(--hi); }
+
+/* Circuit Studio keeps its title and Run in the top bar: make them readable on the stage colour, and keep menus dark on white. */
+.product-shell.is-bc-bleed .app-topbar .cs-run-split { background: var(--bc-topbar-on) !important; }
+.product-shell.is-bc-bleed .app-topbar .cs-run-split, .product-shell.is-bc-bleed .app-topbar .cs-run-split * { color: var(--bc-topbar-bg) !important; }
+.product-shell.is-bc-bleed .app-topbar .cs-topbar-actions .cs-btn-primary, .product-shell.is-bc-bleed .app-topbar .cs-topbar-actions .cs-btn-primary * { background: var(--bc-topbar-on) !important; color: var(--bc-topbar-bg) !important; }
+.product-shell.is-bc-bleed .app-topbar .cs-menu button { color: var(--ee-color-ink) !important; }
+.product-shell.is-bc-bleed .app-topbar :is(.cs-doc-icon, .cs-doc-title-btn, .cs-doc-chevron, .cs-overflow-btn) { color: var(--bc-topbar-on) !important; }
+@media (max-width: 760px) { .st-stage { padding: 8px 12px 12px; gap: 8px 12px; } .st-note.is-hint { display: none; } .st-stage .st-run { margin-left: 0; } }
+.st-column { display: flex; flex-direction: column; }
+.st-column > :not(.st-stage) { flex: 1; min-height: 0; }
+.studio-labs .lab-shell { padding: 0; }
+.studio-labs .lab-shell-grid { padding: var(--ee-space-m) var(--ee-space-l) var(--ee-space-l); }
+.cx-pane > .st-stage { flex: none; }

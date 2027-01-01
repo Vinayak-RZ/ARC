@@ -10,6 +10,7 @@ import { FiltersView } from "./FiltersView.jsx";
 import { DiscreteView } from "./DiscreteView.jsx";
 import { LtiView } from "./LtiView.jsx";
 import "./signals-studio.css";
+import { StudioStage } from "../../components/StudioStage.jsx";
 import "../../studio-align.css";
 
 /** Views in tab order. */
@@ -73,8 +74,8 @@ export function SignalsStudio() {
 
   return (
     <div className="ss-studio" data-testid="signals-studio">
-      <header className="ss-toolbar">
-        <h2 className="ss-title visually-hidden">Signals Studio</h2>
+      <StudioStage subject="signals" title="Signals Studio">
+      <div className="ss-toolbar">
         <nav className="ss-tabs" role="tablist" aria-label="Signals views">
           {VIEWS.map((v) => (
             <button
@@ -111,7 +112,8 @@ export function SignalsStudio() {
         >
           {running ? "■ Stop" : "▶ Start"}
         </button>
-      </header>
+      </div>
+      </StudioStage>
       <SharedProvider value={studio.value}>
         <ViewProvider value={current.id}>
           <ClockContext.Provider value={running}>

@@ -84,6 +84,7 @@ export function ConverterLab() {
 
   return (
     <LabShell
+      subject="pe"
       title="DC–DC converters"
       controls={controls}
       readouts={

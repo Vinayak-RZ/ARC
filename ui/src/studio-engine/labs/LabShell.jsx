@@ -1,8 +1,9 @@
 import { useRef } from "react";
 import { useResizable } from "../../shell/useResizable.js";
 import { Splitter } from "../../shell/Splitter.jsx";
+import { StudioStage } from "../../components/StudioStage.jsx";
 
-export function LabShell({ title, controls, children, readouts, check, exampleId, onOpenExample }) {
+export function LabShell({ subject, title, controls, children, readouts, check, exampleId, onOpenExample }) {
   const gridRef = useRef(null);
   const controlsSplit = useResizable({
     key: "lab.controls", cssVar: "--lab-controls-w", axis: "x", defaultPx: 280, minPx: 220, maxPx: 560,
@@ -10,12 +11,13 @@ export function LabShell({ title, controls, children, readouts, check, exampleId
   });
   return (
     <div className="lab-shell">
-      <h2>{title}</h2>
+      <StudioStage subject={subject} title={title}>
+        {readouts ? <div className="lab-readouts">{readouts}</div> : null}
+      </StudioStage>
       <div className="lab-shell-grid" ref={gridRef}>
         <aside className="lab-controls">{controls}</aside>
         <div className="lab-main">
           {children}
-          {readouts ? <div className="lab-readouts">{readouts}</div> : null}
           {check ? <div className="lab-check">{check}</div> : null}
           {exampleId && onOpenExample ? (
             <button type="button" className="button-secondary" onClick={() => onOpenExample(exampleId)}>

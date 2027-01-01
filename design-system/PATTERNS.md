@@ -54,6 +54,8 @@ One studio is open with a working preview. The others are narrow strips you open
 
 The object is huge and its main reading is the largest text on the page. The first screen has one or two controls. Scrolling goes further: the curve behind it, more settings, the maths. Dense tools such as a circuit editor may use a white working area under a short coloured stage, since long careful work needs a calm surface. This last point has no mockup yet, so show a picture of it early.
 
+The app does this with `StudioStage` (`ui/src/components/StudioStage.jsx`): the subject colour behind the name and the switches, white below, and the same colour as the accent and main curve of the working area. Course labs put their readings on the stage as the big numbers.
+
 ## Subject page on the roadmap
 
 [Reference](references/pages/map/c.html#circuits) · [screenshot](references/shots/subject.jpg)
