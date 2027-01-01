@@ -1,0 +1,13 @@
+{
+ "about": "Answers of the Python model. tests/unit/test_machines_others.py keeps them true; transformer.test.js holds the page to them.",
+ "cases": [
+  {"set": {}, "want": {"p_in_w": 8554.442344045368, "p_out_w": 8000.0, "iron_w": 200.0, "copper_w": 354.4423440453686, "efficiency_pct": 93.51866174618257, "best_load_pct": 75.1176854453508, "r0_ohm": 264.5, "x0_ohm": 127.70180336530328, "req_ohm": 18.75, "xeq_ohm": 23.418742493993992}},
+  {"set": {"load_frac": 0}, "want": {"p_in_w": 200.0, "p_out_w": 0.0, "iron_w": 200.0, "copper_w": 0.0, "efficiency_pct": 0.0, "best_load_pct": 75.1176854453508, "r0_ohm": 264.5, "x0_ohm": 127.70180336530328, "req_ohm": 18.75, "xeq_ohm": 23.418742493993992}},
+  {"set": {"load_frac": 0.5, "pf": 1}, "want": {"p_in_w": 5288.610586011342, "p_out_w": 5000.0, "iron_w": 200.0, "copper_w": 88.61058601134215, "efficiency_pct": 94.54278999526393, "best_load_pct": 75.1176854453508, "r0_ohm": 264.5, "x0_ohm": 127.70180336530328, "req_ohm": 18.75, "xeq_ohm": 23.418742493993992}},
+  {"set": {"load_frac": 1.5}, "want": {"p_in_w": 12997.495274102079, "p_out_w": 12000.0, "iron_w": 200.0, "copper_w": 797.4952741020793, "efficiency_pct": 92.32548077097886, "best_load_pct": 75.1176854453508, "r0_ohm": 264.5, "x0_ohm": 127.70180336530328, "req_ohm": 18.75, "xeq_ohm": 23.418742493993992}},
+  {"set": {"load_frac": 0.75, "oc_p": 100, "sc_p": 150}, "want": {"p_in_w": 6199.68690926276, "p_out_w": 6000.0, "iron_w": 100.0, "copper_w": 99.68690926275991, "efficiency_pct": 96.7790807473775, "best_load_pct": 75.1176854453508, "r0_ohm": 529.0, "x0_ohm": 117.81766414306041, "req_ohm": 9.375, "xeq_ohm": 28.497532787944994}},
+  {"set": {"kva": 25, "v_hv": 11000, "load_frac": 0.3}, "want": {"p_in_w": 6208.716425619835, "p_out_w": 6000.0, "iron_w": 200.0, "copper_w": 8.716425619834713, "efficiency_pct": 96.63833212355163, "best_load_pct": 143.70339824327976, "r0_ohm": 264.5, "x0_ohm": 127.70180336530328, "req_ohm": 18.75, "xeq_ohm": 23.418742493993992}},
+  {"set": {"kva": 5, "v_hv": 400, "pf": 0.5, "sc_p": 470}, "want": {"p_in_w": 7289.84375, "p_out_w": 2500.0, "iron_w": 200.0, "copper_w": 4589.84375, "efficiency_pct": 34.294287857678704, "best_load_pct": 20.87449833771015, "r0_ohm": 264.5, "x0_ohm": 127.70180336530328, "req_ohm": 29.375, "xeq_ohm": 6.091746465505603}},
+  {"set": {"oc_p": 440, "pf": 0}, "want": {"p_in_w": 794.4423440453686, "p_out_w": 0.0, "iron_w": 440.0, "copper_w": 354.4423440453686, "efficiency_pct": 0.0, "best_load_pct": 111.4175330307877, "r0_ohm": 120.22727272727273, "x0_ohm": 394.2933200324631, "req_ohm": 18.75, "xeq_ohm": 23.418742493993992}}
+ ]
+}

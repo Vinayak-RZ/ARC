@@ -88,6 +88,7 @@ def machine_case(body: dict[str, Any]) -> dict[str, Any]:
             "ok": True,
             "tool": "machine-model",
             **nums,
+            "values": others.transformer_values(body, out),
             "figures": [
                 _wave(
                     loads,

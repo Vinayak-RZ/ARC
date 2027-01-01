@@ -1,4 +1,4 @@
-"""The DC motor and generator pages: every number twice, and the page's own model held to the same answers."""
+"""The DC motor, generator and transformer pages: every number twice, and the page's own model held to the same answers."""
 
 from __future__ import annotations
 
@@ -106,3 +106,47 @@ def test_a_wrong_generator_answer_is_not_verified() -> None:
     row = {"e_mag_V": 290.0, "e_re_V": 283.0, "e_im_V": 63.0, "regulation_percent": 26.0}
     at = others.synchronous_values(230, 10, 0.8, "lag", 8, 0.5, row)
     assert at["inside_v"]["status"] == at["regulation_pct"]["status"] == at["angle_deg"]["status"] == "unchecked"
+
+
+# --- the transformer -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("case", _reference("transformer"), ids=lambda c: json.dumps(c["set"]))
+def test_the_transformer_page_is_compared_with_these_answers(case: dict) -> None:
+    got = _values("transformer", **case["set"])
+    assert {k: v["status"] for k, v in got.items() if v["status"] != "verified"} == {}
+    assert {k: v["value"] for k, v in got.items()} == pytest.approx(case["want"], rel=1e-9, abs=1e-9)
+
+
+def test_transformer_reference_case_from_the_plan() -> None:
+    at = {k: v["value"] for k, v in _values("transformer").items()}
+    assert at["efficiency_pct"] == pytest.approx(93.52, abs=0.005) and at["copper_w"] == pytest.approx(354.4, abs=0.05)
+    assert (at["r0_ohm"], at["req_ohm"]) == (pytest.approx(264.5), pytest.approx(18.75))
+    assert at["x0_ohm"] == pytest.approx(127.7, abs=0.05) and at["xeq_ohm"] == pytest.approx(23.42, abs=0.005)
+
+
+def test_fifty_random_transformers_agree_both_ways() -> None:
+    rng = random.Random(2027)
+    for _ in range(50):
+        oc_v, oc_i, sc_v, sc_i = rng.uniform(100, 500), rng.uniform(0.2, 10), rng.uniform(10, 500), rng.uniform(1, 50)
+        params = {
+            "kva": rng.uniform(1, 500), "v_hv": rng.uniform(400, 33000), "oc_v": oc_v, "oc_i": oc_i, "oc_p": rng.uniform(0.05, 0.95) * oc_v * oc_i,
+            "sc_v": sc_v, "sc_i": sc_i, "sc_p": rng.uniform(0.05, 0.95) * sc_v * sc_i, "load_frac": rng.uniform(0, 1.5), "pf": rng.uniform(0.1, 1),
+        }
+        bad = {k: x for k, x in _values("transformer", **params).items() if x["status"] != "verified"}
+        assert not bad, (params, bad)
+
+
+def test_impossible_test_readings_are_not_verified() -> None:
+    at = _values("transformer", oc_p=500)  # 230 V and 2 A cannot be more than 460 W
+    assert {v["status"] for v in at.values()} == {"unchecked"}
+    assert "No transformer can give these test readings" in at["efficiency_pct"]["reason"]
+
+
+def test_a_wrong_transformer_answer_is_not_verified() -> None:
+    from electrical_engineer.engines.solvers.machines import transformer_oc_sc
+
+    row = transformer_oc_sc(10, 230, 2300, 230, 2, 200, 120, 4, 300)
+    at = others.transformer_values({}, {**row, "pcu_w": row["pcu_w"] * 1.01, "x_max_efficiency": 0.76})
+    assert at["copper_w"]["status"] == at["p_in_w"]["status"] == at["best_load_pct"]["status"] == "unchecked"
+    assert at["iron_w"]["status"] == "verified"

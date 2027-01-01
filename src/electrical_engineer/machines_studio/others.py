@@ -1,10 +1,11 @@
-"""The DC motor and the synchronous generator, each number worked out twice. The ``machine`` simulator hands these ``values`` to the page.
+"""The DC motor, the synchronous generator and the transformer, each number worked out twice. The ``machine`` simulator hands these ``values`` to the page.
 
 The same rule as for the induction motor: a number is verified only when a second, different method agrees.
 """
 
 from __future__ import annotations
 
+import cmath
 import math
 from typing import Any
 
@@ -89,3 +90,51 @@ def synchronous_values(
         "angle_deg": value(math.degrees(math.atan2(row["e_im_V"], row["e_re_V"])), math.degrees(delta2), "°"),
         "power_w": value(3 * v * i * math.cos(phi), power2, "W", why="Without a reactance there is no angle to work the power out from."),
     }
+
+
+def transformer_values(body: dict[str, Any], out: dict[str, float]) -> Values:
+    """A transformer from its two tests. ``out`` adds up the losses (``transformer_oc_sc``).
+
+    The second method turns the test readings into a circuit of complex impedances, puts the load on it, and
+    measures what goes in and what comes out. The best load is then found by search, not from a formula.
+    """
+    read = lambda key, usual: float(body.get(key, usual))
+    oc_v, oc_i, oc_p = read("oc_v", 230), read("oc_i", 2), read("oc_p", 200)
+    sc_v, sc_i, sc_p = read("sc_v", 120), read("sc_i", 4), read("sc_p", 300)
+    watts, v, pf, x = read("kva", 10) * 1000, read("v_hv", 2300), read("pf", 0.8), read("load_frac", 1)
+    why = ""
+    if oc_p > oc_v * oc_i or sc_p > sc_v * sc_i:
+        why = "No transformer can give these test readings: the watts are more than volts times amps."
+    elif not 0 <= pf <= 1 or x < 0:
+        why = "The second method needs a power factor from 0 to 1, and a load."
+    second: dict[str, float | None] = {}
+    if not why:
+        y0 = cmath.rect(oc_i / oc_v, -math.acos(oc_p / (oc_v * oc_i)))
+        z = cmath.rect(sc_v / sc_i, math.acos(sc_p / (sc_v * sc_i)))
+        phi = math.acos(pf)
+
+        def through(load: float) -> tuple[float, float]:
+            """(watts in, watts out) with this share of the rated load on the high-voltage side."""
+            amps = cmath.rect(load * watts / v, -phi)
+            return ((v + amps * z) * amps.conjugate()).real + oc_v**2 * y0.real, (v * amps.conjugate()).real
+
+        p_in, p_out = through(x)
+        # Lost for each unit of load: lowest at the best load. Golden-section search on ln(load).
+        lost = lambda u: (oc_v**2 * y0.real) / math.exp(u) + (abs(watts / v) ** 2 * z.real) * math.exp(u)
+        g, lo, hi = (math.sqrt(5) - 1) / 2, -15.0, 15.0
+        for _ in range(90):
+            a, b = hi - g * (hi - lo), lo + g * (hi - lo)
+            lo, hi = (lo, b) if lost(a) < lost(b) else (a, hi)
+        second = {
+            "p_in_w": p_in, "p_out_w": p_out, "iron_w": through(0.0)[0], "copper_w": p_in - p_out - through(0.0)[0],
+            "efficiency_pct": 100 * p_out / p_in, "best_load_pct": 100 * math.exp((lo + hi) / 2),
+            "r0_ohm": 1 / y0.real, "x0_ohm": -1 / y0.imag if y0.imag else None, "req_ohm": z.real, "xeq_ohm": z.imag,
+        }  # fmt: skip
+    given = x * watts * pf
+    main = {
+        "p_in_w": given + out["p0_w"] + out["pcu_w"], "p_out_w": given, "iron_w": out["p0_w"], "copper_w": out["pcu_w"],
+        "efficiency_pct": out["eta_percent"], "best_load_pct": 100 * out["x_max_efficiency"],
+        "r0_ohm": out["r0_ohm"], "x0_ohm": out["x0_ohm"] if math.isfinite(out["x0_ohm"]) else None, "req_ohm": out["req_ohm"], "xeq_ohm": out["xeq_ohm"],
+    }  # fmt: skip
+    unit = {"efficiency_pct": "%", "best_load_pct": "%", "r0_ohm": "Ω", "x0_ohm": "Ω", "req_ohm": "Ω", "xeq_ohm": "Ω"}
+    return {key: value(m, second.get(key), unit.get(key, "W"), why=why) for key, m in main.items()}
