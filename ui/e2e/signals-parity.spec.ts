@@ -75,7 +75,7 @@ test("browser and server readouts agree on every example", async ({ page, reques
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await request.post(`${BASE}/api/signals/reset`, { data: {} });
-  await page.goto(`${BASE}/?view=studio&tab=signals`);
+  await page.goto(`${BASE}/?view=studio&tab=signals&sv=convolution`);
   await expect(page.getByTestId("signals-studio")).toBeVisible({ timeout: 60_000 });
 
   const problems: string[] = [];
