@@ -27,6 +27,7 @@ test("dragging a block in adds exactly one, and so does clicking it", async ({ p
 test("a deleted block and its wires stay deleted, and its id is not reused", async ({ page }) => {
   await open(page);
   const wires = page.locator(".react-flow__edge");
+  await expect(wires).toHaveCount(5); // wires are drawn a moment after the blocks
   const before = await wires.count();
   const pid = nodes(page).filter({ hasText: "PID" });
   const gone = await pid.getAttribute("data-id");

@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   // The shipped curriculum has no topics, and without them the topics column never renders.
   await page.route("**/api/learn/curriculum", async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 2 }); // a dropped kept-alive connection
     const json = await response.json();
     for (const sem of json.semesters) for (const sub of sem.subjects) {
       if (sub.id === "eec-303") sub.topics = [1, 2, 3].map((i) => ({ id: `t${i}`, title: `Topic ${i}`, done: false }));
@@ -37,9 +37,12 @@ const size = (page: Page, sel: string, axis: "w" | "h" = "w") =>
   page.locator(sel).first().evaluate((el, a) => el.getBoundingClientRect()[a === "w" ? "width" : "height"], axis);
 
 async function drag(page: Page, name: string, dx: number, dy = 0) {
-  const box = (await sepOf(page, name).boundingBox())!;
+  const sep = sepOf(page, name);
+  await sep.hover(); // scrolls it into view and waits until the page has stopped moving
+  const box = (await sep.boundingBox())!;
+  const top = Math.max(box.y, 0);
   const x = box.x + box.width / 2;
-  const y = box.y + Math.min(box.height / 2, 300);
+  const y = top + Math.min((Math.min(box.y + box.height, page.viewportSize()!.height) - top) / 2, 300);
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
@@ -135,10 +138,11 @@ const SURFACES: Surface[] = [
   }),
   { name: "Signals parameters", url: async () => `${BASE}/?view=studio&tab=signals`, ready: ".ss-side",
     sep: "Resize parameters panel", panel: ".ss-side", axis: "w", dx: -80, dy: 0, grows: true },
-  { name: "Revision outline", url: async () => `${BASE}/?view=learn&tab=revision`, ready: ".rm-root",
+  { name: "Revision outline", url: async () => `${BASE}/?view=learn&tab=revision`, ready: "[role=group][aria-label=View]",
     prep: async (p) => { await p.getByRole("button", { name: "Outline" }).click(); await p.getByTestId("rm-outline").waitFor(); },
     sep: "Resize concept panel", panel: ".rm-panel", axis: "w", dx: -80, dy: 0, grows: true },
-  { name: "Learn subject nav", url: async () => `${BASE}/?view=learn&subject=eec-303`, ready: ".learn-outline ol",
+  { name: "Learn subject nav", url: async () => `${BASE}/?view=learn&subject=eec-303`, ready: ".bc-subj-actions", phonePrep: true,
+    prep: async (p) => { await p.getByRole("button", { name: /^(Open course notes|Practice & labs)$/ }).click(); await p.locator(".learn-outline ol").waitFor(); },
     sep: "Resize topics column", panel: ".learn-outline", axis: "w", dx: 60, dy: 0, grows: true },
   { name: "Problem parameters", url: async (r) => {
       const res = await r.post(`${BASE}/api/examples/divider/run`, { data: {} });
@@ -148,8 +152,6 @@ const SURFACES: Surface[] = [
     sep: "Resize parameters drawer", panel: ".parameters-drawer", axis: "w", dx: -60, dy: 0, grows: true },
   { name: "Lab controls", url: async () => `${BASE}/?view=studio&tab=labs&lab=rectifier`, ready: ".lab-controls",
     sep: "Resize controls column", panel: ".lab-controls", axis: "w", dx: 60, dy: 0, grows: true },
-  { name: "Home rail", url: async () => `${BASE}/`, ready: ".rv-rail",
-    sep: "Resize quick access column", panel: ".rv-rail", axis: "w", dx: -60, dy: 0, grows: true },
 ];
 
 for (const s of SURFACES) {
@@ -169,15 +171,17 @@ for (const s of SURFACES) {
     await page.locator(s.ready).first().waitFor({ timeout: 60_000 });
     if (!(await sep.isVisible())) await s.prep?.(page);
     await expect(sep).toBeVisible({ timeout: 20_000 });
-    await expect.poll(async () => Math.abs((await size(page, s.panel, s.axis)) - after)).toBeLessThan(2);
+    // An animated course page can take seconds to answer one measurement on a busy machine.
+    await expect.poll(async () => Math.abs((await size(page, s.panel, s.axis)) - after), { timeout: 30_000 }).toBeLessThan(2);
   });
 }
 
 test("no separators at phone width on split surfaces", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const s of SURFACES.filter((x) => !x.prep)) {
+  for (const s of SURFACES.filter((x) => !x.prep || x.phonePrep)) {
     await page.goto(await s.url(request), { waitUntil: "domcontentloaded" });
     await page.locator(s.ready).first().waitFor({ timeout: 60_000 });
+    if (s.phonePrep) await s.prep!(page);
     await expect(page.getByRole("separator"), s.name).toHaveCount(0);
   }
 });

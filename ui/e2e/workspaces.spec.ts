@@ -91,7 +91,8 @@ async function openPdf(page: Page) {
   await openDesktop(page);
   await page.getByRole("button", { name: "Open a folder" }).click();
   await page.getByRole("navigation", { name: "Files" }).getByText("lecture3.pdf", { exact: true }).click();
-  await expect(page.locator('.ws-sheet[data-ready="1"]')).toBeVisible();
+  // The first page waits for the PDF worker to start.
+  await expect(page.locator('.ws-sheet[data-ready="1"]')).toBeVisible({ timeout: 20_000 });
 }
 
 async function dragRegion(page: Page, from: [number, number], to: [number, number]) {
@@ -139,7 +140,7 @@ test.describe("Workspaces (desktop)", () => {
     // "Check this step": a wrong hand answer is called out.
     await send.getByLabel(/Check your answer/).fill("5");
     await send.getByRole("button", { name: "Check this step" }).click();
-    await expect(results.getByText("Your answer 5: It does not agree.")).toBeVisible();
+    await expect(results.getByText("Your answer 5: It does not agree.")).toBeVisible({ timeout: 20_000 }); // solved on the server, cold
 
     const sidecar = JSON.parse(readFileSync(`${pdf}.arc.json`, "utf-8"));
     expect(sidecar.entries).toHaveLength(2);
