@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { merge3 } from "./merge3.js";
+import { holdEdit, merge3 } from "./merge3.js";
 import { mergeMeasured, withoutStates } from "./utils.js";
 
 const base = {
@@ -58,4 +58,22 @@ test("repainting leaves a state where the student is dragging it", () => {
     { id: "S1", position: { x: 1, y: 1 }, dragging: false, measured: { width: 84 } },
   ];
   assert.deepEqual(mergeMeasured(prev, next).map((n) => n.position.x), [70, 9]);
+});
+
+test("an edit still waiting when another example opens is saved to its own session", () => {
+  let onScreen = base;
+  const next = copy(base);
+  next.fsm.states.push({ id: "S2", label: "S2", x: 120 });
+  const edit = holdEdit(() => merge3(base, next, onScreen), base);
+  const stored = copy(base);
+  stored.fsm.states[0].label = "Idle"; // saved after this edit was made
+  onScreen = { fsm: { states: [{ id: "NSG", label: "NSG", x: 0 }], transitions: [] }, combinational: { minterms: [] } };
+
+  const out = edit(false, stored);
+  assert.deepEqual(out.fsm.states.map((s) => s.label), ["Idle", "S1", "S2"]);
+  assert.deepEqual(out.fsm.transitions, base.fsm.transitions);
+  assert.deepEqual(out.combinational, base.combinational);
+
+  onScreen = stored;
+  assert.deepEqual(edit(true, stored), out); // the session is still open: what is on screen counts
 });

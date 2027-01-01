@@ -24,7 +24,7 @@ import { StateTable } from "./fsm/StateTable.jsx";
 import { useDesign } from "./fsm/useDesign.js";
 import { FsmSlack } from "./fsm/FsmSlack.jsx";
 import { FSM_TIMING_DEFAULT, useFsmTiming } from "./fsm/useFsmTiming.js";
-import { merge3 } from "./merge3.js";
+import { holdEdit, merge3 } from "./merge3.js";
 import { LogicView } from "./logic/LogicView.jsx";
 import { SeqView } from "./seq/SeqView.jsx";
 import { normSeq } from "./seq/seqModel.js";
@@ -169,11 +169,11 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     };
   }, []);
 
-  /** Take in what an agent or another tab saved, keeping what this page has not saved yet. */
+  /** Take in what an agent or another tab saved, keeping what this page has not saved yet. Gives the server's diagram. */
   const catchUp = useCallback(async (sid) => {
     const p = await sessionApi.get(sid);
     const was = savedRef.current;
-    if (sid !== sessionIdRef.current || p.revision <= was.revision) return;
+    if (sid !== sessionIdRef.current || p.revision <= was.revision) return p.diagram;
     const diagram = merge3(was.diagram, diagramRef.current, p.diagram);
     agree(p);
     diagramRef.current = diagram;
@@ -183,16 +183,18 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     setSeq(seqRef.current);
     // The results on screen are still the ones from before this edit.
     setSession((cur) => ({ ...p, diagram, last_sim: cur?.last_sim, last_sim_revision: cur?.last_sim_revision }));
+    return p.diagram;
   }, [agree]);
 
   /** Save what make() gives once earlier saves are done. It looks for a newer copy first, so as not to write over it. */
   const save = useCallback((make, op, target, onError) => {
     const sid = sessionIdRef.current;
     if (!sid) return;
+    const edit = holdEdit(make, savedRef.current.diagram);
     putChain.current = putChain.current
       .then(() => catchUp(sid))
-      .then(() => {
-        const diagram = make();
+      .then((stored) => {
+        const diagram = edit(sid === sessionIdRef.current, stored);
         return fetch(`/api/digital-studio/sessions/${sid}/diagram`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },

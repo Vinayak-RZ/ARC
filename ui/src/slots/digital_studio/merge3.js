@@ -25,3 +25,13 @@ export function merge3(base, mine, theirs) {
   }
   return Array.isArray(mine) ? [...out.values()] : Object.fromEntries(out);
 }
+
+/**
+ * An edit waiting its turn to be saved. make() builds the diagram from what is on screen; `base` is what was last saved.
+ * If another session has come on screen by then, make() would read that one, so the edit as it was made
+ * goes on top of the edited session's own stored copy instead.
+ */
+export function holdEdit(make, base) {
+  const asEdited = make();
+  return (stillOpen, stored) => (stillOpen ? make() : merge3(base, asEdited, stored));
+}
