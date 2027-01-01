@@ -22,7 +22,7 @@ link, run the hosted server (`ui_server/hosted.py`) from the `Dockerfile`.
 A serverless platform does not fit: it has no lasting disk and may run many copies.
 
 ```bash
-docker build -t arc .
+docker build -t arc --build-arg VITE_PUBLIC_URL=https://arc.example.org .
 docker run -p 8080:8080 -v arc-data:/data -e ARC_HOSTS=arc.example.org arc
 ```
 

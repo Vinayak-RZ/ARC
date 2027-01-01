@@ -4,6 +4,8 @@ WORKDIR /ui
 COPY ui/package.json ui/package-lock.json ./
 RUN npm ci
 COPY ui/ ./
+# The public address, for links students share.
+ARG VITE_PUBLIC_URL
 RUN npm run build
 
 FROM ubuntu:24.04
