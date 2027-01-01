@@ -277,11 +277,14 @@ export function stateCodes(stateIds, kind = "binary") {
   return out;
 }
 
-/** New node objects keep the size React Flow already measured, so repainting never blanks them for a frame. */
+/** New node objects keep the size React Flow already measured, so repainting never blanks them for a frame,
+ *  and a node being dragged stays under the pointer. */
 export function mergeMeasured(prev, next) {
   const by = new Map((prev || []).map((n) => [n.id, n]));
   return next.map((n) => {
     const p = by.get(n.id);
-    return p && p.measured ? { ...n, measured: p.measured, width: p.width, height: p.height } : n;
+    if (!p?.measured) return n;
+    const held = p.dragging ? { position: p.position, dragging: true } : null;
+    return { ...n, measured: p.measured, width: p.width, height: p.height, ...held };
   });
 }
