@@ -29,6 +29,9 @@ REASONS = frozenset(
         "note_needs_work",
         "remove_concept",
         "add_edge",
+        "wrong_note",
+        "unnecessary",
+        "should_be_needs",
         "other",
     }
 )

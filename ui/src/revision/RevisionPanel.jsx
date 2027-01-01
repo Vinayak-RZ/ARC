@@ -57,7 +57,7 @@ function FeedbackForm({ index, concept, edge, onDone }) {
         setState({ busy: false, error: "Pick a concept from the list", sent: false });
         return;
       }
-      Object.assign(body, { kind: "missing_prereq", from: hit.id, to: concept.id });
+      Object.assign(body, { kind: "missing_prereq", from: hit.id, to: concept.id, reason: "add_edge" });
     } else {
       Object.assign(body, { kind: "wrong_note", concept: concept.id, reason });
     }
