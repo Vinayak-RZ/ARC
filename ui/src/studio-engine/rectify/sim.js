@@ -78,6 +78,8 @@ export function solve(p) {
         source = i;
       }
       if (record) out.push({ deg, legs: v, vo, io: p.filter === "cap" ? vo / p.r : i, source, on, up: up.k, down: down ? down.k : null });
+      // Behind a coil the load sees the current through its resistance, not the voltage the devices put out.
+      if (record) out[n].load = p.filter === "coil" ? i * p.r : vo;
     }
     return out;
   };
@@ -90,7 +92,7 @@ export function solve(p) {
   let sum = 0, amps = 0, lo = Infinity, hi = -Infinity, carrying = 0;
   for (const s of samples) {
     sum += s.vo; amps += s.io; carrying += s.on ? 1 : 0;
-    lo = Math.min(lo, s.vo); hi = Math.max(hi, s.vo);
+    lo = Math.min(lo, s.load); hi = Math.max(hi, s.load);
   }
   const mean = sum / STEPS;
   return { samples, mean, current: amps / STEPS, ripple: hi - lo, stops: carrying < STEPS - 2 };

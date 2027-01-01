@@ -11,6 +11,13 @@ test("the firing angle chops the output, and the formula agrees", async ({ page 
   await expect(page.locator(".cp-check")).toContainText("the circuit agrees");
   await page.getByLabel("Firing angle", { exact: true }).fill("90");
   await expect(out).toHaveText("104 V");
+  await page.getByLabel("Firing angle", { exact: true }).fill("0");
+  const ripple = page.locator(".cp-read div", { hasText: "Ripple" }).locator("dd");
+  const bare = parseFloat(await ripple.innerText());
+  await page.getByRole("button", { name: "Coil", exact: true }).click();
+  await expect.poll(async () => parseFloat(await ripple.innerText())).toBeLessThan(bare / 2);
+  await expect(page.locator(".cp-check")).toContainText("evens out");
+  await page.getByRole("button", { name: "Nothing" }).click();
   await page.getByRole("button", { name: "3-phase bridge" }).click();
   await page.getByLabel("Firing angle", { exact: true }).fill("0");
   await expect(out).toHaveText("311 V");
