@@ -32,7 +32,7 @@ test("a line that cannot carry the load says so", async ({ page }) => {
 });
 
 test("the dot on the Smith chart can be dragged to a match", async ({ page }) => {
-  await page.goto(`${BASE}/?view=studio&tab=smith`);
+  await page.goto(`${BASE}/?view=studio&tab=smith&pm=chart`);
   const box = (await page.locator(".bn-smith").boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.42);
   await page.mouse.down();
@@ -45,7 +45,7 @@ test("the dot on the Smith chart can be dragged to a match", async ({ page }) =>
 for (const tab of TABS) {
   test(`${tab}: every study shows results, fits a phone and passes the accessibility scan`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${BASE}/?view=studio&tab=${tab}`);
+    await page.goto(`${BASE}/?view=studio&tab=${tab}${tab === "smith" ? "&pm=chart" : ""}`);
     await expect(page.locator(".bn-tell dd").first()).toBeVisible();
     const kinds = page.locator(".bn-kinds button");
     for (let i = 0; i < Math.max(1, await kinds.count()); i += 1) {

@@ -56,7 +56,7 @@ export function useAnswer(studio, kindId, body) {
 }
 
 /** A small studio: values on the left, what they lead to on the right. `studio` is a key of BENCH. */
-export function Bench({ studio, onNavigate }) {
+export function Bench({ studio, onNavigate, extra }) {
   const { title, kinds } = BENCH[studio];
   const ids = Object.keys(kinds);
   const [first] = useState(() => opening(studio, useLayout.getState().studioPrefill));
@@ -78,6 +78,7 @@ export function Bench({ studio, onNavigate }) {
     <div className="bn">
       <div className="bn-bc-header" data-subject={subjectKey}>
         <h1>{title}</h1>
+        {extra}
         {ids.length > 1 ? (
           <div className="bn-kinds" role="group" aria-label="What to study">
             {ids.map((k) => <button key={k} type="button" className={k === kindId ? "chip is-pressed" : "chip"} aria-pressed={k === kindId} onClick={() => { setProblem(""); setKindId(k); }}>{kinds[k].name}</button>)}
