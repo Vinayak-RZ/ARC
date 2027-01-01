@@ -172,3 +172,50 @@ export const EXPERIMENTS = {
     wires: [wire("s", "h"), wire("h", "f")],
   },
 };
+
+/**
+ * How alike two seconds of signal are, from 0 to 1, allowing for delay: a filter that only makes a tone
+ * late has not spoiled it. `shift` is the delay (in samples) that lines the target up with the output.
+ */
+export function match(y, target, every = 8) {
+  const n = RATE / every;
+  let yy = 0, tt = 0;
+  for (let i = 0; i < n; i += 1) { yy += y[i * every] ** 2; tt += target[i * every] ** 2; }
+  let best = -Infinity, lag = 0;
+  for (let l = 0; l < n; l += 1) {
+    let dot = 0;
+    for (let i = 0; i < n; i += 1) dot += y[((i + l) % n) * every] * target[i * every];
+    if (dot > best) { best = dot; lag = l; }
+  }
+  const error = Math.sqrt(Math.max(0, yy + tt - 2 * best) / n);
+  const size = Math.sqrt(tt / n) || 1;
+  return { score: Math.max(0, 1 - error / size), shift: lag * every };
+}
+
+/** Games: make the chosen output look like the target. `need` is the match that wins. */
+export const GAMES = {
+  rescue: {
+    ...EXPERIMENTS.noisy,
+    name: "Rescue the tone", need: 0.85, goal: "A 4 Hz tone is buried in noise. Filter it until it matches the dashed wave.",
+    target: () => output("sine", { f: 4, a: 1, ph: 0 }, []),
+  },
+  square: {
+    name: "Make it square", need: 0.72, goal: "Add more sines until the output turns square. Each one must be a faster, smaller copy.",
+    target: () => output("square", { f: 2, a: 1 }, []),
+    probe: "m", span: 1,
+    blocks: [block("a", "sine", 0, 0, { f: 2, a: 1.25 }), block("b", "sine", 0, 130, { f: 3, a: 0 }), block("c", "sine", 0, 260, { f: 4, a: 0 }), block("m", "add", 270, 130)],
+    wires: [wire("a", "m", 0), wire("b", "m", 1), wire("c", "m", 2)],
+  },
+  chord: {
+    name: "Copy the mystery chord", need: 0.92, goal: "Two tones make the dashed wave. Find both. The bars show which frequencies to hunt.",
+    target: () => fill((t) => Math.sin(TAU * 3 * t) + 0.5 * Math.sin(TAU * 11 * t)),
+    probe: "m", span: 1,
+    blocks: [block("a", "sine", 0, 0, { f: 6, a: 1 }), block("b", "sine", 0, 150, { f: 8, a: 1 }), block("m", "add", 270, 70)],
+    wires: [wire("a", "m", 0), wire("b", "m", 1)],
+  },
+  alias: {
+    ...EXPERIMENTS.alias,
+    name: "Catch the real tone", need: 0.85, goal: "The output should be a 13 Hz tone, but sampling turned it into something else. Fix it.",
+    target: () => output("sine", { f: 13, a: 1, ph: 0 }, []),
+  },
+};

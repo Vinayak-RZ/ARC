@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BLOCKS, EXPERIMENTS, RATE, run, spectrum, startsOf } from "./model.js";
+import { BLOCKS, EXPERIMENTS, GAMES, match, RATE, run, spectrum, startsOf } from "./model.js";
 
 const block = (id, type, params = {}) => ({ id, type, params: { ...startsOf(type), ...params } });
 const lines = (y) => spectrum(y).map((v, f) => [f, v]).filter(([, v]) => v > 0.05).map(([f]) => f);
@@ -73,4 +73,25 @@ test("every experiment is wired to blocks and inputs that exist", () => {
     assert.equal(run(e.blocks, e.wires).looped.size, 0, id);
     for (const b of e.blocks) for (const [key, , min, max] of BLOCKS[b.type].params) assert.ok(b.params[key] >= min && b.params[key] <= max, `${id} ${b.id} ${key}`);
   }
+});
+
+test("no game starts won, and each can be won", () => {
+  const set = (g, changes) => g.blocks.map((b) => ({ ...b, params: { ...b.params, ...changes[b.id] } }));
+  const wins = {
+    rescue: { f: { fc: 7 } },
+    square: { b: { f: 6, a: 0.4 }, c: { f: 10, a: 0.25 } },
+    chord: { a: { f: 3 }, b: { f: 11, a: 0.5 } },
+    alias: { h: { fs: 100 }, f: { fc: 20 } },
+  };
+  for (const [id, g] of Object.entries(GAMES)) {
+    const score = (changes) => match(run(set(g, changes), g.wires).out.get(g.probe), g.target()).score;
+    assert.ok(score({}) < g.need - 0.03, `${id} starts at ${score({})}`);
+    assert.ok(score(wins[id]) >= g.need, `${id} solved scores ${score(wins[id])}`);
+  }
+});
+
+test("a delayed copy still matches", () => {
+  const y = GAMES.rescue.target();
+  const late = y.map((_, i) => y[(i - 512 + y.length) % y.length]);
+  assert.ok(match(late, y).score > 0.99);
 });

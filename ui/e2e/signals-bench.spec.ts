@@ -29,6 +29,18 @@ test("sampling too slowly shows the alias, and a faster rate shows the tone", as
   await expect(lines).not.toHaveAttribute("aria-label", /: 3 Hz/);
 });
 
+test("a game is won by matching the dashed wave, and the signal can be heard", async ({ page }) => {
+  await page.goto(OPEN);
+  await page.getByRole("button", { name: "Rescue the tone" }).click();
+  const goal = page.getByRole("status").filter({ hasText: "match" });
+  await expect(goal).toContainText("needs 85%");
+  await page.locator(".sb-block", { hasText: "Low-pass" }).click();
+  await page.getByRole("slider", { name: /Cutoff/ }).fill("7");
+  await expect(goal).toContainText("Done");
+  await page.getByRole("button", { name: /Listen/ }).click();
+  await expect(page.getByRole("button", { name: /Listening/ })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("Explore keeps the eight pages, and its links still open them", async ({ page }) => {
   await page.goto(OPEN);
   await page.getByRole("button", { name: "Explore", exact: true }).click();
