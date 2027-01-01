@@ -36,7 +36,7 @@ export function ConverterPlay({ topology, onTopology, values, setValues, modes }
   const [won, setWon] = useState({});
   const si = useMemo(() => Object.fromEntries(FIELDS.map((f) => [f.key, Number((values[f.key] * f.factor).toPrecision(12))])), [values]);
   const p = { topology, vin: si.vin, l: si.l_h, c: si.c_f, fs: si.fs_hz, r: heavy ? si.r_ohm / 2 : si.r_ohm };
-  const [frame, powerUp] = useBench({ p, duty: si.duty, auto, slow, playing });
+  const [frame, powerUp, skip] = useBench({ p, duty: si.duty, auto, slow, playing });
 
   const mission = MISSIONS.find((m) => m.id === game && m.topology === topology);
   const reading = frame?.reading;
@@ -65,6 +65,20 @@ export function ConverterPlay({ topology, onTopology, values, setValues, modes }
   const iTop = frame ? Math.max(...frame.slots.map((s) => s.i[1]), 0.1) * 1.15 : 1;
   const shown = auto === null ? values : { ...values, duty: Math.round((frame?.duty ?? si.duty) * 100) };
 
+  const knob = (f) => (
+    <fieldset key={f.key} className="cp-knob" disabled={f.key === "duty" && auto !== null}>
+      <Value f={f} value={shown[f.key]} onChange={(v) => set(f.key, v)} />
+    </fieldset>
+  );
+
+  // What still stands between the player and the star.
+  const need = (m) => {
+    if (topology !== m.topology) return "";
+    if (Math.abs(reading.v / m.target - 1) > m.tol) return ` Now ${brief(Number((sign * reading.v).toPrecision(3)), "V")}.`;
+    if (reading.ripple / m.target > m.ripple) return ` The voltage is right, but the ripple is ${brief(Number(reading.ripple.toPrecision(2)), "V")}; it must be under ${brief(Number((m.target * m.ripple).toPrecision(2)), "V")}.`;
+    return " Hold it there.";
+  };
+
   return (
     <div className="cp">
       <StudioStage subject="pe" title="DC–DC converters">
@@ -73,16 +87,19 @@ export function ConverterPlay({ topology, onTopology, values, setValues, modes }
           {TOPOLOGIES.map(([id, name]) => <button key={id} type="button" className={id === topology ? "chip is-pressed" : "chip"} aria-pressed={id === topology} onClick={() => pickTopology(id)}>{name}</button>)}
         </div>
       </StudioStage>
-      <div className="cp-bench">
+      <div className="cp-bench" data-subject="pe">
         <div className="cp-games" role="group" aria-label="Games">
           <span>{SAYS[topology]} Try a game:</span>
           {MISSIONS.map((m) => <button key={m.id} type="button" className={game === m.id ? "is-on" : undefined} aria-pressed={game === m.id} onClick={() => play(game === m.id ? null : m)}>{won[m.id] ? "★ " : ""}{m.name}</button>)}
         </div>
-        {mission ? <p className={`cp-mission${won[mission.id] ? " is-won" : ""}`} role="status">{won[mission.id] ? `★ Done. ${brief(mission.target * sign, "V")}, steady. ` : `${mission.brief} Keep the ripple under ${mission.ripple * 100}%.`}</p> : null}
+        {mission ? <p className={`cp-mission${won[mission.id] ? " is-won" : ""}`} role="status">{won[mission.id] ? `★ Done. ${brief(mission.target * sign, "V")}, steady. ` : `${mission.brief} Keep the ripple under ${mission.ripple * 100}%.${reading ? need(mission) : ""}`}</p> : null}
         {frame ? (
           <>
             <div className="cp-top">
-              <Scene topology={topology} frame={frame} p={p} />
+              <div className="cp-left">
+                <Scene topology={topology} frame={frame} p={p} blend={!slow} />
+                {knob(FIELDS[0])}
+              </div>
               <div className="cp-meter">
                 <Gauge v={reading.v} top={top} target={target} negative={sign < 0} />
                 <dl className="cp-read">
@@ -90,6 +107,7 @@ export function ConverterPlay({ topology, onTopology, values, setValues, modes }
                   <div><dt>Ripple</dt><dd>{brief(Number(reading.ripple.toPrecision(2)), "V")}</dd></div>
                   <div><dt>Coil current</dt><dd>{reading.stops ? "stops each period" : "never stops"}</dd></div>
                 </dl>
+                {frame.still && playing ? <p className="cp-check">Still settling. <button type="button" className="rv-link" onClick={skip}>Skip ahead</button></p> : null}
                 <p className="cp-check">{ideal ? `Formula: ${brief(Number((sign * ideal).toPrecision(3)), "V")}${Math.abs(reading.v / ideal - 1) < 0.02 ? " ✓ the circuit agrees" : " (still moving, or the ripple is too large for it)"}` : "The simple formula does not hold while the current stops."}</p>
               </div>
             </div>
@@ -100,17 +118,19 @@ export function ConverterPlay({ topology, onTopology, values, setValues, modes }
               <button type="button" aria-pressed={heavy} className={heavy ? "is-on" : undefined} onClick={() => setHeavy((v) => !v)}>Add a second lamp</button>
               <button type="button" disabled={Boolean(mission && !won[mission.id])} aria-pressed={auto !== null} className={auto !== null ? "is-on" : undefined} onClick={() => { setAuto(auto === null ? mission?.target ?? Number(reading.v.toPrecision(3)) : null); if (auto !== null) set("duty", Math.min(90, Math.max(5, Math.round(frame.duty * 100)))); }}>{auto === null ? "Hold the output" : `Holding ${brief(sign * auto, "V")}`}</button>
             </div>
+          </>
+        ) : <div className="rv-loading" aria-busy="true" />}
+      </div>
+      <div className="cp-sheet">
+        {frame ? (
+          <>
             <Scope name="Output voltage" value={brief(Number((sign * reading.v).toPrecision(3)), "V")} slots={frame.slots} pick={(s) => s.v} lo={0} hi={vTop} target={target} tone="v" />
             <Scope name="Coil current" value={brief(Number(reading.i.toPrecision(3)), "A")} slots={frame.slots} pick={(s) => s.i} lo={0} hi={iTop} tone="i" />
             <p className="cp-time">The screen shows {slow ? `${brief(frame.window * 1e6, "")} µs, three switching periods` : `${brief(frame.window * 1e3, "")} ms`}</p>
           </>
-        ) : <div className="rv-loading" aria-busy="true" />}
+        ) : null}
         <section className="cp-knobs" aria-label="Values">
-          {FIELDS.map((f) => (
-            <fieldset key={f.key} disabled={f.key === "duty" && auto !== null}>
-              <Value f={f} value={shown[f.key]} onChange={(v) => set(f.key, v)} />
-            </fieldset>
-          ))}
+          {FIELDS.slice(1).map(knob)}
         </section>
         <p className="cp-foot">Ideal switch and diode, followed step by step in your browser. <button type="button" className="rv-link" onClick={() => { play(null); setValues(START); }}>Back to the starting values</button></p>
       </div>

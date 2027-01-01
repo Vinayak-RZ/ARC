@@ -60,3 +60,20 @@ test("every game can be won with the parts on the page", () => {
     assert.ok(!met(m, m.topology, settle(p, 0.2).last), m.id);
   }
 });
+
+test("a slow swing is not mistaken for the steady state", () => {
+  const p = { topology: "buck-boost", vin: 4, l: 192e-6, c: 563e-6, r: 19, fs: 200000 };
+  near(settle(p, 0.69).last.v, formula(p, 0.69), 0.005);
+});
+
+test("the switch keeps time over a very long run", () => {
+  const p = { ...base, topology: "buck" };
+  const s = start();
+  for (let n = 0; n < 150000; n += 1) period(s, p, 0.4, 100);
+  near(period(s, p, 0.4, 100).v, 4.8, 0.002);
+});
+
+test("the strip game accepts half duty", () => {
+  const m = MISSIONS.find((x) => x.id === "strip");
+  assert.ok(met(m, "boost", settle({ ...base, topology: "boost" }, 0.5).last));
+});

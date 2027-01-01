@@ -8,6 +8,13 @@ const LOOPS = {
   "buck-boost": { on: "M60 60H230V230H60Z M420 60V230H500V60Z", off: "M230 60V230H500V60Z", idle: "M420 60V230H500V60Z" },
 };
 
+/* The same paths cut into pieces, to show both halves of a period at once. */
+const BLEND = {
+  buck: { both: "M230 60H500V230H230", on: "M230 230H60V60H230", off: "M230 230V60" },
+  boost: { both: "M230 230H60V60H230 M420 60H500V230H420", on: "M230 60V230", off: "M230 60H420 M420 230H230" },
+  "buck-boost": { both: "M230 60V230 M420 60V230H500V60Z", on: "M230 230H60V60H230", off: "M230 230H420 M420 60H230" },
+};
+
 /* The wires, broken where a part sits so that an open switch is really open. */
 const SHARED = "M60 230H500 M60 60V230 M420 60V119 M420 171V230 M500 60V125 M500 165V230 ";
 const WIRES = {
@@ -17,12 +24,12 @@ const WIRES = {
 };
 
 /** A part drawn along a wire: centred on (x, y), lying flat or standing. */
-function Part({ kind, x, y, upright, lit, flip, closed, name, value }) {
+function Part({ kind, x, y, upright, lit, flip, closed, share, name, value }) {
   return (
     <g>
       <g transform={`translate(${x} ${y})${upright ? " rotate(90)" : ""}`}>
         {kind === "switch" ? (
-          <><circle className="cp-dot" cx="-26" r="5" /><circle className="cp-dot" cx="26" r="5" /><path className={`cp-wire cp-blade${lit ? " is-live" : ""}`} d={closed ? "M-26 0H26" : "M-26 0L20 -24"} /></>
+          <><circle className="cp-dot" cx="-26" r="5" /><circle className="cp-dot" cx="26" r="5" />{share === undefined ? <path className={`cp-wire${lit ? " is-live" : ""}`} d={closed ? "M-26 0H26" : "M-26 0L20 -24"} /> : (<><path className="cp-wire is-live" d="M-26 0H26" opacity={Math.max(0.25, share)} /><path className="cp-wire" d="M-26 0L20 -24" opacity={Math.max(0.25, 1 - share)} /></>)}</>
         ) : kind === "diode" ? (
           <g transform={flip ? "scale(-1 1)" : undefined}><path className="cp-wire" d="M-34 0H34" /><path className={`cp-diode${lit ? " is-live" : ""}`} d="M-15 -15L13 0L-15 15Z" /><path className="cp-wire" d="M13 -15V15" /></g>
         ) : (
@@ -37,28 +44,30 @@ function Part({ kind, x, y, upright, lit, flip, closed, name, value }) {
 
 /**
  * The converter, alive. Dots move as fast as the current flows, the coil glows with the energy in it,
- * the capacitor fills with its voltage and the lamp shines with the power it gets.
+ * the capacitor fills with its voltage and the lamp lights with the power it gets.
  */
-export function Scene({ topology, frame, p }) {
+export function Scene({ topology, frame, p, blend }) {
   const { on, diode, i, v, flow } = frame;
-  const state = on ? "on" : diode ? "off" : "idle";
+  // At full speed the switch is far too fast to see, so both paths show, each as bright as its share of the time.
+  const share = blend ? frame.duty : undefined;
+  const state = blend ? "blend" : on ? "on" : diode ? "off" : "idle";
+  const flowing = i > 0.005 || v > 0.05;
+  const dots = (d, opacity) => <path className="cp-flow" d={d} style={{ strokeDashoffset: -flow }} opacity={flowing ? opacity : 0} />;
   const stored = Math.min(1, i / (frame.iFull || 1));
   const fill = Math.min(1, v / (frame.vFull || 1));
   const shine = Math.min(1, ((v * v) / p.r) / 30);
   const coil = { kind: "coil", lit: state !== "idle", name: "L", value: brief(p.l, "H") };
-  const sw = { kind: "switch", closed: on, lit: on, name: "Switch" };
-  const d = { kind: "diode", lit: state === "off", name: "Diode" };
+  const sw = { kind: "switch", closed: on, lit: on, share, name: "Switch" };
+  const d = { kind: "diode", lit: state === "off" || blend, name: "Diode" };
   const [lx, ly] = topology === "buck" ? [325, 60] : topology === "boost" ? [145, 60] : [230, 145];
   return (
-    <svg className="cp-circuit" viewBox="-40 14 636 240" role="img" aria-label={`${topology} converter, ${on ? "switch closed" : diode ? "diode conducting" : "both off"}`}>
-      <defs>
-        <radialGradient id="cp-glow"><stop offset="0" stopColor="#ffd76a" stopOpacity="1" /><stop offset="1" stopColor="#ffb02e" stopOpacity="0" /></radialGradient>
-        <radialGradient id="cp-field"><stop offset="0" stopColor="#ff8a4c" stopOpacity="0.9" /><stop offset="1" stopColor="#ff8a4c" stopOpacity="0" /></radialGradient>
-      </defs>
-      <ellipse cx={lx} cy={ly} rx={30 + 42 * stored} ry={22 + 30 * stored} fill="url(#cp-field)" opacity={stored} />
-      <circle cx="500" cy="145" r={30 + 46 * shine} fill="url(#cp-glow)" opacity={shine} />
+    <svg className="cp-circuit" viewBox="-40 14 660 240" role="img" aria-label={`${topology} converter, ${blend ? "switching" : on ? "switch closed" : diode ? "diode conducting" : "both off"}`}>
+      {/* Stored energy: more and wider field rings as the coil current rises. */}
+      {[1, 2, 3].map((k) => stored * 3 > k - 0.7 ? <ellipse key={k} className="cp-field" cx={lx} cy={ly} rx={(34 + 11 * k) * (0.75 + 0.25 * stored)} ry={(8 + 4.5 * k) * (0.75 + 0.25 * stored)} /> : null)}
+      {/* Power reaching the lamp: longer rays for more of it. */}
+      {shine > 0.03 ? [0, 45, 135, 180, 225, 315].map((a) => <line key={a} className="cp-ray" x1={500 + 26 * Math.cos((a * Math.PI) / 180)} y1={145 + 26 * Math.sin((a * Math.PI) / 180)} x2={500 + (28 + 20 * shine) * Math.cos((a * Math.PI) / 180)} y2={145 + (28 + 20 * shine) * Math.sin((a * Math.PI) / 180)} />) : null}
       <path className="cp-wire" d={SHARED + WIRES[topology]} />
-      <path className="cp-flow" d={LOOPS[topology][state]} style={{ strokeDashoffset: -flow }} opacity={i > 0.005 || v > 0.05 ? 1 : 0} />
+      {blend ? (<>{dots(BLEND[topology].both, 1)}{dots(BLEND[topology].on, Math.max(0.3, share))}{dots(BLEND[topology].off, Math.max(0.3, 1 - share))}</>) : dots(LOOPS[topology][state], 1)}
       {topology === "buck" ? (<>
         <Part {...sw} x={150} y={60} />
         <Part {...d} x={230} y={145} upright flip />
@@ -79,9 +88,9 @@ export function Scene({ topology, frame, p }) {
       <rect className="cp-charge" x="404" y={169 - 48 * fill} width="32" height={48 * fill} rx="3" />
       <text className="cp-name" x="396" y="150" textAnchor="end">C</text>
       {/* The load, drawn as a lamp. */}
-      <circle className="cp-lamp" cx="500" cy="145" r="20" style={{ fill: `rgba(255, 205, 80, ${0.08 + 0.92 * shine})` }} />
-      <path className="cp-filament" d="M489 152L495 138L500 150L505 138L511 152" />
-      <text className="cp-name" x="528" y="142">Load</text><text className="cp-value" x="528" y="161">{brief(p.r, "Ω")}</text>
+      <circle className="cp-lamp" cx="500" cy="145" r="20" style={{ fill: `color-mix(in srgb, var(--hi) ${Math.round(100 * shine)}%, var(--shade))` }} />
+      <path className="cp-filament" style={{ stroke: shine > 0.45 ? "var(--bc-ink)" : "var(--on)" }} d="M489 152L495 138L500 150L505 138L511 152" />
+      <text className="cp-name" x="554" y="142">Load</text><text className="cp-value" x="554" y="161">{brief(p.r, "Ω")}</text>
     </svg>
   );
 }
