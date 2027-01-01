@@ -5,7 +5,7 @@
  */
 export const STEPS = 400; // per switching period
 
-export const start = () => ({ i: 0, v: 0, t: 0, phase: 0, on: false, diode: false, vl: 0 });
+export const start = () => ({ i: 0, v: 0, t: 0, phase: 0, on: false, diode: false, vl: 0, pulsed: true });
 
 /** One step, in place. `duty` is passed apart so that a controller can move it. */
 export function step(s, p, duty, steps = STEPS) {
@@ -19,6 +19,8 @@ export function step(s, p, duty, steps = STEPS) {
   const vlOn = p.topology === "buck" ? p.vin - s.v : p.vin;
   const vlOff = !conducting ? 0 : p.topology === "boost" ? p.vin - s.v : -s.v;
   const vl = closed * vlOn + (1 - closed) * vlOff;
+  // A switch-on that finds the coil empty: the current is coming in separate pulses.
+  if (on && !s.on) s.pulsed = s.i === 0;
   // Current first, then voltage from the new current: this keeps an LC pair from gaining energy by arithmetic.
   const before = s.i;
   s.i += (vl / p.l) * dt;
@@ -29,7 +31,10 @@ export function step(s, p, duty, steps = STEPS) {
     s.i = 0;
   }
   if (closed === 0 && !conducting) s.i = 0;
-  const into = (p.topology === "buck" ? s.i : conducting ? s.i * (1 - closed) : 0) + last;
+  // A pulse may last only a few steps, so take the middle of each step's ramp; its end alone misses charge.
+  // With a current that never stops, the end value is kept: it stops an LC pair gaining energy by arithmetic.
+  const flowing = s.pulsed && !last ? (before + s.i) / 2 : s.i;
+  const into = (p.topology === "buck" ? flowing : conducting ? flowing * (1 - closed) : 0) + last;
   s.v += ((into - s.v / p.r) / p.c) * dt;
   s.on = on;
   s.diode = conducting && s.i > 0;
@@ -80,6 +85,14 @@ export function settle(p, duty, most = 30000) {
 
 /** The textbook answer while the inductor current never stops: a second way to the same output. */
 export const formula = (p, duty) => (p.topology === "buck" ? duty * p.vin : p.topology === "boost" ? p.vin / (1 - duty) : (duty * p.vin) / (1 - duty));
+
+/** The same while the current stops each period: volt-seconds and charge balance, leaving the ripple out. */
+export function pulseFormula(p, duty) {
+  const k = (2 * p.l * p.fs) / p.r;
+  if (p.topology === "buck") return (2 * p.vin) / (1 + Math.sqrt(1 + (4 * k) / duty ** 2));
+  if (p.topology === "boost") return (p.vin * (1 + Math.sqrt(1 + (4 * duty ** 2) / k))) / 2;
+  return (p.vin * duty) / Math.sqrt(k);
+}
 
 /** Feedback, once per period: nudge the duty toward the wanted output. Slow enough for every topology. */
 export const hold = (duty, target, v, vin) => Math.min(0.9, Math.max(0.05, duty + (0.004 * (target - v)) / Math.max(vin, target)));

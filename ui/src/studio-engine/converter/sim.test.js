@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MISSIONS, formula, hold, met, period, settle, start, step } from "./sim.js";
+import { MISSIONS, formula, hold, met, period, pulseFormula, settle, start, step } from "./sim.js";
 
 const base = { vin: 12, l: 100e-6, c: 100e-6, r: 10, fs: 50000 };
 const near = (got, want, share) => assert.ok(Math.abs(got / want - 1) < share, `${got} is not ${want}`);
@@ -76,4 +76,15 @@ test("the switch keeps time over a very long run", () => {
 test("the strip game accepts half duty", () => {
   const m = MISSIONS.find((x) => x.id === "strip");
   assert.ok(met(m, "boost", settle({ ...base, topology: "boost" }, 0.5).last));
+});
+
+test("short pulses at a light load still settle where the exact formula says", () => {
+  const p = { topology: "boost", vin: 27.469, l: 5.36e-6, c: 15.76e-6, fs: 14019, r: 128.4 };
+  near(settle(p, 0.53785).last.v, pulseFormula(p, 0.53785), 0.01);
+  for (const topology of ["buck", "boost", "buck-boost"]) {
+    const light = { ...base, topology, l: 8e-6, r: 300 };
+    const { last } = settle(light, 0.4);
+    assert.equal(last.stops, true);
+    near(last.v, pulseFormula(light, 0.4), 0.01);
+  }
 });
