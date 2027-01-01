@@ -39,7 +39,7 @@ function Rotor({ metal, r2, pressed, disabled, onClick }) {
 }
 
 /** The induction motor lifts things on a rope. `stage` draws the coloured bar above it, with a note in it. `sent` holds values another page asked for. */
-export function MachinesPlay({ stage, sent, onNavigate }) {
+export function MachinesPlay({ stage, sent, onSent, onNavigate }) {
   const calm = useCalm();
   const figure = useRef(null), trace = useRef(null), floor = useRef(null), swapTitle = useRef(null);
   const [still] = useState(() => settle(derive(START).c, START.load_nm).rpm); // shown until the shared motor arrives
@@ -56,7 +56,7 @@ export function MachinesPlay({ stage, sent, onNavigate }) {
   const jump = (doc) => { const x = derive(doc); go(x.chosen ?? settle(x.c, doc.load_nm)?.rpm ?? 0); };
   const session = useSession((doc, first) => { setSlid(null); if (first) { jump(doc); sim.pen = [[-TRACE_S, sim.rpm]]; } });
   const { doc, server, online, notice, edit, act } = session;
-  useEffect(() => { if (sent) edit(sent); }, []);
+  useEffect(() => { if (sent) { edit(sent); onSent(); } }, []); // once, not again after a look at another machine
 
   const d = useMemo(() => derive(doc), [doc]);
   const runs = on && !swap;

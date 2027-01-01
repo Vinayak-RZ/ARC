@@ -171,6 +171,7 @@ test("the other three machines show results, fit a phone and pass the accessibil
   await open(page);
   for (const name of ["Transformer", "Synchronous generator", "DC motor"]) {
     await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 0.9 }); // the switch scrolls to it
     await expect(page.locator(".bn-picture svg")).toBeVisible();
     await expect(page.locator(".bn-tell")).not.toContainText(/NaN|undefined|_/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
