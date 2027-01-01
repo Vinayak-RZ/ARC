@@ -6,7 +6,7 @@ const BASE = process.env.STUDIO_BASE ?? "http://127.0.0.1:8765";
 async function open(page: Page, view = "") {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`${BASE}/?view=studio&tab=signals${view ? `&sv=${view}` : ""}`);
+  await page.goto(`${BASE}/?view=studio&tab=signals&sv=${view || "convolution"}`);
   await expect(page.getByTestId("signals-studio")).toBeVisible({ timeout: 60_000 });
   return errors;
 }
