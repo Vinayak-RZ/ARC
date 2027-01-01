@@ -15,7 +15,7 @@ import { DigitalToolbar } from "./DigitalToolbar.jsx";
 import { KmapEditor } from "./KmapEditor.jsx";
 import { studioEdgeTypes } from "./edges.jsx";
 import { studioNodeTypes } from "./nodes.jsx";
-import { allTokens, diagramToFlow, examplesFor, fitFsm, flowToDiagram, mergeMeasured, stateCodes, templateSection } from "./utils.js";
+import { allTokens, diagramToFlow, examplesFor, fitFsm, flowToDiagram, mergeMeasured, stateCodes, templateSection, withoutStates } from "./utils.js";
 import { DesignPanel } from "./fsm/DesignPanel.jsx";
 import { FsmPalette } from "./fsm/FsmPalette.jsx";
 import { FsmResults } from "./fsm/FsmResults.jsx";
@@ -650,19 +650,13 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
     );
   }
 
-  function deleteSelectedState() {
-    const diagram = session?.diagram;
-    if (!diagram || !selectedStateId) return;
-    const states = (diagram.fsm?.states || []).filter((s) => s.id !== selectedStateId);
-    const transitions = (diagram.fsm?.transitions || []).filter(
-      (t) => t.from !== selectedStateId && t.to !== selectedStateId,
-    );
-    if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
+  function deleteStates(ids) {
     setSelectedStateId(null);
-    persistDiagram(
-      { ...diagram, fsm: { states, transitions }, meta: { ...diagram.meta, sync: "from_fsm" } },
-      "delete_state",
-    );
+    persistDiagram(withoutStates(session.diagram, new Set(ids)), "delete_state");
+  }
+
+  function deleteSelectedState() {
+    if (session?.diagram && selectedStateId) deleteStates([selectedStateId]);
   }
 
   function deleteSelectedEdge() {
@@ -1094,16 +1088,7 @@ export function DigitalStudio({ autoBoot = false, initialGolden = "", urlTab = "
                     cycleEdgeInput(edge.id);
                   }}
                   onNodesDelete={(deleted) => {
-                    if (!session?.diagram || !deleted?.length) return;
-                    const ids = new Set(deleted.map((n) => n.id));
-                    const states = (session.diagram.fsm?.states || []).filter((s) => !ids.has(s.id));
-                    const transitions = (session.diagram.fsm?.transitions || []).filter((t) => !ids.has(t.from) && !ids.has(t.to));
-                    if (states.length && !states.some((s) => s.initial)) states[0].initial = true;
-                    setSelectedStateId(null);
-                    persistDiagram(
-                      { ...session.diagram, fsm: { states, transitions }, meta: { ...session.diagram.meta, sync: "from_fsm" } },
-                      "delete_state",
-                    );
+                    if (session?.diagram && deleted?.length) deleteStates(deleted.map((n) => n.id));
                   }}
                   onPaneClick={() => {
                     setSelectedStateId(null);

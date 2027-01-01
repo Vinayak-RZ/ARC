@@ -11,7 +11,9 @@ from pathlib import Path
 
 import pytest
 
+from electrical_engineer.control_studio import mcp_tools as control_tools
 from electrical_engineer.control_studio import session as control
+from electrical_engineer.digital_studio import mcp_tools as digital_tools
 from electrical_engineer.digital_studio import session as digital
 from electrical_engineer.signals_studio import state as signals
 from electrical_engineer.studio_kernel import session as kernel
@@ -25,6 +27,20 @@ from pathlib import Path
 from electrical_engineer.control_studio.session import add_note
 for i in range(int(sys.argv[4])):
     add_note(sys.argv[2], "G", f"{sys.argv[3]}{i}", author="agent", root=Path(sys.argv[1]))
+"""
+_AGENT = """
+import sys
+import electrical_engineer.ui_server.app
+from electrical_engineer.control_studio.mcp_tools import handle_tool as control
+from electrical_engineer.digital_studio.mcp_tools import handle_tool as digital
+print("ready", flush=True)
+sys.stdin.readline()
+for i in range(7):
+    for out in (
+        control("control_studio_add_block", {"session_id": sys.argv[1], "block_id": f"{sys.argv[3]}{i}", "type": "gain"}),
+        digital("digital_studio_add_state", {"session_id": sys.argv[2], "state_id": f"{sys.argv[3]}{i}"}),
+    ):
+        assert "error" not in out, out
 """
 _HOLD = """
 import sys, time
@@ -168,3 +184,63 @@ def test_an_edit_made_here_is_announced_once_even_when_the_file_is_seen_first(pr
             digital.apply_diagram(sid, digital.load_session(sid)["diagram"], author="human", op="edit")
 
     assert [e["revision"] for e in _heard(sid, edit)] == [2, 3]
+
+
+def test_two_agents_lose_no_block_and_no_state(project: Path) -> None:
+    cs, ds = control.create_session("T")["session_id"], digital.create_session("T")["session_id"]
+    pipes = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.PIPE)
+    agents = [_python(_AGENT, cs, ds, who, cwd=project, **pipes) for who in "ab"]
+    ready = [a.stdout.readline().strip() for a in agents]
+    for a in agents:  # both are loaded: let them start together
+        a.stdin.write("go\n")
+        a.stdin.flush()
+    for a in agents:
+        _, err = a.communicate(timeout=120)
+        assert a.returncode == 0, err
+    assert ready == ["ready", "ready"]
+    wanted = {f"{who}{i}" for who in "ab" for i in range(7)}
+    assert {b["id"] for b in control.load_session(cs)["diagram"]["blocks"]} == wanted
+    assert {st["id"] for st in digital.load_session(ds)["diagram"]["fsm"]["states"]} == wanted
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("control_studio_add_block", {"block_id": "new", "type": "gain"}),
+        ("control_studio_connect", {"from": "r:out", "to": "y:in"}),
+        ("control_studio_set_param", {"block_id": "G", "params": {"k": 7}}),
+        ("control_studio_remove", {"block_id": "G"}),
+        ("control_studio_auto_layout", {}),
+        ("digital_studio_add_state", {"state_id": "new"}),
+        ("digital_studio_add_transition", {"from": "S0", "to": "S0", "input": "1"}),
+        ("digital_studio_set_minterms", {"minterms": [1]}),
+        ("digital_studio_fix_hazard", {}),
+    ],
+)
+def test_an_agents_edit_keeps_what_is_saved_meanwhile(project: Path, monkeypatch, tool: str, args: dict) -> None:
+    """Another edit arrives just after the tool has read the session."""
+    if tool.startswith("control"):
+        studio, tools = control, control_tools
+        sid = control.create_session("T", golden="unity_first_order")["session_id"]
+        other = ("control_studio_add_block", {"session_id": sid, "block_id": "other", "type": "gain"})
+    else:
+        studio, tools = digital, digital_tools
+        sid = digital.create_session("T", golden="hazard_static1")["session_id"]
+        tools.handle_tool("digital_studio_add_state", {"session_id": sid, "state_id": "S0"})
+        other = ("digital_studio_add_state", {"session_id": sid, "state_id": "other"})
+    load, said = studio.load_session, []
+    meanwhile = threading.Thread(target=lambda: said.append(tools.handle_tool(*other)))
+
+    def edited_meanwhile(*a):
+        payload = load(*a)
+        if meanwhile.ident is None:
+            meanwhile.start()
+            meanwhile.join(0.3)
+        return payload
+
+    monkeypatch.setattr(studio, "load_session", edited_meanwhile)
+    said.append(tools.handle_tool(tool, {"session_id": sid, **args}))
+    meanwhile.join()
+    assert len(said) == 2 and not [out for out in said if "error" in out], said
+    diagram = load(sid)["diagram"]
+    assert "other" in {row["id"] for row in diagram.get("blocks") or diagram["fsm"]["states"]}

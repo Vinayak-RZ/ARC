@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { merge3 } from "./merge3.js";
-import { mergeMeasured } from "./utils.js";
+import { mergeMeasured, withoutStates } from "./utils.js";
 
 const base = {
   fsm: {
@@ -39,6 +39,16 @@ test("rows of a state table are matched by state and input", () => {
   const row = (input, next) => ({ state: "S0", input, next });
   const out = merge3([row("0", "S0"), row("1", "S0")], [row("0", "S1"), row("1", "S0")], [row("0", "S0"), row("1", "S2")]);
   assert.deepEqual(out, [row("0", "S1"), row("1", "S2")]);
+});
+
+test("deleting the start state hands the start on, also when the server's copy has moved on", () => {
+  const machine = copy(base);
+  machine.fsm.states[0].initial = true;
+  machine.fsm.states[1].initial = false;
+  const theirs = copy(machine);
+  theirs.fsm.states[0].label = "Idle"; // the rename that was still being saved when Delete was pressed
+  const out = merge3(machine, withoutStates(machine, new Set(["S0"])), theirs);
+  assert.deepEqual(out.fsm, { states: [{ id: "S1", label: "S1", x: 50, initial: true }], transitions: [] });
 });
 
 test("repainting leaves a state where the student is dragging it", () => {

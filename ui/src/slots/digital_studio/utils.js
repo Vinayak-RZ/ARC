@@ -171,6 +171,21 @@ export function flowToDiagram(diagram, nodes, edges) {
   };
 }
 
+/** The diagram without these states and their arrows. If the start state went, the first one left starts. */
+export function withoutStates(diagram, ids) {
+  const left = (diagram.fsm?.states || []).filter((s) => !ids.has(s.id));
+  const started = left.some((s) => s.initial);
+  return {
+    ...diagram,
+    fsm: {
+      // Copies: the page merges against `diagram`, so it must stay as it was.
+      states: left.map((s, i) => (started || i ? s : { ...s, initial: true })),
+      transitions: (diagram.fsm?.transitions || []).filter((t) => !ids.has(t.from) && !ids.has(t.to)),
+    },
+    meta: { ...diagram.meta, sync: "from_fsm" },
+  };
+}
+
 /** Gray code for K-map column/row headers */
 export function grayCodes(n) {
   if (n <= 0) return [""];
