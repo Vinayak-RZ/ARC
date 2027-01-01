@@ -1,0 +1,75 @@
+.mo { background: var(--bg); color: var(--on); }
+.mo-stage {
+  --bc-edge: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  min-height: 100svh;
+  padding-bottom: 24px;
+}
+.mo-top { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+.mo-time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mo-time b { font-size: 40px; letter-spacing: -.04em; }
+.mo-tell { display: grid; gap: 12px; }
+.mo-tell .bc-say { min-height: 4.4em; }
+.mo-hoist svg { display: block; width: 100%; max-height: 30svh; }
+.mo-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mo .bc-logo { font-size: 24px; }
+.mo .bc-logo span { display: grid; }
+.mo-plate { display: inline-block; margin-top: 8px !important; padding: 6px 12px; background: #fff; color: var(--bc-ink); font-size: 16px; border-radius: 6px; }
+.mo-plate b { margin-right: 8px; }
+.mo-speed { margin-top: 8px !important; font-weight: 600; }
+.mo-speed b { font-size: 36px; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.mo-panel { display: grid; gap: 4px; }
+.mo-box { background: var(--block); padding: 14px 16px 16px; }
+.mo-box h2 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; font-size: 20px; margin-bottom: 10px; }
+.mo-box h2 span { font-size: 16px; font-weight: 400; }
+.mo button { border: 0; cursor: pointer; }
+.mo-fuses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mo-fuse { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; background: #fff; color: var(--bc-ink) !important; border-radius: 14px; font-variant-numeric: tabular-nums; }
+.mo-fuse i { width: 18px; height: 40px; border-radius: 5px; background: var(--bc-ink); border-block: 8px solid var(--alt); }
+.mo-fuse small { font-size: 18px; font-weight: 700; }
+.mo-links { display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; padding: 10px; background: #fff; color: var(--bc-ink) !important; border-radius: 14px; }
+.mo-links svg { width: 180px; max-width: 60%; fill: var(--bc-ink); }
+.mo-links .mo-bar { fill: var(--alt); }
+.mo-links b { font-size: 22px; min-width: 4.5em; text-align: left; }
+.mo-box input[type="range"] { width: 100%; height: 48px; accent-color: #ffe27a; }
+.mo-win { background: #fff; color: var(--bc-ink); padding: 24px 20px; display: grid; gap: 14px; }
+.mo-win h2 { font-size: var(--bc-t-question); line-height: 1.05; letter-spacing: -.035em; }
+.mo-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.mo-btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 99px; background: var(--bg); color: #fff !important; font-weight: 700; text-decoration: none; }
+.mo-btn.is-plain { background: #fff; color: var(--bc-ink) !important; box-shadow: inset 0 0 0 2px var(--bc-ink); }
+.mo-small { font-size: 16px; }
+
+/* On a phone the motor stays on screen while the switches under it are tapped. */
+@media (max-width: 899px) {
+  .mo-hoist { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-block: 6px; }
+  .mo-hoist svg { max-height: 24svh; }
+  .mo-speed { position: absolute; top: 4px; right: 0; margin: 0 !important; font-size: 16px; text-align: right; }
+  .mo-speed b { display: block; font-size: 32px; }
+}
+
+@media (min-width: 900px) {
+  .mo-stage { --bc-edge: 48px; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 40px; align-items: start; }
+  .mo-top, .mo-win, .mo-small { grid-column: 1 / -1; }
+  .mo-tell { grid-column: 1; grid-row: 2; }
+  .mo-panel { grid-column: 1; grid-row: 3; }
+  .mo-hoist { grid-column: 2; grid-row: 2 / span 2; }
+  .mo-hoist svg { max-height: 66svh; }
+  .mo-speed b { font-size: 48px; }
+}
+
+/* A short laptop screen: keep the whole switch board in view. */
+@media (min-width: 900px) and (max-height: 820px) {
+  .mo-stage { gap: 10px; }
+  .mo .bc-goal { font-size: 40px; }
+  .mo-top { min-height: 52px; }
+  .mo-box { padding: 8px 12px 10px; }
+  .mo-box h2 { margin-bottom: 4px; }
+  .mo-fuse { padding-block: 6px; }
+  .mo-fuse i { height: 22px; border-block-width: 5px; }
+  .mo-links { padding-block: 4px; }
+  .mo-links svg { height: 64px; }
+  .mo-box input[type="range"] { height: 32px; }
+}
