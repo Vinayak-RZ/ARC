@@ -184,7 +184,7 @@ function FitViewOnChange({ signal }) {
   return null;
 }
 
-function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = null, storageKey = STORAGE_KEY, studyKind = "", title = "" }) {
+function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = null, storageKey = STORAGE_KEY, studyKind = "", title = "", stageExtra = null }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [msg, setMsg] = useState("");
@@ -1208,6 +1208,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
     return (
       <div className={`lab-surface lab-surface-circuit${linkedRunId ? " has-linked-run" : ""} is-pe-study`}>
         <StudioStage subject="pe" title={title}>
+          {stageExtra}
           <div className="studio-circuit-presets" role="group" aria-label="Topology">
             {(presets || EXAMPLES).map(([id, label]) => (
               <button
@@ -1446,7 +1447,7 @@ function CircuitSandboxInner({ linkedRunId = "", initialGraph = null, presets = 
   );
 }
 
-export function CircuitSandbox({ linkedRunId = "", initialGraph = null, presets = null, storageKey = "arc-circuit-sandbox-v1", studyKind = "", title = "" }) {
+export function CircuitSandbox({ linkedRunId = "", initialGraph = null, presets = null, storageKey = "arc-circuit-sandbox-v1", studyKind = "", title = "", stageExtra = null }) {
   return (
     <ReactFlowProvider>
       <CircuitSandboxInner
@@ -1456,6 +1457,7 @@ export function CircuitSandbox({ linkedRunId = "", initialGraph = null, presets 
         storageKey={storageKey}
         studyKind={studyKind}
         title={title}
+        stageExtra={stageExtra}
       />
     </ReactFlowProvider>
   );

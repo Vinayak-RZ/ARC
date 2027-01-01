@@ -7,6 +7,7 @@ import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
 import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
 import { Bench } from "../studio-engine/bench/Bench.jsx";
 import { Measure } from "../studio-engine/measure/Measure.jsx";
+import { ConverterPlay, START as CONVERTER_START } from "../studio-engine/converter/ConverterPlay.jsx";
 import { BENCH } from "../studio-engine/bench/fields.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
@@ -161,6 +162,32 @@ function LabPane({ labId }) {
   return <Comp />;
 }
 
+/** DC–DC opens as a converter you can watch switch; the schematic and solver stay under Circuit. */
+function DcdcStudio({ title }) {
+  const [mode, setMode] = useState(() => (new URLSearchParams(window.location.search).get("pm") === "circuit" ? "circuit" : "play"));
+  const [topology, setTopology] = useState("buck");
+  const [values, setValues] = useState(CONVERTER_START);
+  const pick = (next) => {
+    setMode(next);
+    const url = new URL(window.location.href);
+    if (next === "circuit") url.searchParams.set("pm", next);
+    else url.searchParams.delete("pm");
+    window.history.replaceState(window.history.state, "", url);
+  };
+  const modes = (
+    <div className="cp-chips" role="group" aria-label="View">
+      {[["play", "Play"], ["circuit", "Circuit"]].map(([id, name]) => <button key={id} type="button" className={mode === id ? "chip is-pressed" : "chip"} aria-pressed={mode === id} onClick={() => pick(id)}>{name}</button>)}
+    </div>
+  );
+  return (
+    <div className="studio-workspace-pane studio-circuits st-column">
+      {mode === "play" ? <ConverterPlay topology={topology} onTopology={setTopology} values={values} setValues={setValues} modes={modes} /> : (
+        <CircuitSandbox initialGraph={BUCK} presets={DCDC_PRESETS} storageKey="arc-dcdc-graph-v4" studyKind="dcdc" title={title} stageExtra={modes} />
+      )}
+    </div>
+  );
+}
+
 export function StudioPage({ onNavigate }) {
   const tab = useLayout((s) => s.studioTab) || "home";
   const lab = useLayout((s) => s.studioLab);
@@ -218,12 +245,7 @@ export function StudioPage({ onNavigate }) {
         <div className="studio-workspace-pane studio-labs">{lab ? <LabPane labId={lab} /> : <p className="hint">Unknown lab.</p>}</div>
       ) : null}
 
-      {tab === "dcdc" ? (
-        <div className="studio-workspace-pane studio-circuits">
-          <CircuitSandbox initialGraph={BUCK} presets={DCDC_PRESETS} storageKey="arc-dcdc-graph-v4" studyKind="dcdc"
-            title={STUDIO_WORKSPACES.find((w) => w.tab === "dcdc")?.title} />
-        </div>
-      ) : null}
+      {tab === "dcdc" ? <DcdcStudio title={STUDIO_WORKSPACES.find((w) => w.tab === "dcdc")?.title} /> : null}
 
       {tab === "rectifier" ? (
         <div className="studio-workspace-pane studio-circuits">

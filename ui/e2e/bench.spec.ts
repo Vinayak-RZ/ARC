@@ -60,7 +60,7 @@ for (const tab of TABS) {
 }
 
 test("converter studios: a value typed in a box changes the part and the answer", async ({ page }) => {
-  await page.goto(`${BASE}/?view=studio&tab=dcdc`);
+  await page.goto(`${BASE}/?view=studio&tab=dcdc&pm=circuit`);
   const out = page.locator(".pe-readout-strip > div", { hasText: "Output (V)" }).locator("dd");
   await expect(out).toHaveText("4.80");
   const box = page.getByLabel("Input voltage (V)", { exact: true });

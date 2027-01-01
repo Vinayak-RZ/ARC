@@ -13,7 +13,7 @@ test("dc-dc studio: agent result, then a human duty change", async ({ page, requ
   expect(agentBody.vo_v).toBeCloseTo(6, 5);
   expect(agentBody.figures?.length).toBeGreaterThan(0);
 
-  await page.goto(`${BASE}/?view=studio&tab=dcdc`);
+  await page.goto(`${BASE}/?view=studio&tab=dcdc&pm=circuit`);
   await page.getByLabel("Duty, 0 to 1").fill("0.25");
   const out = page.locator(".pe-readout-strip > div", { hasText: "Output (V)" }).locator("dd");
   await expect(out).toHaveText("3.00", { timeout: 20_000 });
