@@ -26,7 +26,7 @@ Arc is a local workspace for undergraduate electrical engineering. It has a page
 | Search | Ctrl K finds pages, lessons, formulas, topics and kinds of problem |
 | Library | Reference tables with units, notes and sources, and your own books |
 | Recipes | 81 YAML workflows, run by `electrical-engineer run <id>` |
-| MCP | 62 tools: 14 core and 48 from the studio registry |
+| MCP | 85 tools: 14 core and 71 from the studio registry |
 | Shared work with an assistant | The student and the assistant edit the same circuit or diagram. A derived number is compared with the simulated one, and goes out of date after an edit |
 | Known-answer tests | 60 tasks in `eval/gold/`, 31 of them circuits |
 
