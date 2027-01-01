@@ -418,20 +418,19 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
   useEffect(useStageTopBar(laneKey), [laneKey]);
 
   const mapTopics = useMemo(() => {
-    if (!revIndex?.topics || !subject) return [];
-    const byId = revIndex.topics.filter((t) => t.course === subject.id || t.courses?.includes?.(subject.id));
-    if (byId.length) return byId;
-    return revIndex.topics.filter((t) => bcSubject(t.lane) === laneKey).slice(0, 12);
+    if (!revIndex || !subject) return [];
+    const all = [...revIndex.byId.values()];
+    const own = all.filter((t) => t.subject === subject.id);
+    return own.length ? own : all.filter((t) => bcSubject(t.lane) === laneKey).slice(0, 12);
   }, [revIndex, subject, laneKey]);
 
   const buildsOnLanes = useMemo(() => {
-    if (!revIndex?.edges || !revIndex?.topics || !mapTopics.length) return [];
-    const tMap = new Map(revIndex.topics.map((t) => [t.id, t]));
+    if (!revIndex || !mapTopics.length) return [];
     const own = new Set(mapTopics.map((t) => t.id));
     const found = new Set();
     for (const e of revIndex.edges) {
       if (own.has(e.to)) {
-        const src = tMap.get(e.from);
+        const src = revIndex.byId.get(e.from);
         const l = src ? bcSubject(src.lane) : null;
         if (l && l !== laneKey && LANE_NAME[l]) found.add(l);
       }
@@ -510,7 +509,7 @@ export function SubjectPage({ subjectId, onBack, onNavigate }) {
       title: l.title,
       sub: `${l.minutes || 5} min lesson`,
       kind: "lesson",
-      onClick: () => onNavigate?.({ view: "learn", tab: "explore", lesson: l.id }),
+      onClick: () => onNavigate?.({ view: "learn", tab: "explore", focus: l.id }),
     })),
     ...mapTopics.map((t) => ({
       id: `topic:${t.id}`,
