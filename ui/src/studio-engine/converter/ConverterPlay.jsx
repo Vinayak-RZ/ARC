@@ -3,7 +3,7 @@ import { StudioStage } from "../../components/StudioStage.jsx";
 import { Value } from "../bench/Bench.jsx";
 import { brief } from "../bench/fields.js";
 import { Gauge, Scene, Scope, niceTop } from "./Scene.jsx";
-import { MISSIONS, formula, met } from "./sim.js";
+import { MISSIONS, formula, pulseFormula, met } from "./sim.js";
 import { useBench } from "./useBench.js";
 import "../../explore/kit/explore.css";
 import "./converter.css";
@@ -60,7 +60,7 @@ export function ConverterPlay({ topology, onTopology, values, setValues, modes }
   const target = mission?.target ?? auto ?? undefined;
   const sign = topology === "buck-boost" ? -1 : 1;
   const top = niceTop(Math.max(si.vin * (topology === "buck" ? 1.1 : 2.2), (target || 0) * 1.4, (reading?.v || 0) * 1.15));
-  const ideal = reading && !reading.stops ? formula(p, frame.duty) : null;
+  const ideal = reading ? (reading.stops ? pulseFormula : formula)(p, frame.duty) : null;
   const vTop = frame ? niceTop(Math.max(...frame.slots.map((s) => s.v[1]), target || 0) * 1.05) : 10;
   const iTop = frame ? Math.max(...frame.slots.map((s) => s.i[1]), 0.1) * 1.15 : 1;
   const shown = auto === null ? values : { ...values, duty: Math.round((frame?.duty ?? si.duty) * 100) };
@@ -108,7 +108,7 @@ export function ConverterPlay({ topology, onTopology, values, setValues, modes }
                   <div><dt>Coil current</dt><dd>{reading.stops ? "stops each period" : "never stops"}</dd></div>
                 </dl>
                 {frame.still && playing ? <p className="cp-check">Still settling. <button type="button" className="rv-link" onClick={skip}>Skip ahead</button></p> : null}
-                <p className="cp-check">{ideal ? `Formula: ${brief(Number((sign * ideal).toPrecision(3)), "V")}${Math.abs(reading.v / ideal - 1) < 0.02 ? " ✓ the circuit agrees" : " (still moving, or the ripple is too large for it)"}` : "The simple formula does not hold while the current stops."}</p>
+                <p className="cp-check">{ideal ? `${reading.stops ? "Formula for a current that stops" : "Formula"}: ${brief(Number((sign * ideal).toPrecision(3)), "V")}${Math.abs(reading.v / ideal - 1) < 0.02 ? " ✓ the circuit agrees" : " (still moving, or the ripple is too large for it)"}` : ""}</p>
               </div>
             </div>
             <div className="cp-actions">

@@ -1,0 +1,13 @@
+.ln-modes { display: flex; gap: 8px; }
+.ln-line { max-height: 340px; }
+.ln-envelope { fill: var(--shade); opacity: 0.65; }
+.ln-axis { stroke-width: 1.5; }
+.ln-total { fill: none; stroke: var(--on); stroke-width: 4.5; stroke-linejoin: round; }
+.ln-out { fill: none; stroke: var(--hi); stroke-width: 2.5; }
+.ln-home { fill: none; stroke: var(--tint); stroke-width: 2.5; stroke-dasharray: 7 5; }
+.ln-chart { width: 100%; max-width: 220px; }
+.ln-grid { fill: none; stroke: var(--on); stroke-width: 1; opacity: 0.35; }
+.ln-rim { fill: none; stroke: var(--on); stroke-width: 3; }
+.ln-goal { fill: none; stroke: var(--hi); stroke-width: 2.5; }
+.ln-was { fill: none; stroke: var(--on); stroke-width: 2.5; }
+.ln-dot { fill: var(--hi); stroke: var(--on); stroke-width: 2.5; }

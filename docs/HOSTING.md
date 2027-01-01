@@ -11,6 +11,35 @@ link, run the hosted server (`ui_server/hosted.py`) from the `Dockerfile`.
 - Adding documents, connecting a coding agent and opening your own folders work only in the local or
   desktop version, and the pages say so.
 
+## The Bhawan board
+
+`GET /api/bhawans` lists the student Bhawans with their number of motor fixes and fastest time.
+`POST /api/bhawans` with `{"bhawan": "Rajiv Bhawan", "seconds": 23}` counts one. It is kept in
+`bhawans.json` on the disk, with nothing about who did it. Without accounts the times cannot be
+proved: a determined student can post made-up ones, slowly. Times under five seconds are refused.
+
+To reset a Bhawan, stop the server, set its row in `bhawans.json` to
+`{"fixes": 0, "best_s": null}`, and start it again. The board is held in memory, so an edit made
+while it runs is overwritten by the next fix.
+
+## Several short-lived copies (Vercel)
+
+A host like Vercel runs the Dockerfile as several copies that start and stop with traffic, each with
+an empty disk. Saved work then vanishes between requests unless the copies share a store. Give the
+server a Redis with the Upstash REST interface and it keeps each visitor's folder and the Bhawan
+board there. Vercel's Upstash integration sets the first two variables itself.
+
+| Variable | Meaning |
+|---|---|
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | The store. `UPSTASH_REDIS_REST_URL` and `_TOKEN` also work. |
+| `ARC_STORE_PREFIX` | Start of every key, `arc` by default. Give previews their own. |
+| `ARC_STORE_DAYS` | How long unused work stays in the store, 7 by default. |
+
+If two copies change the same file at the same moment, the last one wins. While the store cannot be
+read, changes are refused with a 503 so that older work is not saved over newer. Live updates between
+two open pages still need both to reach the same copy. To reset the board in
+the store, delete the Bhawan's field from `arc:board:fixes` and `arc:board:best`.
+
 ## What the server needs
 
 | Need | Why |

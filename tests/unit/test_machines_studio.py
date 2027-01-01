@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import math
 import random
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -31,6 +33,31 @@ def test_reference_case() -> None:
     assert all(v["status"] == "verified" for v in _results(r))
     assert r["curve"]["status"] == "verified"
     assert r["load"]["status"] == "verified" and not r["load"]["stalls"]
+
+
+def test_the_page_is_compared_with_these_answers() -> None:
+    """``motor.test.js`` holds the page's own model to this file, so the file must say what the solver says."""
+    page = Path(__file__).parents[2] / "ui/src/studio-engine/machines/reference.json"
+    ref = json.loads(page.read_text(encoding="utf-8"))
+    assert ref["examples"] == {k: {"motor": e["motor"], "load_nm": e["load_nm"]} for k, e in state.EXAMPLES.items()}
+    assert ref["limits"] == {k: list(v[2:]) for k, v in state.MOTOR_FIELDS.items()}
+    for case in ref["cases"]:
+        r, want = compute.answer(_diagram(case["example"], **case["set"]), curve=False), case["want"]
+        at = {k: v["value"] for k, v in r["point"]["values"].items()}
+        got = {
+            **{k: at[k] for k in ("slip", "speed_rpm", "torque_nm", "current_a", "efficiency_pct")},
+            "peak_nm": r["peak"]["torque_nm"]["value"], "peak_slip": r["peak"]["slip"]["value"],
+            "start_nm": r["starting"]["torque_nm"]["value"],
+            "rest": r["point"]["source"], "stalls": r["load"]["stalls"], "starts": r["load"]["starts_from_rest"],
+        }
+        assert got == pytest.approx(want, rel=1e-6), case
+
+
+@pytest.mark.parametrize("values", [{"load_nm": 0}, {"speed_rpm": 1500}, {"slip": 0}])
+def test_no_power_in_is_an_answer(values: dict) -> None:
+    r = compute.answer(_diagram("400v_50hz", r1_ohm=0, **values))
+    eff = r["point"]["values"]["efficiency_pct"]
+    assert eff["value"] is None and eff["status"] == "unchecked" and "No power goes in" in eff["reason"]
 
 
 def test_fifty_random_motors_agree_both_ways() -> None:
@@ -210,10 +237,18 @@ def test_routes(tmp_path) -> None:
     client = TestClient(app)
     base = "/api/machines-studio"
     first = client.get(f"{base}/state").json()
-    assert first["revision"] == 1 and first["results"]["curve"]["points"]
+    assert first["revision"] == 1 and "curve" not in first["results"]
+    assert client.get(f"{base}/state?curve=true").json()["results"]["curve"]["points"]
     assert client.get(f"{base}/state?since=1").json() == {"revision": 1, "unchanged": True}
+    assert client.get(f"{base}/state?since=9").json()["load_nm"] == 50  # the file was removed: the page hears of it
     assert client.post(f"{base}/undo").status_code == 409
     assert client.put(f"{base}/state", json={"load_nm": 80}).json()["load_nm"] == 80
+    state.set_values({"xm_ohm": 41}, author="agent", root=tmp_path)
+    assert client.put(f"{base}/state", json={"r1_ohm": 0}).json()["author_before"] == "agent"
+    assert client.put(f"{base}/state", json={"load_nm": 0}).json()["author_before"] == "human"
+    assert client.get(f"{base}/state").status_code == 200  # no stator resistance, no load: no power in
+    for _ in range(3):
+        client.post(f"{base}/undo")
     assert client.put(f"{base}/state", json={"poles": 5}).status_code == 400
     assert client.put(f"{base}/state", content=b"[1]").status_code == 400
     assert client.post(f"{base}/compute", json={"load_nm": 999}).json()["results"]["load"]["stalls"]

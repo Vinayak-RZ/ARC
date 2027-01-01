@@ -118,7 +118,9 @@ def point_values(c: dict[str, float], slip: float) -> dict[str, dict[str, Any]]:
 
     eff = eff2 = None
     why = ""
-    if 0 <= slip <= 1:  # motoring: shaft power out of electrical power in
+    if 0 <= slip <= 1 and m["p_in_w"] <= 0:  # no load and no stator resistance
+        why = "No power goes in and none comes out, so there is nothing to divide."
+    elif 0 <= slip <= 1:  # motoring: shaft power out of electrical power in
         eff, eff2 = 100.0 * m["p_out_w"] / m["p_in_w"], 100.0 * balance / m["p_in_w"]
     elif slip < 0 and m["p_in_w"] < 0:  # generating: electrical power out of shaft power in
         eff, eff2 = 100.0 * m["p_in_w"] / m["p_out_w"], 100.0 * m["p_in_w"] / (m["p_in_w"] - losses)

@@ -104,3 +104,43 @@ def test_a_crowd_of_requests_from_one_browser_is_refused_at_once():
             assert extra is False
 
     asyncio.run(run())
+
+
+def test_the_bhawan_board_counts_fixes_and_keeps_the_fastest(site, tmp_path):
+    a, b = browser(site), browser(site)
+    empty = a.get("/api/bhawans").json()["bhawans"]
+    assert len(empty) == 16 and empty[0] == {"bhawan": "Azad Bhawan", "fixes": 0, "best_s": None}
+    assert a.post("/api/bhawans", json={"bhawan": "Rajiv Bhawan", "seconds": 40}).status_code == 200
+    b.get("/api/bhawans")
+    rows = b.post("/api/bhawans", json={"bhawan": "Rajiv Bhawan", "seconds": 23}).json()["bhawans"]
+    assert rows[0] == {"bhawan": "Rajiv Bhawan", "fixes": 2, "best_s": 23}
+    again = Hosted(tmp_path, frozenset({HOST}))  # a restart keeps it
+    assert again.board.table()["bhawans"][0] == rows[0]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"bhawan": "Nowhere", "seconds": 5}, {"bhawan": "Rajiv Bhawan", "seconds": 4},
+     {"bhawan": "Rajiv Bhawan", "seconds": 3601}, {"bhawan": "Rajiv Bhawan", "seconds": 2.5},
+     {"bhawan": "Rajiv Bhawan", "seconds": True}, ["Rajiv Bhawan"]],
+)  # fmt: skip
+def test_the_bhawan_board_refuses_nonsense(site, body):
+    assert browser(site).post("/api/bhawans", json=body).status_code == 400
+
+
+def test_the_bhawan_board_limits_repeats_and_other_sites(site):
+    a = browser(site)
+    a.get("/api/bhawans")
+    fix = {"bhawan": "Ganga Bhawan", "seconds": 9}
+    assert a.post("/api/bhawans", json=fix, headers={"origin": "https://evil.test"}).status_code == 403
+    assert a.post("/api/bhawans", json=fix).status_code == 200
+    assert a.post("/api/bhawans", json=fix).status_code == 429
+
+
+def test_a_studio_save_does_not_wait_behind_solves(site, monkeypatch):
+    a = browser(site)
+    sid = a.post("/api/control-studio/sessions", json={"seed_golden": True}).json()["session_id"]
+    diagram = a.get(f"/api/control-studio/sessions/{sid}").json()["diagram"]
+    monkeypatch.setattr(site.turns, "waiting", 0)  # every turn is taken
+    assert a.post("/api/solve", json={}).status_code == 503
+    assert a.put(f"/api/control-studio/sessions/{sid}/diagram", json={"diagram": diagram}).status_code == 200

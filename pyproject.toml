@@ -77,6 +77,7 @@ packages = ["src/electrical_engineer"]
 "workflows" = "electrical_engineer/_bundle/workflows"
 "hosts" = "electrical_engineer/_bundle/hosts"
 "ui/dist" = "electrical_engineer/_bundle/ui/dist"
+"artifacts/frontier/trap_suite_index.json" = "electrical_engineer/_bundle/artifacts/frontier/trap_suite_index.json"
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -84,6 +85,7 @@ include = [
     "workflows",
     "hosts",
     "ui/dist",
+    "artifacts/frontier/trap_suite_index.json",
     "pyproject.toml",
     "README.md",
     "LICENSE",

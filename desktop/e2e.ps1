@@ -5,9 +5,11 @@ Tauri window and of the system folder picker through UI Automation, then looks a
   cargo build --manifest-path desktop/src-tauri/Cargo.toml
   powershell -File desktop/e2e.ps1 -Folder <folder> -Server <electrical-engineer.exe> [-Shot out.png]
 
+For an installed Arc, which carries its own server, pass -Exe <its arc-desktop.exe> and no -Server.
+
 The folder needs a lecture3.pdf with the line "A 24 V source drives a 6 ohm resistor. Find the current."
 #>
-param([Parameter(Mandatory)][string]$Folder, [Parameter(Mandatory)][string]$Server, [string]$Shot)
+param([Parameter(Mandatory)][string]$Folder, [string]$Server, [string]$Shot, [string]$Exe)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type -Namespace Win -Name Api -MemberDefinition @'
@@ -21,8 +23,9 @@ $AE = [System.Windows.Automation.AutomationElement]
 $Down = [System.Windows.Automation.TreeScope]::Descendants
 $Type = [System.Windows.Automation.ControlType]
 $Folder = (Resolve-Path $Folder).Path
-$Server = (Resolve-Path $Server).Path
-$Exe = (Resolve-Path "$PSScriptRoot/src-tauri/target/debug/arc-desktop.exe").Path
+if ($Server) { $Server = (Resolve-Path $Server).Path }
+if (-not $Exe) { $Exe = "$PSScriptRoot/src-tauri/target/debug/arc-desktop.exe" }
+$Exe = (Resolve-Path $Exe).Path
 $Pdf = Join-Path $Folder 'lecture3.pdf'
 $Base = Join-Path ([IO.Path]::GetTempPath()) ("arc-shell-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 # With no Desktop in its home, the system picker opens with "Location is not available".
@@ -61,7 +64,7 @@ function Start-Arc {
     $psi.UseShellExecute = $false
     $psi.EnvironmentVariables['USERPROFILE'] = "$Base\home"
     $psi.EnvironmentVariables['ARC_HOME'] = "$Base/arc"
-    $psi.EnvironmentVariables['ARC_SERVER'] = $Server
+    if ($Server) { $psi.EnvironmentVariables['ARC_SERVER'] = $Server }
     $psi.EnvironmentVariables['EE_NO_SEED'] = '1'
     $psi.EnvironmentVariables['WEBVIEW2_USER_DATA_FOLDER'] = "$Base/webview"
     $script:App = [System.Diagnostics.Process]::Start($psi)
@@ -150,6 +153,14 @@ try {
     Write-Output 'desktop app: pass'
 }
 catch {
+    # What the page held when it failed: the PDF line, and what was selected.
+    try {
+        $line = Find-Element $Window $Type::Text 'A 24 V source*'
+        Write-Output "line element: $(if ($line) { $line.Current.Name } else { 'not found' })"
+        $c = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $Type::Document)
+        $picked = $Window.FindFirst($Down, $c).GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).GetSelection()
+        Write-Output "selected text: $(($picked | ForEach-Object { $_.GetText(-1) }) -join ' | ')"
+    } catch { Write-Output "could not read the page: $_" }
     if ($Shot -and $App -and -not $App.HasExited) { Save-Shot $Shot }
     throw
 }

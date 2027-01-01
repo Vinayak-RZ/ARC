@@ -1,5 +1,6 @@
 import "../../../design-system/bc.css";
 import "./motor.css";
+import { openBoard } from "./board.js";
 import { card } from "./card.js";
 import { BROKEN, R_MAX, SYNC_RAD_S, lineCurrents, rpm, say, step } from "./model.js";
 
@@ -55,6 +56,7 @@ function win() {
   $("time").textContent = took;
   $("shareNote").textContent = "";
   $("win").hidden = false;
+  openBoard(took);
   $("winTitle").focus({ preventScroll: true });
   $("win").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }

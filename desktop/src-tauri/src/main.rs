@@ -1,14 +1,15 @@
 //! Arc's desktop shell: one window around the local Arc server.
 //!
-//! The shell starts `electrical-engineer ui` on a free loopback port with a random token, and gives
+//! The shell starts `arc-server ui` (the bundled `electrical-engineer`) on a free loopback port with a random token, and gives
 //! the same token to its own window. The server serves Workspaces only to requests with that token.
 //! The page can ask for one native thing, the folder picker. Files are read and written by the
 //! server, which stays inside the folder the student picked.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -46,11 +47,38 @@ fn new_token() -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `ARC_SERVER` names another executable, for a checkout or a virtual environment.
-fn start_server(port: u16, token: &str, home: &PathBuf) -> std::io::Result<Child> {
+/// `ARC_SERVER` names another executable, for a checkout or a virtual environment. An installed Arc
+/// carries its own server; without either, the one on `PATH` is used.
+fn server_program(resources: &Path) -> OsString {
+    if let Some(program) = std::env::var_os("ARC_SERVER") {
+        return program;
+    }
+    let bundled = resources
+        .join("server")
+        .join(format!("arc-server{}", std::env::consts::EXE_SUFFIX));
+    if bundled.is_file() {
+        bundled.into()
+    } else {
+        "electrical-engineer".into()
+    }
+}
+
+/// The student's `PATH` with the bundled ngspice last, so one they installed themselves wins.
+fn path_with_ngspice(resources: &Path) -> Option<OsString> {
+    let bin = resources.join("ngspice").join("bin");
+    if !bin.is_dir() {
+        return None;
+    }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::join_paths(std::env::split_paths(&path).chain([bin])).ok()
+}
+
+fn start_server(port: u16, token: &str, home: &Path, resources: &Path) -> std::io::Result<Child> {
     std::fs::create_dir_all(home)?;
-    let program = std::env::var_os("ARC_SERVER").unwrap_or_else(|| "electrical-engineer".into());
-    let mut cmd = Command::new(program);
+    let mut cmd = Command::new(server_program(resources));
+    if let Some(path) = path_with_ngspice(resources) {
+        cmd.env("PATH", path);
+    }
     cmd.arg("ui")
         .current_dir(home)
         .env("EE_UI_PORT", port.to_string())
@@ -112,13 +140,16 @@ fn main() {
             let port = free_port()?;
             let token = new_token();
             let origin = format!("http://127.0.0.1:{port}");
-            let home = match std::env::var_os("ARC_HOME") {
+            let home: PathBuf = match std::env::var_os("ARC_HOME") {
                 Some(dir) => dir.into(),
                 None => app.path().app_local_data_dir()?,
             };
-            let started = start_server(port, &token, &home);
+            // Windows reports this folder as `\\?\C:\...`, which some programs cannot start from.
+            let resources = app.path().resource_dir()?;
+            let resources = dunce::simplified(&resources);
+            let started = start_server(port, &token, &home, resources);
             let failure = started.as_ref().err().map(|e| {
-                format!("Arc could not start its server ({e}). Install it with: pip install electrical-engineer, or set ARC_SERVER.")
+                format!("Arc could not start its server ({e}). Install Arc again. If you run it from a checkout, install the package or set ARC_SERVER.")
             });
             app.manage(Server(Mutex::new(started.ok())));
 

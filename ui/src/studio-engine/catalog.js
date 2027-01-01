@@ -46,7 +46,7 @@ export const STUDIO_WORKSPACES = [
   {
     id: "machine",
     title: "Machines",
-    blurb: "An induction motor, a transformer, a generator and a DC motor, each with sliders.",
+    blurb: "Hang things on a motor until it stalls, then swap its rotor. Also a transformer, a generator and a DC motor.",
     tab: "machine",
     preview: "/studio-previews/machine.png",
   },
@@ -66,8 +66,8 @@ export const STUDIO_WORKSPACES = [
   },
   {
     id: "smith",
-    title: "Smith chart",
-    blurb: "Drag a load on the chart and see how much of the wave comes back.",
+    title: "Transmission lines",
+    blurb: "Watch a wave run to its load and come back. Match it with a stub.",
     tab: "smith",
     preview: "/studio-previews/smith.png",
   },

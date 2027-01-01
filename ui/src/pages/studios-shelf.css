@@ -10,6 +10,8 @@
   user-select: none;
   -webkit-user-select: none;
   overflow: hidden;
+  container-type: inline-size;
+  --spine: clamp(36px, 3.3vw, 52px);
 }
 .bc-st-shelf *,
 .bc-st-shelf *::before,
@@ -18,11 +20,12 @@
 }
 .bc-st-blk {
   position: relative;
-  flex: 0 0 clamp(36px, 3.3vw, 52px);
+  flex: 0 0 var(--spine);
   overflow: hidden;
   background: var(--bg);
   color: var(--on);
-  transition: flex 0.55s cubic-bezier(0.6, 0, 0.2, 1);
+  /* starts moving on the first frame: an ease-in reads as lag when hover opens the block */
+  transition: flex 0.25s cubic-bezier(0.2, 0, 0, 1);
 }
 .bc-st-blk.on {
   flex: 1 1 0;
@@ -69,18 +72,20 @@
 .bc-st-page {
   position: absolute;
   inset: 0;
-  width: 100%;
+  /* the open width from the start, so the words do not re-wrap while the block grows */
+  width: calc(100cqw - 11 * var(--spine));
+  min-width: 320px;
   display: grid;
   grid-template-rows: 1fr auto auto;
+  container-type: inline-size;
   padding: 0 clamp(22px, 3vw, 40px) 44px;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.3s;
 }
 .bc-st-blk.on .bc-st-page {
   opacity: 1;
   visibility: visible;
-  transition-delay: 0.2s;
+  transition: opacity 0.12s;
 }
 .bc-st-pic {
   position: relative;
@@ -217,12 +222,20 @@
   background: var(--on);
 }
 
+/* a narrow open studio: put the button under the words instead of clipping it */
+@container (max-width: 520px) {
+  .bc-st-row {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+}
+
 @media (max-width: 1080px) {
-  .bc-st-blk {
-    flex: 0 0 44px;
+  .bc-st-shelf {
+    --spine: 44px;
   }
   .bc-st-blk.on {
-    flex-basis: calc(100% - 484px);
+    flex-basis: calc(100% - 11 * var(--spine));
   }
   .bc-st-spine {
     font-size: 16px;
@@ -262,6 +275,7 @@
   }
   .bc-st-page {
     width: 100%;
+    min-width: 0;
     height: 540px;
     inset: 0;
     padding: 0 20px 24px;

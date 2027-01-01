@@ -11,6 +11,7 @@ Run it with ``python -m electrical_engineer.ui_server.hosted``. See docs/HOSTING
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import re
@@ -21,6 +22,7 @@ from collections import OrderedDict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse, PlainTextResponse
 
@@ -29,6 +31,8 @@ from electrical_engineer.engines import spice_runner
 from electrical_engineer.paths import install_root
 from electrical_engineer.runner.runs import VISITOR_ROOT
 from electrical_engineer.ui_server.app import create_app
+from electrical_engineer.ui_server.bhawans import Board, check, ranked
+from electrical_engineer.ui_server.shared_store import SharedStore, from_env
 
 _LOG = logging.getLogger(__name__)
 
@@ -45,6 +49,7 @@ _WAIT_S = 10.0
 _SIMULATION_S = 15
 _SHARED_FOLDERS = ("knowledge", "eval")  # read by the app, looked for beside the saved work
 _NOT_ONLINE = ("/api/rag/upload", "/api/rag/tag", "/api/runs/samples")
+_SAVES = ("/diagram", "/graph", "/state")  # a PUT to one of these only saves, so it never waits
 
 
 class Window:
@@ -126,10 +131,12 @@ class Hosted:
         quota_mb: int = 25,
         writes_per_minute: int = 300,
         new_visitors_per_hour: int = 600,
+        store: SharedStore | None = None,
     ) -> None:
         self.visitors = data.resolve() / "visitors"
         self.visitors.mkdir(parents=True, exist_ok=True)
         self.hosts = hosts
+        self.store = store
         self.keep_seconds = keep_days * 86400
         self.quota = quota_mb * 1024 * 1024
         # A whole campus can share one address, so writes are counted for each browser, and only
@@ -137,6 +144,9 @@ class Hosted:
         self.writes = Window(writes_per_minute, 60)
         self.arrivals = Window(new_visitors_per_hour, 3600)
         self.turns = Turns(_AT_ONCE, _AT_ONCE_EACH, _WAITING_EACH, _WAIT_S)
+        self.board = Board(data.resolve() / "bhawans.json")
+        self.fixes = Window(1, 30)  # one browser does not fix the motor twice in half a minute
+        self.fixes_from = Window(600, 3600)
         self._apps: OrderedDict[str, object] = OrderedDict()
         self._sizes: dict[str, tuple[float, int]] = {}
         self._shared = create_app(self._make_folder(data.resolve() / "shared"), hosts=hosts)
@@ -180,6 +190,8 @@ class Hosted:
                 shutil.rmtree(folder, ignore_errors=True)
                 self._apps.pop(folder.name, None)
                 self._sizes.pop(folder.name, None)
+                if self.store:
+                    self.store.forget(folder.name)
                 removed += 1
         return removed
 
@@ -235,6 +247,10 @@ class Hosted:
             await JSONResponse({"error": refusal[1]}, status_code=refusal[0])(scope, receive, send)
             return
 
+        if path == "/api/bhawans" and headers.get("host", "").lower() in self.hosts:
+            await self._bhawans(headers, https, scope, receive, send)
+            return
+
         # Pages, scripts and pictures are the same for everyone.
         if not path.startswith("/api/") and path != "/":
             await self._shared(scope, receive, send)
@@ -245,9 +261,10 @@ class Hosted:
 
         visitor = _cookie(headers)
         known = bool(visitor) and (self.visitors / visitor).is_dir()
+        if visitor and not known and self.store:  # back again, on a fresh copy of the server
+            known = await self.store.holds(visitor)
         if not known:
-            forwarded = headers.get("x-forwarded-for", "").split(",")[-1].strip()
-            address = forwarded or (scope.get("client") or ("unknown",))[0]
+            address = _address(headers, scope)
             if not self.arrivals.allow(address):
                 await JSONResponse({"error": "Too many new visitors from this network. Try again soon."}, status_code=429)(
                     scope, receive, send
@@ -256,6 +273,16 @@ class Hosted:
             visitor = visitor or secrets.token_hex(16)
         folder = self._make_folder(self.visitors / visitor)
         os.utime(folder)
+        if self.store:
+            if await self.store.pull(visitor, folder):
+                send = _with_push(send, self.store, visitor, folder)
+            elif writing:  # saving now could overwrite newer work that could not be read
+                await JSONResponse(
+                    {"error": "Arc cannot reach your saved work. Try again in a moment."},
+                    status_code=503,
+                    headers={"Retry-After": "5"},
+                )(scope, receive, send)
+                return
         if writing and not self.writes.allow(visitor):
             await JSONResponse({"error": "Slow down a little, then try again."}, status_code=429)(scope, receive, send)
             return
@@ -266,7 +293,7 @@ class Hosted:
         if not known or path == "/":
             send = _with_cookie(send, visitor, self.keep_seconds, https)
 
-        if not writing:
+        if not writing or (method == "PUT" and path.endswith(_SAVES)):
             await self._serve(visitor, folder, scope, receive, send)
             return
         async with self.turns.turn(visitor) as mine:
@@ -275,6 +302,45 @@ class Hosted:
             else:
                 busy = JSONResponse({"error": "Arc is busy. Try again in a moment."}, status_code=503, headers={"Retry-After": "5"})
                 await busy(scope, receive, send)
+
+    async def _bhawans(self, headers: Headers, https: bool, scope, receive, send) -> None:
+        """The one thing visitors share. GET reads the board; POST counts a fix."""
+        method, visitor = scope["method"], _cookie(headers)
+        if not visitor:  # so that repeats can be told apart from a neighbour on the same network
+            send = _with_cookie(send, secrets.token_hex(16), self.keep_seconds, https)
+        refusal = None
+        if method == "POST":
+            origin = headers.get("origin", "")
+            address = _address(headers, scope)
+            if origin and origin.partition("://")[2].lower() not in self.hosts:
+                refusal = (403, "origin not allowed")
+            elif not (self.fixes.allow(visitor or address) and self.fixes_from.allow(address)):
+                refusal = (429, "That was counted a moment ago. Try again soon.")
+            else:
+                try:
+                    body = json.loads(await _read(receive, 1024))
+                    if self.store:
+                        check(body.get("bhawan"), body.get("seconds"))
+                        await self.store.count_fix(body["bhawan"], body["seconds"])
+                    else:
+                        self.board.add(body.get("bhawan"), body.get("seconds"))
+                except (ValueError, AttributeError) as exc:
+                    refusal = (400, str(exc))
+                except httpx.HTTPError:
+                    _LOG.warning("could not count a fix", exc_info=True)
+                    refusal = (503, "The board is not answering. Try again soon.")
+        elif method != "GET":
+            refusal = (405, "method not allowed")
+        if refusal:
+            await JSONResponse({"error": refusal[1]}, status_code=refusal[0])(scope, receive, send)
+            return
+        try:
+            table = ranked(await self.store.board_rows()) if self.store else self.board.table()
+        except httpx.HTTPError:
+            _LOG.warning("could not read the board", exc_info=True)
+            await JSONResponse({"error": "The board is not answering."}, status_code=503)(scope, receive, send)
+            return
+        await JSONResponse(table, headers={"Cache-Control": "no-store"})(scope, receive, send)
 
     async def _serve(self, visitor: str, folder: Path, scope, receive, send) -> None:
         token = VISITOR_ROOT.set(folder)
@@ -296,6 +362,23 @@ def shorten_simulations() -> None:
     import_run.TIMEOUT_S = spice_runner.TIMEOUT_S = _SIMULATION_S
 
 
+def _address(headers: Headers, scope) -> str:
+    forwarded = headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    return forwarded or (scope.get("client") or ("unknown",))[0]
+
+
+async def _read(receive, limit: int) -> bytes:
+    """A small request body. Raises ValueError once it passes ``limit`` bytes."""
+    data = b""
+    while True:
+        message = await receive()
+        data += message.get("body") or b""
+        if len(data) > limit:
+            raise ValueError("This is too large.")
+        if not message.get("more_body"):
+            return data
+
+
 def _cookie(headers: Headers) -> str:
     for part in headers.get("cookie", "").split(";"):
         name, _, value = part.strip().partition("=")
@@ -312,6 +395,17 @@ def _with_cookie(send, visitor: str, max_age: int, https: bool):
             MutableHeaders(scope=message).append(
                 "set-cookie", f"{COOKIE}={visitor}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Lax{secure}"
             )
+        await send(message)
+
+    return wrapped
+
+
+def _with_push(send, store: SharedStore, visitor: str, folder: Path):
+    """Save to the store before the answer ends, so the next request finds it on any copy."""
+
+    async def wrapped(message) -> None:
+        if message["type"] == "http.response.body" and not message.get("more_body"):
+            await store.push(visitor, folder)
         await send(message)
 
     return wrapped
@@ -352,6 +446,7 @@ def main() -> None:
         hosts,
         keep_days=int(os.environ.get("ARC_KEEP_DAYS", "60")),
         quota_mb=int(os.environ.get("ARC_QUOTA_MB", "25")),
+        store=from_env(dict(os.environ)),
     )
     # One process: studio pages are told about changes through memory.
     # This computer only, unless the deployment says otherwise (the Dockerfile does).
