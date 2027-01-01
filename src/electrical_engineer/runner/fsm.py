@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextvars import copy_context
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -110,7 +111,8 @@ def run_fsm(
                 if fn is None:
                     raise RunnerError(f"unknown activity {spec.activity}")
                 inputs = {dep: completed[dep] for dep in spec.needs}
-                futs[pool.submit(_call, fn, spec, inputs)] = nid
+                # With the caller's context: a hosted visitor's folder must reach the node.
+                futs[pool.submit(copy_context().run, _call, fn, spec, inputs)] = nid
             for fut in as_completed(futs):
                 nid = futs[fut]
                 completed[nid] = fut.result()

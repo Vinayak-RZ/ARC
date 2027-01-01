@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useHosted } from "../lib/hosted.js";
 import "./server-status.css";
 
 const EVERY = 20_000;
@@ -7,6 +8,7 @@ const WHEN_DOWN = 3_000;
 /** One strip, on every page, while the Arc server is not answering. Calls onBack when it answers again. */
 export function ServerStatus({ onBack }) {
   const [down, setDown] = useState(false);
+  const hosted = useHosted();
   const back = useRef(onBack);
   back.current = onBack;
 
@@ -45,7 +47,9 @@ export function ServerStatus({ onBack }) {
     <div role="status" className="server-status-slot">
       {down ? (
         <p className="server-status">
-          <strong>Arc is not answering.</strong> Start it again with <code>electrical-engineer ui</code>. This page reconnects by itself.
+          <strong>Arc is not answering.</strong>{" "}
+          {hosted ? "Check your internet connection." : <>Start it again with <code>electrical-engineer ui</code>.</>} This page
+          reconnects by itself.
         </p>
       ) : null}
     </div>

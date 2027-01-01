@@ -5,6 +5,7 @@ import { engineSummary } from "../lib/engineHelp.js";
 import { displayTitle, subjectTag } from "../runDisplay.js";
 import { isDesktop, workspaces } from "../workspaces/desktop.js";
 import "./agents-bc.css";
+import { useHosted } from "../lib/hosted.js";
 
 const PROMPT = `Connect Arc to yourself on this computer.
 
@@ -206,7 +207,26 @@ const FILTERS = [
   { id: "studio", label: "Studios" },
 ];
 
-export function AgentsPage({ runs = [], onOpenProblem, onNavigate }) {
+export function AgentsPage(props) {
+  // An assistant connects to the Arc on a student's own computer; it cannot reach the website.
+  if (useHosted()) {
+    return (
+      <div className="bc-agents">
+        <section className="ag-stage" aria-label="Agents overview">
+          <div className="ag-in">
+            <h1 className="ag-title">Agents.</h1>
+            <p className="ag-lede">
+              Working with Cursor, Claude Code, Codex or ChatGPT needs Arc on your own computer. Everything else works here.
+            </p>
+          </div>
+        </section>
+      </div>
+    );
+  }
+  return <LocalAgentsPage {...props} />;
+}
+
+function LocalAgentsPage({ runs = [], onOpenProblem, onNavigate }) {
   const [hostId, setHostId] = useState("prompt");
   const [engines, setEngines] = useState(null);
   const [version, setVersion] = useState("");

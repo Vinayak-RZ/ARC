@@ -1,27 +1,16 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { BLOCKS, EXPERIMENTS, RATE, run, spectrum, startsOf } from "./model.js";
+import { BLOCKS, EXPERIMENTS, GAMES, RATE, match, run, startsOf } from "./model.js";
+import { SPEED } from "./sound.js";
+import { Listen, Stage, nice, path } from "./Stage.jsx";
 import "./build.css";
 
 const GROUPS = ["Sources", "Combine", "Change"];
 const KEY = "arc.signals.bench";
 const MAX_BLOCKS = 16;
 
-/** The line through `span` seconds of a signal starting at sample `from`, drawn into w by h. */
-function path(y, from, span, w, h, top) {
-  const count = Math.round(span * RATE);
-  const points = Math.min(count, w * 2);
-  let d = "";
-  for (let i = 0; i <= points; i += 1) {
-    const v = y[(from + Math.round((i / points) * count)) % RATE];
-    d += `${i ? "L" : "M"}${((i / points) * w).toFixed(1)} ${(h / 2 - (v / top) * (h / 2 - 3)).toFixed(1)}`;
-  }
-  return d;
-}
-
 const peakOf = (y) => y.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-const nice = (v) => [1, 2, 5, 10, 20, 50].find((t) => t >= v * 1.02) || Math.ceil(v);
 const ports = (n) => Array.from({ length: n }, (_, i) => `${((i + 1) / (n + 1)) * 100}%`);
 
 const BlockNode = memo(function BlockNode({ data, selected }) {
@@ -38,35 +27,6 @@ const BlockNode = memo(function BlockNode({ data, selected }) {
 });
 const NODE_TYPES = { block: BlockNode };
 
-/** The selected block's output, large: against time, and split into frequencies. */
-function Scopes({ y, from, span, name }) {
-  const top = nice(peakOf(y));
-  const lines = useMemo(() => spectrum(y), [y]);
-  const last = Math.max(20, lines.reduce((m, v, f) => (v > 0.04 ? f : m), 0));
-  const upTo = Math.min(200, Math.ceil((last * 1.25) / 10) * 10);
-  const tall = nice(Math.max(...lines));
-  const x = (f) => 30 + (f / upTo) * 280;
-  return (
-    <>
-      <figure className="sb-scope">
-        <figcaption>Over time</figcaption>
-        <svg viewBox="0 0 320 130" role="img" aria-label={`${name} against time, up to ${peakOf(y).toFixed(2)}`}>
-          <g transform="translate(30 5)"><path className="sb-zero" d="M0 55H280" /><path className="sb-trace" d={path(y, from, span, 280, 110, top)} /></g>
-          <text x="24" y="14">{top}</text><text x="24" y="118">−{top}</text><text x="30" y="128" className="sb-left">0</text><text x="310" y="128">{span} s</text>
-        </svg>
-      </figure>
-      <figure className="sb-scope">
-        <figcaption>Frequencies inside</figcaption>
-        <svg viewBox="0 0 320 130" role="img" aria-label={`${name} frequencies: ${lines.map((v, f) => [v, f]).filter(([v]) => v > 0.1).slice(0, 8).map(([, f]) => `${f} Hz`).join(", ") || "none"}`}>
-          <path className="sb-zero" d="M30 112H310" />
-          {lines.slice(0, upTo + 1).map((v, f) => (v > 0.005 ? <line key={f} className="sb-line" x1={x(f)} x2={x(f)} y1="112" y2={112 - (v / tall) * 104} /> : null))}
-          <text x="24" y="14">{tall}</text><text x="30" y="126" className="sb-left">0</text><text x={x(upTo / 2)} y="126">{upTo / 2}</text><text x="310" y="126">{upTo} Hz</text>
-        </svg>
-      </figure>
-    </>
-  );
-}
-
 function stored() {
   try {
     const kept = JSON.parse(window.localStorage.getItem(KEY));
@@ -79,7 +39,9 @@ function stored() {
   }
   return null;
 }
+// A game's bench is copied without its target, which is a function.
 const fresh = (id) => ({ id, ...structuredClone(EXPERIMENTS[id]) });
+const freshGame = (id) => { const { blocks, wires, probe, span } = GAMES[id]; return structuredClone({ blocks, wires, probe, span }); };
 const toNodes = (blocks, probe) => blocks.map((b) => ({ id: b.id, type: "block", position: { x: b.x, y: b.y }, selected: b.id === probe, data: {} }));
 
 /** Seconds into the repeating signal while running. */
@@ -105,6 +67,8 @@ function Bench({ running }) {
   const [wires, setWires] = useState(start.wires);
   const [probe, setProbe] = useState(start.probe);
   const [span, setSpan] = useState(start.span);
+  const [game, setGame] = useState(GAMES[start.game] ? start.game : "");
+  const [won, setWon] = useState({});
   const [nodes, setNodes, onNodesChange] = useNodesState(toNodes(start.blocks, start.probe));
   const flow = useReactFlow();
   const count = useRef(0);
@@ -115,11 +79,11 @@ function Bench({ running }) {
   useEffect(() => {
     const placed = blocks.map((b) => { const n = nodes.find((m) => m.id === b.id); return n ? { ...b, x: n.position.x, y: n.position.y } : b; });
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({ id: experiment, blocks: placed, wires, probe, span }));
+      window.localStorage.setItem(KEY, JSON.stringify({ id: experiment, blocks: placed, wires, probe, span, game }));
     } catch {
       // private mode: the bench just isn't remembered
     }
-  }, [experiment, blocks, wires, probe, span, nodes]);
+  }, [experiment, blocks, wires, probe, span, game, nodes]);
 
   // Undo: the bench as it was before each change. Turns of one slider count as one change.
   const past = useRef([]);
@@ -131,7 +95,7 @@ function Bench({ running }) {
     last.current = { key, at: now };
     if (same) return;
     const at = (b) => nodes.find((n) => n.id === b.id)?.position || b;
-    past.current = [...past.current.slice(-49), { experiment, wires, probe, span, blocks: blocks.map((b) => ({ ...b, x: at(b).x, y: at(b).y })) }];
+    past.current = [...past.current.slice(-49), { experiment, wires, probe, span, game, blocks: blocks.map((b) => ({ ...b, x: at(b).x, y: at(b).y })) }];
     setUndos(past.current.length);
   };
   const undo = () => {
@@ -139,7 +103,7 @@ function Bench({ running }) {
     if (!was) return;
     last.current = { key: "", at: 0 };
     setUndos(past.current.length);
-    setExperiment(was.experiment); setBlocks(was.blocks); setWires(was.wires); setProbe(was.probe); setSpan(was.span); setNodes(toNodes(was.blocks, was.probe));
+    setExperiment(was.experiment); setBlocks(was.blocks); setWires(was.wires); setProbe(was.probe); setSpan(was.span); setGame(was.game); setNodes(toNodes(was.blocks, was.probe));
   };
   const keys = useRef(null);
   keys.current = (e) => {
@@ -151,12 +115,14 @@ function Bench({ running }) {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
-  const load = (id) => {
-    remember();
-    const e = fresh(id);
-    setExperiment(id); setBlocks(e.blocks); setWires(e.wires); setProbe(e.probe); setSpan(e.span); setNodes(toNodes(e.blocks, e.probe));
+  const open = (e) => {
+    setBlocks(e.blocks); setWires(e.wires); setProbe(e.probe); setSpan(e.span); setNodes(toNodes(e.blocks, e.probe));
     requestAnimationFrame(() => flow.fitView({ padding: 0.15, maxZoom: 1.2 }));
   };
+  const load = (id) => { remember(); setExperiment(id); setGame(""); open(fresh(id)); };
+  // The stage grows and shrinks with a game, so the blocks are fitted again once it has.
+  useEffect(() => { const t = setTimeout(() => flow.fitView({ padding: 0.12, maxZoom: 1.2 }), 80); return () => clearTimeout(t); }, [game]);
+  const play = (id) => { remember(); setGame(id); setWon((w) => ({ ...w, [id]: false })); open(freshGame(id)); };
 
   /** A new block lands to the right of the chosen one, wired to it when it has an input. */
   const add = (type) => {
@@ -188,6 +154,19 @@ function Bench({ running }) {
     setBlocks((all) => all.map((b) => (b.id === chosen.id ? { ...b, params: { ...b.params, [key]: v } } : b)));
   };
 
+  // A game judges its own output, whichever block is being looked at.
+  const playing = GAMES[game];
+  const target = useMemo(() => playing?.target() || null, [playing]);
+  const judged = playing && (out.get(playing.probe) || null);
+  const result = useMemo(() => (judged ? match(judged, target) : null), [judged, target]);
+  const score = result ? Math.round(result.score * 100) : 0;
+  useEffect(() => {
+    if (result && result.score >= playing.need && !won[game]) setWon((w) => ({ ...w, [game]: true }));
+  }, [result]);
+
+  // In a game the stage and the sound stay on the output being matched, whichever block is being changed.
+  const shownOut = (playing && blocks.find((b) => b.id === playing.probe)) || chosen;
+
   const shown = nodes.map((n) => {
     const b = blocks.find((m) => m.id === n.id);
     return b ? { ...n, ariaLabel: `${BLOCKS[b.type].name} block`, data: { type: b.type, params: b.params, y: out.get(b.id), from, span, top: Math.max(1, peakOf(out.get(b.id))), looped: looped.has(b.id) } } : n;
@@ -195,7 +174,25 @@ function Bench({ running }) {
   const edges = wires.map((w) => ({ id: `${w.source}-${w.target}-${w.input}`, source: w.source, target: w.target, targetHandle: `in${w.input}`, type: "smoothstep" }));
 
   return (
-    <div className="sb" data-testid="signals-bench">
+    <div className="sb-page" data-testid="signals-bench">
+      <div className="sb-stage" data-subject="signals">
+        <div className="sb-games" role="group" aria-label="Games">
+          <span>Try a game:</span>
+          {Object.entries(GAMES).map(([id, g]) => <button key={id} type="button" className={game === id ? "is-on" : undefined} aria-pressed={game === id} onClick={() => (game === id ? setGame("") : play(id))}>{won[id] ? "★ " : ""}{g.name}</button>)}
+          {shownOut ? <Listen y={out.get(shownOut.id)} /> : null}
+          <small>Sound plays {SPEED} times faster than the graph, so you can hear it.</small>
+        </div>
+        {playing ? (
+          <div className={`sb-goal${won[game] ? " is-won" : ""}`} role="status">
+            <p>{won[game] ? `★ Done. The output matches the dashed wave.` : playing.goal}</p>
+            <b>{score}%</b>
+            <span>match{won[game] ? "" : `, needs ${Math.round(playing.need * 100)}%`}</span>
+            <div className="sb-bar-match" role="progressbar" aria-label="Match" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score}><i style={{ width: `${score}%` }} /></div>
+          </div>
+        ) : null}
+        {shownOut ? <Stage y={out.get(shownOut.id)} from={from} span={span} name={shownOut === chosen ? BLOCKS[chosen.type].name : "Output"} target={shownOut.id === playing?.probe ? target : null} shift={result?.shift || 0} /> : null}
+      </div>
+    <div className="sb">
       <nav className="sb-palette" aria-label="Blocks">
         {GROUPS.map((g) => (
           <div key={g} role="group" aria-label={g}>
@@ -207,13 +204,14 @@ function Bench({ running }) {
       <section className="sb-middle" aria-label="Bench">
         <div className="sb-bar">
           <label>Start from
-            <select value={experiment} onChange={(e) => load(e.target.value)}>
+            <select value={game ? "" : experiment} onChange={(e) => load(e.target.value)}>
+              {game ? <option value="" disabled>The game above</option> : null}
               {Object.entries(EXPERIMENTS).map(([id, e]) => <option key={id} value={id}>{e.name}</option>)}
             </select>
           </label>
-          <button type="button" onClick={() => load(experiment)}>Reset</button>
+          <button type="button" onClick={() => (game ? play(game) : load(experiment))}>Reset</button>
           <button type="button" disabled={!undos} onClick={undo}>Undo</button>
-          <p>{looped.size ? "The wires make a loop, so those blocks have no output. Remove one wire." : EXPERIMENTS[experiment]?.try}</p>
+          <p>{looped.size ? "The wires make a loop, so those blocks have no output. Remove one wire." : playing ? "" : EXPERIMENTS[experiment]?.try}</p>
         </div>
         <div className="sb-canvas">
           <ReactFlow
@@ -255,7 +253,7 @@ function Bench({ running }) {
                 <input type="range" min={min} max={max} step={step} value={chosen.params[key]} onChange={(e) => change(key, Number(e.target.value))} />
               </label>
             ))}
-            <Scopes y={out.get(chosen.id)} from={from} span={span} name={BLOCKS[chosen.type].name} />
+            {BLOCKS[chosen.type].params.length ? null : <p>Pick one of the blocks wired into this one to change it.</p>}
             <label className="sb-param">
               <span>Time shown<b>{span} s</b></span>
               <input type="range" min="0.05" max="1" step="0.05" value={span} onChange={(e) => setSpan(Number(e.target.value))} />
@@ -263,6 +261,7 @@ function Bench({ running }) {
           </>
         ) : <p>Pick a block on the left to begin.</p>}
       </aside>
+    </div>
     </div>
   );
 }

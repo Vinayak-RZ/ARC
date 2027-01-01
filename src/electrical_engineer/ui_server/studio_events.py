@@ -6,15 +6,15 @@ import asyncio
 import json
 import queue
 import time
-from collections import defaultdict
 from collections.abc import AsyncIterator
 from functools import partial
 from pathlib import Path
 from typing import Any
 
+from electrical_engineer.runner.runs import PerVisitorLists
 from electrical_engineer.studio_kernel.session import read_json, session_event
 
-_subscribers: dict[str, list[queue.Queue]] = defaultdict(list)
+_subscribers: dict[str, list[queue.Queue]] = PerVisitorLists()
 
 _HEARTBEAT_S = 15.0
 _POLL_S = 0.2
