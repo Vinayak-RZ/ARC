@@ -51,6 +51,7 @@ _MODELS = {
         "d": _DIODE, "npn": _BJT, "pnp": _BJT, "nmos": _MOS, "pmos": _MOS, "njf": _JFET, "pjf": _JFET,
         "r": "level r res rsh tc1 tc2 tce defw narrow short dw dlr l w tnom kf af", "res": "r rsh tc1 tc2 tce defw narrow short tnom",
         "c": "c cap cj cjsw defw defl narrow short tc1 tc2 vc1 vc2 tnom di thick", "l": "l ind tc1 tc2 il1 il2 tnom csect dia length nt mu",
+        "vdmos": "vto kp rd rs rg rds rb cgs cgdmax cgdmin a cjo m vj is n tt bv ibv nbv eg xti lambda mtriode subshift ksubthres theta fc tnom mu texp0 texp1 rq vq",
         "sw": "level vt vh ron roff lser vser ilimit", "csw": "it ih ron roff",
     }.items()
 }  # fmt: skip
@@ -128,6 +129,9 @@ def _model(line: str) -> tuple[str, str]:
     if known is None:
         return "", f"Arc does not run models of type {m[2][:20]}"
     body = re.sub(r"[(),]", " ", m[3])
+    channel = ""
+    if m[2].lower() == "vdmos" and (said := re.match(r"\s*(nchan|pchan)\b", body, re.IGNORECASE)):
+        channel, body = said[1].upper(), body[said.end() :]
     if _PAIR.sub(" ", body).strip():
         return "", "every setting of a model must be name=number"
     kept = []
@@ -137,6 +141,7 @@ def _model(line: str) -> tuple[str, str]:
         if key.lower() not in known or parse_value(value) is None:
             return "", f"Arc does not know the model setting {key[:20]}={value[:20]}"
         kept.append(f"{key}={value}")
+    kept = [channel, *kept] if channel else kept
     return f".model {m[1]} {m[2]}" + (f"({' '.join(kept)})" if kept else ""), ""
 
 
