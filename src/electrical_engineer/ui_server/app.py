@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import mimetypes
 import os
 import re
 import shutil
@@ -24,6 +25,10 @@ from electrical_engineer.ui_server.run_figures import figure_files
 from electrical_engineer.ui_server.solve_routes import register as register_solve
 
 _LOG = logging.getLogger(__name__)
+
+# Windows reads file types from the registry, where .mjs can be text/plain. A browser then
+# refuses to run it, and the PDF reader's worker is one.
+mimetypes.add_type("text/javascript", ".mjs")
 
 BIND_HOST = "127.0.0.1"
 BIND_PORT = int(os.environ.get("EE_UI_PORT", os.environ.get("ARC_CAPTURE_PORT", "8765")))
