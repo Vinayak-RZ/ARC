@@ -6,6 +6,7 @@ import { renderSlot } from "../slots/registry.js";
 import { CircuitSandbox } from "../studio-engine/CircuitSandbox.jsx";
 import { DCDC_PRESETS, INV_PRESETS, RECT_PRESETS, BUCK, RECT_FULL, INVERTER_H } from "../studio-engine/powerGraphs.js";
 import { Bench } from "../studio-engine/bench/Bench.jsx";
+import { Measure } from "../studio-engine/measure/Measure.jsx";
 import { BENCH } from "../studio-engine/bench/fields.js";
 import { STUDIO_WORKSPACES } from "../studio-engine/catalog.js";
 import { LAB_REGISTRY } from "../studio-engine/labs/registry.js";
@@ -260,7 +261,13 @@ export function StudioPage({ onNavigate }) {
         </div>
       ) : null}
 
-      {["machine", "power", "smith", "bridge", "circuit", "meter"].includes(tab) ? (
+      {tab === "bridge" || tab === "meter" ? (
+        <div className="studio-workspace-pane">
+          <Measure key={tab} tab={tab} onNavigate={onNavigate} />
+        </div>
+      ) : null}
+
+      {["machine", "power", "smith", "circuit"].includes(tab) ? (
         <Bench key={tab} studio={tab} onNavigate={onNavigate} />
       ) : null}
     </div>

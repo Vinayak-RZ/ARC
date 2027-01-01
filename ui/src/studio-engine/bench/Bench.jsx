@@ -8,7 +8,7 @@ import "./bench.css";
 import { bcSubject, useStageTopBar } from "../../bcSubject.js";
 
 /** One value: type it, or drag it. While the typing is not a number yet, the last good value stays. */
-function Value({ f, value, onChange }) {
+export function Value({ f, value, onChange }) {
   const id = useId();
   const [draft, setDraft] = useState(null);
   const typed = draft === null ? null : parseValue(draft);
@@ -28,28 +28,16 @@ function Value({ f, value, onChange }) {
           onChange={(e) => { setDraft(e.target.value); const v = parseValue(e.target.value); if (v !== null && v >= f.min && v <= f.max) onChange(v); }} onBlur={() => setDraft(null)} />
         {f.unit ? <i>{f.unit}</i> : null}
       </span>
-      <input type="range" aria-label={`${f.name}, slider`} aria-valuetext={`${value} ${f.unit}`.trim()} min={f.step === "log" ? 0 : f.min} max={f.step === "log" ? 200 : f.max} step={f.step === "log" ? 1 : f.step} value={toSlider(f, value)} onChange={(e) => { setDraft(null); onChange(fromSlider(f, Number(e.target.value))); }} />
+      <input type="range" aria-label={`${f.name}, slider`} aria-valuetext={`${value} ${f.unit}`.trim()} min={f.step === "log" ? 0 : f.min} max={f.step === "log" ? f.steps || 200 : f.max} step={f.step === "log" ? 1 : f.step} value={toSlider(f, value)} onChange={(e) => { setDraft(null); onChange(fromSlider(f, Number(e.target.value))); }} />
       {wrong ? <small id={`${id}-e`}>Between {f.min} and {f.max}{f.unit ? ` ${f.unit}` : ""}</small> : null}
     </div>
   );
 }
 
-/** A small studio: values on the left, what they lead to on the right. `studio` is a key of BENCH. */
-export function Bench({ studio, onNavigate }) {
-  const { title, kinds } = BENCH[studio];
-  const ids = Object.keys(kinds);
-  const [first] = useState(() => opening(studio, useLayout.getState().studioPrefill));
-  const [kindId, setKindId] = useState(first.kindId);
-  const [all, setAll] = useState(first.all);
-  // Sent values are used once: opening the studio again later starts from its own values.
-  useEffect(() => useLayout.getState().setStudioPrefill(null), []);
-  const [answer, setAnswer] = useState(null); // { kindId, p, out } of the last good reply
+/** The model's reply for these inputs. `answer` is the last good one: { kindId, p, out }. */
+export function useAnswer(studio, kindId, body) {
+  const [answer, setAnswer] = useState(null);
   const [problem, setProblem] = useState("");
-  const kind = kinds[kindId];
-  const values = all[kindId];
-  const change = (some) => setAll((a) => ({ ...a, [kindId]: { ...a[kindId], ...some } }));
-  const body = useMemo(() => JSON.stringify({ ...inputs(kind, values), ...(ids.length > 1 ? { kind: kindId } : {}), skip_svg: true }), [kind, kindId, values, ids.length]);
-
   useEffect(() => {
     const stop = new AbortController();
     const wait = setTimeout(async () => {
@@ -64,6 +52,24 @@ export function Bench({ studio, onNavigate }) {
     }, 60);
     return () => { clearTimeout(wait); stop.abort(); };
   }, [studio, kindId, body]);
+  return { answer, problem, setProblem };
+}
+
+/** A small studio: values on the left, what they lead to on the right. `studio` is a key of BENCH. */
+export function Bench({ studio, onNavigate }) {
+  const { title, kinds } = BENCH[studio];
+  const ids = Object.keys(kinds);
+  const [first] = useState(() => opening(studio, useLayout.getState().studioPrefill));
+  const [kindId, setKindId] = useState(first.kindId);
+  const [all, setAll] = useState(first.all);
+  // Sent values are used once: opening the studio again later starts from its own values.
+  useEffect(() => useLayout.getState().setStudioPrefill(null), []);
+  const kind = kinds[kindId];
+  const values = all[kindId];
+  const change = (some) => setAll((a) => ({ ...a, [kindId]: { ...a[kindId], ...some } }));
+  const body = useMemo(() => JSON.stringify({ ...inputs(kind, values), ...(ids.length > 1 ? { kind: kindId } : {}), skip_svg: true }), [kind, kindId, values, ids.length]);
+
+  const { answer, problem, setProblem } = useAnswer(studio, kindId, body);
 
   const subjectKey = bcSubject(studio);
   useEffect(useStageTopBar(subjectKey), [subjectKey]);
