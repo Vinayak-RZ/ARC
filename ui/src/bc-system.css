@@ -9,7 +9,7 @@
   --bc-body: #465568;
   --bc-paper: #ffffff;
   --bc-rule: #d5dde6;
-  --bc-font: Geist, Inter, system-ui, sans-serif;
+  --bc-font: var(--ee-font-sans, Geist, Inter, system-ui, sans-serif);
   --bc-mono: "Geist Mono", ui-monospace, monospace;
   --bc-t-hero: clamp(36px, 5.4vw, 76px);
   --bc-t-goal: clamp(30px, 4vw, 56px);

@@ -12,7 +12,7 @@
   --ag-paper: #ffffff;
   --ag-soft: #f2f5f9;
   --ag-rule: #d5dde6;
-  --ag-font: Geist, Inter, system-ui, sans-serif;
+  --ag-font: var(--ee-font-sans, Geist, Inter, system-ui, sans-serif);
   --ag-mono: "Geist Mono", ui-monospace, monospace;
   width: 100%;
   background: var(--ag-paper);

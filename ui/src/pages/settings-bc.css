@@ -12,7 +12,7 @@
   --st-paper: #ffffff;
   --st-soft: #f2f5f9;
   --st-rule: #d5dde6;
-  --st-font: Geist, Inter, system-ui, sans-serif;
+  --st-font: var(--ee-font-sans, Geist, Inter, system-ui, sans-serif);
   --st-mono: "Geist Mono", ui-monospace, monospace;
   width: 100%;
   background: var(--st-paper);

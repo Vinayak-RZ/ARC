@@ -13,7 +13,7 @@
   --lib-paper: #ffffff;
   --lib-soft: #f2f5f9;
   --lib-rule: #d5dde6;
-  --lib-font: Geist, Inter, system-ui, sans-serif;
+  --lib-font: var(--ee-font-sans, Geist, Inter, system-ui, sans-serif);
   --lib-mono: "Geist Mono", ui-monospace, monospace;
   width: 100%;
   min-height: 100%;

@@ -16,7 +16,7 @@
 :root[data-text="large"] { --ee-text-zoom: 1.12; }
 :root[data-text="xlarge"] { --ee-text-zoom: 1.25; }
 /* Sizes are in px across the app, so text size scales the reading surfaces. Canvases keep their own zoom. */
-.page-column, .hd-panel { zoom: var(--ee-text-zoom); }
+.page-column, .hd-panel, .bc-settings, .bc-agents { zoom: var(--ee-text-zoom); }
 .page-column .rm-canvas { zoom: calc(1 / var(--ee-text-zoom)); }
 .sidebar-label, .app-topbar-crumb { font-size: calc(14px * var(--ee-text-zoom)); }
 :root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {

@@ -4,7 +4,7 @@
 .cw-home {
   --cw-ink: #1b2430;
   --cw-sun: #ffc53d;
-  --cw-font: Geist, system-ui, sans-serif;
+  --cw-font: var(--ee-font-sans, Geist, system-ui, sans-serif);
   --cw-edge: 48px;
   --cw-max: 1240px;
   position: relative;
