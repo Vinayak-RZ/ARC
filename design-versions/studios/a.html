@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arc studios, look A</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root { --page: #fff; --focus: #1b2430; --wire: #285fc5; --run: #e07a3f; --edge: max(40px, calc(50% - 600px)); }
+/* kit.css brings the app's own styles; these lines give the page back its scroll */
+html:root { background: var(--page); scroll-padding-top: 70px; }
+body { height: auto; min-height: 100dvh; overflow: visible; overflow-x: clip; background: var(--page); font-family: Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; } button { cursor: pointer; } h1, h2, h3, p { margin: 0; } [hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+:focus:not(:focus-visible), .tip:focus, .sw:focus, .turn:focus, #crate:focus { outline: none; }
+main { user-select: none; -webkit-user-select: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 32px; height: 64px; padding: 0 var(--edge); background: #fff; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; color: inherit; text-decoration: none; } .logo img { width: 30px; height: auto; }
+.top nav { display: flex; gap: 4px; margin-left: auto; } .top nav a { padding: 8px 14px; border-radius: 8px; color: var(--ee-color-body); text-decoration: none; font-size: 16px; font-weight: 500; } .top nav a:hover { color: var(--ee-color-ink); background: var(--ee-color-surface-soft); } .top nav a[aria-current] { color: var(--ee-color-primary-ink); background: var(--ee-color-primary-tint); }
+.go { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border: 0; border-radius: 10px; background: var(--wire); color: #fff; font-weight: 600; font-size: 16px; text-decoration: none; } .go:hover { background: #1f4fa8; }
+.plain { min-height: 44px; padding: 0 16px; border: 1px solid var(--ee-border-input); border-radius: 10px; background: #fff; font-size: 15px; } .plain:hover { background: #eef3fc; } .plain[aria-pressed=true] { background: #1b2430; border-color: #1b2430; color: #fff; }
+input[type=range] { appearance: none; width: 100%; height: 32px; margin: 0; background: none; cursor: grab; } input[type=range]:active { cursor: grabbing; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--wire) var(--p, 50%), #d5dde6 var(--p, 50%)); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; border: 4px solid var(--wire); background: #fff; }
+input[type=range]::-moz-range-track { height: 4px; background: #d5dde6; } input[type=range]::-moz-range-progress { height: 4px; background: var(--wire); } input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 4px solid var(--wire); background: #fff; }
+svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.w { fill: none; stroke: var(--wire); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; } .d { fill: none; stroke: var(--run); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 0 38; }
+
+/* choosing */
+.board { position: relative; height: calc(100dvh - 64px); min-height: 640px; display: grid; grid-template-rows: auto 1fr auto auto; overflow: hidden; }
+.head { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 14px var(--edge) 0; }
+.head h1 { font-size: 56px; line-height: 1; letter-spacing: -.035em; font-weight: 650; } .head p { margin-top: 10px; font-size: 18px; color: var(--ee-color-body); }
+.side { text-align: right; } .side .note { font-size: 14px; color: var(--ee-color-muted); padding-top: 12px; } .side a.q { display: block; margin-top: 10px; font-size: 15px; }
+.note a { white-space: nowrap; }
+.stage { position: relative; z-index: 1; touch-action: pan-y; cursor: grab; min-height: 220px; } .stage:active { cursor: grabbing; }
+.ghost { fill: none; stroke: #a9b8cb; stroke-width: 1.5; stroke-dasharray: 5 6; } .ghost.tick { stroke-dasharray: none; stroke-width: 2.5; } .pivot { fill: #1b2430; } .needle { stroke: #1b2430; stroke-width: 4; stroke-linecap: round; fill: none; }
+.hold circle:first-child { fill: #fff; stroke: var(--run); stroke-width: 4; } .hold circle:last-of-type { fill: var(--run); } .hold text { font-size: 17px; font-weight: 600; fill: #1b2430; paint-order: stroke; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; }
+.tell { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 32px; padding: 8px var(--edge); } .tell p { font-size: 22px; font-weight: 550; letter-spacing: -.01em; } .tell label { display: grid; grid-template-columns: auto 260px auto; align-items: center; gap: 14px; font-size: 15px; color: var(--ee-color-body); } .tell output { min-width: 76px; color: var(--ee-color-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.taps { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(12, 1fr); padding: 14px 20px 44px; } .tap { display: grid; justify-items: center; gap: 8px; padding: 10px 2px; border: 0; background: none; font-size: 15px; color: var(--ee-color-body); border-radius: 10px; }
+.tap i { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid var(--wire); transition: transform .2s; } .tap:hover i { transform: scale(1.3); } .tap[aria-pressed=true] { color: var(--ee-color-ink); font-weight: 650; } .tap[aria-pressed=true] i { background: var(--run); border-color: var(--run); transform: scale(1.5); }
+
+/* Control Studio */
+.bar { display: flex; align-items: center; gap: 16px; padding: 4px var(--edge) 12px; flex-wrap: wrap; } .bar h1 { font-size: 30px; letter-spacing: -.025em; font-weight: 650; margin-right: auto; } .bar a { font-size: 15px; } .starts { display: flex; gap: 8px; }
+.loop { position: relative; display: grid; grid-template-columns: 138px 300px 170px 1fr; grid-template-rows: 1fr; column-gap: 46px; align-items: center; height: clamp(440px, calc(100dvh - 64px - 62px - 156px), 620px); padding: 0 var(--edge) 34px; }
+.in { display: flex; align-items: center; justify-content: space-between; } .in span { font-size: 15px; line-height: 1.25; } .in b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; } .sum { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border: 3px solid var(--wire); border-radius: 50%; background: #fff; font-size: 24px; line-height: 1; position: relative; z-index: 1; }
+.pid { display: grid; gap: 14px; position: relative; z-index: 1; } .blk { display: grid; grid-template-columns: 1fr 96px; column-gap: 12px; padding: 12px 14px 6px; border: 2px solid var(--wire); border-radius: 12px; background: #fff; } .blk h2 { font-size: 15.5px; white-space: nowrap; font-weight: 500; color: var(--ee-color-body); } .blk h2 b { color: var(--ee-color-ink); font-size: 22px; font-weight: 650; } .blk output { font-size: 24px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .blk svg { width: 96px; height: 52px; grid-row: span 2; } .blk input { grid-column: 1 / -1; } .blk path { fill: none; stroke: var(--run); stroke-width: 2.5; stroke-linejoin: round; } .blk line { stroke: #bec9d6; }
+.plant { text-align: center; position: relative; z-index: 1; display: grid; justify-items: center; gap: 4px; } .plant svg { width: 150px; height: 150px; background: #fff; border-radius: 50%; } .plant strong { font-size: 16px; } .plant .plain { position: absolute; top: calc(100% + 10px); white-space: nowrap; }
+.plotbox { align-self: stretch; margin: 14px 0 34px; } .ax { font-size: 14px; fill: var(--ee-color-muted); } .tgt { stroke: #1b2430; stroke-width: 1.5; stroke-dasharray: 5 6; } .axis { stroke: #bec9d6; stroke-width: 1.5; } .faint { opacity: .28; }
+.got { display: grid; grid-template-columns: 1fr repeat(4, auto); gap: 14px 44px; align-items: center; padding: 14px var(--edge) 52px; } .got p { font-size: 24px; line-height: 1.25; font-weight: 550; letter-spacing: -.015em; max-width: 24em; } .got dl { margin: 0; } .got dt { font-size: 14px; color: var(--ee-color-muted); } .got dd { margin: 2px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; min-width: 4.2em; }
+.which { position: absolute; left: 32px; bottom: 12px; font-size: 13px; color: var(--ee-color-muted); } body { position: relative; }
+
+@media (max-width: 899px) {
+  .top { padding: 0 12px; gap: 8px; height: 56px; } .logo span { display: none; } .top nav { flex: 1; justify-content: space-between; gap: 0; } .top nav a { padding: 10px 8px; font-size: 15px; }
+  .board { height: auto; min-height: 0; grid-template-rows: auto 270px auto auto; } .head { flex-direction: column; gap: 8px; padding: 10px 16px 0; } .head h1 { font-size: 40px; } .head p { font-size: 16px; margin-top: 6px; } .side { text-align: left; min-height: 74px; } .side .note { padding-top: 0; } .side a.q { margin-top: 6px; }
+  .tell { flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 16px; } .tell p { font-size: 19px; min-height: 2.5em; } .tell label { grid-template-columns: auto 1fr auto; }
+  .taps { grid-template-columns: repeat(3, 1fr); row-gap: 6px; padding: 22px 16px 52px; } .tap { min-height: 62px; }
+  .bar { padding: 4px 16px 10px; gap: 10px 12px; } .bar h1 { font-size: 19px; } .bar a { font-size: 14px; } .starts { width: 100%; order: 2; } .starts .plain { flex: 1; padding: 0 8px; }
+  .loop { height: auto; grid-template-columns: 1fr 120px; column-gap: 40px; row-gap: 18px; padding: 0 30px 30px 40px; } .plotbox { grid-column: 1 / -1; grid-row: 1; height: 200px; margin: 0 0 24px; } .pid { grid-row: 2; grid-column: 1 / -1; gap: 10px; } .in { grid-row: 3; } .plant { grid-row: 3; grid-column: 2; } .plant svg { width: 88px; height: 88px; } .plant .plain { position: static; margin-top: 6px; background: #fff; }
+  .blk { grid-template-columns: auto 1fr 60px; padding: 6px 12px 2px; align-items: center; } .blk h2 { font-size: 14px; grid-row: 1; } .blk output { grid-row: 1; grid-column: 2; text-align: right; font-size: 20px; } .blk svg { width: 60px; height: 32px; grid-row: 1; grid-column: 3; } #again { min-height: 44px; padding: 0 12px; font-size: 14px; }
+  .got { grid-template-columns: 1fr 1fr; padding: 4px 16px 56px; order: -1; } .got p { grid-column: 1 / -1; font-size: 19px; min-height: 2.5em; } .got dd { font-size: 20px; } .which { left: 16px; }
+}
+</style>
+</head>
+<body>
+<header class="top"><a class="logo" href="../home/a.html" aria-label="Arc home"><img src="../kit/arc-icon.png" alt=""><span>Arc</span></a>
+<nav aria-label="Main"><a href="../home/a.html">Home</a><a href="../learn/a.html">Learn</a><a href="../map/a.html">Map</a><a href="../practise/a.html">Practise</a><a href="../studios/a.html" aria-current="page">Studios</a></nav></header>
+
+<main id="choose" class="board">
+  <svg class="wires" id="bw" aria-hidden="true"></svg>
+  <div class="head"><div><h1 id="nm"></h1><p id="does"></p></div><div class="side"><a class="go" id="open" href="#control">Open Control Studio</a><p class="note" id="note">Only the picture is ready in this preview. <a href="#control">See Control Studio</a></p><a class="q" id="q" href="../learn/a.html"></a></div></div>
+  <div class="stage" id="stage"></div>
+  <div class="tell"><p id="say" aria-live="polite"></p><label><span id="kn"></span><input type="range" id="kv"><output id="ko"></output></label></div>
+  <div class="taps" id="taps" role="group" aria-label="Studios"></div>
+</main>
+
+<main id="control" hidden>
+  <div class="bar"><a href="#">All studios</a><h1>Control Studio</h1><div class="starts" role="group" aria-label="Start from"><button class="plain" data-g="50,0,0">Only P</button><button class="plain" data-g="50,100,0">P and I</button><button class="plain" data-g="50,100,5">P, I and D</button></div><button class="plain" id="again">Step again</button></div>
+  <div class="loop" id="loop">
+    <svg class="wires" id="cw" aria-hidden="true"></svg>
+    <div class="in" id="in"><span>Target<b>1.00</b></span><span class="sum" id="sum" title="Target minus speed">−</span></div>
+    <div class="pid" id="pid"></div>
+    <div class="plant" id="plant"><svg viewBox="-75 -75 150 150" id="motor" role="img" aria-label="Motor, turning at the speed of the curve"></svg><strong>DC motor</strong><button class="plain" id="load" aria-pressed="false">Load it at 1.5 s</button></div>
+    <div class="plotbox" id="plot"></div>
+  </div>
+  <div class="got"><p id="csay" aria-live="polite"></p><dl><dt id="t1">Rise time</dt><dd id="r1"></dd></dl><dl><dt id="t2">Settles in</dt><dd id="r2"></dd></dl><dl><dt id="t3">Overshoot</dt><dd id="r3"></dd></dl><dl><dt id="t4">Ends at</dt><dd id="r4"></dd></dl></div>
+</main>
+<p class="which">A · Live wire · Studios</p>
+
+<script src="../kit/data.js"></script>
+<script>
+/* The twelve studios. Each one has a live picture worked out from its own formula.
+   shape(v, a) gives points in a box 0..1 wide and 0..1 high (y goes up); a = width / height of the box.
+   main: one unbroken line. ghost: lines behind it. at: the point you hold. say: what it means now. */
+const PI = Math.PI, TAU = 2 * PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
+const line = (f, n = 420, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => { const x = a + ((b - a) * i) / n; return [x, f(x)]; });
+const num = (v, d = 0) => v.toFixed(d).replace("-", "\u2212");
+/* an even walk along a chain of corners */
+const walk = (pts, n = 420) => { let len = 0; const d = pts.map((p, i) => { const q = i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0; len += q; return q; }), out = [pts[0]]; for (let i = 1; i < pts.length; i++) { const k = Math.max(1, Math.round((n * d[i]) / len)); for (let j = 1; j <= k; j++) out.push([lerp(pts[i - 1][0], pts[i][0], j / k), lerp(pts[i - 1][1], pts[i][1], j / k)]); } return out; };
+/* second-order step: wn, zeta < 1 or more, final value k */
+const step2 = (t, wn, z, k = 1) => { if (z < 0.9999) { const wd = wn * Math.sqrt(1 - z * z), s = z * wn; return k * (1 - Math.exp(-s * t) * (Math.cos(wd * t) + (s / wd) * Math.sin(wd * t))); } if (z < 1.0001) return k * (1 - Math.exp(-wn * t) * (1 + wn * t)); const q = Math.sqrt(z * z - 1), a = wn * (z - q), b = wn * (z + q); return k * (1 - (b * Math.exp(-a * t) - a * Math.exp(-b * t)) / (b - a)); };
+/* the induction motor used by Arc's own lesson */
+const MOTOR = { volts: 400, poles: 4, hz: 50, r1: 0.6, x1: 1.1, r2: 0.4, x2: 1.1, xm: 40 };
+const syncRpm = (m) => (120 * m.hz) / m.poles;
+const thev = (m) => { const d = m.r1 ** 2 + (m.x1 + m.xm) ** 2; return { v: ((m.volts / Math.sqrt(3)) * m.xm) / Math.sqrt(d), r: (m.r1 * m.xm ** 2) / d, x: (m.xm * (m.r1 ** 2 + m.x1 * (m.x1 + m.xm))) / d }; };
+const torqueAt = (m, s) => { if (Math.abs(s) < 1e-9) return 0; const t = thev(m), ws = (TAU * syncRpm(m)) / 60; return (3 * t.v ** 2 * (m.r2 / s)) / (ws * ((t.r + m.r2 / s) ** 2 + (t.x + m.x2) ** 2)); };
+const breakdownOf = (m) => { const t = thev(m), s = m.r2 / Math.hypot(t.r, t.x + m.x2); return { s, t: torqueAt(m, Math.min(1, s)) }; };
+const slipFor = (m, load) => { const b = breakdownOf(m); if (load > b.t) return null; let lo = 0, hi = Math.min(1, b.s); for (let i = 0; i < 50; i++) { const c = (lo + hi) / 2; torqueAt(m, c) < load ? (lo = c) : (hi = c); } return hi; };
+const circlePts = (cx, cy, r, a, from, to, n) => Array.from({ length: n + 1 }, (_, i) => { const th = lerp(from, to, i / n); return [cx + (r * Math.cos(th)) / a, cy + r * Math.sin(th)]; });
+
+const STUDIOS = [
+  { id: "circuit", name: "Circuit", area: "circuits", lesson: "charging-ringing", does: "Draw a circuit and read its waves.",
+    knob: ["Resistor", "Ω", 10, 190, 5, 40],
+    shape(R) { const wn = 1e4, z = R / 200, T = 2.4e-3, tp = PI / (wn * Math.sqrt(1 - z * z)), k = 0.52; return { main: line((x) => 0.04 + k * step2(x * T, wn, z)), ghost: [[[0, 0.04 + k], [1, 0.04 + k]]], at: [tp / T, 0.04 + k * step2(tp, wn, z)], say: R > 150 ? "It settles almost without a bounce." : `The voltage bounces ${num(100 * Math.exp((-z * PI) / Math.sqrt(1 - z * z)))}% too high.` }; } },
+  { id: "control", name: "Control", area: "control", lesson: "pid-knobs", does: "Build a loop and make it hold its target.",
+    knob: ["Gain", "", 10, 200, 1, 90],
+    shape(K) { const wn = Math.sqrt(20 + 2 * K), z = 6 / wn, f = K / (10 + K), T = 1.6, tp = PI / (wn * Math.sqrt(1 - z * z)), k = 0.6; return { main: line((x) => 0.04 + k * step2(x * T, wn, z, f)), ghost: [[[0, 0.04 + k], [1, 0.04 + k]]], at: [Math.min(1, tp / T), 0.04 + k * step2(tp, wn, z, f)], say: `The motor settles at ${num(100 * f)}% of the speed you asked for.` }; } },
+  { id: "digital", name: "Digital", area: "electronics", lesson: "fewer-gates", does: "Draw a state machine and run it.",
+    knob: ["Number", "", 0, 15, 1, 10],
+    shape(n) { const b = [3, 2, 1, 0].map((i) => (n >> i) & 1), y = (v) => (v ? 0.82 : 0.12), c = [[0, 0.12]]; b.forEach((v, i) => { const x0 = 0.1 + i * 0.2, x1 = x0 + 0.2; c.push([x0, c.at(-1)[1]], [x0, y(v)], [x1, y(v)]); }); c.push([0.9, 0.12], [1, 0.12]); const gx = 0.1 + (0.8 * (n + 0.5)) / 16, bit = Math.min(3, Math.floor((gx - 0.1) / 0.2)); return { main: walk(c), ghost: [1, 2, 3].map((i) => [[0.1 + i * 0.2, 0.02], [0.1 + i * 0.2, 0.92]]), at: [gx, y(b[bit])], xonly: true, bits: b, say: `${n} in ones and zeros is ${b.join(" ")}.` }; } },
+  { id: "signals", name: "Signals", area: "signals", lesson: "waves-from-sines", does: "Add waves, slide them, sample them.",
+    knob: ["Sine waves added", "", 1, 14, 1, 3],
+    shape(N) { const f = (x) => { let s = 0; for (let k = 1; k <= N; k++) s += Math.sin(TAU * 2 * x * (2 * k - 1)) / (2 * k - 1); return 0.47 + 0.36 * (4 / PI) * s; }, gx = lerp(0.54, 0.71, (N - 1) / 13); return { main: line(f, 700), ghost: [[[0, 0.83], [0.25, 0.83], [0.25, 0.11], [0.5, 0.11], [0.5, 0.83], [0.75, 0.83], [0.75, 0.11], [1, 0.11]]], at: [gx, f(gx)], xonly: true, say: N === 1 ? "One sine wave. Not square at all." : `${N} smooth waves add up to this.` }; } },
+  { id: "dcdc", name: "DC to DC", area: "pe", lesson: "dc-dc-converters", does: "Turn a DC voltage down or up.",
+    knob: ["On for", "%", 10, 90, 1, 42],
+    shape(p) { const d = p / 100, n = 3, hi = 0.86, lo = 0.08, c = [[0, lo]]; for (let i = 0; i < n; i++) { const x = (i + 0.04) / n; c.push([x, lo], [x, hi], [x + (d * 0.96) / n, hi], [x + (d * 0.96) / n, lo]); } c.push([1, lo]); const avg = lo + (hi - lo) * d; return { main: walk(c, 700), ghost: [[[0, avg], [1, avg]]], at: [(1 + 0.04 + d * 0.96) / n, hi], xonly: true, say: `12 V goes in. ${num(12 * d, 1)} V comes out.` }; } },
+  { id: "rectifier", name: "Rectifiers", area: "pe", lesson: "firing-angle", does: "Turn AC into DC.",
+    knob: ["Switch on at", "°", 0, 170, 1, 60],
+    shape(a) { const h = 3, y0 = 0.08, k = 0.8, f = (x) => { const th = (x * h) % 1; return y0 + (th * 180 >= a ? k * Math.sin(PI * th) : 0); }; return { main: line(f, 900), ghost: [line((x) => y0 + k * Math.abs(Math.sin(PI * h * x)), 300)], at: [(1 + a / 180) / h, y0 + k * Math.sin((a * PI) / 180)], xonly: true, say: `230 V AC becomes ${num((230 * Math.SQRT2 * (1 + Math.cos((a * PI) / 180))) / PI)} V DC, on average.` }; } },
+  { id: "inverter", name: "Inverters", area: "pe", lesson: "inverter-pwm", does: "Make AC from DC with fast switches.",
+    knob: ["Sine height", "%", 10, 100, 1, 80],
+    shape(p) { const m = p / 100, mf = 18, tri = (x) => { const q = (x * mf + 0.25) % 1; return q < 0.5 ? 4 * q - 1 : 3 - 4 * q; }, f = (x) => { const s = m * Math.sin(TAU * x), c = tri(x); return ((s > c ? 1 : 0) - (-s > c ? 1 : 0)); }; const c = []; let last = 0; for (let i = 0; i <= 4000; i++) { const x = i / 4000, v = f(x); if (v !== last) { c.push([x, 0.47 + 0.4 * last], [x, 0.47 + 0.4 * v]); last = v; } } c.unshift([0, 0.47]); c.push([1, 0.47 + 0.4 * last]); return { main: walk(c, 1100), ghost: [line((x) => 0.47 + 0.4 * m * Math.sin(TAU * x), 200)], at: [0.25, 0.47 + 0.4 * m], strong: true, say: `The pulses average to a sine wave ${p}% as tall as the DC.` }; } },
+  { id: "machine", name: "Machines", area: "machines", lesson: "induction-motor", does: "Load a motor, a generator, a transformer.",
+    knob: ["Load", "N·m", 5, 150, 1, 60],
+    shape(T) { const top = breakdownOf(MOTOR).t, k = 0.8 / top, s = slipFor(MOTOR, T); return { main: line((x) => 0.05 + k * torqueAt(MOTOR, 1 - x * 0.9999), 420), ghost: [[[0, 0.05 + k * T], [1, 0.05 + k * T]]], at: [1 - s, 0.05 + k * T], say: `It turns at ${num(1500 * (1 - s))} rpm. Its field turns at 1500.` }; } },
+  { id: "power", name: "Power", area: "power", lesson: "long-line", does: "Feed a town over a line.",
+    knob: ["Town takes", "MW", 0.5, 12, 0.1, 6],
+    shape(P) { const E = 11, X = 5, Pm = (E * E) / (2 * X), d = Math.asin(P / Pm) / 2, V = E * Math.cos(d), px = (p) => (p / Pm) * 0.94, c = Array.from({ length: 421 }, (_, i) => { const q = (PI / 2) * (i / 420); return [px(Pm * Math.sin(2 * q)), 0.05 + 0.85 * Math.cos(q)]; }); return { main: c, ghost: [[[px(P), 0], [px(P), 0.05 + (0.85 * V) / E]]], at: [px(P), 0.05 + (0.85 * V) / E], say: P > 11.6 ? `The town gets ${num(V, 1)} kV. A little more and it collapses.` : `11 kV leaves the station. The town gets ${num(V, 1)} kV.` }; } },
+  { id: "smith", name: "Smith chart", area: "circuits", lesson: "wire-echo", does: "Match a load to a line.",
+    knob: ["Load", "Ω", 0, 300, 1, 100],
+    /* a plain resistor on a 50 ohm line: reflection (R - 50) / (R + 50), so the point stays on the middle line */
+    shape(R, a) { const k = 0.45, G = (R - 50) / (R + 50), px = (u, v) => [0.5 + (k * u) / a, 0.5 + k * v], outer = circlePts(0.5, 0.5, k, a, 0, TAU, 260), mid = Array.from({ length: 121 }, (_, i) => px(1 - i / 60, 0)); const rc = [0.5, 1, 2].map((r) => circlePts(0.5 + (k * r) / (1 + r) / a, 0.5, k / (1 + r), a, 0, TAU, 80)), xc = [1, -1].map((s) => Array.from({ length: 61 }, (_, i) => { const r = Math.tan((PI / 2) * (i / 60.001)), d = (r + 1) ** 2 + 1; return px((r * r) / d, (2 * s) / d); })), back = 100 * G * G; return { main: [...outer, ...mid], ghost: [...rc, ...xc], at: px(G, 0), round: true, say: R === 50 ? "On a 50 Ω line, nothing comes back. The load matches." : `On a 50 Ω line, ${back < 1 ? "under 1" : num(back)}% of the power comes back.` }; } },
+  { id: "bridge", name: "Bridges", area: "measure", lesson: "bridge-balance", does: "Balance a bridge to find an unknown part.",
+    knob: ["Dial", "Ω", 50, 800, 1, 330],
+    shape(R, a) { const w = 0.42 / a, L = [0.5 - w, 0.48], Rr = [0.5 + w, 0.48], Tt = [0.5, 0.92], B = [0.5, 0.04], v = 10 * (R / (R + 200) - 0.5), th = clamp(v / 3.2, -1, 1) * 1.05, tip = [0.5 + (0.21 * Math.sin(th)) / a, 0.38 + 0.21 * Math.cos(th)]; return { main: walk([[0, 0.48], L, Tt, Rr, B, L, B, Rr, [1, 0.48]], 700), ghost: [circlePts(0.5, 0.48, 0.2, a, 0, TAU, 80), [[0.5, 0.92], [0.5, 0.68]], [[0.5, 0.04], [0.5, 0.28]]], needle: [[0.5, 0.38], tip], at: tip, round: true, say: Math.abs(R - 200) < 3 ? "Balanced. The hidden resistor is 200 Ω." : `The needle leans ${v > 0 ? "right" : "left"}. Bring it to the middle.` }; } },
+  { id: "meter", name: "Meters", area: "measure", lesson: "meter-range", does: "Make a small meter read more.",
+    knob: ["Current", "mA", 0, 100, 1, 62],
+    shape(I, a) { const c = [0.5, 0.12], r = 0.74, th = lerp(PI * 0.8, PI * 0.2, I / 100), p = (q, rr) => [c[0] + (rr * Math.cos(q)) / a, c[1] + rr * Math.sin(q)], arc = Array.from({ length: 121 }, (_, i) => p(lerp(PI * 0.8, PI * 0.2, i / 120), r)); return { main: walk([[0, arc[0][1]], ...arc, [1, arc[120][1]]], 420), ghost: Array.from({ length: 11 }, (_, i) => { const q = lerp(PI * 0.8, PI * 0.2, i / 10); return [p(q, r - (i % 5 ? 0.04 : 0.08)), p(q, r)]; }), needle: [c, p(th, r - 0.1)], at: p(th, r - 0.1), round: true, say: `The coil carries only ${num(I / 100, 2)} mA. The rest goes round it.` }; } },
+];
+STUDIOS.forEach((s) => { const L = window.ARC.lessons.find((l) => l.id === s.lesson); s.q = L.question; s.v = s.knob[5]; });
+const studio = (id) => STUDIOS.find((s) => s.id === id);
+const showVal = (s, v = s.v) => `${num(v, s.knob[4] < 1 ? 1 : 0)}${s.knob[1] ? (s.knob[1] === "%" || s.knob[1] === "°" ? "" : " ") + s.knob[1] : ""}`;
+/* the value whose hold point is nearest to where the pointer is */
+const pullTo = (s, x, y, a) => { const [, , lo, hi, st] = s.knob; let best = s.v, bd = 1e9; const n = Math.round((hi - lo) / st), skip = Math.max(1, Math.floor(n / 90)); const test = (i) => { const v = +(lo + i * st).toFixed(4), g = s.shape(v, a), d = (g.at[0] - x) ** 2 * a * a + (g.xonly ? 0 : (g.at[1] - y) ** 2); if (d < bd) { bd = d; best = v; } }; for (let i = 0; i <= n; i += skip) test(i); const mid = Math.round((best - lo) / st); for (let i = Math.max(0, mid - skip); i <= Math.min(n, mid + skip); i++) test(i); return best; };
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
+const el = (tag, at = {}, kids = []) => { const svg = /^(svg|path|g|circle|line|rect|text|clipPath|defs|polygon|ellipse|tspan)$/.test(tag), e = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag); for (const [k, v] of Object.entries(at)) k === "text" ? (e.textContent = v) : e.setAttribute(k, v); e.append(...[].concat(kids)); return e; };
+
+const small = matchMedia("(max-width: 899px)"), dstr = (p) => p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
+const setFill = (r) => r.style.setProperty("--p", (100 * (r.value - r.min)) / (r.max - r.min) + "%");
+
+/* ---------- choosing: one wire, bent into the picture of the studio you pick ---------- */
+let cur = studio("control"), from = null, mt = 1, box, W, H, touched = false, sway = 0, first = true;
+const bw = $("#bw"), gG = el("g"), wire = el("path", { class: "w" }), run = el("path", { class: "d" }), ndl = el("path", { class: "needle" }), hold = el("g", { class: "hold" }, [el("circle", { r: 13 }), el("circle", { r: 5 }), el("text", { y: -24, "text-anchor": "middle" })]);
+bw.append(gG, wire, run, ndl, hold);
+STUDIOS.forEach((s) => { const b = el("button", { class: "tap", "data-id": s.id, "aria-pressed": "false" }, [el("i"), el("span", { text: s.name })]); b.onclick = () => pick(s); $("#taps").append(b); });
+
+const measure = () => { const b = $("#choose").getBoundingClientRect(), s = $("#stage").getBoundingClientRect(); W = b.width; H = b.height; const pad = small.matches ? 34 : W * 0.11; box = { x: pad, y: s.top - b.top + 34, w: W - 2 * pad, h: s.height - 44 }; box.a = box.w / box.h;
+  /* the wire home: down the right side, then through every studio, row by row */
+  const rows = {}; $$(".tap i").forEach((i) => { const r = i.getBoundingClientRect(), y = Math.round(r.top + r.height / 2 - b.top); const k = Object.keys(rows).find((q) => Math.abs(q - y) < 6) || y; (rows[k] ||= []).push(r.left + r.width / 2 - b.left); });
+  const R = W - 14, L = 14, back = []; Object.keys(rows).map(Number).sort((p, q) => p - q).forEach((y, i, all) => { const a = i % 2 ? L : R, z = i % 2 ? R : L; back.push([a, y], [i === all.length - 1 ? (i % 2 ? W + 8 : -8) : z, y]); }); box.back = back; };
+const px = (p) => [box.x + p[0] * box.w, box.y + (1 - p[1]) * box.h];
+const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+let len = 0;
+function paint() {
+  const g = cur.shape(cur.v, box.a); let m = g.main;
+  if (from && mt < 1) { const k = ease(mt), n = 900; m = Array.from({ length: n + 1 }, (_, i) => { const a = from[Math.round((i * (from.length - 1)) / n)], b = g.main[Math.round((i * (g.main.length - 1)) / n)]; return [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]; }); }
+  paint.last = m; const p = m.map(px), full = [[-8, p[0][1]], ...p, [W - 14, p.at(-1)[1]], ...box.back], d = dstr(full); wire.setAttribute("d", d); run.setAttribute("d", d);
+  const done = !from || mt >= 1; gG.style.opacity = hold.style.opacity = ndl.style.opacity = done ? 1 : 0;
+  gG.replaceChildren(...g.ghost.map((q) => el("path", { class: q.length === 2 && Math.hypot((q[0][0] - q[1][0]) * box.a, q[0][1] - q[1][1]) < 0.1 ? "ghost tick" : "ghost", d: dstr(q.map(px)) })), ...(g.needle ? [el("circle", { class: "pivot", r: 9, cx: px(g.needle[0])[0], cy: px(g.needle[0])[1] })] : [])); ndl.setAttribute("d", g.needle ? dstr(g.needle.map(px)) : "");
+  const [hx, hy] = px(g.at); hold.setAttribute("transform", `translate(${hx.toFixed(1)} ${hy.toFixed(1)})`); const t = $("text", hold); t.textContent = touched ? showVal(cur) : "Pull this"; t.setAttribute("x", clamp(hx, 44, W - 44) - hx);
+  $("#say").textContent = g.say; $("#ko").textContent = showVal(cur); $("#kv").value = cur.v; setFill($("#kv"));
+}
+function pick(s, quiet) {
+  from = quiet ? null : paint.last; cur = s; mt = still.matches || quiet ? 1 : 0; sway = still.matches || touched ? 0 : 1;
+  $("#nm").textContent = s.name; $("#does").textContent = s.does; $("#q").textContent = s.q; $("#q").href = "../learn/a.html#" + s.lesson; $("#open").hidden = s.id !== "control"; $("#note").hidden = s.id === "control";
+  const [n, , lo, hi, st] = s.knob, r = $("#kv"); $("#kn").textContent = n; r.min = lo; r.max = hi; r.step = st; $$(".tap").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === s.id)); paint();
+}
+$("#kv").oninput = (e) => { touched = true; sway = 0; cur.v = +e.target.value; paint(); };
+const stage = $("#stage"); let holdOn = false;
+const pull = (e) => { const b = $("#choose").getBoundingClientRect(); cur.v = pullTo(cur, (e.clientX - b.left - box.x) / box.w, 1 - (e.clientY - b.top - box.y) / box.h, box.a); paint(); };
+stage.onpointerdown = (e) => { holdOn = true; touched = true; sway = 0; mt = 1; stage.setPointerCapture(e.pointerId); pull(e); }; stage.onpointermove = (e) => holdOn && pull(e); stage.onpointerup = stage.onpointercancel = () => (holdOn = false);
+
+/* ---------- Control Studio ---------- */
+const G = { p: 50, i: 100, d: 5 }, T = 3, DT = 0.002; let loaded = false, sim, play = T, busy = false;
+const BL = [["p", "P", "acts on the gap now", 0, 200, 1], ["i", "I", "adds up past gaps", 0, 600, 5], ["d", "D", "slows the approach", 0, 20, 0.5]];
+BL.forEach(([k, n, t, lo, hi, st]) => { const r = el("input", { type: "range", min: lo, max: hi, step: st, "aria-label": `${n}, ${t}` }), o = el("output"); $("#pid").append(el("div", { class: "blk", id: "b" + k }, [el("h2", {}, [el("b", { text: n }), " " + t]), el("svg", { viewBox: "0 0 96 52", "aria-hidden": "true" }, [el("line", { x1: 0, x2: 96, y1: 26, y2: 26 }), el("path")]), o, r]));
+  r.oninput = () => { G[k] = +r.value; busy = true; play = T; solve(); }; r.onchange = () => { busy = false; replay(); }; });
+/* plant 2 / (s^2 + 12 s + 20), unit step, full PID on the gap. The D kick at t = 0 gives the motor a starting slope of 2 Kd. */
+function simulate({ p, i, d }, tEnd, load) { const f = (s, t) => { const e = 1 - s[0], u = p * e + i * s[2] - d * s[1]; return [s[1], 2 * (u - (load && t >= 1.5 ? 8 : 0)) - 12 * s[1] - 20 * s[0], e]; }; let s = [0, 2 * d, 0]; const out = { y: [], p: [], i: [], d: [], e: [] }, n = Math.round(tEnd / DT);
+  for (let k = 0; k <= n; k++) { const e = 1 - s[0]; out.y.push(s[0]); out.e.push(e); out.p.push(p * e); out.i.push(i * s[2]); out.d.push(-d * s[1]); const t = k * DT, a = f(s, t), b = f(s.map((v, j) => v + (DT / 2) * a[j]), t + DT / 2), c = f(s.map((v, j) => v + (DT / 2) * b[j]), t + DT / 2), q = f(s.map((v, j) => v + DT * c[j]), t + DT); s = s.map((v, j) => clamp(v + (DT / 6) * (a[j] + 2 * b[j] + 2 * c[j] + q[j]), -1e6, 1e6)); } return out; }
+function solve() {
+  sim = simulate(G, T, loaded); const long = simulate(G, 12, false).y, wild = (12 + 2 * G.d) * (20 + 2 * G.p) <= 2 * G.i, end = G.i ? 1 : (2 * G.p) / (20 + 2 * G.p), rest = loaded && !G.i ? (2 * (G.p - 8)) / (20 + 2 * G.p) : end, late = Math.abs(sim.y.at(-1) - 1) > 0.02, top = Math.max(...long), over = end ? (100 * (top - end)) / end : 0;
+  const at = (q) => long.findIndex((v) => v >= q * end) * DT; let set = 0; for (let k = long.length - 1; k >= 0; k--) if (Math.abs(long[k] - end) > 0.02 * end) { set = (k + 1) * DT; break; }
+  const none = !end; $("#r1").textContent = wild || none ? "None" : num(at(0.9) - at(0.1), 2) + " s"; $("#r2").textContent = wild || none ? "Never" : set > 11.9 ? "Over 12 s" : num(set, 2) + " s"; $("#r3").textContent = wild || none ? "None" : num(Math.max(0, over), 1) + "%"; $("#r4").textContent = wild ? "Nowhere" : num(rest, 2); ["Rise time", "Settles in", "Overshoot"].forEach((t, i) => ($("#t" + (i + 1)).textContent = loaded ? t.replace(" time", "").replace(" in", "") + ", no load" : t)); $("#t4").textContent = loaded ? "Ends at, loaded" : "Ends at";
+  $("#csay").textContent = wild ? "It runs away. There is too much I for this much P and D." : loaded && rest <= 0 ? "The push is too weak for this load. Turn P up." : none ? "Nothing pushes the motor. Turn P up." : loaded ? (!G.i ? `The load holds it ${num(100 * (1 - rest))}% short. Turn I up.` : late ? "I is bringing it back, but not yet steady by 3 s." : "The load slows it. I pushes harder and brings it back.") : !G.i ? `It stops ${num(100 * (1 - end))}% short. More P helps a little. Only I closes the gap.` : over > 15 && set > 5 ? "It swings and swings. Turn D up, or I down." : over > 15 ? `It shoots ${num(over)}% past the target. Turn D up, or I down.` : set > 1.5 ? "It gets there, but slowly. Turn P or I up." : "Quick, steady and on target.";
+  BL.forEach(([k]) => { const b = $("#b" + k), r = $("input", b); r.value = G[k]; setFill(r); $("output", b).textContent = num(G[k], k === "d" && G[k] % 1 ? 1 : 0); const m = Math.max(12, ...["p", "i", "d"].map((q) => Math.max(...sim[q].map(Math.abs)))); $("path", b).setAttribute("d", dstr(Array.from({ length: 97 }, (_, x) => [x, 26 - (24 * sim[k][Math.round((x / 96) * (sim[k].length - 1))]) / m]))); });
+  $$("[data-g]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.g === `${G.p},${G.i},${G.d}`)); draw();
+}
+const cw = $("#cw"), C = {}; [["axis", "axis"], ["tgt", "tgt"], ["faint", "w faint"], ["e", "w"], ["bi", "w"], ["bo", "w"], ["u", "w"], ["out", "w"], ["fb", "w"], ["De", "d"], ["Dp", "d"], ["Di", "d"], ["Dd", "d"], ["Dy", "d"], ["Df", "d"]].forEach(([k, c]) => cw.append((C[k] = el("path", { class: c })))); const lab = el("g"), pen = el("circle", { r: 8, fill: "var(--run)" }), nod = el("circle", { r: 5, fill: "var(--wire)" }); cw.append(lab, nod, pen); C.faint.style.strokeWidth = 3;
+let geo; function layout() {
+  const b = $("#loop").getBoundingClientRect(), R = (q) => { const r = $(q).getBoundingClientRect(); return { l: r.left - b.left, r: r.right - b.left, t: r.top - b.top, b: r.bottom - b.top, x: (r.left + r.right) / 2 - b.left, y: (r.top + r.bottom) / 2 - b.top }; };
+  const s = R("#sum"), inn = R("#in"), P = R("#bp"), I = R("#bi"), D = R("#bd"), M = R("#motor"), O = R("#plot"), m = small.matches, Y = (v) => O.b - ((O.b - O.t) * v) / 1.6, X = (t) => O.l + ((O.r - O.l) * t) / T;
+  geo = { X, Y, O }; const lx = m ? 25 : (s.r + P.l) / 2, rx = m ? b.width - 13 : (P.r + M.l) / 2, z = Y(0);
+  const each = (B, y) => [[...(m ? [[s.x, s.t], [s.x, D.b + 14], [lx, D.b + 14], [lx, B.y]] : [[s.r, s.y], [lx, s.y], [lx, B.y]]), [B.l, B.y]], [[B.r, B.y], [rx, B.y], ...(m ? [[rx, M.y], [M.r, M.y]] : [[rx, M.y], [M.l, M.y]])]];
+  geo.p = each(P); geo.i = each(I); geo.d = each(D); C.bi.setAttribute("d", [geo.p, geo.i, geo.d].map((q) => dstr(q[0])).join("")); C.bo.setAttribute("d", [geo.p, geo.i, geo.d].map((q) => dstr(q[1])).join(""));
+  geo.e = [[inn.l + 62, s.y], [s.l, s.y]]; C.e.setAttribute("d", dstr(geo.e)); C.De.setAttribute("d", dstr(geo.e)); C.Df.style.strokeDasharray = "";
+  ["p", "i", "d"].forEach((k) => C["D" + k].setAttribute("d", dstr(geo[k][0]) + dstr(geo[k][1])));
+  const fy = b.height - 12, ox = m ? 9 : (M.r + O.l) / 2; geo.lead = m ? [[M.l, M.y], [M.l - 16, M.y], [M.l - 16, fy], [ox, fy], [ox, z], [O.l, z]] : [[M.r, M.y], [ox, M.y], [ox, z], [O.l, z]];
+  geo.fb = m ? [[s.x, fy], [s.x, s.b]] : [[ox, z], [ox, fy], [s.x, fy], [s.x, s.b]]; C.fb.setAttribute("d", dstr(geo.fb)); C.Df.setAttribute("d", dstr(geo.fb)); nod.setAttribute("cx", m ? s.x : ox); nod.setAttribute("cy", m ? fy : z);
+  C.axis.setAttribute("d", `M${O.l} ${z}H${O.r}`); C.tgt.setAttribute("d", `M${O.l} ${Y(1)}H${O.r}`);
+  lab.replaceChildren(el("text", { class: "ax", x: O.r, y: Y(1) - 8, "text-anchor": "end", text: "Target" }), ...[1, 2, 3].map((t) => el("text", { class: "ax", x: X(t), y: z + 20, "text-anchor": t === 3 ? "end" : "middle", text: t + " s" })), el("text", { class: "ax", x: O.l + 2, y: O.t + 8, text: "Motor speed" }));
+}
+const curve = (to) => { const n = Math.max(2, Math.round((to / T) * 700)), a = []; for (let i = 0; i <= n; i++) { const t = (to * i) / n; a.push([geo.X(t), geo.Y(clamp(sim.y[Math.round(t / DT)], -0.12, 1.72))]); } return a; };
+function draw() { if (!geo) return; const c = curve(Math.max(0.004, play)); C.out.setAttribute("d", dstr([...geo.lead, ...c])); C.faint.setAttribute("d", play < T ? dstr(curve(T)) : ""); const e = c.at(-1); pen.setAttribute("cx", e[0]); pen.setAttribute("cy", e[1]); pen.style.opacity = play < T ? 1 : 0; }
+const replay = () => { play = still.matches ? T : 0; draw(); };
+$("#motor").append(el("circle", { r: 70, fill: "#fff", stroke: "var(--wire)", "stroke-width": 3 }), el("g", { id: "rot" }, [el("circle", { r: 48, fill: "#e8efff" }), ...[0, 60, 120].map((a) => el("path", { d: "M0 -44V44", transform: `rotate(${a})`, stroke: "#9db7e8", "stroke-width": 5, "stroke-linecap": "round" })), el("circle", { cy: -34, r: 8, fill: "var(--run)" }), el("circle", { r: 9, fill: "var(--wire)" })]));
+$("#again").onclick = replay; $("#load").onclick = (e) => { loaded = !loaded; e.currentTarget.setAttribute("aria-pressed", loaded); solve(); replay(); }; $$("[data-g]").forEach((b) => (b.onclick = () => { [G.p, G.i, G.d] = b.dataset.g.split(",").map(Number); solve(); replay(); }));
+
+/* ---------- one clock for everything that moves ---------- */
+const off = { e: 0, p: 0, i: 0, d: 0, y: 0 }; let was = 0, rot = 0, dots = 0;
+function tick(now) { const dt = Math.min(0.05, (now - was) / 1000); was = now;
+  if (!$("#choose").hidden) { if (mt < 1) { mt = Math.min(1, mt + dt / 0.75); paint(); } else if (sway > 0 && !holdOn) { sway = Math.max(0, sway - dt / 3); const [, , lo, hi, st, v0] = cur.knob, k = Math.sin((1 - sway) * TAU) * Math.min(v0 - lo, hi - v0) * 0.55; cur.v = +(Math.round((v0 + k) / st) * st).toFixed(3); if (!sway) cur.v = v0; paint(); } dots -= dt * 70; run.setAttribute("stroke-dashoffset", dots); }
+  else if (geo) { if (play < T && !busy) { play = Math.min(T, play + dt); draw(); } const k = Math.round(play / DT), v = sim.y[k], u = (q) => clamp(sim[q][k] / 14, -1.6, 1.6); off.e += dt * 60; ["p", "i", "d"].forEach((q) => (off[q] += dt * 90 * u(q))); off.y += dt * 80 * clamp(v, -1.5, 1.5); C.De.setAttribute("stroke-dashoffset", -off.e); ["p", "i", "d"].forEach((q) => C["D" + q].setAttribute("stroke-dashoffset", -off[q])); C.Df.setAttribute("stroke-dashoffset", -off.y); rot += dt * 260 * clamp(v, -3, 3); $("#rot").setAttribute("transform", `rotate(${rot % 360})`); }
+  requestAnimationFrame(tick); }
+function route() { const on = location.hash === "#control"; $("#choose").hidden = on; $("#control").hidden = !on; document.title = on ? "Control Studio, look A" : "Arc studios, look A"; scrollTo(0, 0); size(); if (on) { solve(); replay(); } else { const s = studio(location.hash.slice(1)); if (s && s !== cur) pick(s, true); } }
+function size() { if ($("#choose").hidden) { layout(); sim && draw(); } else { measure(); paint(); } }
+$("#nm").textContent = "Control"; addEventListener("hashchange", route); addEventListener("resize", size); document.fonts.ready.then(size);
+measure(); pick(cur, true); route();
+if (!still.matches && !location.hash) { const L = wire.getTotalLength(); run.style.opacity = 0; wire.animate([{ strokeDasharray: `${L} ${L}`, strokeDashoffset: L }, { strokeDasharray: `${L} ${L}`, strokeDashoffset: 0 }], { duration: 1300, easing: "ease-in-out" }).onfinish = () => (run.style.opacity = 1); }
+if (still.matches) { run.style.opacity = 0; off.y = 0; was = 0; } else requestAnimationFrame((t) => { was = t; tick(t); });
+</script>
+</body>
+</html>

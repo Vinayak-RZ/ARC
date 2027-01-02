@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn · Lab bench</title>
+<link rel="icon" href="../kit/arc-icon.png">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root{--blue:#285fc5;--cop:#e07a3f;--copT:#a84a14;--ink:#1b2430;--mute:#546477;--rule:#c3cdd8;--bench:#edf1f5;--ok:#1a6b45}
+body{height:auto;min-height:100dvh;overflow:visible;background:var(--bench);color:var(--ink);line-height:1.4;font-size:16px}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2,p{margin:0}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1326px;margin:0 auto;padding:0 20px}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+.b-top{padding:14px 0;display:flex;align-items:center;gap:20px}
+.b-logo{display:flex;align-items:center;gap:10px;font-weight:650;font-size:18px;text-decoration:none;color:var(--ink)}
+.b-logo img{width:30px}
+.b-nav{margin-left:auto;display:flex;background:#dde4ec;border-radius:10px;padding:3px}
+.b-nav a{padding:8px 18px;border-radius:8px;text-decoration:none;color:#465568;font-weight:550}
+.b-nav a:hover{color:var(--ink)}
+.b-nav a[aria-current]{background:#fff;color:var(--ink);box-shadow:0 1px 2px #1b243026}
+.key{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 15px;border:1px solid #aab6c4;border-bottom-width:4px;border-radius:7px;background:#fff;color:var(--ink);text-decoration:none;font-weight:550;text-align:left;transition:transform .08s,border-width .08s}
+.key:hover{border-color:#75859a}
+.key:active,.key[aria-pressed=true]{transform:translateY(2px);border-bottom-width:2px;border-color:var(--blue);background:#dfe9ff;color:#1d47a3}
+.find{display:flex;align-items:center;gap:12px;margin-top:16px;font-weight:600}
+.find input{flex:1;min-width:0;height:46px;font-weight:400;border:1px solid #75859a;border-radius:7px;background:#fff;padding:0 12px}
+
+/* finding */
+.bench{display:grid;grid-template-columns:480px minmax(0,1fr);gap:30px;align-items:stretch;padding-top:0}
+.sel{display:flex;flex-direction:column}
+.sel h1{font-size:32px;letter-spacing:-.025em;line-height:1.1}
+.sel>p{color:var(--mute);font-size:17px;margin-top:8px}
+.dialbox{position:relative;flex:1;min-height:390px;display:grid;place-items:center}
+.dialbox svg{width:100%;max-width:480px;height:auto;overflow:visible;user-select:none;display:block}
+.dialbox text{font-family:Geist,system-ui,sans-serif}
+.pos{cursor:pointer}.pos text{fill:var(--mute);font-size:15.5px;font-weight:500}.pos:hover text{fill:var(--ink)}.pos.on text{fill:#1d47a3;font-weight:700}
+.pos circle{fill:#fff;stroke:#75859a;stroke-width:1.5}.pos.on circle{fill:var(--blue);stroke:var(--blue)}
+.knob{cursor:grab;touch-action:none}.knob:active{cursor:grabbing}.knob:focus{outline:none}.knob:focus-visible .rim{stroke:var(--blue);stroke-width:5}
+.turn{transition:transform .22s cubic-bezier(.3,1.5,.5,1)}
+.screen{background:#fff;border:1px solid #9fadbd;border-radius:10px;padding:14px;display:flex;flex-direction:column}
+.screen .tube{position:relative;border:1px solid var(--rule);flex:1;min-height:0;display:flex}
+.screen svg{display:block;width:100%;height:auto;user-select:none}
+.tr{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke:var(--blue)}.tr+.tr{stroke:var(--cop)}
+.sweep{animation:sweep .6s linear both}
+@keyframes sweep{from{clip-path:inset(-10% 100% -10% -2%)}to{clip-path:inset(-10% -4% -10% -2%)}}
+.read{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 22px;align-items:center;padding:14px 6px 4px}
+.read h2{font-size:25px;letter-spacing:-.02em;line-height:1.15}
+.read p{font-size:17px;margin-top:3px}.read .m{color:var(--mute);font-size:15px}
+.go{min-height:48px;padding:0 24px;border:1px solid #1d47a3;border-bottom-width:5px;border-radius:8px;background:var(--blue);color:#fff;font-weight:650;transition:transform .08s,border-width .08s}
+.go:hover{background:#1f4fa8}.go:active{transform:translateY(3px);border-bottom-width:2px}
+.bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:10px;padding:18px 0 50px;min-height:190px;align-content:start}
+.bank .key{min-height:56px;font-size:15px;line-height:1.2;padding:4px 12px;width:100%}
+.bank .key svg{flex:none;width:46px;height:32px}.bank .key .tr{stroke-width:2.4}.bank .key .d{margin-left:auto;color:var(--ok);font-weight:650;font-size:14px}
+
+/* lesson */
+.lhead{display:flex;align-items:flex-end;gap:30px;padding:2px 0 14px}
+.back{background:none;border:0;padding:6px 0;color:#1d47a3;font-weight:600}.back:hover{text-decoration:underline}
+.lhead h1{font-size:34px;letter-spacing:-.028em;line-height:1.1}.lhead h1:focus{outline:none}
+.lhead .goal{font-size:18px;margin-top:5px}
+.rig{display:grid;grid-template-columns:minmax(0,1fr) 384px;gap:20px}
+.rig .screen{padding:12px}
+.rig text{font-family:Geist,system-ui,sans-serif;fill:var(--ink)}
+.side{display:grid;grid-template-rows:auto 1fr;gap:12px}
+.panel{background:#fff;border:1px solid #9fadbd;border-radius:10px;padding:8px 12px;user-select:none}
+.panel svg{display:block;width:100%;height:auto;overflow:visible}
+.ctl{display:grid;grid-template-columns:196px 1fr;align-items:center;gap:10px}
+.fire{cursor:ew-resize;touch-action:none}
+.lever{width:100%;background:none;border:0;padding:4px;border-radius:8px;text-align:center}
+.lever svg{margin:0 auto}.lever .sw{max-width:112px}
+.lever .bat{transition:transform .16s cubic-bezier(.3,1.6,.6,1);transform-origin:65px 62px}
+.lever[aria-checked=true] .bat{transform:scaleY(-1)}
+.lever span{display:block;font-weight:600;font-size:15px;padding:3px 0}.lever .dim{color:var(--mute);font-weight:500}
+.lever.call{outline:3px solid var(--ok);outline-offset:0}
+.out{display:grid;grid-template-columns:minmax(0,1fr) 384px;gap:20px;padding:16px 0 0}
+.say{font-size:22px;font-weight:600;letter-spacing:-.015em;line-height:1.3;border-left:6px solid var(--cop);padding-left:14px;min-height:2.6em;display:flex;align-items:center}
+.say.good{border-color:var(--ok);color:var(--ok)}
+.why{padding:12px 0 56px;animation:up .4s both;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center}.why h2{font-size:18px}.why p{font-size:17px;max-width:74ch;margin:3px 0 0}
+
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+details{padding-bottom:64px}summary{color:#1d47a3;font-weight:600;cursor:pointer;padding:8px 0;width:max-content}
+.maths p{margin-bottom:12px;color:#3d4b5c}.maths .f{font-size:19px;font-weight:600;color:var(--ink);margin-bottom:2px}.maths i{font-family:Georgia,serif}
+.label{position:fixed;left:12px;bottom:10px;z-index:9;background:#fff;border:1px solid var(--rule);border-radius:4px;padding:3px 9px;font-size:13px;color:var(--mute)}
+@media(max-width:1180px){.bench{grid-template-columns:400px minmax(0,1fr)}.rig,.out{grid-template-columns:minmax(0,1fr) 320px}.ctl{grid-template-columns:1fr 110px}}
+@media(max-width:860px){
+ .wrap{padding:0 14px}
+ .b-top{padding:8px 0;gap:8px;margin:0 -4px}.b-logo span{display:none}.b-nav{flex:1;justify-content:space-between}.b-nav a{padding:9px 8px;font-size:15px}
+ .key{padding:0 9px;font-size:13.5px}.bank .key{gap:6px;padding:4px 8px;font-size:14px}.bank .key svg{width:34px;height:24px}.bank{min-height:0;padding-bottom:58px}
+ .bench,.rig,.out,.ctl{grid-template-columns:minmax(0,1fr)}
+ .find{margin-top:10px}
+ .sel h1{font-size:27px}.sel>p{display:none}.dialbox{min-height:0;padding:6px 0 0}.bench{gap:8px}
+ .read{grid-template-columns:1fr;padding:12px 2px 2px}.read h2{font-size:22px}
+ .bank{grid-template-columns:1fr 1fr;gap:8px;padding-top:12px}
+ .lhead{display:block}.lhead h1{font-size:27px}.lhead .goal{font-size:17px}
+ .rig{gap:8px}.side{gap:8px;grid-template-columns:minmax(0,1fr)}.ctl{grid-template-columns:minmax(0,1fr) 118px}
+ #lesson:not([hidden]){display:flex;flex-direction:column}.out,.out>div{display:contents}.say{order:1;margin-bottom:10px;min-height:3em!important}.rig{order:2}.why{order:3}details{order:4}#meter svg{max-width:290px;margin:0 auto}.why{grid-template-columns:1fr;padding-bottom:12px}.pos text{font-size:14px}.say{font-size:18.5px}.label{font-size:12px;left:6px;bottom:6px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="b-top"><a class="b-logo" href="../home/b.html" aria-label="Arc, home"><img src="../kit/arc-icon.png" alt=""><span>Arc</span></a>
+ <nav class="b-nav" aria-label="Main"><a href="../home/b.html">Home</a><a href="#" aria-current="page">Learn</a><a href="../map/b.html">Map</a><a href="../practise/b.html">Practise</a><a href="../studios/b.html">Studios</a></nav></header>
+<main id="find">
+ <div class="bench">
+  <section class="sel"><h1>Turn to a subject</h1><p>44 short lessons. You learn each one by moving something.</p><div class="find" id="fbox"><label for="q">Find</label><input id="q" type="search" placeholder="motor, diode, Fourier" autocomplete="off"></div><div class="dialbox" id="dial"></div></section>
+  <section class="screen" aria-live="polite"><div class="tube" id="tube"></div><div class="read" id="read"></div></section>
+ </div>
+ <div class="bank" id="bank" role="group" aria-label="Lessons"></div>
+</main>
+<main id="lesson" hidden>
+ <div class="lhead"><div><button class="back" id="back">← All lessons</button><h1 id="lt" tabindex="-1">How does firing later turn the voltage down?</h1><p class="goal" id="goal"></p></div></div>
+ <div class="rig">
+  <section class="screen" id="scope"></section>
+  <div class="side"><section class="panel" id="meter"></section>
+   <section class="panel ctl"><div id="knob"></div><button class="lever" id="lever" role="switch" aria-checked="false" aria-label="Four thyristors"></button></section></div>
+ </div>
+ <div class="out"><div><p class="say" id="say" aria-live="polite"></p><div class="why" id="why" hidden></div></div>
+ <details><summary>Show the maths</summary><div class="maths" id="maths"></div></details></div>
+</main>
+</div>
+<div class="label">B · Lab bench · Learn</div>
+<script src="../kit/data.js"></script>
+<script>
+// the kit draws waves as short straight pieces; round them off so they stay smooth when big, and keep real corners sharp
+ARC.lessons.forEach(l=>l.art=l.art.map(d=>{if(!/^M[-\d. ]+(L[-\d. ]+){9,}$/.test(d))return d;const p=d.slice(1).split("L").map(s=>s.trim().split(/\s+/).map(Number));
+ const g=p.map((q,i)=>{const a=p[i-1],b=p[i+1];if(!a||!b)return[0,0];const t=Math.atan2(b[1]-q[1],b[0]-q[0])-Math.atan2(q[1]-a[1],q[0]-a[0]);return Math.cos(t)<.45?[0,0]:[(b[0]-a[0])/6,(b[1]-a[1])/6]});
+ return"M"+p[0].join(" ")+p.slice(1).map((q,i)=>`C${[p[i][0]+g[i][0],p[i][1]+g[i][1],q[0]-g[i+1][0],q[1]-g[i+1][1],...q].map(v=>v.toFixed(2)).join(" ")}`).join("")}));
+const $=s=>document.querySelector(s),still=matchMedia("(prefers-reduced-motion:reduce)").matches,small=()=>innerWidth<=860;
+const L=ARC.lessons,HERE="firing-angle",solved=new Set();
+const AREAS=["Measurements","Maths","Control","Circuits","Electronics","Signals","Machines","Power systems","Power electronics","Communication","Machine learning"];
+const of=a=>L.filter(l=>l.area===a).sort((x,y)=>x.order-y.order);
+const grat=(x0,y0,w,h,nx,ny)=>{let a="",b="";for(let i=0;i<=nx;i++)a+=`M${x0+w*i/nx} ${y0}v${h}`;for(let i=0;i<=ny;i++)a+=`M${x0} ${y0+h*i/ny}h${w}`;
+ const cx=x0+w/2,cy=y0+h/2;for(let i=0;i<=nx*5;i++)b+=`M${x0+w*i/nx/5} ${cy-4}v8`;for(let i=0;i<=ny*5;i++)b+=`M${cx-4} ${y0+h*i/ny/5}h8`;
+ return `<path d="${a}" stroke="#dfe5ec" fill="none"/><path d="${b}" stroke="#b3bfcc" fill="none"/>`};
+const pol=(r,d)=>[r*Math.sin(d*Math.PI/180),-r*Math.cos(d*Math.PI/180)];
+/* a dial anyone can turn: drag round it, or use the arrow keys */
+function turnable(el,get,set,end){let last=0,acc=0,down=false;const ang=e=>{const b=el.getBoundingClientRect();return Math.atan2(e.clientX-(b.left+b.width/2),-(e.clientY-(b.top+b.height/2)))*180/Math.PI};
+ el.onpointerdown=e=>{down=true;last=ang(e);acc=get();el.setPointerCapture(e.pointerId);e.preventDefault();el.focus({preventScroll:true})};
+ el.onpointermove=e=>{if(!down)return;let a=ang(e),d=a-last;if(d>180)d-=360;if(d<-180)d+=360;last=a;acc+=d;set(acc)};
+ el.onpointerup=el.onpointercancel=()=>{if(down){down=false;end&&end()}}}
+const face=(r,marks)=>{let t="";for(let i=0;i<48;i++){const[a,b]=pol(r-1,i*7.5),[c,d]=pol(r-9,i*7.5);t+=`M${a} ${b}L${c} ${d}`}return `<circle class="rim" r="${r}" fill="#fff" stroke="#8797a9" stroke-width="2"/><path d="${t}" stroke="#c3cdd8" stroke-width="2"/><circle r="${r-15}" fill="#f4f6f8" stroke="#c3cdd8"/>`};
+
+/* ---------- finding ---------- */
+let area=8,picked=HERE,first=true;const STEP=27,A=i=>(i-5)*STEP;let at=A(8);
+function dial(){const m=small(),R=m?66:108,w=m?362:490,h=m?222:392,two={"Power systems":1,"Power electronics":1,"Machine learning":1};
+ $("#dial").innerHTML=`<svg viewBox="${m?-172:-214} ${m?-118:-190} ${w} ${h}">${AREAS.map((a,i)=>{const d=A(i),[x,y]=pol(R+16,d),[tx,ty]=pol(R+(m?28:32),d),an=i===5?"middle":i<5?"end":"start",sp=m&&two[a]?a.split(" "):[a];
+  return `<g class="pos" data-i="${i}"><rect x="${an==="end"?tx-(m?84:130):an==="middle"?tx-40:tx-6}" y="${ty-18}" width="${m?88:136}" height="36" fill="transparent"/><circle cx="${x}" cy="${y}" r="5"/><text x="${tx}" y="${ty+(i===5?-2:5)-(sp.length-1)*8}" text-anchor="${an}">${sp.map((s,k)=>`<tspan x="${tx}" dy="${k?17:0}">${s}</tspan>`).join("")}</text></g>`}).join("")}
+  <g class="knob" id="kn" role="slider" tabindex="0" aria-label="Subject" aria-valuemin="1" aria-valuemax="11">${face(R)}<g class="turn" id="ptr"><path d="M0 ${-R+20}V${-R+52}" stroke="#285fc5" stroke-width="8" stroke-linecap="round"/><circle r="${R*.34}" fill="#fff" stroke="#c3cdd8"/></g></g></svg>`;
+ const k=$("#kn");turnable(k,()=>at,a=>{at=Math.max(-150,Math.min(150,a));const n=Math.max(0,Math.min(10,Math.round(at/STEP)+5));if(n!==area)subject(n)},()=>{at=A(area)});
+ k.onkeydown=e=>{const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(!d)return;e.preventDefault();subject(Math.max(0,Math.min(10,area+d)));at=A(area)};
+ document.querySelectorAll(".pos").forEach(p=>p.onclick=()=>{subject(+p.dataset.i);at=A(area)});mark()}
+function mark(){document.querySelectorAll(".pos").forEach((p,i)=>p.classList.toggle("on",i===area));$("#ptr").style.transform=`rotate(${A(area)}deg)`;const k=$("#kn");k.setAttribute("aria-valuenow",area+1);k.setAttribute("aria-valuetext",AREAS[area])}
+function subject(n,id){area=n;mark();bank(of(AREAS[n]));show(id||(of(AREAS[n]).some(l=>l.id===HERE)?HERE:of(AREAS[n])[0].id))}
+function bank(ls){$("#bank").innerHTML=ls.map(l=>`<button class="key" data-id="${l.id}"><svg viewBox="0 0 64 44" aria-hidden="true">${l.art.map(d=>`<path class="tr" d="${d}"/>`).join("")}</svg>${l.title}${solved.has(l.id)?'<span class="d">Solved</span>':""}</button>`).join("")}
+function show(id){picked=id;const l=L.find(x=>x.id===id);document.querySelectorAll("#bank .key").forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===id));
+ const m=small(),H=m?400:480;$("#tube").innerHTML=`<svg viewBox="0 0 800 ${H}" role="img" aria-label="Drawing for ${l.title}">${grat(0,0,800,H,16,H/50)}<g class="${first?"":"sweep"}"><g transform="translate(${m?168:120} ${m?41:47}) scale(${m?7.25:8.75})">${l.art.map(d=>`<path class="tr" stroke-width=".95" d="${d}"/>`).join("")}</g></g></svg>`;
+ $("#read").innerHTML=`<div><h2>${l.title}</h2><p>${l.question}</p><p class="m">${id===HERE?`${l.covers} · ${l.minutes} min`:"Only this card is ready in this preview. Controlled rectifiers is the lesson that works."}</p></div><button class="go" id="go">${id===HERE?"Start the lesson":"Open Controlled rectifiers"}</button>`;
+ $("#go").onclick=()=>location.hash="start";first=false}
+$("#bank").onclick=e=>{const b=e.target.closest("[data-id]");if(b)show(b.dataset.id)};
+$("#q").oninput=()=>{const q=$("#q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);if(!q.length)return subject(area);
+ const hit=L.filter(l=>q.every(w=>[l.title,l.question,l.covers,l.area,...l.courses].join(" ").toLowerCase().includes(w)));
+ if(!hit.length){$("#bank").innerHTML="<p style='grid-column:1/-1'>No lesson has those words. Try a shorter word.</p>";return}
+ bank(hit);area=AREAS.indexOf(hit[0].area);at=A(area);mark();show(hit[0].id)};
+$("#fbox").addEventListener("keydown",e=>{if(e.key==="Enter")document.querySelector("#bank .key")?.focus()});
+
+/* ---------- lesson: thyristor rectifier on 230 V, 50 Hz ---------- */
+const VM=230*Math.SQRT2,rad=d=>d*Math.PI/180,sup=d=>VM*Math.sin(rad(d));
+let four=false,al=0,won=[false,false],moved=false,needle=0,nv=0,t0=performance.now();
+const avg=()=>four?2*VM/Math.PI*Math.cos(rad(al)):VM/2/Math.PI*(1+Math.cos(rad(al)));
+const full=()=>four?2*VM/Math.PI:VM/Math.PI,max=()=>four?90:180;
+const out=d=>{d=((d%360)+360)%360;return four?(d>=al&&d<al+180?sup(d):-sup(d)):(d>=al&&d<180?sup(d):0)};
+const S={x0:46,x1:806,y:208,k:.5};let SX,SW;
+const X=d=>S.x0+(S.x1-S.x0)*d/360,Y=v=>S.y-v*S.k;
+const seg=(a,b,f)=>{let s="";const n=Math.max(2,Math.ceil((b-a)/2));for(let i=0;i<=n;i++){const d=a+(b-a)*i/n;s+=`L${X(d).toFixed(1)} ${Y(f(d)).toFixed(1)}`}return s};
+const area2=(a,b,f)=>b>a?`M${X(a)} ${S.y}${seg(a,b,f)}L${X(b)} ${S.y}Z`:"";
+const thy=n=>`<svg class="th" viewBox="0 0 ${n*28} 26" style="width:${n*28}px;height:26px" aria-hidden="true">${Array.from({length:n},(_,i)=>`<path transform="translate(${i*28} 0)" d="M2 13H8M8 5V21L20 13ZM20 5V21M20 13H26M20 16l5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`).join("")}</svg>`;
+function buildLesson(){
+ const m=small();Object.assign(S,m?{x0:8,x1:352,y:133,k:.345,w:360,h:310}:{x0:44,x1:796,y:196,k:.5,w:812,h:436});
+ $("#scope").innerHTML=`<svg viewBox="0 0 ${S.w} ${S.h}" role="group" aria-label="Output voltage over one cycle of the supply"><g>${grat(S.x0,Y(VM*1.08),S.x1-S.x0,2*VM*1.08*S.k,12,8)}</g>
+ <path d="M${X(0)}${seg(0,360,sup).slice(1).replace(/^[\d.]+/,"")}" fill="none" stroke="#8797a9" stroke-width="2" stroke-dasharray="3 5"/>
+ <path id="pos" fill="#c9d9f8"/><path id="neg" fill="#f6cdb4"/><path id="tr" fill="none" stroke="#285fc5" stroke-width="${m?3.5:4.5}" stroke-linejoin="round"/>
+ <path id="av" stroke="#1b2430" stroke-width="2" stroke-dasharray="9 6"/><g id="avt"><rect x="-6" y="-19" height="26" width="118" rx="4" fill="#fff" stroke="#c3cdd8"/><text font-size="15" font-weight="600" y="0"></text></g>
+ <circle id="dot" r="7" fill="#e07a3f" stroke="#fff" stroke-width="2.5"/>
+ ${[0,90,180,270,360].map(d=>`<text x="${X(d)}" y="${S.y+VM*1.08*S.k+20}" text-anchor="${d?d===360?"end":"middle":"start"}" font-size="14" style="fill:#546477">${d}°</text>`).join("")}
+ <g id="two"><path d="M0 0V${VM*2.16*S.k}" stroke="#285fc5" stroke-width="1.5" stroke-dasharray="2 5"/></g>
+ <g id="fire" class="fire"><rect x="-26" y="-6" width="52" height="${VM*2.16*S.k+60}" fill="transparent"/><path d="M0 0V${VM*2.16*S.k+26}" stroke="#285fc5" stroke-width="2.5"/><g transform="translate(0 ${VM*2.16*S.k+38})"><path d="M0 -20L10 -9H-10Z" fill="#285fc5"/><rect id="ft" x="-37" y="-10" width="74" height="30" rx="6" fill="#285fc5"/><text id="fl" y="10.5" text-anchor="middle" font-size="15" font-weight="650" style="fill:#fff"></text></g></g></svg>`;
+ meter();knob();
+ $("#lever").innerHTML=`<span id="l1">One thyristor${thy(1)}</span><svg viewBox="0 0 130 124" class="sw"><circle cx="65" cy="62" r="30" fill="#e9edf2" stroke="#8797a9" stroke-width="2"/><circle cx="65" cy="62" r="15" fill="#fff" stroke="#8797a9" stroke-width="2"/><g class="bat"><path d="M58 62L55 14a10 10 0 0 1 20 0L72 62Z" fill="#fff" stroke="#546477" stroke-width="2.5"/><circle cx="65" cy="15" r="5" fill="#285fc5"/></g></svg><span id="l2">${thy(4)}Four thyristors</span>`;
+ const f=$("#fire");let on=false,o=0;const px=e=>{const b=$("#scope svg").getBoundingClientRect();return((e.clientX-b.left)*S.w/b.width-S.x0)/(S.x1-S.x0)*360};
+ f.onpointerdown=e=>{on=true;o=px(e)-al;f.setPointerCapture(e.pointerId)};f.onpointermove=e=>{if(on)set(px(e)-o)};f.onpointerup=f.onpointercancel=()=>{if(on){on=false;commit()}};
+ draw()}
+const MA=v=>-52+104*v/220; // needle angle, 0 to 220 V
+function meter(){const c=[190,200],p=(r,a)=>{const[x,y]=pol(r,a);return`${(c[0]+x).toFixed(1)} ${(c[1]+y).toFixed(1)}`};let t="",u="",n="";
+ for(let v=0;v<=220;v+=5){const a=MA(v),big=v%50===0;(v%10===0||big)&&(big?u+=`M${p(150,a)}L${p(168,a)}`:t+=`M${p(150,a)}L${p(159,a)}`);if(big)n+=`<text x="${p(182,a).split(" ")[0]}" y="${+p(182,a).split(" ")[1]+4}" text-anchor="middle" font-size="14">${v}</text>`}
+ $("#meter").innerHTML=`<svg viewBox="0 0 380 212" role="img" aria-label="Meter showing the average voltage"><path d="M${p(150,MA(0))}A150 150 0 0 1 ${p(150,MA(220))}" fill="none" stroke="#1b2430" stroke-width="1.5"/><path d="${t}" stroke="#75859a"/><path d="${u}" stroke="#1b2430" stroke-width="2.5"/>${n}<g id="tg"></g>
+ <text x="4" y="206" font-size="15" font-weight="600">Average volts</text>
+ <g id="nd" style="transform-origin:190px 200px"><path d="M190 200V44" stroke="#c9601f" stroke-width="3" stroke-linecap="round"/></g><circle cx="190" cy="200" r="13" fill="#1b2430"/><circle cx="190" cy="200" r="4" fill="#fff"/></svg>`;meterTarget()}
+function meterTarget(){const c=[190,200],h=full()/2,a=MA(h),q=(r,d)=>{const[x,y]=pol(r,d);return`${c[0]+x} ${c[1]+y}`};
+ $("#tg").innerHTML=`<path d="M${q(141,a-2.6)}A141 141 0 0 1 ${q(141,a+2.6)}" stroke="#1a6b45" stroke-width="13" fill="none"/><text x="${q(120,a+10).split(" ")[0]}" y="${+q(120,a+10).split(" ")[1]+4}" text-anchor="middle" font-size="14" font-weight="650" style="fill:#1a6b45">half</text>`}
+const KA=a=>-135+a*1.5;
+function knob(){let t="";for(let a=0;a<=180;a+=15){const[x,y]=pol(78,KA(a)),[u,v]=pol(a%45?84:88,KA(a));t+=`M${x} ${y}L${u} ${v}`}
+ $("#knob").innerHTML=`<svg viewBox="-112 -110 224 206"><path d="${t}" stroke="#546477" stroke-width="2"/>${[0,45,90,135,180].map(a=>{const[x,y]=pol(102,KA(a));return`<text x="${x}" y="${y+5}" text-anchor="middle" font-size="14">${a}°</text>`}).join("")}
+ <g id="fk" class="knob" role="slider" tabindex="0" aria-label="Firing angle" aria-valuemin="0">${face(70)}<g id="fp"><path d="M0 -50V-26" stroke="#285fc5" stroke-width="7" stroke-linecap="round"/></g></g><text y="92" text-anchor="middle" font-size="15" font-weight="600">Fire at</text></svg>`;
+ const k=$("#fk");turnable(k,()=>al*1.5,a=>set(a/1.5),commit);let tm;
+ k.onkeydown=e=>{const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10}[e.key];if(!d)return;e.preventDefault();set(al+d);clearTimeout(tm);tm=setTimeout(commit,600)}}
+function verdict(){const s=avg()/full(),ok=Math.abs(s-.5)<.022,p=Math.round(s*100);let t;
+ if(!four)t=ok?`Half the voltage. You waited until ${al===90?"the very top":"about the top"} of the hump.`:al<3?"It fires at once, so the whole hump gets through.":al<90?`You skip ${Math.round(al/1.8)}% of the hump but lose only ${100-p}% of the voltage. It starts low.`:al===180?"It never fires in time. Nothing gets through.":p<1?"Far too late. Almost nothing gets through.":`Too late. Only ${p}% of the voltage is left.`;
+ else t=ok?`Half again, but at ${al}° this time, not 90°.`:al>87?(won[0]&&al===90?"Your 90° now gives nothing at all. ":"Nothing at all. ")+"The orange part cancels the blue part.":al>60?`Only ${p}% left. The orange part takes away from the blue.`:al<3?"Both halves of the supply get through, and nothing is taken away.":`Still ${p}%. Fire a little later.`;
+ return{ok,t}}
+function set(a){al=Math.round(Math.max(0,Math.min(max(),a)));moved=true;draw()}
+function draw(){const{ok,t}=verdict(),v=avg();
+ if(four){$("#tr").setAttribute("d","M"+(seg(0,al,d=>-sup(d))+`L${X(al)} ${Y(-sup(al))}`+seg(al,al+179.999,sup)+seg(al+180,360,d=>-sup(d))).slice(1));$("#pos").setAttribute("d",area2(al,180,sup)+area2(al+180,360,d=>-sup(d)));$("#neg").setAttribute("d",area2(0,al,d=>-sup(d))+area2(180,al+180,sup))}
+ else{$("#tr").setAttribute("d",`M${X(0)} ${S.y}L${X(al)} ${S.y}${al<180?seg(al,180,sup):""}L${X(360)} ${S.y}`);$("#pos").setAttribute("d",area2(al,180,sup));$("#neg").setAttribute("d","")}
+ $("#av").setAttribute("d",`M${S.x0} ${Y(v)}H${S.x1}`);$("#av").setAttribute("stroke",ok?"#1a6b45":"#1b2430");const g=$("#avt");g.setAttribute("transform",`translate(${S.x1-116} ${Math.min(Y(v)-12,S.y-14)})`);g.querySelector("text").textContent=`average ${Math.round(v)} V`;
+ $("#fire").setAttribute("transform",`translate(${X(al)} ${Y(VM*1.08)})`);const e=Math.max(0,38-(X(al)-S.x0+(small()?6:40)));$("#ft").setAttribute("x",-37+e);$("#fl").setAttribute("x",e);$("#fl").textContent=`fire ${al}°`;
+ $("#two").setAttribute("transform",`translate(${X(al+180)} ${Y(VM*1.08)})`);$("#two").style.display=four&&al>0?"":"none";
+ $("#fp").setAttribute("transform",`rotate(${KA(al)})`);const k=$("#fk");k.setAttribute("aria-valuenow",al);k.setAttribute("aria-valuemax",max());k.setAttribute("aria-valuetext",`${al} degrees, average ${Math.round(v)} volts`);
+ $("#say").textContent=t;$("#say").classList.toggle("good",ok);if(still)$("#nd").style.transform=`rotate(${MA(v)}deg)`;
+ $("#l1").className=four?"dim":"";$("#l2").className=four?"":"dim";$("#lever").setAttribute("aria-checked",four);
+ $("#goal").textContent=four?"Four thyristors now use both halves of the supply. Halve the voltage again.":"Turn the dial, or drag the blue flag, until the meter reads half of what it reads at the start.";
+ $("#maths").innerHTML=four?`<p class="f"><i>V</i> = (2<i>V</i><sub>m</sub> ⁄ π) cos <i>α</i> = ${Math.round(v)} V</p><p>The average with four thyristors, when the load current never stops. Cos 60° is one half.</p><p>The supply is 230 V at 50 Hz, so <i>V</i><sub>m</sub> is 325 V. The thyristors are ideal.</p>`:`<p class="f"><i>V</i> = (<i>V</i><sub>m</sub> ⁄ 2π)(1 + cos <i>α</i>) = ${Math.round(v)} V</p><p>The average of the slice you keep, with a heater as the load.</p><p>The supply is 230 V at 50 Hz, so <i>V</i><sub>m</sub> is 325 V. ${al}° is a wait of ${(al/18).toFixed(1)} ms.</p>`}
+function commit(){const i=+four;if(!verdict().ok||won[i]||!moved)return;al=four?60:90;draw();won[i]=true;const w=$("#why");w.hidden=false;
+ w.innerHTML=four?`<div><h2>Why 60° and not 90°</h2><p>This load has a big coil, so its current never stops. The old pair keeps conducting after the supply reverses, until the next pair fires. That orange slice counts against you, so you must fire earlier.</p></div><button class="go" id="fin">Back to all lessons</button>`:`<div><h2>Why 90° gives half</h2><p>A thyristor blocks until you fire it, then stays on until its current stops. The hump is the same on both sides of its top, so waiting until the top leaves exactly half. Now flip the switch to four thyristors.</p></div>`;
+ if(!four)$("#lever").classList.add("call");else $("#fin").onclick=()=>{solved.add(HERE);location.hash=""};
+ setTimeout(()=>{const b=w.getBoundingClientRect().bottom+44-innerHeight;if(b>0&&!small())scrollBy({top:b,behavior:still?"auto":"smooth"})},300)}
+$("#lever").onclick=()=>{four=!four;al=Math.min(al,max());$("#lever").classList.remove("call");$("#why").hidden=true;moved=false;won[+four]=false;meterTarget();draw()};
+let pt=performance.now();
+function loop(now){const dt=Math.min(.04,(now-pt)/1e3);pt=now;if(!$("#lesson").hidden&&!still&&$("#nd")){
+ // the needle is a real damped pointer: spring, mass, damping 0.55
+ for(let i=0;i<4;i++){const h=dt/4,w=11;nv+=((MA(avg())-needle)*w*w-2*.55*w*nv)*h;needle+=nv*h}$("#nd").style.transform=`rotate(${needle.toFixed(2)}deg)`;
+ const d=((now-t0)/6000%1)*360;$("#dot").setAttribute("cx",X(d));$("#dot").setAttribute("cy",Y(out(d)))}requestAnimationFrame(loop)}
+// a link such as learn/a.html#pid-knobs asks for one lesson
+const asked=()=>{const id=decodeURIComponent(location.hash.slice(1));return L.some(l=>l.id===id)?id:null};
+function route(){const on=location.hash==="#start";$("#find").hidden=on;$("#lesson").hidden=!on;scrollTo(0,0);
+ if(on){area=8;at=A(8);picked=HERE;four=false;al=0;won=[false,false];moved=false;needle=MA(0);nv=0;t0=performance.now();$("#why").hidden=true;$("#lever").classList.remove("call");buildLesson();if(still){$("#dot").style.display="none"}$("#lt").focus({preventScroll:true})}
+ else{$("#q").value="";const id=asked();if(id){picked=id;area=AREAS.indexOf(L.find(l=>l.id===id).area)}at=A(area);dial();subject(area,picked)}}
+$("#back").onclick=()=>location.hash="";
+addEventListener("hashchange",route);let ww=innerWidth;addEventListener("resize",()=>{if(ww===innerWidth)return;ww=innerWidth;if($("#lesson").hidden)dial();else buildLesson()});
+route();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

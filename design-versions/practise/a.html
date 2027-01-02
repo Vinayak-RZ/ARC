@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practise · Arc · Live wire</title>
+<link rel="icon" href="../kit/arc-icon.png">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+:root { --blue: #285fc5; --blue-ink: #1d47a3; --rest: #bccbe2; --ink: #1b2430; --body: #465568; --mine: #a8480f; --line: #d5dde6; }
+html { background: #fff; }
+body { height: auto; min-height: 100dvh; overflow: visible; overflow-x: clip; background: #fff; position: relative; font-size: 16px; line-height: 1.45; }
+a { color: var(--blue-ink); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+.w-top { position: relative; z-index: 3; max-width: 1280px; margin: 0 auto; height: 64px; padding: 0 40px; display: flex; align-items: center; gap: 32px; }
+.w-brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; color: var(--ink); text-decoration: none; }
+.w-brand img { width: 30px; height: auto; }
+.w-nav { display: flex; gap: 4px; margin-left: auto; }
+.w-nav a { padding: 8px 14px; border-radius: 8px; text-decoration: none; color: var(--body); font-weight: 500; line-height: 1.5; }
+.w-nav a:hover { color: var(--ink); background: var(--ee-color-surface-soft); }
+.w-nav a[aria-current] { color: var(--ee-color-primary-ink); background: var(--ee-color-primary-tint); }
+#wire { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; overflow: visible; }
+.rest { fill: none; stroke: var(--rest); stroke-width: 2.5; }
+.live { fill: none; stroke: var(--blue); stroke-width: 2.5; }
+.flow { fill: none; stroke: var(--blue); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 0 26; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -26; } }
+main { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 6px 40px 72px; }
+.w-head { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+h1 { font-size: 34px; letter-spacing: -.025em; font-weight: 650; margin: 0; }
+.w-head p { margin: 0; color: var(--body); }
+.w-again { margin-left: auto; border: 0; background: none; color: var(--blue-ink); text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; font-size: 15px; }
+.w-stops { display: grid; grid-template-columns: repeat(9, 1fr); margin: 20px 0 0; }
+.w-stop { border: 0; background: none; padding: 0 2px 6px; display: grid; justify-items: start; gap: 7px; text-align: left; color: var(--body); font-size: 14.5px; }
+.w-stop i { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid var(--rest); background: #fff; transition: transform .2s; }
+.w-stop span { padding-left: 17px; margin-top: 1px; white-space: nowrap; }
+.w-stop:hover i { transform: scale(1.3); }
+.w-stop:hover { color: var(--ink); }
+.w-stop[aria-pressed=true] { color: var(--ink); font-weight: 650; }
+.w-stop[aria-pressed=true] i { background: var(--blue); border-color: var(--blue); transform: scale(1.25); }
+.w-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; min-height: 58px; }
+.w-kind { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 5px 18px 5px 10px; border: 2px solid var(--line); border-radius: 12px; background: #fff; text-align: left; font-weight: 550; font-size: 15.5px; transition: transform .15s, border-color .15s; }
+.w-kind:hover { border-color: var(--blue); transform: translateY(-2px); }
+.w-kind:active { transform: translateY(0); }
+.w-kind[aria-pressed=true] { border-color: var(--blue); color: var(--blue-ink); }
+.w-kind svg { width: 54px; height: 38px; flex: none; }
+.w-kind path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.w-kind:hover path, .w-kind:focus-visible path { animation: draw .9s ease-out; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.w-more { flex: 1 1 260px; margin: 0; color: var(--body); font-size: 14px; }
+.w-more summary { cursor: pointer; color: var(--blue-ink); width: max-content; padding: 4px 0; }
+.w-more p { margin: 4px 0 0; }
+.w-q { display: grid; grid-template-columns: 380px 380px 1fr; gap: 12px 26px; margin-top: 44px; align-items: start; }
+.w-pic { margin: 0; }
+.w-pic svg { display: block; width: 100%; height: auto; overflow: visible; }
+.w-pic text { font: 500 15px Geist, sans-serif; fill: var(--ink); }
+.w-pic text.q { font-size: 22px; font-weight: 650; fill: var(--blue-ink); }
+.w-pic text.s { font-size: 13.5px; fill: var(--body); font-weight: 450; }
+.w-pic text.halo { paint-order: stroke; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; }
+.part { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.fillp { fill: var(--ink); stroke: none; }
+.node { fill: var(--blue); }
+.open { fill: #fff; stroke: var(--blue); stroke-width: 2.5; }
+.axis { stroke: #8fa0b5; stroke-width: 1.5; fill: none; }
+.grid { stroke: #e6ebf1; stroke-width: 1; }
+.right { fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.yours { fill: none; stroke: var(--mine); stroke-width: 3; stroke-dasharray: 7 6; stroke-linejoin: round; }
+.w-pic text.tr { fill: var(--blue-ink); font-weight: 650; }
+.w-pic text.ty { fill: var(--mine); font-weight: 650; }
+.dr { fill: var(--blue); } .dy { fill: var(--mine); }
+.anim .right { stroke-dasharray: 1; animation: draw 1.1s ease-out both; }
+.anim .late { animation: fade .5s .7s both; }
+@keyframes fade { from { opacity: 0; } }
+.w-ans { padding-top: 6px; max-width: 370px; }
+.w-ans h2 { font-size: 25px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 20px; font-weight: 650; text-wrap: balance; }
+.w-box { display: flex; border: 2.5px solid var(--blue); border-radius: 12px; background: #fff; align-items: center; }
+.w-box:focus-within { box-shadow: 0 0 0 3px #cfddf7; }
+.w-box input { flex: 1; min-width: 0; border: 0; background: none; font: 550 22px Geist, sans-serif; padding: 11px 4px 11px 16px; color: var(--ink); outline: none; }
+.w-box input::placeholder { color: #66758a; font-weight: 400; font-size: 17px; }
+.w-box span { color: var(--body); padding-right: 16px; }
+.w-tip { font-size: 14px; color: var(--body); margin: 8px 0 14px; }
+.w-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.w-btn { border: 2px solid var(--blue); background: var(--blue); color: #fff; border-radius: 10px; padding: 9px 14px; font-weight: 600; min-height: 44px; transition: transform .12s; }
+.w-btn:hover { background: var(--blue-ink); } .w-btn:active { transform: translateY(2px); }
+.w-btn.ghost { background: #fff; color: var(--blue-ink); } .w-btn.ghost:hover { background: #eef3fd; }
+.w-say { min-height: 76px; margin: 14px 0 0; font-size: 16px; }
+.w-say b { font-weight: 650; }
+.w-say .mean { color: var(--body); display: block; margin-top: 4px; }
+.w-say strong { display: block; font-size: 22px; letter-spacing: -.01em; color: var(--blue-ink); }
+.w-steps { margin: 52px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; min-height: 0; }
+.w-steps li { padding-top: 26px; position: relative; opacity: 1; }
+.w-steps li::before { content: ""; position: absolute; left: 0; top: -8px; width: 13px; height: 13px; border-radius: 50%; background: var(--blue); border: 2px solid #fff; }
+.w-steps li.new { animation: rise .45s .15s both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.w-steps p { margin: 0 0 8px; }
+.f { font-size: 18px; font-weight: 500; line-height: 2; font-variant-numeric: tabular-nums; }
+.f b { background: #e8efff; color: var(--blue-ink); padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+.fr { display: inline-flex; flex-direction: column; text-align: center; vertical-align: middle; line-height: 1.25; font-size: .9em; }
+.fr > span:first-child { border-bottom: 1.5px solid; padding: 0 5px 2px; } .fr > span:last-child { padding: 2px 5px 0; }
+sup, sub { font-size: .72em; line-height: 0; }
+.rt > span { border-top: 1.5px solid; padding: 0 2px; }
+.w-tag { position: absolute; left: 12px; bottom: 10px; font-size: 12.5px; color: var(--body); background: #fff; padding: 3px 8px; border-radius: 6px; z-index: 4; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 1180px) { .w-q { grid-template-columns: 1fr 1fr; } .w-ans { grid-column: 1 / -1; max-width: 520px; } }
+@media (max-width: 820px) {
+  .w-top { height: 56px; padding: 0 12px; gap: 8px; } .w-brand span { display: none; } .w-nav { gap: 0; flex: 1; justify-content: space-between; } .w-nav a { padding: 10px 8px; font-size: 15px; }
+  main { padding: 4px 16px 20px 40px; } h1 { font-size: 28px; } .w-again { margin-left: 0; text-align: left; }
+  .w-stops { grid-template-columns: repeat(3, 1fr); gap: 4px 8px; } .w-stop { grid-template-columns: auto 1fr; align-items: center; gap: 8px; padding: 6px 0; min-height: 40px; font-size: 13.5px; line-height: 1.15; } .w-stop i { width: 12px; height: 12px; } .w-stop span { padding: 0; white-space: normal; }
+  .w-kind { padding: 4px 12px 4px 8px; font-size: 15px; min-height: 50px; } .w-kind svg { width: 40px; height: 28px; }
+  .w-q { display: flex; flex-direction: column; gap: 14px; margin-top: 24px; align-items: stretch; } .w-ans { order: 1; } .w-pic + .w-pic { order: 2; }
+  .w-steps { grid-template-columns: 1fr; gap: 14px; } .w-steps li { padding-top: 0; } .w-steps li::before { left: -32px; top: 6px; } .w-say { min-height: 0; }
+  .w-tag { position: static; display: block; padding: 0 16px 14px 40px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg id="wire" aria-hidden="true"></svg>
+<header class="w-top">
+  <a class="w-brand" href="../home/a.html" aria-label="Arc, home"><img src="../kit/arc-icon.png" alt=""><span>Arc</span></a>
+  <nav class="w-nav" aria-label="Main"><a href="../home/a.html">Home</a><a href="../learn/a.html">Learn</a><a href="../map/a.html">Map</a><a href="a.html" aria-current="page">Practise</a><a href="../studios/a.html">Studios</a></nav>
+</header>
+<main>
+  <div class="w-head"><h1>Practise</h1><p>Pick a question. New numbers every time.</p><button class="w-again" id="again" hidden></button></div>
+  <div class="w-stops" id="stops" role="group" aria-label="Subjects"></div>
+  <div class="w-kinds" id="kinds"></div>
+  <section class="w-q" aria-label="Question">
+    <figure class="w-pic"><svg id="p1" viewBox="0 0 380 300" role="img"></svg></figure>
+    <figure class="w-pic"><svg id="p2" viewBox="0 0 380 300" role="img"></svg></figure>
+    <form class="w-ans" id="form" novalidate>
+      <h2 id="ask"></h2><p class="sr" id="given"></p>
+      <div class="w-box" id="box"><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Your answer" aria-labelledby="ask" aria-describedby="given tip"><span id="unit"></span></div>
+      <p class="w-tip" id="tip"></p>
+      <div class="w-row"><button class="w-btn" id="check">Check</button><button class="w-btn ghost" type="button" id="step">Show a step</button><button class="w-btn ghost" type="button" id="new">New numbers</button></div>
+      <p class="w-say" id="say" role="status"></p>
+    </form>
+  </section>
+  <ol class="w-steps" id="steps" aria-label="Worked steps"></ol>
+</main>
+<div class="w-tag">A · Live wire · Practise</div>
+<script src="../kit/data.js"></script>
+<script>
+/* ===== Question engine: the same code in a.html, b.html and c.html ===== */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const near = (a, b, t) => Math.abs(a - b) <= t * Math.abs(b) + 1e-15;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const frac = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const root = (a) => `<span class="rt">√<span>${a}</span></span>`;
+const PRE = { p: 1e-12, n: 1e-9, u: 1e-6, "µ": 1e-6, "μ": 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
+const PLAIN = ["rpm", "%", ""]; // units that take no prefix
+const LIVE = { divider: "a", rc_charge: "a", resonance: "a", opamp_config: "a", diode_average: "a", meter_loading: "b", bridge_balance: "b", second_order_specs: "b", sampling_alias: "b", slip: "c", surge: "c", boost_ccm: "c", eigen: "c" };
+
+/* 4700 → "4.7 kΩ" */
+function fmt(v, unit = "", sig = 3) {
+  const sign = v < 0 ? "−" : ""; let a = Math.abs(v), p = "";
+  if (!PLAIN.includes(unit) && a > 0) for (const [q, m] of [["G", 1e9], ["M", 1e6], ["k", 1e3], ["", 1], ["m", 1e-3], ["µ", 1e-6], ["n", 1e-9], ["p", 1e-12]]) if (a >= m * 0.9995 || q === "p") { a /= m; p = q; break; }
+  const n = PLAIN.includes(unit) ? Math.max(sig, 4) : sig;
+  const t = a >= 10 ** n ? String(Math.round(a)) : String(+a.toPrecision(n));
+  return sign + t + (unit === "%" ? "%" : unit || p ? "\u00a0" + p + unit : "");
+}
+/* "4.7k", "10u", "4k7", "1,440", "2.4 kHz", "36 kV" → a number in the base unit */
+function parse(raw, unit = "", boxPre = "") {
+  let s = String(raw).trim().replace(/[−–]/g, "-").replace(/\s+/g, "").replace(/ohms?/i, "Ω");
+  if (!s) return { err: "Type a number first." };
+  s = /^[+-]?\d{1,3}(,\d{3})+(?!\d)/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
+  const between = s.match(/^([+-]?\d+)([pnuµμmkKMGR])(\d+)(.*)$/);
+  if (between) s = between[1] + "." + between[3] + (between[2] === "R" ? "" : between[2]) + between[4];
+  const m = s.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(.*)$/);
+  if (!m) return { err: "That is not a number yet. Try 4.7k or 0.25." };
+  const n = parseFloat(m[1]), tail = m[2], same = (a) => a.toLowerCase() === unit.toLowerCase();
+  if (tail === "") return { v: n * (PRE[boxPre] || 1) };
+  if (same(tail) || (unit === "Ω" && tail === "R") || (unit === "rpm" && /^r\/min$/i.test(tail))) return { v: n };
+  if (PRE[tail[0]] && (tail.length === 1 || same(tail.slice(1)))) return { v: n * PRE[tail[0]] };
+  return { err: unit ? `This one is in ${boxPre}${unit}.` : "This one is a plain number." };
+}
+/* New numbers, never ones where a common slip lands on the right answer. A slip is [value, hint, true if it may coincide]. */
+function make(q) {
+  let g, i = 0;
+  do { g = q.gen(); i++; } while (i < 400 && (JSON.stringify(g) === q.last || q.slips(g).some(([v, , soft]) => !soft && near(v, q.ans(g), q.apart || 0.05))));
+  q.last = JSON.stringify(g); return g;
+}
+function judge(q, g, v) {
+  const a = q.ans(g), tol = q.tol || 0.02;
+  if (near(v, a, tol)) return { ok: true };
+  for (const [sv, say] of q.slips(g)) if (near(v, sv, Math.min(0.012, tol))) return { ok: false, slip: true, say };
+  const r = v / a;
+  if (near(-r, 1, tol)) return { ok: false, slip: true, say: "Right size, wrong sign." };
+  if (!PLAIN.includes(q.unit)) for (const e of [3, 6, 9, -3, -6, -9]) if (near(r, 10 ** e, tol)) return { ok: false, slip: true, say: `The digits are right. Check the prefix: you are ${e > 0 ? "too big" : "too small"} by ${{ 3: "1000", 6: "a million", 9: "a billion" }[Math.abs(e)]}.` };
+  if (near(r, 10, tol) || near(r, 0.1, tol)) return { ok: false, slip: true, say: "The digits are right. Check where the decimal point goes." };
+  return { ok: false, slip: false, say: `${Math.abs(v) > Math.abs(a) ? "Too big" : "Too small"}. ${q.nudge}` };
+}
+/* What happens in a visit. Each look supplies view(state, why) and nothing else is shared. */
+const Arc = {
+  Q: {}, s: null, view() {}, key: "", mem: { n: 0, missed: [] },
+  load() { try { const m = JSON.parse(localStorage.getItem(this.key)); if (m && Array.isArray(m.missed)) this.mem = { n: m.n | 0, missed: m.missed.filter((x) => this.Q[x.k]) }; } catch {} },
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.mem)); } catch {} },
+  open(k, g, why = "open") { this.mem.n++; this.save(); this.s = { k, q: this.Q[k], g: g || make(this.Q[k]), val: null, text: "", status: "ask", tries: 0, step: 0, again: !!g }; this.view(this.s, why); },
+  /* live typing: the picture follows, nothing is judged */
+  type(text) { const s = this.s, p = parse(text, s.q.unit, s.q.pre); s.text = text; s.val = p.err ? null : p.v; if (s.status !== "ask") { s.status = "ask"; s.say = ""; } this.view(s, "type"); },
+  check() {
+    const s = this.s, p = parse(s.text, s.q.unit, s.q.pre);
+    if (p.err) { s.say = p.err; this.view(s, "bad"); return; }
+    s.val = p.v; const j = judge(s.q, s.g, p.v), id = JSON.stringify([s.k, s.g]), at = this.mem.missed.findIndex((m) => JSON.stringify([m.k, m.g]) === id);
+    if (j.ok) { if (s.again && !s.tries && at >= 0) this.mem.missed.splice(at, 1); s.status = "ok"; s.say = ""; }
+    else { s.tries++; if (at < 0) this.mem.missed.push({ k: s.k, g: s.g, n: this.mem.n }); else this.mem.missed[at].n = this.mem.n; this.mem.missed = this.mem.missed.slice(-6); s.status = "wrong"; s.say = j.say; }
+    this.save(); this.view(s, "check");
+  },
+  nextStep() { const s = this.s, n = s.q.steps(s.g).length; if (s.step < n) s.step++; this.view(s, "step"); },
+  /* a missed question comes back only after another one has been opened */
+  later() { const id = JSON.stringify([this.s?.k, this.s?.g]); return this.mem.missed.find((m) => m.n < this.mem.n && JSON.stringify([m.k, m.g]) !== id); },
+};
+const told = (s) => s.status === "ok" || s.step >= s.q.steps(s.g).length; // may the right value be named?
+const shown = (s) => s.status !== "ask" || told(s);                          // may the right drawing appear?
+const KIND = Object.fromEntries(window.ARC.kinds.map((k) => [k.id, k]));
+const TOPIC = Object.fromEntries(window.ARC.graph.concepts.map((c) => [c.id, c]));
+const AREAS = window.ARC.areaOrder.map((id) => ({ id, label: window.ARC.graph.lanes.find((l) => l.id === id).label, kinds: window.ARC.kinds.filter((k) => k.practice && k.topic && TOPIC[k.topic].lane === id) }));
+const ART = { divider: "loops-and-nodes", rc_charge: "charging-ringing", resonance: "spinning-arrows" };
+const artFor = (k) => (window.ARC.lessons.find((l) => (ART[k.id] ? l.id === ART[k.id] : (l.topics || []).includes(k.topic))) || {}).art || [];
+/* ===== end of the shared engine ===== */
+
+/* ---------- the five questions of this look ---------- */
+const E = [1e3, 1.5e3, 2.2e3, 3.3e3, 4.7e3, 6.8e3, 10e3, 15e3];
+Arc.key = "arc-looks-practise-a";
+Arc.Q = {
+  divider: {
+    ask: "What voltage comes out?", unit: "V", nudge: "The output is the share of the supply that falls across R2.",
+    gen: () => ({ V: pick([5, 9, 10, 12, 15, 24]), R1: pick(E), R2: pick(E) }),
+    ans: (g) => (g.V * g.R2) / (g.R1 + g.R2),
+    slips: (g) => [
+      [(g.V * g.R1) / (g.R1 + g.R2), "That is the voltage across R1. The output is taken across R2."],
+      [(g.V * g.R2) / g.R1, "You divided by R1 alone. The current passes through both, so divide by R1 + R2."],
+      [(g.V * g.R1) / g.R2, "Divide R2 by the two resistors added together."],
+      [g.V, "That is the whole supply. Some of it is lost across R1."]],
+    given: (g) => `Supply ${fmt(g.V, "V")}, R1 ${fmt(g.R1, "Ω")}, R2 ${fmt(g.R2, "Ω")}. Output across R2.`,
+    steps: (g) => [
+      ["One current runs through both, so add them.", `R1 + R2 = ${fmt(g.R1, "Ω")} + ${fmt(g.R2, "Ω")} = ${fmt(g.R1 + g.R2, "Ω")}`],
+      ["R2 gets its share of the supply.", `share = ${frac(fmt(g.R2, "Ω"), fmt(g.R1 + g.R2, "Ω"))} = ${fmt(g.R2 / (g.R1 + g.R2))}`],
+      ["Take that share of the supply.", `V<sub>out</sub> = ${fmt(g.V, "V")} × ${fmt(g.R2 / (g.R1 + g.R2))} = <b>${fmt((g.V * g.R2) / (g.R1 + g.R2), "V")}</b>`]],
+    mean: (g, v) => v > g.V * 1.0001 ? "Yours sits above the supply. Two resistors can only bring it down." : v <= 0 ? "Yours sits at or below 0 V. The supply here is positive." : near(v, g.V, 1e-3) ? "Yours leaves nothing across R1, as if R1 were a plain wire." : `To get yours, R2 would have to be ${fmt((g.R1 * v) / (g.V - v), "Ω")}.`,
+  },
+  rc_charge: {
+    ask: (g) => `How far has it charged after ${fmt(g.t, "s")}?`, unit: "V", nudge: "Find RC first, then see how many of them fit in the time.",
+    gen: () => { const R = pick([1e3, 2.2e3, 4.7e3, 10e3, 22e3, 47e3]), C = pick([1e-6, 4.7e-6, 10e-6, 22e-6, 47e-6]); return { V: pick([5, 9, 12, 24]), R, C, t: +(R * C * pick([0.5, 0.8, 1, 1.5, 2])).toPrecision(2) }; },
+    ans: (g) => g.V * (1 - Math.exp(-g.t / (g.R * g.C))),
+    slips: (g) => { const T = g.R * g.C; return [
+      [g.V * Math.exp(-g.t / T), "That is how much is still missing. Take it away from the supply."],
+      [(g.V * g.t) / T, "You charged it in a straight line. It slows down as it fills, so use 1 − e^(−t/RC)."],
+      [g.V * (1 - Math.exp(-T / g.t)), "The power is t over RC. Yours is upside down.", true],
+      [g.V, "That is where it ends up. It is not there yet."]]; },
+    given: (g) => `Supply ${fmt(g.V, "V")}, resistor ${fmt(g.R, "Ω")}, capacitor ${fmt(g.C, "F")}, empty at the start.`,
+    steps: (g) => { const T = g.R * g.C, x = g.t / T; return [
+      ["R times C is the time scale.", `RC = ${fmt(g.R, "Ω")} × ${fmt(g.C, "F")} = ${fmt(T, "s")}`],
+      ["See how much is still missing.", `e<sup>−t/RC</sup> = e<sup>−${fmt(x)}</sup> = ${+Math.exp(-x).toPrecision(3)}`],
+      ["The rest is on the capacitor.", `v = ${fmt(g.V, "V")} × (1 − ${+Math.exp(-x).toPrecision(3)}) = <b>${fmt(g.V * (1 - Math.exp(-x)), "V")}</b>`]]; },
+    mean: (g, v) => v >= g.V ? "A capacitor cannot charge past its supply." : v <= 0 ? "Yours has not begun to charge." : `It reaches yours at ${fmt(-g.R * g.C * Math.log(1 - v / g.V), "s")}, not at ${fmt(g.t, "s")}.`,
+  },
+  resonance: {
+    ask: "At what frequency does the current peak?", unit: "Hz", nudge: "Use 1 over 2π√(LC), with L in henries and C in farads.",
+    gen: () => { const L = pick([1e-3, 2.2e-3, 4.7e-3, 10e-3, 22e-3, 47e-3]), C = pick([10e-9, 22e-9, 47e-9, 100e-9, 220e-9, 470e-9]), Z = Math.sqrt(L / C); return { L, C, R: [10, 22, 47, 100, 220, 470].reduce((a, b) => Math.abs(b - Z / 5) < Math.abs(a - Z / 5) ? b : a) }; },
+    ans: (g) => 1 / (2 * Math.PI * Math.sqrt(g.L * g.C)),
+    slips: (g) => { const w = 1 / Math.sqrt(g.L * g.C), f = w / 2 / Math.PI; return [
+      [w, "That is in rad/s. You may have stopped before dividing by 2π to get Hz."],
+      [w * 2 * Math.PI, "You multiplied by 2π. Going from rad/s to Hz, divide."],
+      [1 / (2 * Math.PI * g.L * g.C), "The square root of LC is missing."],
+      [1 / f, "That is the time for one swing. Turn it over to get the frequency."],
+      [f * 10 ** 1.5, "The digits fit if L or C is 1000 times too small. Check the prefixes."],
+      [f / 10 ** 1.5, "The digits fit if L or C is 1000 times too big. Check the prefixes."],
+      [f * 1e3, "The digits fit if both prefixes are off. Check mH and nF."]]; },
+    given: (g) => `Resistor ${fmt(g.R, "Ω")}, coil ${fmt(g.L, "H")}, capacitor ${fmt(g.C, "F")}, all in series.`,
+    steps: (g) => { const s = Math.sqrt(g.L * g.C); return [
+      ["At the peak the coil and the capacitor cancel. R plays no part.", `2πf L = ${frac("1", "2πf C")}`],
+      ["Turn that around.", `f = ${frac("1", "2π" + root("LC"))}, &nbsp; ${root("LC")} = ${fmt(s, "s")}`],
+      ["Put the numbers in.", `f = ${frac("1", "2π × " + fmt(s, "s"))} = <b>${fmt(1 / (2 * Math.PI * s), "Hz")}</b>`]]; },
+    cur: (g, f) => { const w = 2 * Math.PI * f; return g.R / Math.hypot(g.R, w * g.L - 1 / (w * g.C)); },
+    mean: (g, v) => { if (v <= 0) return "A frequency has to be above zero."; const p = 100 * Arc.Q.resonance.cur(g, v); return `At your frequency the current is ${p < 0.1 ? "almost nothing" : `only ${p < 1 ? p.toFixed(1) : Math.round(p)}% of the peak`}.`; },
+  },
+  opamp_config: {
+    ask: "What voltage comes out?", unit: "V", nudge: "The gain is Rf over Rin, and this circuit turns the signal over.",
+    gen: () => { let g; do g = { V: pick([0.1, 0.2, 0.3, 0.4, 0.5, 0.8, 1]), Rin: pick([1e3, 2.2e3, 4.7e3, 10e3]), Rf: pick([10e3, 22e3, 33e3, 47e3]) }; while (g.Rf / g.Rin < 1.9 || g.Rf / g.Rin > 16 || (g.V * g.Rf) / g.Rin > 9 || (g.V * g.Rf) / g.Rin < 1.5); return g; },
+    ans: (g) => (-g.V * g.Rf) / g.Rin,
+    slips: (g) => { const k = g.Rf / g.Rin; return [
+      [g.V * k, "Right size, wrong sign. The signal goes in at the − side, so it comes out turned over."],
+      [g.V * (1 + k), "That is the gain when the signal goes in at the + side. Here it goes in at the − side."],
+      [-g.V * (1 + k), "No need to add 1. For the − side the gain is just Rf over Rin."],
+      [-g.V / k, "Your resistors are upside down. It is Rf over Rin."], [g.V / k, "Your resistors are upside down, and the sign turns over."],
+      [-k, "That is the gain. Multiply it by the input."], [k, "That is the size of the gain. Multiply by the input, and turn it over."]]; },
+    given: (g) => `Input ${fmt(g.V, "V")}, Rin ${fmt(g.Rin, "Ω")}, Rf ${fmt(g.Rf, "Ω")}. Supplies ±12 V.`,
+    steps: (g) => [
+      ["The op-amp holds its − side at 0 V. So all the input is across Rin.", `I = ${frac(fmt(g.V, "V"), fmt(g.Rin, "Ω"))} = ${fmt(g.V / g.Rin, "A")}`],
+      ["The same current has to go on through Rf.", `I × Rf = ${fmt(g.V / g.Rin, "A")} × ${fmt(g.Rf, "Ω")} = ${fmt((g.V / g.Rin) * g.Rf, "V")}`],
+      ["It falls from 0 V, so the output is below zero.", `V<sub>out</sub> = <b>${fmt((-g.V * g.Rf) / g.Rin, "V")}</b>`]],
+    mean: (g, v) => Math.abs(v) > 12 ? "Yours is past the 12 V supply. The op-amp cannot reach it." : v >= 0 ? "Your line turns at the middle. The current would have to turn round there." : `Yours sends ${fmt(-v / g.Rf, "A")} through Rf, but ${fmt(g.V / g.Rin, "A")} comes through Rin.`,
+  },
+  diode_average: {
+    ask: "What is the average output voltage?", unit: "V", nudge: "Find the peak first. The average is 2 over π of it.",
+    gen: () => ({ V: pick([6, 9, 12, 15, 18, 24, 30, 48, 110, 230]) }),
+    ans: (g) => (2 * Math.SQRT2 * g.V) / Math.PI,
+    slips: (g) => [
+      [(2 * g.V) / Math.PI, "You used the rms value as the peak. Multiply by √2 first."],
+      [(Math.SQRT2 * g.V) / Math.PI, "That is for one diode, which loses every other hump. A bridge keeps them all."],
+      [Math.SQRT2 * g.V, "That is the peak. The average is lower."],
+      [g.V, "That is the rms value. It sets the heating, not the average."]],
+    given: (g) => `Bridge of ideal diodes, fed with ${fmt(g.V, "V")} rms.`,
+    steps: (g) => [
+      ["Go from rms to peak.", `V<sub>peak</sub> = √2 × ${fmt(g.V, "V")} = ${fmt(Math.SQRT2 * g.V, "V")}`],
+      ["The area under one hump, spread over its width, is 2/π of the peak.", `average = ${frac("2", "π")} V<sub>peak</sub> = 0.637 V<sub>peak</sub>`],
+      ["Put the peak in.", `average = 0.637 × ${fmt(Math.SQRT2 * g.V, "V")} = <b>${fmt((2 * Math.SQRT2 * g.V) / Math.PI, "V")}</b>`]],
+    mean: (g, v) => { const pk = Math.SQRT2 * g.V, a = (2 * pk) / Math.PI; return v > pk ? "Yours is higher than the wave ever goes." : v <= 0 ? "Every hump is above zero, so the average is too." : v > a ? "The tops above your line are too small to fill the gaps below it." : "The tops above your line are more than enough to fill the gaps below it."; },
+  },
+};
+
+/* ---------- drawing parts ---------- */
+const at = (x1, y1, x2, y2) => { const L = Math.hypot(x2 - x1, y2 - y1), a = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI; return { L, t: `transform="translate(${x1} ${y1}) rotate(${a})"` }; };
+const res = (x1, y1, x2, y2, cls = "part") => { const { L, t } = at(x1, y1, x2, y2), n = 6, w = L / n, h = Math.min(9, L / 5); let d = "M0 0"; for (let i = 0; i < n; i++) d += `L${(i + 0.25) * w} ${-h}L${(i + 0.75) * w} ${h}`; return `<path class="${cls}" ${t} d="${d}L${L} 0"/>`; };
+const coil = (x1, y1, x2, y2) => { const { L, t } = at(x1, y1, x2, y2), n = 4, w = L / n; let d = "M0 0"; for (let i = 0; i < n; i++) d += `a${w / 2} ${w / 2 + 2} 0 0 1 ${w} 0`; return `<path class="part" ${t} d="${d}"/>`; };
+const capa = (x1, y1, x2, y2) => { const { L, t } = at(x1, y1, x2, y2), m = L / 2; return `<path class="part" ${t} d="M0 0H${m - 5}M${m - 5} -16V16M${m + 5} -16V16M${m + 5} 0H${L}"/>`; };
+const batt = (x, y) => `<path class="part" d="M${x - 18} ${y - 6}H${x + 18}M${x - 9} ${y + 6}H${x + 9}"/>`;
+const sine = (x, y) => `<circle class="part" cx="${x}" cy="${y}" r="21" style="fill:#fff"/><path class="part" d="M${x - 11} ${y}q5.5 -13 11 0t11 0"/>`;
+const diode = (x1, y1, x2, y2) => { const { L, t } = at(x1, y1, x2, y2), m = L / 2; return `<g ${t}><path class="part" d="M0 0H${L}M${m + 9} -10V10"/><path class="fillp" d="M${m - 9} -10L${m + 9} 0L${m - 9} 10Z"/></g>`; };
+const lead = (d, on = true) => `<path class="${on ? "live" : "rest"}" d="${d}"/>${on ? `<path class="flow" d="${d}"/>` : ""}`;
+const T = (x, y, t, c = "", a = "start") => `<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${t}</text>`;
+const poly = (f, a, b, n = 160) => { let d = ""; for (let i = 0; i <= n; i++) { const [x, y] = f(a + ((b - a) * i) / n); d += (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); } return d; };
+/* two labels that would sit on each other are pushed apart */
+const apart = (yr, yy, m = 20) => { const d = yy - yr; if (Math.abs(d) >= m) return [yr, yy]; const s = d < 0 ? -1 : 1, c = (yr + yy) / 2; return [c - (s * m) / 2, c + (s * m) / 2]; };
+
+const PIC = {
+  divider: {
+    one: (g) => lead("M60 134V40H240V62M240 142V168M240 246V270H60V146") + batt(60, 140) + res(240, 62, 240, 142) + res(240, 168, 240, 246) +
+      `<path class="live" d="M240 155H322M240 270H322"/><circle class="node" cx="240" cy="155" r="5"/><circle class="open" cx="326" cy="155" r="5"/><circle class="open" cx="326" cy="270" r="5"/>` +
+      T(84, 145, fmt(g.V, "V")) + T(222, 106, `R1 ${fmt(g.R1, "Ω")}`, "", "end") + T(222, 212, `R2 ${fmt(g.R2, "Ω")}`, "", "end") + T(326, 220, "?", "q", "middle"),
+    two: (g, v, show, name) => {
+      const y = (u) => 262 - (clamp(u, -0.06 * g.V, 1.14 * g.V) / g.V) * 200, a = Arc.Q.divider.ans(g), ya = y(a), X = 120; let o = "";
+      for (let i = 0; i <= 4; i++) o += `<path class="grid" d="M${X} ${y((g.V * i) / 4)}H360"/>`;
+      o += T(X - 16, y(g.V) + 5, fmt(g.V, "V"), "s", "end") + T(X - 16, y(0) + 5, "0 V", "s", "end") + T(X - 16, 22, "Height is voltage", "s");
+      if (show) o += `<g class="late">${res(X, y(g.V), X, ya)}${res(X, ya, X, y(0))}${T(X + 18, (y(g.V) + ya) / 2 + 5, "R1", "s halo")}${T(X + 18, (y(0) + ya) / 2 + 5, "R2", "s halo")}</g>`;
+      else o += `<path class="part" d="M${X} ${y(g.V)}V${y(0)}" stroke-dasharray="1 8"/>`;
+      const [lr, ly] = v === null || !show ? [ya, v === null ? 0 : y(v)] : apart(ya, y(v));
+      if (show) o += `<path class="right" pathLength="1" d="M${X} ${ya}H222"/><circle class="dr" cx="${X}" cy="${ya}" r="6"/>` + T(230, lr + 5, name("Right", a), "tr halo");
+      if (v !== null) o += `<path class="yours" d="M${X} ${y(v)}H222"/><circle class="dy" cx="${X}" cy="${y(v)}" r="6"/>` + T(230, ly + 5, `Yours ${fmt(v, "V")}`, "ty halo");
+      return o;
+    },
+  },
+  rc_charge: {
+    one: (g) => lead("M60 134V40H110M200 40H290V120M290 176V270H60V146") + batt(60, 140) + res(110, 40, 200, 40) + capa(290, 116, 290, 180) + T(84, 145, fmt(g.V, "V")) + T(155, 74, fmt(g.R, "Ω"), "", "middle") + T(262, 153, fmt(g.C, "F"), "", "end") + T(338, 156, "?", "q", "middle"),
+    two: (g, v, show, name) => {
+      const tau = g.R * g.C, end = tau * 4, X = (t) => 50 + (t / end) * 310, y = (u) => 256 - (clamp(u, -0.05 * g.V, 1.12 * g.V) / g.V) * 200, a = Arc.Q.rc_charge.ans(g), xt = X(g.t); let o = "";
+      o += `<path class="grid" d="M50 ${y(g.V)}H360"/><path class="axis" d="M50 26V256H364"/><path class="axis" stroke-dasharray="3 5" d="M${xt} 256V40"/>` + T(56, y(g.V) - 8, `Supply ${fmt(g.V, "V")}`, "s") + T(xt, 278, fmt(g.t, "s"), "", "middle") + T(364, 278, "time", "s", "end");
+      const c = (T0) => poly((t) => [X(t), y(g.V * (1 - Math.exp(-t / T0)))], 0, end);
+      if (show) o += `<path class="right" pathLength="1" d="${c(tau)}"/>`;
+      if (v !== null) { if (v > 0 && v < g.V * 0.999) o += `<path class="yours" d="${c(-g.t / Math.log(1 - v / g.V))}"/>`; }
+      const [lr, ly] = v === null || !show ? [y(a), v === null ? 0 : y(v)] : apart(y(a), y(v)); const side = xt > 210 ? -14 : 14, an = side < 0 ? "end" : "start", dn = 20;
+      if (show) o += `<circle class="dr late" cx="${xt}" cy="${y(a)}" r="7"/>` + T(xt + side, lr + (v === null ? dn : lr > ly ? dn : 0), name("Right", a), "tr halo", an);
+      if (v !== null) o += `<circle class="dy" cx="${xt}" cy="${y(v)}" r="7"/>` + T(xt + side, ly + (show && ly > lr ? dn : 4), `Yours ${fmt(v, "V")}`, "ty halo", an);
+      if (v === null && !show) o += T(xt + 12, 140, "?", "q");
+      return o;
+    },
+  },
+  resonance: {
+    one: (g) => lead("M60 129V40H86M156 40H196M276 40H320V120M320 180V270H60V171") + sine(60, 150) + res(86, 40, 156, 40) + coil(196, 40, 276, 40) + capa(320, 116, 320, 184) + T(121, 74, fmt(g.R, "Ω"), "", "middle") + T(236, 70, fmt(g.L, "H"), "", "middle") + T(292, 155, fmt(g.C, "F"), "", "end") + T(92, 146, "any", "s") + T(92, 163, "frequency", "s") + T(190, 236, "?", "q", "middle"),
+    two: (g, v, show, name) => {
+      const lo = 1, hi = 6, X = (f) => 40 + ((Math.log10(f) - lo) / (hi - lo)) * 320, y = (p) => 250 - p * 190, a = Arc.Q.resonance.ans(g), cur = Arc.Q.resonance.cur; let o = "";
+      for (let e = lo; e <= hi; e++) o += `<path class="grid" d="M${X(10 ** e)} 50V250"/>` + T(X(10 ** e), 272, ["10", "100", "1k", "10k", "100k", "1M"][e - 1], "s", "middle");
+      o += `<path class="axis" d="M40 250H364"/>` + T(40, 32, "Current", "s") + T(362, 292, "frequency in Hz", "s", "end");
+      const la = Math.log10(a), pts = []; for (let i = 0; i <= 300; i++) pts.push(lo + ((hi - lo) * i) / 300); for (let i = -40; i <= 40; i++) pts.push(la + i * 0.01); pts.sort((p, q) => p - q);
+      const xv = v > 0 ? clamp(X(v), 30, 370) : 30, xa = X(a);
+      if (show) o += `<path class="right" pathLength="1" d="${pts.map((p, i) => (i ? "L" : "M") + X(10 ** p).toFixed(1) + " " + y(cur(g, 10 ** p)).toFixed(1)).join("")}"/><circle class="dr late" cx="${xa}" cy="${y(1)}" r="7"/>` + T(clamp(xa, 90, 290), y(1) - 14, name("Right", a, "Hz"), "tr halo late", "middle");
+      if (v !== null) { const p = v > 0 ? cur(g, v) : 0, yy = show ? y(p) : 90, off = v <= 0 || X(v) !== xv; let xl = clamp(xv, 60, 318); if (show && Math.abs(xl - xa) < 70) xl = xa + (xv >= xa ? 72 : -72); o += `<path class="yours" d="M${xv} 250V${yy}"/><circle class="dy" cx="${xv}" cy="${yy}" r="7"/>` + T(xl, show ? Math.min(yy - 14, 222) : 74, `Yours ${fmt(v, "Hz")}${off ? (xv > 200 ? " →" : " ←") : ""}`, "ty halo", "middle"); }
+      return o;
+    },
+  },
+  opamp_config: {
+    one: (g) => lead("M26 120H56M132 120H206M160 120V44H196M276 44H338V146H314M338 146H366") + `<path class="part" d="M206 88V204L314 146Z" style="fill:#fff"/><path class="live" d="M206 176H176V206"/><path class="part" d="M160 206H192M166 213H186M172 220H180M216 120H228M216 176H228M222 170V182"/>` + res(56, 120, 132, 120) + res(196, 44, 276, 44) +
+      `<circle class="node" cx="160" cy="120" r="5"/><circle class="node" cx="338" cy="146" r="5"/><circle class="open" cx="22" cy="120" r="5"/><circle class="open" cx="368" cy="146" r="5"/>` + T(14, 100, `${fmt(g.V, "V")} in`) + T(94, 150, fmt(g.Rin, "Ω"), "", "middle") + T(236, 26, fmt(g.Rf, "Ω"), "", "middle") + T(354, 184, "?", "q", "middle"),
+    two: (g, v, show, name) => {
+      const k = g.Rf / g.Rin, L = 40, R = 330, M = L + 40 + ((R - L - 80) * 1) / (1 + k), a = Arc.Q.opamp_config.ans(g), y = (u) => 150 - (clamp(u, -13, 13) / 12) * 104, x0 = L; let o = "";
+      for (const u of [12, 6, -6, -12]) o += `<path class="grid" d="M${L} ${y(u)}H${R}"/>` + T(L - 6, y(u) + 5, (u < 0 ? "−" : "") + Math.abs(u), "s", "end");
+      o += `<path class="axis" d="M${L} ${y(0)}H${R}"/>` + T(L - 6, y(0) + 5, "0 V", "s", "end") + T((L + M) / 2, 282, "Rin", "s", "middle") + T((M + R) / 2, 282, "Rf", "s", "middle") + T(L, 24, "Voltage along the two resistors", "s") + `<path class="axis" stroke-dasharray="3 5" d="M${M} 40V262"/>`;
+      o += `<path class="part" d="M${x0} ${y(g.V)}L${M} ${y(0)}"/><circle class="fillp" cx="${x0}" cy="${y(g.V)}" r="5"/>`;
+      const lab = (yv, up) => yv + (up ? -12 : 22); const ya = y(a), yv = v === null ? 0 : y(v);
+      if (show) o += `<path class="right" pathLength="1" d="M${M} ${y(0)}L${R} ${ya}"/><circle class="dr late" cx="${R}" cy="${ya}" r="7"/>` + T(R - 4, lab(ya, v !== null && ya < yv), name("Right", a), "tr halo", "end");
+      if (v !== null) o += `<path class="yours" d="M${M} ${y(0)}L${R} ${yv}"/><circle class="dy" cx="${R}" cy="${yv}" r="7"/>` + T(R - 4, lab(yv, show ? yv <= ya : v >= 0), `Yours ${fmt(v, "V")}`, "ty halo", "end");
+      if (v === null && !show) o += T(R - 6, y(0) - 12, "?", "q", "middle");
+      return o + `<circle class="fillp" cx="${M}" cy="${y(0)}" r="6"/>`;
+    },
+  },
+  diode_average: {
+    one: (g) => lead("M48 129V30H176V62M48 171V262H176V238") + lead("M264 150H340V172M340 236V288H88V270M88 254V150") + `<path class="live" d="M88 270A8 8 0 0 0 88 254"/>` + sine(48, 150) + diode(176, 62, 264, 150) + diode(176, 238, 264, 150) + diode(88, 150, 176, 62) + diode(88, 150, 176, 238) + res(340, 172, 340, 236) + T(58, 114, `${fmt(g.V, "V")} rms`, "halo") + T(318, 210, "?", "q", "middle"),
+    two: (g, v, show, name) => {
+      const pk = Math.SQRT2 * g.V, a = (2 * pk) / Math.PI, y = (u) => 246 - (clamp(u, -0.06 * pk, 1.16 * pk) / pk) * 186, X = (t) => 30 + t * 82, w = poly((t) => [X(t), y(pk * Math.abs(Math.sin(Math.PI * t)))], 0, 4, 240); let o = "";
+      const lvl = show ? a : v;
+      if (lvl > 0) o += `<defs><clipPath id="ab"><rect x="20" y="0" width="350" height="${y(lvl)}"/></clipPath><clipPath id="be"><rect x="20" y="${y(lvl)}" width="350" height="${246 - y(lvl)}"/></clipPath></defs><g class="late"><path d="${w}V246H30Z" fill="${show ? "#c9d9f7" : "#f3dccb"}" clip-path="url(#ab)"/><path d="${w}V20H30Z" fill="${show ? "#c9d9f7" : "#f3dccb"}" clip-path="url(#be)"/></g>`;
+      o += `<path class="axis" d="M30 246H366"/><path class="part" d="${w}"/>` + T(30, 22, "Output after the bridge", "s") + T(366, 268, "time", "s", "end");
+      const [lr, ly] = v === null || !show ? [y(a), v === null ? 0 : y(v)] : apart(y(a), y(v), 22);
+      if (show) o += `<path class="right" pathLength="1" d="M30 ${y(a)}H358"/>` + T(194, lr + (v !== null && lr > ly ? 16 : -8), name("Right", a), "tr halo", "middle");
+      if (v !== null) o += `<path class="yours" d="M30 ${y(v)}H358"/>` + T(112, ly + (show && ly > lr ? 16 : -8), `Yours ${fmt(v, "V")}`, "ty halo", "middle");
+      if (show) o += `<g class="late">${T(30, 288, "The tops above the line fill the gaps below it.", "s")}</g>`;
+      return o;
+    },
+  },
+};
+/* where the page wire joins the drawn circuit */
+const JOIN = { divider: [60, 40], rc_charge: [60, 40], resonance: [60, 40], opamp_config: [22, 120], diode_average: [48, 30] };
+
+/* ---------- the page ---------- */
+let area = "circuits";
+const areaOf = (k) => AREAS.find((a) => a.kinds.some((x) => x.id === k)).id;
+$("#stops").innerHTML = AREAS.map((a) => `<button class="w-stop" type="button" data-a="${a.id}"><i></i><span>${a.label}</span></button>`).join("");
+function choose() {
+  $$(".w-stop").forEach((b) => b.setAttribute("aria-pressed", b.dataset.a === area));
+  const ks = AREAS.find((a) => a.id === area).kinds, here = ks.filter((k) => LIVE[k.id] === "a"), away = ks.filter((k) => LIVE[k.id] && LIVE[k.id] !== "a"), rest = ks.filter((k) => !LIVE[k.id]);
+  $("#kinds").innerHTML = here.map((k) => `<button class="w-kind" type="button" data-k="${k.id}" aria-pressed="${Arc.s?.k === k.id}"><svg viewBox="0 0 64 44" aria-hidden="true">${artFor(k).map((d) => `<path pathLength="1" d="${d}"/>`).join("")}</svg>${k.title}</button>`).join("") +
+    `<details class="w-more"${here.length ? "" : " open"}><summary>${here.length ? `${rest.length + away.length} more in the full site` : "Not in this mock-up"}</summary><p>${[...away.map((k) => `<a href="${LIVE[k.id]}.html#${k.id}">${k.title}</a> (in look ${LIVE[k.id].toUpperCase()})`), ...rest.map((k) => k.title)].join(", ")}</p></details>`;
+}
+Arc.view = (s, why) => {
+  const { q, g } = s, n = q.steps(g).length, ask = typeof q.ask === "function" ? q.ask(g) : q.ask, tell = told(s);
+  if (why === "open") { area = areaOf(s.k); choose(); history.replaceState(null, "", "#" + s.k); $("#p1").innerHTML = PIC[s.k].one(g); $("#p1").setAttribute("aria-label", "Circuit. " + q.given(g)); $("#given").textContent = q.given(g); $("#ask").textContent = ask; $("#unit").textContent = q.unit; $("#in").value = ""; $("#tip").textContent = q.unit === "Hz" ? "Within 2% is right. 4.7k and 250 both work." : "Within 2% is right. 0.5 and 500m both work."; }
+  const qm = $("#p1 text.q"); qm.textContent = tell ? fmt(q.ans(g), q.unit) : "?"; qm.style.fontSize = tell ? "17px" : "";
+  const p2 = $("#p2"), show = shown(s); p2.classList.toggle("anim", why === "check" || (why === "step" && s.step === n));
+  p2.innerHTML = PIC[s.k].two(g, s.status === "ok" ? null : s.val, show, (w, v) => tell ? `${w} ${fmt(v, q.unit)}` : w);
+  p2.setAttribute("aria-label", (s.val === null ? "No answer drawn yet." : `Your answer, ${fmt(s.val, q.unit)}, is drawn.`) + (show ? " The right one is drawn beside it." : ""));
+  $("#say").innerHTML = s.status === "ok" ? `<strong>Yes, ${fmt(q.ans(g), q.unit)}.</strong>${s.step < n ? "Look at the steps, or take new numbers." : "Take new numbers when you are ready."}` : s.status === "wrong" ? `<b>${s.say}</b><span class="mean">${q.mean(g, s.val)}</span>` : why === "bad" ? `<b>${s.say}</b>` : "";
+  $("#step").hidden = s.step >= n; $("#step").textContent = s.step ? "Next step" : "Show a step";
+  $("#new").classList.toggle("ghost", s.status !== "ok"); $("#check").hidden = s.status === "ok";
+  $("#steps").innerHTML = q.steps(g).slice(0, s.step).map(([t, f], i) => `<li class="${why === "step" && i === s.step - 1 ? "new" : ""}"><p>${t}</p><div class="f">${f}</div></li>`).join("");
+  const m = Arc.later(), b = $("#again"); b.hidden = !m; if (m) { b.textContent = `Try again: ${KIND[m.k].title.toLowerCase()}`; b.onclick = () => { Arc.open(m.k, m.g); $("#in").focus({ preventScroll: true }); }; }
+  wire();
+};
+
+/* ---------- the wire through the page ---------- */
+const bend = (p, r = 14) => { p = p.filter((a, i) => !i || Math.hypot(a[0] - p[i - 1][0], a[1] - p[i - 1][1]) > 0.5); let d = `M${p[0]}`; for (let i = 1; i < p.length - 1; i++) { const [a, b, c] = [p[i - 1], p[i], p[i + 1]], la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), k = Math.min(r, la / 2, lc / 2); d += `L${b[0] + ((a[0] - b[0]) * k) / la} ${b[1] + ((a[1] - b[1]) * k) / la}Q${b} ${b[0] + ((c[0] - b[0]) * k) / lc} ${b[1] + ((c[1] - b[1]) * k) / lc}`; } return d + `L${p.at(-1)}`; };
+function wire() {
+  const s = Arc.s; if (!s) return; const W = document.documentElement.clientWidth, sy = scrollY, R = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top + sy, b: r.bottom + sy, w: r.width, h: r.height, x: r.left + r.width / 2, y: r.top + sy + r.height / 2 }; };
+  const stop = R($(`.w-stop[data-a="${area}"] i`)), first = R($(".w-stop i")), last = R($$(".w-stop i").at(-1)), kind = $(`.w-kind[data-k="${s.k}"]`), p1 = R($("#p1")), box = R($("#box")), ans = R($("#form")), steps = R($("#steps")), j = JOIN[s.k], sc = p1.w / 380, jx = p1.l + j[0] * sc, jy = p1.t + j[1] * sc, on = told(s) || s.step > 0, svg = $("#wire");
+  let rest = [], live = [], sw = "";
+  if (W > 820) {
+    const y = stop.y, mid = R($("#kinds")), gut = p1.t - 24;
+    rest.push([[stop.x, y], [W, y]]);
+    if (kind) { const k = R(kind), up = mid.t - 11; live.push([[0, y], [stop.x, y], [stop.x, up], [k.l + 37, up], [k.l + 37, k.t]]); live.push(jx < 0 || j[0] < 40 ? [[k.l + 37, k.b], [k.l + 37, gut], [jx - 20, gut], [jx - 20, jy], [jx - 5, jy]] : [[k.l + 37, k.b], [k.l + 37, gut], [jx, gut], [jx, jy + 2]]); }
+    else live.push([[0, y], [stop.x, y], [stop.x, mid.t - 6]]);
+    const g2 = R($("#p2")), wide = W > 1180;
+    if (wide) { live.push([[g2.r + 4, box.y], [box.l, box.y]]);
+      const out = Math.min(ans.r + 26, W - 14), down = steps.t - 1; const a = [box.r, box.y], c = [out, box.y];
+      (on ? live : rest).push(on && s.step ? [a, c, [out, down - 40], [p1.l - 24, down - 40], [p1.l - 24, down], [W, down]] : [a, c, [out, box.y + 40]]);
+      sw = `<g transform="translate(${out} ${box.y + 40})"><circle r="5" class="open"/>${on ? "" : `<path class="rest" d="M0 0L-15 26"/><circle cy="30" r="5" class="open"/>`}</g>`; if (on && s.step) sw = "";
+      else if (on) { live.push([[out, box.y + 40], [out, box.y + 110], [W, box.y + 110]]); sw = ""; } }
+    else if (s.step) live.push([[0, steps.t - 1], [W, steps.t - 1]]);
+  } else {
+    const x = 16, end = s.step ? R($("#steps li:last-child")).t + 12 : box.y; live.push([[x, 0 + R($("main")).t], [x, end]]); rest.push([[x, end], [x, document.documentElement.scrollHeight - 50]]);
+    live.push([[x, stop.y], [stop.l, stop.y]]); if (stop.l > 60) live.pop(); live.push([[x, box.y], [box.l, box.y]]);
+    if (kind) { const k = R(kind); if (k.l < 60) live.push([[x, k.y], [k.l, k.y]]); }
+  }
+  svg.setAttribute("width", W); svg.setAttribute("height", document.documentElement.scrollHeight > 4000 ? 4000 : $("main").offsetTop + $("main").offsetHeight);
+  svg.innerHTML = rest.map((p) => `<path class="rest" d="${bend(p)}"/>`).join("") + live.map((p) => { const d = bend(p); return `<path class="live" d="${d}"/><path class="flow" d="${d}"/>`; }).join("") + sw;
+}
+$("#stops").onclick = (e) => { const b = e.target.closest("[data-a]"); if (!b) return; area = b.dataset.a; const k = AREAS.find((a) => a.id === area).kinds.find((x) => LIVE[x.id] === "a"); if (k && areaOf(Arc.s.k) !== area) Arc.open(k.id); else { choose(); wire(); } };
+$("#kinds").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { const k = b.dataset.k; Arc.open(k); $(`.w-kind[data-k="${k}"]`)?.focus({ preventScroll: true }); } };
+$("#kinds").addEventListener("toggle", wire, true);
+$("#form").onsubmit = (e) => { e.preventDefault(); Arc.check(); if (innerWidth <= 820 && Arc.s.status !== "ask") scrollTo({ top: $("#box").getBoundingClientRect().top + scrollY - 12, behavior: STILL ? "auto" : "smooth" }); if (Arc.s.status === "ok") $("#new").focus({ preventScroll: true }); else if (innerWidth > 820) $("#in").select(); };
+$("#in").oninput = (e) => Arc.type(e.target.value);
+$("#step").onclick = () => { Arc.nextStep(); if ($("#step").hidden) $("#new").focus({ preventScroll: true }); $("#steps").lastElementChild.scrollIntoView({ block: "nearest", behavior: STILL ? "auto" : "smooth" }); };
+$("#new").onclick = () => { Arc.open(Arc.s.k); $("#in").focus({ preventScroll: true }); };
+addEventListener("resize", wire); document.fonts?.ready.then(wire);
+Arc.load(); const want = location.hash.slice(1); Arc.open(Arc.Q[want] ? want : "divider");
+</script>
+</body>
+</html>
